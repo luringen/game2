@@ -1,14 +1,9 @@
 /* Front-end type, surfaces and motion. The in-game canvas owns its own palette. */
-@font-face{font-family:Watch;src:url(fonts/barlow-800-italic.woff2?v=tide2) format("woff2");font-weight:800;font-style:italic;font-display:swap}
-@font-face{font-family:Watch;src:url(fonts/barlow-700-italic.woff2?v=tide2) format("woff2");font-weight:700;font-style:italic;font-display:swap}
-@font-face{font-family:Watch;src:url(fonts/barlow-600-normal.woff2?v=tide2) format("woff2");font-weight:600;font-display:swap}
-@font-face{font-family:Gauge;src:url(fonts/rajdhani.woff2?v=tide2) format("woff2");font-weight:700;font-display:swap}
 :root {
   --nightfall:#070f17;--panel:#101e29;--aqua:#00e5d4;--dim:#82949f;--ivory:#f2ecdf;--seam:#30434f;--copper:#c59b71;
   --u:min(1vw,1.77778dvh);--px:max(1px,calc(.064 * var(--u)));
   --heading:Watch,"Arial Narrow",sans-serif;--body:"Segoe UI",Arial,sans-serif;
-  --deck:url(../img/entry/tempest-deck.webp) center/cover no-repeat;
-  --port:url(../img/entry/corsair.webp) center/cover no-repeat;
+  --port:var(--valley) center/cover no-repeat;
   --angle:polygon(9% 0,100% 0,91% 100%,0 100%);
 }
 :is(#lobby,#boarding,#port-menu,#social,#records,#modes,.sea-menu) {
@@ -16,11 +11,13 @@
   scrollbar-color:#446674 transparent;scrollbar-width:thin;
 }
 :is(#port-menu,#lobby,#boarding,#records,#social,#modes,.sea-menu) [hidden],#boarding[hidden],#lobby.hidden {display:none!important}
-body :where(#lobby,#boarding,#port-menu,#social,#records,#modes,.sea-menu) button,
-body :where(#lobby,#boarding,#port-menu,#social,#records,#modes,.sea-menu) button:is(:hover,:active) {
+body :where(#lobby,#boarding,#port-menu,#social,#records,#modes,.sea-menu) button {
   position:relative;isolation:isolate;width:auto;margin:0;padding:0;
   background:none;color:inherit;text-shadow:none;font:inherit;border:0;border-radius:0;box-shadow:none;
   transform:none;transition:color .14s,filter .16s,translate .16s,scale .1s,background-color .15s;
+}
+body :where(#lobby,#boarding,#port-menu,#social,#records,#modes,.sea-menu) button:is(:hover,:active) {
+  transform:none;box-shadow:none;
 }
 :is(#lobby,#boarding,#port-menu,#social,#records,#modes,.sea-menu) button:enabled:hover {filter:brightness(1.2)}
 :is(#lobby,#boarding,#port-menu,#social,#records,#modes,.sea-menu) button:enabled:active {scale:.974}
@@ -33,8 +30,8 @@ body :where(#lobby,#boarding,#port-menu,#social,#records,#modes,.sea-menu) butto
 @keyframes surface-in {from{opacity:0;translate:0 .45rem}}
 [data-icon] svg,#friend-list p svg {width:1.1em;height:1.1em;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 .wordmark {
-  display:flex;align-items:center;gap:.1em;position:relative;width:max-content;text-transform:uppercase;
-  color:var(--ivory);font:italic 800 calc(4.12 * var(--u))/1 var(--heading);letter-spacing:.027em;
+  display:flex;align-items:center;gap:.23em;position:relative;width:max-content;text-transform:uppercase;
+  color:var(--ivory);font:italic 700 calc(2.85 * var(--compact))/1 var(--heading);letter-spacing:.027em;
   filter:drop-shadow(0 .035em .075em #0009);pointer-events:none;
 }
 .wordmark svg {height:1.28em;aspect-ratio:1/1.1}
@@ -44,14 +41,13 @@ body :where(#lobby,#boarding,#port-menu,#social,#records,#modes,.sea-menu) butto
   clip-path:polygon(0 60%,35% 12%,39% 48%,43% 0,100% 38%,44% 56%,39% 100%,33% 55%);
 }
 :is(#port-menu,#picker) .wordmark {position:absolute;top:3%;left:3.4%;z-index:3}
-.quick-actions {display:flex;align-items:center;position:absolute;right:1.45%;top:2.1%;z-index:4;font-size:calc(1.36 * var(--u))}
-.quick-actions button {width:3.18em;height:2em}
+.quick-actions {display:flex;align-items:center;position:absolute;right:3.1%;top:3.3%;z-index:4;font-size:calc(1.42 * var(--compact))}
+.quick-actions button {width:3.74em;height:2.2em}
+.quick-actions button svg {stroke-width:2.4}
 .quick-actions button+button::before {content:"";position:absolute;left:0;top:24%;height:52%;border-left:1px solid #ecdecb9c;transform:skewX(-24deg)}
 .quick-actions button:hover,#lobby footer button:hover {color:var(--aqua)}
 button.notice::after {content:"";position:absolute;width:.44em;aspect-ratio:1;right:22%;top:8%;background:var(--aqua);border-radius:50%;box-shadow:0 0 .45em #00e5d4a3}
 #lobby {position:fixed;inset:0;z-index:6;overflow:auto;background:var(--nightfall)}
-.ocean-scene {position:absolute;inset:-1%;pointer-events:none;z-index:-1;background:var(--port);transition:translate .8s ease-out;animation:tide 22s ease-in-out infinite alternate}
-@keyframes tide {to{scale:1.019;filter:brightness(1.06)}}
 :is(#lobby,#port-menu) button.launch {
   --angle:polygon(10% 0,94% 0,84% 100%,0 100%,10% 0,96% 0,97.4% 0,87.4% 100%,85.9% 100%,96% 0,99% 0,100% 0,90% 100%,88.9% 100%,99% 0);
   font:italic 800 calc(3.43 * var(--u))/.95 var(--heading);text-transform:uppercase;white-space:nowrap;
@@ -74,7 +70,7 @@ button.launch:hover {translate:1.2% 0;filter:drop-shadow(0 0 .28em #1cfad965) br
 #join {min-height:100%;display:grid;align-items:center;padding:2em 6%;background:linear-gradient(90deg,#030d17bd,transparent 72%),var(--port)}
 .credentials,.sea-menu:not(#preferences) {
   position:relative;isolation:isolate;width:min(90vw,25em);padding:2em;
-  font:500 clamp(14px,calc(1.06 * var(--u)),26px)/1.35 var(--body);
+  font:500 clamp(14px,calc(1.31 * var(--compact)),24px)/1.35 var(--body);
   background:linear-gradient(134deg,#112635fa,#060f18f5 65%);border:1px solid #4e6f80;border-top:3px solid var(--aqua);
   box-shadow:0 1em 4em #0208099c;
 }
@@ -104,7 +100,7 @@ button.launch:hover {translate:1.2% 0;filter:drop-shadow(0 0 .28em #1cfad965) br
 #hero-guide strong {color:#58eadf}
 #hero-guide span {font-size:.91em}
 #guide button {margin-top:1em}
-body:has(#calm:checked) :is(.ocean-scene,.lanterns i),body:has(#calm:checked) .launch::before{animation:none;transition:none}
+body:has(#calm:checked) :is(.lanterns i),body:has(#calm:checked) .launch::before{animation:none;transition:none}
 @media(prefers-reduced-motion:reduce){
   :is(#lobby,#boarding,#port-menu,#social,#records,#modes,.sea-menu),
   :is(#lobby,#boarding,#port-menu,#social,#records,#modes,.sea-menu) * {transition:none!important;animation:none!important}
@@ -128,7 +124,7 @@ body > .hatch {
 .gate-status {
   position:absolute;bottom:6%;left:50%;translate:-50% 0;
   color:#cbfffa;background:#010b11dc;padding:.5em 1.4em;border-radius:4px;
-  font:small-caps 16px Georgia,serif;letter-spacing:.13em;
+  font:600 16px var(--heading);letter-spacing:.13em;
   animation:gate-hint .3s .8s both;
 }
 @keyframes gate-hint {from{opacity:0}to{opacity:1}}

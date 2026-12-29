@@ -1,11 +1,11 @@
-/* A transparent dialog keeps the live ship behind the illustrated cards. */
+/* Keep game mode selection in the same valley as the main menu. */
 #modes {
   container-type:inline-size;
-  width:min(92vw,86dvh,1020px);
+  width:min(92vw,65dvh,1020px);
   max-width:none;max-height:97dvh;
   background:none;color:var(--ivory);overflow:visible;
 }
-#modes::backdrop {background:#020a15b8}
+#modes::backdrop {background:linear-gradient(#04132570,#04132180),var(--port)}
 #modes header {
   display:flex;align-items:center;justify-content:center;position:relative;margin:0 0 2.4cqw;
 }
@@ -34,7 +34,8 @@
 }
 #modes [data-mode="hero"]::before {
   background:linear-gradient(transparent 46%,var(--ink) 70%),
-    url("../img/entry/hero.webp") center top/100% auto no-repeat;
+    url("../img/entry/citadel/tempest.webp") 37% 7%/118% auto no-repeat,
+    var(--valley) 67% top/auto 74% no-repeat;
 }
 .mode-icon {
   width:16cqw;height:14.4cqw;margin-bottom:1.75cqw;

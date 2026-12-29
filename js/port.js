@@ -1,3 +1,4 @@
+import {installScenery} from "./citadel.js";
 import {watchBriefing} from "./net.js";
 import {rankOf,ranks} from "./ranks.js";
 import {captainFace} from "./picker.js";
@@ -24,7 +25,7 @@ const symbols={
 
 export async function preparePort(game,saloon){
   const root=el("boarding"),status=root.querySelector("output");
-  const art=["corsair.webp","tempest-deck.webp","bullseye.webp","muster.png","tide-gate.png"]
+  const art=["citadel/skyreach.webp","citadel/summit.webp","tide-gate.png"]
     .map(file=>{const image=new Image();image.src="img/entry/"+file;return image.decode().catch(()=>{})});
   let done=0,failed=false;
   const tasks=[...art,saloon,game.prepareWorld().then(ok=>{if(!ok)throw Error("WebGL2 unavailable")})];
@@ -50,21 +51,14 @@ export function portMenu(game,social,options){
   const root=el("port-menu"),key=el("port-key"),enter=el("board-ship");
   let guest,name,live=false,refresh,lastRecords,timer,lastList;
   for(const node of document.querySelectorAll(".wordmark")){
-    node.innerHTML='<svg aria-hidden="true" viewBox="0 0 80 86" fill="currentColor"><path fill-rule="evenodd" d="M40 1L53 20Q67 27 59 43L53 48L52 55L47 53L46 66L42 57L40 82L37 57L34 66L33 53L28 55L27 48L21 43Q13 27 27 20ZM22 32Q28 52 38 38ZM58 32Q52 52 42 38ZM40 43L36 51H44Z"/><path d="M2 45L17 39L23 45L18 49ZM78 45L63 39L57 45L62 49ZM20 50L26 53L30 71ZM60 50L54 53L50 71ZM14 38Q12 27 25 15L17 35ZM66 38Q68 27 55 15L63 35Z"/></svg>Dreadwake';
+    node.innerHTML='<svg aria-hidden="true" viewBox="0 0 80 86" fill="currentColor"><path d="M40 1Q39 9 28 24Q22 34 31 43L40 39L49 43Q58 34 52 24Q41 9 40 1ZM3 34Q8 47 29 51L40 84L51 51Q72 47 77 34L56 40L51 47L40 44L29 47L24 40ZM27 17Q12 26 19 36L24 38Q19 27 27 17ZM53 17Q68 26 61 36L56 38Q61 27 53 17ZM16 52L26 57L31 72ZM64 52L54 57L49 72Z"/></svg>Dreadwake';
   }
   for(const group of document.querySelectorAll(".quick-actions")){
     group.querySelector("[data-icon=crew]").onclick=()=>social.show();
-    group.querySelector("[data-icon=gear]").onclick=()=>options.settings();
+    group.querySelector("[data-icon=gear]").onclick=()=>group.closest("#preferences")?el("preferences").close():options.settings();
     group.querySelector("[data-icon=power]").onclick=()=>el("exit-game").showModal();
   }
-  const motion=matchMedia("(prefers-reduced-motion: reduce)");
-  for(const panel of [root,el("picker")]){
-    const scene=panel.querySelector(".ocean-scene");
-    panel.addEventListener("pointermove",e=>{
-      if(e.pointerType!=="mouse"||game.calm||motion.matches||panel.classList.contains("live"))return;
-      scene.style.translate=(.5-e.clientX/innerWidth)*1.25+"% "+(.5-e.clientY/innerHeight)*1.25+"%";
-    },{passive:true});
-  }
+  installScenery(game);
   for(const node of document.querySelectorAll("[data-icon]")){
     const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
     svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");
@@ -131,6 +125,7 @@ export function portMenu(game,social,options){
   }
   function show(inLobby){
     live=inLobby;lastList=null;
+    root.querySelector(".captain-face").src=captainFace(options.selectedHero());
     root.classList.toggle("live",live);
     el("switch-hero").hidden=!live;
     enter.textContent=live?"Resume lobby":"Enter lobby";
@@ -164,7 +159,6 @@ export function portMenu(game,social,options){
   el("show-crew").onclick=el("manage-mates").onclick=()=>social.show();
   el("add-mate").onclick=()=>social.show(true);
   el("port-options").onclick=()=>options.settings();
-  el("port-quit").onclick=()=>el("exit-game").showModal();
   el("sign-out").onclick=()=>{hide();options.signOut(live)};
   el("social").addEventListener("close",()=>{if(root.open)friends()});
   return {

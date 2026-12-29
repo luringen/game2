@@ -13,7 +13,7 @@ body #victory-actions.report-view:not([hidden]) {
   gap:0;
   justify-content:center;
   align-items:center;
-  background:radial-gradient(ellipse at 50% 20%,#123b40 0,#061b24 55%,#01090e);
+  background:linear-gradient(#05122283,#030b1ad6),var(--night) center/cover no-repeat;
   font:700 min(1vw,1.77vh)/1.1 Georgia,serif;
   color:#fff5da;
   text-shadow:0 .09em .2em #000,0 .04em .04em #000;
@@ -29,26 +29,15 @@ body #victory-actions.report-view:not([hidden]) {
   --paper:linear-gradient(115deg,#06161df9,#001014f7 45%,#052126f5);
   animation:reveal-chart .47s ease-out both;
 }
-#match-report .sheet::before,#match-report .sheet::after,
 #match-report .report-banner::before {
   content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
   background:var(--art) 50% 0 / 100em 56.28em no-repeat;
-}
-#match-report .sheet::before {
-  height:56.28em;
-  mask-image:linear-gradient(to right,#000 0%,#000 2.8%,transparent 4%,transparent 97.4%,#000 98.4%);
-}
-#match-report .sheet::after {
-  height:56.28em;
-  clip-path:polygon(0 89.4%,100% 89.4%,100% 100%,0 100%);
-  mask-image:linear-gradient(to right,#000 0 34%,transparent 37% 63%,#000 66%);
+  background-size:100% auto;
+  mask-image:linear-gradient(to bottom,#000 0 62%,transparent 62.3%),linear-gradient(to right,transparent 34%,#000 38% 62%,transparent 66%);
+  mask-composite:intersect;
 }
 #match-report .report-banner {height:7.7em;position:relative;display:grid;align-content:end;justify-content:center;
   background:radial-gradient(ellipse at 50% 100%,#e09a2850,transparent 26%);}
-#match-report .report-banner::before {
-  background-size:100% auto;
-  mask-image:linear-gradient(to bottom,#000 0 62%,transparent 62.3%),linear-gradient(to right,#000 0 37%,transparent 41% 59%,#000 63%);
-}
 #match-report h1,#match-report h2 {
   margin:0;padding:0;display:flex;align-items:center;font-family:Georgia,serif;
   color:var(--shine);font-weight:bold;letter-spacing:.055em;text-transform:uppercase;
@@ -189,7 +178,6 @@ body #victory-actions.report-view .result-buttons {margin:0 0 1.48em;flex:none;}
 @keyframes report-glint {from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 @media (max-aspect-ratio: 5/4), (max-width: 760px) {
   body #victory-actions.report-view:not([hidden]) {font-size:1.53vw;justify-content:safe center;}
-  #match-report .sheet::before,#match-report .sheet::after {display:none;}
   #match-report .report-banner {height:5.03em;}
   #match-report h1 {font-size:1.22em;}
   #match-report .ledger {width:98%;height:auto;grid-template-columns:1fr 1fr;grid-template-rows:21em 16em 20em;}

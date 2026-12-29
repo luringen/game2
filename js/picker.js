@@ -11,7 +11,7 @@ import {stormIconsReady} from "./storm-assets.js";
 import {menuLoop,still} from "./portraits.js";
 
 // Same rigs, equipment, ability art and idle states as in the match. These
-// offsets register each rig's support plane to the deck, in preview pixels.
+// offsets register each rig's support plane to the platform, in preview pixels.
 const profiles={
   ...Object.fromEntries(Object.entries(legends).map(([key,l])=>[key,{...l,
     ready:legendModels[key].ready,face:key,scale:6.95,ground:26,angle:1.52} ])),
@@ -24,6 +24,16 @@ const profiles={
   siren:{ready:sirenReady,face:"siren",accent:"#22dbea",rim:"#38eaff",scale:6.95,ground:26,angle:1.55},
   king:{ready:loadKing,face:"shadowform",accent:"#40ddef",rim:"#817ce9",scale:7.48,ground:26,angle:1.54}
 };
+
+// Art direction for the close crops. X/Y are the image's focal position
+// within the portrait window. Zoom is a percentage of the window height.
+const artwork={
+  jarl:["tempest",54,1,362],rift:["bloodfang",80,9,244],
+  wick:["soulkeeper",53,5,275],ember:["inferna",51,1,326],
+  king:["dreadbeard",64,0,351],rogue:["phantom",55,1,322],
+  siren:["siren",52,1,336],shadowgem:["shadowgem",47,0,325]
+};
+const illustration=key=>"img/entry/citadel/"+artwork[key][0]+".webp";
 
 export function captainFace(key){
   const p=profiles[key]??profiles.jarl;
@@ -88,7 +98,7 @@ function stage(c,key,accent,t,quiet){
     light.addColorStop(0,ink);light.addColorStop(1,ink.slice(0,7)+"00");
     c.fillStyle=light;c.fillRect(-1,-1,2,2);c.restore();
   }
-  pool(500,714,250,51,"#000000ed");
+  pool(500,710,259,43,"#010712e3");
   c.save();
   c.globalCompositeOperation="lighter";
   pool(495,682,296,85,accent+"3d");
@@ -158,34 +168,17 @@ export function createShowcase(picker,lobby,calm,guide){
     canvas.width=1000*density;canvas.height=800*density;
     ctx.setTransform(density,0,0,density,0,0);
   }
-  const portraits={};
+  const hero=picker.querySelector("#hero-art"),toggle=picker.querySelector("#show-model");
+  let model=false,missingArt;
   for(const button of choices){
     const key=button.dataset.pirate,profile=profiles[key];
-    const portrait=portraits[key]=new Image();
-    portrait.src=captainAsset(profile.face,(profile.portrait??profile.face)+"-face.png");
-    portrait.alt="";portrait.draggable=false;
-    // Independent crops in the supplied 1671 x 941 artwork. Keep names,
-    // keyboard focus, frames and selection state live at every resolution.
-    const [x,width]={
-      jarl:[114,238],ember:[856,216],rogue:[1342,220]
-    }[key]??[0,0];
     const label=document.createElement("span"),face=document.createElement("i");
-
     label.textContent=button.textContent;
     face.className="portrait";
-    const crop=(el,left,top,w,h)=>{
-      el.style.backgroundSize=167100/w+"% "+94100/h+"%";
-      el.style.backgroundPosition=100*left/(1671-w)+"% "+100*top/(941-h)+"%";
-    };
-    if(legends[key]||key==="amora"||key==="rift"){
-      face.style.background=`url("${portrait.src}") center 45%/cover no-repeat,radial-gradient(ellipse at 50% 62%,${profile.accent},#080a16 76%)`;
-    }else if(key==="wick"){
-      face.style.background=`url("${portrait.src}") center bottom/auto 103% no-repeat,radial-gradient(ellipse at 50% 62%,#087858,#031a1a 78%)`;
-    }else if(key==="siren"){
-      face.style.background=`url("${portrait.src}") center bottom/auto 103% no-repeat,radial-gradient(ellipse at 50% 62%,#087bb8,#06142c 78%)`;
-    }else if(key==="king"){
-      face.style.background=`url("${portrait.src}") center bottom/auto 103% no-repeat,radial-gradient(ellipse at 50% 62%,#057a9a,#070f23 78%)`;
-    }else crop(face,x,284,width,316);
+    const [,x,y,size]=artwork[key];
+    face.style.backgroundImage='url("'+illustration(key)+'")';
+    face.style.backgroundSize="auto "+size+"%";
+    face.style.backgroundPosition=x+"% "+y+"%";
     button.style.setProperty("--gem",profile.accent);
     button.replaceChildren(face,label);
     button.onpointerenter=e=>{
@@ -202,7 +195,7 @@ export function createShowcase(picker,lobby,calm,guide){
     choices[next].focus();choices[next].click();
   });
 
-  let f,render,stop,fade;
+  let f,render,stop,fade,entrance;
   let worker,pending=false,selection=0;
   // Each preview rig owns its own WebGL context. Recycle the whole worker
   // before the browser starts evicting earlier heroes on smaller GPUs.
@@ -218,17 +211,72 @@ export function createShowcase(picker,lobby,calm,guide){
     release();
     threaded=false;
     const current=f;
-    const ready=await profiles[current.look.key].ready();
-    if(current!==f)return;
-    render=ready||null;
+    const id=selection;
+    const ready=await profiles[current.look.key].ready().catch(()=>null);
+    if(id!==selection||!model)return;
+    if(!ready){
+      // The lobby is still usable if WebGL cannot allocate a preview context.
+      if(missingArt!==current.look.key){
+        model=false;
+        present();
+      }else{
+        picker.querySelector(".preview-loading").textContent="Preview unavailable";
+      }
+      return;
+    }
+    render=ready;
     reveal();
     sync();
   }
+  // A static cutout stays at the device pixel density. The transparent
+  // canvas animates light, motes and ground contact independently of it.
+  function present(){
+    const id=++selection;
+    stop?.();
+    fade?.cancel();
+    entrance?.cancel();
+    picker.querySelector(".preview-loading").textContent="Loading hero…";
+    hero.hidden=true;
+    canvas.setAttribute("aria-busy","true");
+    toggle.setAttribute("aria-pressed",String(model));
+    toggle.querySelector("span").textContent=model?"Artwork":"3D model";
+    render=undefined;
+    canvas.style.setProperty("--center",model?({rift:52.55,wick:50,jarl:51.5})[f.look.key]??51:50);
+    if(model){
+      if(threaded)sync();
+      else fallback();
+      return;
+    }
+    release();
+    missingArt=null;
+    hero.src=illustration(f.look.key);
+    hero.decode().then(()=>{
+      if(id!==selection)return;
+      hero.hidden=false;
+      if(visible()&&!still.matches&&!calm.checked){
+        entrance=hero.animate([{opacity:.12,translate:"0 -1.5%"},{opacity:1,translate:"0 0"}],
+          {duration:230,easing:"ease-out"});
+      }
+      reveal();
+      sync();
+    }).catch(()=>{
+      if(id!==selection)return;
+      missingArt=f.look.key;
+      model=true;
+      present();
+    });
+  }
+  toggle.onclick=()=>{
+    if(!f||picker.querySelector("#play").disabled)return;
+    model=!model;
+    sfx.fighterSelect();
+    present();
+  };
   function reveal(){
     if(canvas.getAttribute("aria-busy")!=="true")return;
     canvas.setAttribute("aria-busy","false");
     if(visible()&&!still.matches&&!calm.checked){
-      fade=canvas.animate([{opacity:0,transform:"translateY(1.3%)"},{opacity:1,transform:"none"}],
+      fade=canvas.animate([{opacity:0,translate:"0 1.3%"},{opacity:1,translate:"0 0"}],
         {duration:300,easing:"ease-out"});
     }
   }
@@ -260,18 +308,19 @@ export function createShowcase(picker,lobby,calm,guide){
     }catch{fallback()}
   }
   function visible(){
-    return !picker.hidden&&!picker.inert&&!lobby.classList.contains("hidden")&&!document.hidden;
+    return !picker.hidden&&!picker.inert&&!document.querySelector("#preferences[open],#guide[open]")&&!lobby.classList.contains("hidden")&&!document.hidden;
   }
   function paint(t,quiet){
     fit();
     const key=f.look.key,{accent,scale,ground}=profiles[key];
     ctx.clearRect(0,0,canvas.width,canvas.height);
     stage(ctx,key,accent,t,quiet);
+    if(!model)return;
     ctx.save();
     ctx.translate(500,715-ground*scale);
     ctx.scale(scale,scale);
     if(render)render(ctx,f,t,null,0);
-    else if(portraits[key].width)ctx.drawImage(portraits[key],-32,-42,64,64);
+
     ctx.restore();
   }
   function sync(){
@@ -280,15 +329,16 @@ export function createShowcase(picker,lobby,calm,guide){
       release();
       return;
     }
-    if(visible()&&f&&(threaded||render!==undefined)){
+    if(visible()&&f&&(!model||threaded||render!==undefined)){
       const quiet=still.matches||calm.checked;
-      const draw=threaded?preview:paint;
-      stop=menuLoop(t=>draw(quiet?0:t,quiet),quiet,30);
+      const draw=model&&threaded?preview:paint;
+      stop=menuLoop(t=>draw(quiet?0:t,quiet),quiet,model?30:24);
     }
   }
   const observer=new MutationObserver(sync);
   observer.observe(lobby,{attributes:true,attributeFilter:["class"]});
   observer.observe(picker,{attributes:true,attributeFilter:["hidden","inert"]});
+  for(const d of [guide,document.getElementById("preferences")])observer.observe(d,{attributes:true,attributeFilter:["open"]});
   document.addEventListener("visibilitychange",sync);
   still.addEventListener("change",sync);
   calm.addEventListener("change",sync);
@@ -321,15 +371,8 @@ export function createShowcase(picker,lobby,calm,guide){
     slash.textContent=" / ";
     picker.querySelector("#hero-style").replaceChildren(role,slash,type);
     picker.dataset.active=look.key;
-    canvas.style.setProperty("--center",({rift:52.55,wick:50,jarl:51.5})[look.key]??51);
     picker.style.setProperty("--aura",profile.accent);
     paintSkills(current,details,guide);
-    stop?.();
-    fade?.cancel();
-    render=undefined;
-    canvas.setAttribute("aria-busy","true");
-    selection++;
-    if(threaded)sync();
-    else await fallback();
+    present();
   }};
 }

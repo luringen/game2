@@ -372,7 +372,7 @@ for(const button of choices)button.onclick=()=>{
 const showcase=createShowcase(picker,lobby,calmInput,guide);
 const settings=preferencesFor(game,preferences,choices,()=>showcase.refresh());
 const port=portMenu(game,social,{
-  pick:showPicker,settings,looks:LOOKS,
+  pick:showPicker,settings,looks:LOOKS,selectedHero:()=>selected.key,
   records:()=>openRecords(false),
   update:data=>{if(records.open&&(data.rows||data.error)&&!(arcade&&guest))board.update(data)},
   signOut(live){logout();if(live)location.reload();else returnToLogin()},
@@ -391,11 +391,13 @@ function selectLook(look) {
 
 document.querySelector("#abilities").onclick=()=>guide.showModal();
 document.querySelector("#fighter-settings").onclick=()=>settings();
-picker.onkeydown=event=>{
-  if(picker.querySelector("dialog[open]")||event.repeat)return;
-  const id={Escape:"back-name",F1:"abilities",KeyI:"abilities"}[event.code];
+// Clicking the scenery can leave focus on the document instead of a card.
+window.addEventListener("keydown",event=>{
+  if(picker.hidden||picker.inert||lobby.classList.contains("hidden")||event.repeat||
+      event.defaultPrevented||document.querySelector("dialog[open]"))return;
+  const id={Escape:"back-name",F1:"abilities",F2:"show-model",KeyI:"abilities"}[event.code];
   if(id){event.preventDefault();document.getElementById(id).click()}
-};
+});
 
 const registration=document.querySelector("#registration");
 const signup=document.querySelector("#signup");

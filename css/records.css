@@ -1,6 +1,6 @@
-/* Brass and storm glass shared by the lobby ledger and the final honours screen. */
+/* Shared rank emblems for records and the final honours screen. */
 #records, #victory-actions {
-  --night:url("../img/records/night-sea.webp");
+  --night:url("../img/entry/citadel/highlands.webp");
   --brass:linear-gradient(170deg,#ffdf94,#855125 16%,#fce4a6 43%,#8c5425 79%,#f8cb7c);
   --line:linear-gradient(90deg,transparent,#ae7234 50%,#ffdc8d);
   --cut-corners:polygon(5% 0,95% 0,100% 22%,100% 78%,95% 100%,5% 100%,0 78%,0 22%);
@@ -68,45 +68,46 @@
 
 /* Crew Records is a live table over a separate environment layer. */
 #records {
-  --frame:polygon(0 10em,5.7em 1em,28em 1em,29em 0,100% 0,100% calc(100% - 5em),calc(100% - 3em) 100%,0 100%);
-  width:81em;max-width:96vw;max-height:85dvh;min-height:36em;padding:0 1.2em;
+  --frame:polygon(0 6.9em,3.8em 0,100% 0,100% calc(100% - 5em),calc(100% - 3em) 100%,0 100%);
+  width:83em;max-width:96vw;max-height:80dvh;min-height:30em;padding:0 2.6em;
   overflow:visible;isolation:isolate;background:transparent;touch-action:pan-x pan-y;
-  text-align:center;font-size:var(--u);filter:drop-shadow(0 .8em 1.3em #02091099);
+  text-align:center;font-size:var(--compact);filter:drop-shadow(0 .8em 1.3em #02091066);
 }
 #records[open] {display:flex;flex-direction:column}
-#records::backdrop {background:#020a1687}
+@media(min-height:650px){#records {bottom:3dvh}}
+#records::backdrop {background:#020a1420}
+body:has(#port-menu[open]:not(.live)) #records::backdrop {background:transparent}
 #records::before,#records::after {content:"";position:absolute;inset:0;clip-path:var(--frame);z-index:-2;background:linear-gradient(125deg,#47fff7,#6f9fae 15%,#46758b 75%,#09c5c6)}
-#records::after {inset:var(--px);z-index:-1;background:linear-gradient(#04132555 4em,#06131ddd 11em,#06131d 13em),var(--night) center top/100% 22em no-repeat}
-#records header {height:12.1em;padding-top:2.84em;flex:none}
-#records header::after {content:"";position:absolute;left:3.72em;top:1em;width:.75em;height:5.1em;transform:skewX(-29deg);background:var(--aqua)}
-#records .anchor {position:absolute;top:-1.71em;left:50%;translate:-50%;width:5.8em;height:4.7em;display:grid;place-items:center;isolation:isolate;background:#cb9564;clip-path:polygon(50% 0,100% 40%,87% 90%,50% 100%,12% 90%,0 40%)}
-#records .anchor::before {content:"";position:absolute;inset:var(--px);clip-path:inherit;background:linear-gradient(#142635,#05121e);z-index:-1}
-#records .anchor svg {font-size:3.1em;margin-top:.21em;color:#e8a970;stroke-width:1.55}
-#records .dismiss {top:var(--px);right:var(--px)}
-#records #crew-title {font:italic 800 4.93em/1.08 var(--heading);text-transform:uppercase;letter-spacing:.035em;text-shadow:0 .06em .08em black}
-#crew-title::before {content:"";display:inline-block;width:.13em;height:.64em;margin-right:.32em;transform:skewX(-32deg);background:var(--aqua)}
-#records header .ruled {font:italic 700 1.56em Gauge,sans-serif;letter-spacing:.2em;text-transform:uppercase}
+#records::after {inset:var(--px);z-index:-1;background:var(--glass)}
+#records header {height:9.55em;padding-top:1.67em;flex:none}
+#records header::after {content:"";position:absolute;left:1.8em;top:0;width:.56em;height:4em;transform:skewX(-29deg);background:var(--aqua)}
+#records .anchor {display:none}
+#records .dismiss {top:var(--px);right:var(--px);font-size:1.75em;height:1.87em;width:3.25em}
+#records #crew-title {font:italic 700 3.61em/1.08 var(--heading);text-transform:uppercase;letter-spacing:.15em;text-shadow:0 .06em .08em black}
+#crew-title::before,#crew-title::after {content:"";display:inline-block;width:.13em;height:.64em;margin-right:.32em;transform:skewX(-32deg);background:var(--aqua)}
+#crew-title::after {margin:0 0 0 .32em}
+#records header .ruled {font:italic 500 1.12em var(--body);letter-spacing:.29em;margin-top:.32em;text-transform:uppercase}
 #records nav {display:flex;align-items:center;gap:.22em;border-bottom:1px solid #406070}
 #records nav button::before {content:"";position:absolute;inset:var(--px);background:linear-gradient(110deg,#16222c,#09131d);clip-path:var(--angle);z-index:-1}
 #records nav button {
   clip-path:var(--angle);text-transform:uppercase;
-  font:italic 700 2.01em var(--heading);letter-spacing:.05em;width:8.1em;height:1.92em;
+  font:italic 700 1.58em var(--heading);letter-spacing:.05em;width:8.1em;height:1.92em;
   background:#5a7b86;color:#ccc6bc;
 }
 #records nav button:first-child {width:9.9em}
 #records nav button:is(:hover,[aria-pressed=true]) {color:var(--ivory);background:var(--aqua)}
 #records nav button[aria-pressed=true]::before {inset:var(--px) var(--px) var(--px) .28em;background:linear-gradient(140deg,#00555b,#0d2532,#006469);box-shadow:inset 0 0 .47em #00e9de66}
-#records .account {margin-left:auto;border-left:1px solid #67949c;padding-left:1.35em;font:600 1.18em var(--body);color:#e6e1d6}
+#records .account {margin-left:auto;border-left:1px solid #67949c;padding-left:1.35em;font:500 1.04em var(--body);color:#e6e1d6}
 #records .account:not(:empty)::before {
   content:"";display:inline-block;width:1.68em;height:1.68em;vertical-align:middle;margin-right:.68em;
   background:var(--aqua);mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='2' fill='none'%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3Cpath d='M4 22v-2c0-8 16-8 16 0v2'/%3E%3C/svg%3E") center/contain no-repeat;
 }
-#records section {overflow:auto;min-height:4em;max-height:21em;flex:1 1 auto;margin:1.8em 0 .6em;scrollbar-width:thin;font-size:1.1em}
+#records section {overflow:auto;min-height:4em;max-height:21em;flex:1 1 auto;margin:1.8em 0 .6em;scrollbar-width:thin;font-size:.98em}
 #records table {border-collapse:separate;border-spacing:0;width:100%;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
-#records th {position:sticky;top:0;z-index:2;background:linear-gradient(#132934,#08151e);border-block:1px solid #517481;font:600 1.39em var(--heading);letter-spacing:.03em;text-transform:uppercase}
-#records th button {width:100%;height:2.5em;text-transform:uppercase}
+#records th {position:sticky;top:0;z-index:2;background:linear-gradient(#132934,#08151e);border-block:1px solid #517481;font:600 1.29em var(--heading);letter-spacing:.06em;text-transform:uppercase}
+#records th button {width:100%;height:2.66em;text-transform:uppercase}
 #records th button:hover {color:var(--aqua)}
-#records [aria-sort] button::after {content:"";position:absolute;bottom:.11em;left:50%;translate:-50%;border:.29em solid transparent;border-block-width:.36em 0;border-top-color:var(--aqua)}
+#records [aria-sort] button::after {content:"";position:absolute;bottom:.16em;left:50%;translate:-50%;border:.29em solid transparent;border-block-width:.36em 0;border-top-color:var(--aqua)}
 #records [aria-sort=ascending] button::after {rotate:180deg}
 #records tbody::before {content:"";display:table-row;height:.95em}
 #records td {background:#0b1c277d;border-bottom:1px solid #26424d;font:700 1.65em/1.1 Gauge,sans-serif;height:2.44em;padding:0 .32em}
@@ -116,11 +117,11 @@
 #records td[data-tier] {font:italic 700 1.54em var(--heading);text-transform:uppercase;text-align:left;padding-left:1em}
 #records td[data-tier] i {width:1.66em;margin-right:.64em}
 #records tbody tr:is(:hover,.self,:first-child) td {background:#0b2833;border-color:#418589}
-#records tbody tr:is(:hover,.self,:first-child) td:first-child {box-shadow:inset .17em 0 0 #00b6b5}
+#records tbody tr:is(:hover,.self,:first-child) td:first-child {box-shadow:inset .23em 0 0 #00b6b5}
 #records tbody tr:hover td {color:#74f6ed}
-#records footer {font:italic 400 1.2em var(--body);padding:1.5em 0 2.65em}
+#records footer {font:italic 400 1.12em var(--body);padding:1.55em 0 2.8em}
 #records footer::before,#records footer::after {width:5em}
-@media(max-aspect-ratio:3/2){#records {width:92vw;font-size:1.13vw}}
+@media(max-aspect-ratio:3/2),(max-width:1250px){#records {font-size:clamp(9.4px,.95vw,1.5dvh)}}
 @media(max-width:850px),(max-aspect-ratio:1/1),(max-height:480px){
   #records {width:96vw;max-height:88dvh;min-height:0;font-size:clamp(9px,1.4vw,14px);--frame:inset(0)}
   #records header {height:auto;padding:2.7em 0 1em}

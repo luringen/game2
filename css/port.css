@@ -2,39 +2,50 @@
   position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;
   background:linear-gradient(#04111ddd,#03101af0),var(--port);gap:1em;
 }
-#boarding .wordmark {font-size:clamp(38px,6vw,112px)}
+#boarding .wordmark {font-size:clamp(32px,3.8vw,95px)}
 #boarding output {color:#b4d2d7;font:600 clamp(14px,1.3vw,26px) var(--heading);letter-spacing:.13em;text-transform:uppercase}
 .tide-track {width:100%;height:.42em;background:#1a3039;overflow:hidden;transform:skewX(-19deg)}
 .tide-track i {display:block;width:0;height:100%;background:var(--aqua);transition:width .23s}
 #port-menu {
   inset:0;width:100%;max-width:none;height:100dvh;max-height:none;isolation:isolate;
-  background:var(--nightfall);overflow:hidden;font-size:var(--u);touch-action:pan-y;
+  background:var(--nightfall);overflow:hidden;font-size:var(--compact);touch-action:pan-y;
 }
 #port-menu::backdrop {background:none}
 #port-menu.live {background:linear-gradient(90deg,#03101bec,#06101d80 48%,#010811aa)}
-#port-menu.live .ocean-scene {display:none}
+#port-menu.live .vista {display:none}
+#port-menu .wordmark {top:6.4%;left:5.1%;font-size:2.78em}
+#port-menu .quick-actions {top:6.1%}
 #port-menu nav {
-  position:absolute;top:26%;left:max(2.6%,50% - 49em);display:flex;flex-direction:column;align-items:flex-start;
-  width:28em;gap:.68em;
+  position:absolute;top:48.9%;left:5.3%;translate:0 -50%;
+  display:grid;width:14.25em;gap:.62em;
 }
-#port-menu nav button:not(.launch),#port-quit {
-  display:flex;align-items:center;width:10.8em;height:1.98em;padding:0 0 0 1.57em;gap:.82em;
-  font:italic 700 1.87em/1 var(--heading);letter-spacing:.014em;text-transform:uppercase;white-space:nowrap;
+#port-menu nav button,#port-menu #board-ship {
+  --angle:polygon(10% 0,100% 0,90% 100%,0 100%);
+  display:flex;align-items:center;justify-content:flex-start;width:100%;height:2.05em;padding:0 0 0 1.65em;gap:1em;
+  font:italic 700 1.36em/1 var(--heading);letter-spacing:.083em;text-transform:uppercase;white-space:nowrap;
 }
-#port-menu nav button:not(.launch)::before,#port-menu nav button:not(.launch)::after,#port-quit::before {
+#port-menu nav button::before,#port-menu nav button:not(.launch)::after {
   content:"";position:absolute;inset:0;clip-path:var(--angle);z-index:-2;
-  background:linear-gradient(125deg,#75949f,#385462 43%,#8ea4a6);
+  background:linear-gradient(125deg,#a6bbc9,#5d7a93 43%,#8ea4a6);
 }
-#port-menu nav button:not(.launch)::after,#port-quit::before {
-  inset:var(--px);background:linear-gradient(102deg,#081a24f7,#05131ef2);z-index:-1;
+#port-menu nav button:not(.launch)::after {
+  inset:var(--px);background:linear-gradient(102deg,#081a24eb,#07131ed4);z-index:-1;
 }
-#port-menu nav button:not(.launch):is(:hover,:focus-visible) {translate:.24em 0;color:#a6fff7}
-#port-menu nav button:not(.launch):is(:hover,:focus-visible)::before {background:var(--aqua)}
-#port-menu nav button:not(.launch):is(:hover,:focus-visible)::after {background:linear-gradient(100deg,#04727f,#06202e)}
-#port-menu #board-ship {width:100%;height:1.45em;margin-bottom:.2em}
-#port-menu #port-quit {position:absolute;bottom:2.9%;left:1.9%;font-size:1.06em;letter-spacing:.07em;height:2em}
-#port-quit::before {background:linear-gradient(110deg,#040c14eb,transparent);border:1px solid #84929b80}
-#port-menu aside {position:absolute;right:max(1.1%,50% - 49em);top:13.45%;width:28em;display:grid;gap:1.45em}
+#port-menu nav button:hover {translate:.24em 0;color:#a6fff7}
+#port-menu nav button:is(:hover,:focus-visible)::before {background:var(--aqua)}
+#port-menu nav button:is(:hover,:focus-visible)::after {background:linear-gradient(100deg,#04727f,#06202e)}
+#port-menu nav button svg {color:#f0d7b5;stroke-width:2}
+#port-menu #board-ship {
+  height:2.14em;margin-bottom:.3em;justify-content:center;gap:.95em;padding:0 0 0 .4em;
+  color:var(--ivory);font-size:1.39em;background:var(--aqua);clip-path:var(--angle);
+}
+#port-menu #board-ship::before {
+  inset:var(--px) var(--px) var(--px) .29em;clip-path:inherit;
+  background:linear-gradient(120deg,#015159,#092737 63%,#00535d);box-shadow:inset 0 0 .74em #09ecec70;
+}
+#port-menu #board-ship::after {background:currentColor}
+#port-menu.live nav {width:17em}
+#port-menu aside {position:absolute;right:3.2%;top:22.8%;width:33.7em;display:grid;gap:1.15em}
 #port-menu aside section {
   --frame:polygon(5.5em 0,100% 0,100% calc(100% - 2em),calc(100% - 1.1em) 100%,0 100%);
   position:relative;isolation:isolate;padding:1.1em 1.6em 1.15em 4.1em;
@@ -43,16 +54,17 @@
   content:"";position:absolute;inset:0;clip-path:var(--frame);
   background:linear-gradient(150deg,#68b5c5,#324853 32%,#61858e);z-index:-2;
 }
-#port-menu aside section::after {inset:var(--px);background:linear-gradient(112deg,#09222cf5,#040f17fa 65%,#05131ef5);z-index:-1}
+#port-menu aside section::after {inset:var(--px);background:var(--glass);z-index:-1}
 #port-menu aside section.logbook {
   --frame:polygon(1.6em 0,100% 0,100% calc(100% - 1em),calc(100% - 1em) 100%,0 100%,0 4em);
-  padding:.91em 1em .65em 1.55em;min-height:15em;
+  padding:.91em 1em .65em 1.55em;min-height:17em;
 }
 .identity::before,.logbook header::before {content:"";position:absolute;left:4.45em;top:0;width:.62em;height:4.7em;background:var(--aqua);transform:skewX(-20deg)}
 .logbook header::before {left:.7em;height:3.85em;width:.3em}
 #port-menu :is(.identity,.tallies) {display:flex;align-items:center;gap:1.34em;font:italic 700 1em/1 var(--heading);text-transform:uppercase}
 #port-menu .identity {padding:0 0 1.2em 1.7em}
 #port-menu .identity .badge {width:6.25em;flex:none;margin:0}
+#port-menu .captain-face {display:none}
 #port-menu[data-tier=none] {--finish:saturate(.53) brightness(1.2)}
 #port-menu aside .standing {min-width:0;flex:1}
 #port-menu aside small {display:block;font:italic 600 1.09em var(--heading);letter-spacing:.11em}
@@ -75,10 +87,10 @@
 #port-menu header button {border:1px solid #6c7f87;font:600 .68em var(--heading);text-transform:uppercase;padding:.2em .7em;border-radius:.16em}
 #port-menu #manage-mates {margin-left:auto}
 #port-menu #add-mate {border-color:var(--copper);color:#e8c19a}
-#shipmates {max-height:27vh;overflow-y:auto;scrollbar-width:thin;padding:.1em .15em}
+#shipmates {max-height:24vh;overflow-y:auto;scrollbar-width:thin;padding:.1em .15em}
 #shipmates .empty-crew {width:100%;display:grid;justify-items:center;place-content:center;gap:.45em;height:8em;color:#aac0ca;font-size:1.18em}
 .empty-crew svg {font-size:2.5em;opacity:.54;stroke-width:1.4}
-#shipmates .mate {width:100%;display:flex;align-items:center;gap:.95em;height:3.67em;border-bottom:1px solid var(--seam);font:600 1em var(--heading)}
+#shipmates .mate {width:100%;display:flex;align-items:center;gap:.95em;height:3.67em;border-bottom:1px solid var(--seam);font:600 1.06em var(--heading)}
 #shipmates .mate:hover {background:#0d3540}
 .mate :is(img,i) {width:3em;height:3em;border:1px solid #7d827e;object-fit:cover;background:#172b38;display:grid;place-items:center}
 .mate span {display:flex;gap:.66em;align-items:center;flex:1;font-size:1.34em}
@@ -88,7 +100,31 @@
 .mate.online small {color:var(--aqua)}
 #shipmates .mate b {font-size:1.65em}
 body:has(#port-menu[open]) :is(#outfit,#stats,#friends,#touch) {visibility:hidden}
-body:has(#social[open]) #port-menu :is(aside,.quick-actions) {visibility:hidden}
+body:has(#social[open]) #port-menu aside,
+body:has(#records[open]) #port-menu :is(.quick-actions,.logbook) {visibility:hidden}
+body:has(#records[open]) #port-menu:not(.live) nav {top:20.8%;left:3.1%;translate:0 0}
+body:has(#records[open]) #port-menu .wordmark {left:3.7%;top:3.4%;font-size:3.06em}
+body:has(#records[open]) #port-menu aside {top:2.9%;right:3.6%;width:max-content}
+body:has(#records[open]) #port-menu aside .captain {
+  padding:0;display:grid;grid-template-columns:auto 1fr;width:max-content;max-width:100%;
+  margin-left:auto;gap:.22em 7.4em;align-items:center;text-shadow:0 2px .3em #020d18;
+}
+body:has(#records[open]) .captain::before,body:has(#records[open]) .captain::after,
+body:has(#records[open]) .identity::before,body:has(#records[open]) .identity :is(strong,.badge),
+body:has(#records[open]) #port-menu :is(.tallies>div:first-child,#win-loss) {display:none}
+body:has(#records[open]) #port-menu .tallies {grid-area:1/1/3/2;padding:0 2em 0 0;border:none;border-right:1px solid #9faab5}
+body:has(#records[open]) #port-menu .tallies .standing {flex:none;border:none;padding:0;white-space:nowrap;line-height:1.35}
+body:has(#records[open]) #port-menu .tallies strong {font:600 1.28em var(--heading)}
+body:has(#records[open]) #port-menu .tallies small {font:600 .94em var(--heading)}
+body:has(#records[open]) #port-menu .identity {grid-column:2;padding:0;position:relative;display:block;font:500 1em var(--body);text-transform:none;min-width:12em}
+body:has(#records[open]) #port-menu .identity :is(small,h1) {display:inline;font:600 1.15em var(--body);letter-spacing:.01em}
+body:has(#records[open]) #port-menu .identity small {margin-right:.3em}
+body:has(#records[open]) #port-menu .captain-face {display:block;position:absolute;right:calc(100% + 1em);width:4.1em;height:4.1em;border:var(--px) solid #d5ab73;object-fit:cover;border-radius:50%;background:#10243a}
+body:has(#records[open]) #port-menu .progress {grid-column:2;margin:0;display:flex;flex-direction:column-reverse;gap:.33em}
+body:has(#records[open]) #port-menu .progress small {font:500 1em var(--body);letter-spacing:.01em}
+body:has(#records[open]) #port-menu .tide-track {width:100%;border:1px solid #718a91;min-height:.47em}
+
+
 body #port-key,body #friends,body :is(#stats,#outfit) {
   position:fixed;margin:0;width:auto;padding:.45em .83em;background:#07141ce8;color:var(--ivory);
   box-shadow:none;border:1px solid #405967;border-radius:2px;font:600 clamp(12px,1.1vw,18px) var(--heading);text-shadow:none;text-transform:uppercase;
@@ -96,21 +132,21 @@ body #port-key,body #friends,body :is(#stats,#outfit) {
 body :is(#port-key,#friends) {right:18px;top:66px;z-index:5}
 body #friends {top:17px}
 body :is(#port-key,#friends,#stats,#outfit):hover,body #friends.invited {border-color:var(--aqua);color:var(--aqua);background:#102e34;transform:none;box-shadow:none}
-@media(min-aspect-ratio:2/1){#port-menu nav {left:4%}#port-menu aside {right:3%}}
+@media(max-height:650px){#port-menu aside{top:16%;font-size:min(1em,1.48dvh)}}
 @media(max-aspect-ratio:6/5){
-  #port-menu {font-size:1.47vw}
-  #port-menu #board-ship {font-size:3.4em}
+  #port-menu {font-size:1.22vw}
+  #port-menu #board-ship {font-size:1.5em}
   #port-menu .wordmark {font-size:4.2em}
   .quick-actions {font-size:2.35vw}
 }
 @media(max-aspect-ratio:4/5){
   #port-menu {font-size:min(2.35vw,1.12dvh);overflow-y:auto}
   #port-menu .wordmark {font-size:7vw;left:5%}
-  #port-menu nav {position:relative;top:auto;left:auto;margin:22vw 5vw 2em;width:90vw;display:grid;grid-template-columns:1fr 1fr}
+  #port-menu nav,#port-menu.live nav {translate:none;position:relative;top:auto;left:auto;margin:22vw 5vw 2em;width:90vw;display:grid;grid-template-columns:1fr 1fr}
   #port-menu nav button:not(.launch) {font-size:max(15px,2em);width:100%;padding-left:1em;min-height:40px}
   #port-menu #board-ship {grid-column:span 2;font-size:8vw;min-height:54px}
   #port-menu aside {position:relative;top:auto;right:auto;margin:0 5vw;width:90vw;font-size:min(3vw,1.5dvh)}
-  #port-menu #port-quit {position:relative;bottom:auto;margin:1.25em;font-size:15px}
   .quick-actions {font-size:4vw}
-  #port-menu .ocean-scene {position:fixed}
+  #port-menu .vista {position:fixed}
+  body:has(:is(#social,#records)[open]) #port-menu :is(nav,aside) {visibility:hidden}
 }

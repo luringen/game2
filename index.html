@@ -5,23 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Dreadwake</title>
   <link rel="icon" href="img/hud/coins.svg" />
-  <link rel="preload" as="image" href="img/entry/corsair.webp">
-  <link rel="preload" as="image" href="img/entry/muster.png">
+  <link rel="preload" as="image" href="img/entry/citadel/skyreach.webp">
+  <link rel="preload" as="image" href="img/entry/citadel/summit.webp">
   <link rel="preload" as="image" href="img/entry/tide-gate.png">
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
-  <link rel="stylesheet" href="css/dreadwake.css?v=tide2" />
-  <link rel="stylesheet" href="css/port.css?v=tide2" />
-  <link rel="stylesheet" href="css/crew.css?v=tide2" />
-  <link rel="stylesheet" href="css/social.css?v=tide2" />
+  <link rel="stylesheet" href="css/fonts/interface.css?v=summit1" />
+  <link rel="stylesheet" href="css/dreadwake.css?v=summit1" />
+  <link rel="stylesheet" href="css/citadel.css?v=summit1" />
+  <link rel="stylesheet" href="css/port.css?v=summit1" />
+  <link rel="stylesheet" href="css/crew.css?v=summit1" />
+  <link rel="stylesheet" href="css/social.css?v=summit1" />
   <link rel="stylesheet" href="css/training.css" />
-  <link rel="stylesheet" href="css/modes.css?v=tide2" />
-  <link rel="stylesheet" href="css/match-report.css" />
-  <link rel="stylesheet" href="css/records.css?v=tide2" />
-  <link rel="stylesheet" href="css/preferences.css?v=tide2" />
-  <link rel="preload" as="font" type="font/woff2" crossorigin href="css/fonts/barlow-800-italic.woff2">
+  <link rel="stylesheet" href="css/modes.css?v=summit1" />
+  <link rel="stylesheet" href="css/match-report.css?v=summit1" />
+  <link rel="stylesheet" href="css/records.css?v=summit1" />
+  <link rel="stylesheet" href="css/preferences.css?v=summit1" />
 </head>
 <body>
   <div id="boarding" role="status">
@@ -32,7 +33,8 @@
   </div>
   <button id="port-key" hidden>☰　Menu · Esc</button>
   <dialog id="port-menu" aria-label="Captain's menu">
-    <div class="ocean-scene"></div>
+    <div class="vista" data-vista="skyreach" aria-hidden="true"></div>
+    <div class="vista" data-vista="highlands" aria-hidden="true"></div>
     <div class="quick-actions" role="group" aria-label="Quick actions">
       <button data-icon="crew" aria-label="Friends and party"></button>
       <button data-icon="gear" aria-label="Settings"></button>
@@ -51,6 +53,7 @@
       <section class="captain">
         <div class="identity">
           <i class="badge"></i>
+          <img class="captain-face" alt="">
           <div class="standing"><small>Captain</small><h1></h1><strong></strong></div>
         </div>
         <div class="tallies">
@@ -64,7 +67,7 @@
         <div id="shipmates"></div>
       </section>
     </aside>
-    <button id="port-quit" data-icon="exit">Exit game</button>
+
   </dialog>
   <output id="frame-meter" hidden aria-live="off"></output>
   <canvas id="game" tabindex="0" aria-label="Game board"></canvas>
@@ -89,7 +92,7 @@
       </div>
     </form>
     <section id="picker" hidden aria-label="Select your fighter">
-      <div class="ocean-scene"></div>
+      <div class="vista" data-vista="summit" aria-hidden="true"></div>
       <div class="muster">
         <div class="wordmark" role="img" aria-label="Dreadwake"></div>
         <h2>Select your hero</h2>
@@ -109,6 +112,7 @@
           <button type="button" data-pirate="shadowgem" aria-pressed="false">Shadowgem</button>
         </nav>
         <canvas id="preview" width="1000" height="800" aria-hidden="true"></canvas>
+        <img id="hero-art" alt="" hidden>
         <span class="preview-loading" role="status">Loading hero…</span>
         <section id="fighter-info">
           <h1 aria-live="polite"></h1>
@@ -121,6 +125,7 @@
       <footer>
         <button id="back-name"><kbd>Esc</kbd> Back</button>
         <button id="abilities" aria-haspopup="dialog"><kbd>F1</kbd> Abilities</button>
+        <button id="show-model" type="button" aria-pressed="false"><kbd>F2</kbd> <span>3D model</span></button>
         <button id="fighter-settings" data-icon="gear" aria-haspopup="dialog">Settings</button>
       </footer>
       <p id="status" role="status"></p>
@@ -138,7 +143,13 @@
     </form>
   </dialog>
   <dialog id="preferences" class="sea-menu" aria-label="Settings">
+    <div class="vista" data-vista="sanctum" aria-hidden="true"></div>
     <div class="wordmark" role="img" aria-label="Dreadwake"></div>
+    <div class="quick-actions" role="group" aria-label="Quick actions">
+      <button data-icon="crew" aria-label="Friends and party"></button>
+      <button data-icon="gear" aria-label="Close settings"></button>
+      <button data-icon="power" aria-label="Quit"></button>
+    </div>
     <h2>Settings</h2>
     <nav>
       <button data-page="general" data-icon="gear">General</button>
@@ -300,25 +311,26 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/rank-views.js": "./js/rank-views.js?v=tide2",
-      "./js/captains.js": "./js/captains.js?v=tide2",
-      "./js/audio.js": "./js/audio.js?v=tide2",
-      "./js/controls.js": "./js/controls.js?v=tide2",
-      "./js/draw.js": "./js/draw.js?v=tide2",
-      "./js/final-bell.js": "./js/final-bell.js?v=tide2",
-      "./js/game.js": "./js/game.js?v=tide2",
-      "./js/harbor.js": "./js/harbor.js?v=tide2",
-      "./js/hud.js": "./js/hud.js?v=tide2",
-      "./js/net.js": "./js/net.js?v=tide2",
-      "./js/picker.js": "./js/picker.js?v=tide2",
-      "./js/port.js": "./js/port.js?v=tide2",
-      "./js/portal-sign.js": "./js/portal-sign.js?v=tide2",
-      "./js/preferences.js": "./js/preferences.js?v=tide2",
-      "./js/social.js": "./js/social.js?v=tide2",
-      "./js/voyage-loading.js": "./js/voyage-loading.js?v=tide2"
+      "./js/rank-views.js": "./js/rank-views.js?v=summit1",
+      "./js/captains.js": "./js/captains.js?v=summit1",
+      "./js/audio.js": "./js/audio.js?v=summit1",
+      "./js/controls.js": "./js/controls.js?v=summit1",
+      "./js/draw.js": "./js/draw.js?v=summit1",
+      "./js/final-bell.js": "./js/final-bell.js?v=summit1",
+      "./js/game.js": "./js/game.js?v=summit1",
+      "./js/harbor.js": "./js/harbor.js?v=summit1",
+      "./js/hud.js": "./js/hud.js?v=summit1",
+      "./js/net.js": "./js/net.js?v=summit1",
+      "./js/picker.js": "./js/picker.js?v=summit1",
+      "./js/citadel.js": "./js/citadel.js?v=summit1",
+      "./js/port.js": "./js/port.js?v=summit1",
+      "./js/portal-sign.js": "./js/portal-sign.js?v=summit1",
+      "./js/preferences.js": "./js/preferences.js?v=summit1",
+      "./js/social.js": "./js/social.js?v=summit1",
+      "./js/voyage-loading.js": "./js/voyage-loading.js?v=summit1"
     }
   }
   </script>
-  <script type="module" src="js/main.js?v=tide2"></script>
+  <script type="module" src="js/main.js?v=summit1"></script>
 </body>
 </html>

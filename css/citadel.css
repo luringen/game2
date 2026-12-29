@@ -1,0 +1,66 @@
+/* Compact menu units. Keep a legible floor for laptop displays and stop
+   scaling the controls before an ultrawide starts stretching the layout. */
+:root {
+  --compact:clamp(9.6px,calc(.644 * var(--u)),23px);
+  --glass:linear-gradient(112deg,#112737fa,#081622fc 74%,#0d2030fa);
+  --edge-light:linear-gradient(120deg,#66ccc9,#547891 23%,#415d72 70%,#80a2b3);
+  --valley:url(../img/entry/citadel/skyreach.webp);
+  --terrace:url(../img/entry/citadel/sanctum.webp);
+}
+.vista {position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:-3;isolation:isolate}
+.vista>div {
+  position:absolute;left:50%;top:75%;width:max(101.3%,155dvh);height:max(101.3%,46vw);
+  transform:translate(-50%,-75%);translate:var(--parallax-x,0) var(--parallax-y,0);
+  transition:translate 1.1s cubic-bezier(.15,.55,.31,1);
+  background:var(--plate) center/100% 100% no-repeat;
+}
+.vista[data-vista=skyreach] {--plate:var(--valley)}
+.vista[data-vista=highlands] {--plate:url(../img/entry/citadel/highlands.webp);display:none}
+.vista[data-vista=summit] {--plate:url(../img/entry/citadel/summit.webp)}
+.vista[data-vista=sanctum] {--plate:var(--terrace);position:fixed}
+body:has(#records[open]) #port-menu:not(.live) [data-vista=highlands] {display:block}
+body:has(#records[open]) #port-menu [data-vista=skyreach] {display:none}
+.vista::after {content:"";position:absolute;inset:0;background:linear-gradient(#04122b24,transparent 23% 78%,#06172c24)}
+.vista i {position:absolute;display:block}
+.beacon {
+  width:9%;height:28%;translate:-50% -80%;background:
+    radial-gradient(ellipse 4% 72% at 50% 45%,#dcfffe88,#52fff426 43%,transparent 100%),
+    radial-gradient(ellipse at 50% 79%,#5affff70,transparent 61%);
+  animation:beacon 5s ease-in-out infinite alternate;
+}
+@keyframes beacon {from{opacity:.27;scale:.76 1}to{opacity:.9;scale:1.13 1}}
+.cloudbank {
+  width:39%;height:15%;background:radial-gradient(ellipse,#c1dbff4a,transparent 68%) 0 25%/56% 78% no-repeat,
+    radial-gradient(ellipse,#dcf4ff44,transparent 66%) 100% 30%/72% 96% no-repeat;
+  animation:drift 36s infinite alternate ease-in-out;opacity:.34;
+}
+.cloudbank.fog {height:19%;opacity:.64;animation-duration:27s;animation-delay:-11s}
+.cloudbank.fog+.fog {animation-direction:alternate-reverse;animation-delay:-4s}
+@keyframes drift {from{translate:-19% 4%}to{translate:26% -12%}}
+.cascade {
+  overflow:hidden;transform:skewX(-4deg);transform-origin:top;
+  mask-image:radial-gradient(ellipse 68% 96% at 50% 9%,#000a 20%,transparent 95%);
+}
+.cascade::before,.cascade::after {
+  content:"";position:absolute;inset:-95% 0 0;
+  background:repeating-linear-gradient(90deg,transparent 1%,#daffff69 5%,transparent 11% 22%);
+  mask-image:repeating-linear-gradient(168deg,transparent 1%,black 11%,transparent 24%);
+  animation:stream var(--flow) infinite linear;
+}
+.cascade::after {animation-delay:-.71s;animation-duration:calc(.72 * var(--flow));left:17%;rotate:1deg}
+@keyframes stream {from{translate:0 0;opacity:0}20%,80%{opacity:.96}to{translate:0 48%;opacity:0}}
+.mote {
+  background:#baffff;width:clamp(1.5px,.14vw,5px);aspect-ratio:1;border-radius:50%;
+  box-shadow:0 0 .45em .09em #5ffbee;animation:ascend linear infinite;
+}
+.mote:nth-child(3n){background:#ffc589;box-shadow:0 0 .5em #ff9a61}
+@keyframes ascend {0%,100%{opacity:0}35%{opacity:.74}to{transform:translate(1.65vw,-8dvh)}}
+body:has(#calm:checked) .vista>div {translate:0;transition:none}
+body:has(#calm:checked) .vista i,body:has(#calm:checked) .cascade::before,
+body:has(#calm:checked) .cascade::after {animation:none}
+body:has(#calm:checked) .mote {display:none}
+body:has(#preferences[open]) :is(#port-menu,#picker) .vista {visibility:hidden}
+@media(prefers-reduced-motion:reduce){
+  .vista .cascade::before,.vista .cascade::after {animation:none}
+  .vista .mote {display:none}
+}
