@@ -270,6 +270,7 @@ export class Sfx {
   }
 
   phaseSound(phase,remaining=5){
+    if(phase==="chase"||phase==="freeze")this.prepareMatch();
     const when=(this.ctx?.currentTime||0)+.015;
     this.inBoss=phase==="chase";
     if(!this.inBoss){
@@ -278,7 +279,7 @@ export class Sfx {
     }else if(!this.boss)this.boss=this.cue(5,0,when);
     stopCue(this.sequence);
     this.sequence=null;
-    this.pauseBackground(true);
+    this.pauseBackground(phase!=="hub");
     if(phase==="freeze"&&this.ctx){
       // A ratcheting wheel speeds up into a brass chord at the reveal.
       const ctx=this.ctx, bus=ctx.createGain(), end=ctx.currentTime+remaining;
@@ -427,6 +428,21 @@ export class Sfx {
     return audio;
   }
 
+  prepareMatch(){
+    if(!this.ctx)return;
+    return this.matchReady??=Promise.all([
+      ...this.matchClips.map(([id,path])=>this.loadClip(id,path)),
+      ...[5,6].map(id=>this.loadClip(id,"update/"+id+".mp3"))
+    ]).then(()=>{if(this.inBoss&&!this.boss)this.boss=this.cue(5)});
+  }
+
+  async loadClip(id,path){
+    try{
+      const r=await fetch("sfx/"+path,{priority:id==="brass"||id==="oak"?"high":"low"});
+      this.buffers[id]=await this.ctx.decodeAudioData(await r.arrayBuffer());
+    }catch{console.warn("Missing clip",path)}
+  }
+
   unlock() {
     this.startMusic();
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -442,23 +458,26 @@ export class Sfx {
         open:loadMenu("SkullLatch")
       };
       this.shutterClips.open.then(buffer=>this.buffers.latch=buffer);
+      this.matchClips=[
+        ...["last-bell","treasure","anchor"].map(name=>[name,"finish/"+name+".wav"]),
+        ["health-potion","health/potion.wav"],["purse","feedback/purse.wav"],
+        ["plunder","feedback/plunder.wav"],["camp-coins","feedback/camp-coins.wav"],
+        ["respawn","feedback/respawn.wav"],
+        ...[1,2,3,4,5].map(i=>["takedown-"+i,"feedback/takedown-"+i+".wav?v=2"])
+      ];
+      // The practice range on the ship still needs casts and hit feedback.
       for(const [i,path] of [
         ["oak","update/OakTap.wav"],["brass","update/HelmClick.wav"],
         [33,"update/Wick-Triple.wav"],
         [34,"update/Dash1-solo.wav"],[35,"update/Star-Tide.wav"],
         [36,"update/floraphonic-fireball-whoosh-1-179125.mp3"],[37,"update/floraphonic-fireball-whoosh-2-179126.mp3"],
         [38,"update/yodguard-fire-magic-6-378641.mp3"],
-        ...["last-bell","treasure","anchor"].map(name=>[name,"finish/"+name+".wav"]),
         ["dragon-breath","ember/dragon-breath.wav"],
-        ["health-potion","health/potion.wav"],
-        ["mob-tap","feedback/tap.wav"],["purse","feedback/purse.wav"],
-        ["plunder","feedback/plunder.wav"],["camp-coins","feedback/camp-coins.wav"],
-        ["respawn","feedback/respawn.wav"],
-        ...[1,2,3,4,5].map(i=>["takedown-"+i,"feedback/takedown-"+i+".wav?v=2"]),
+        ["mob-tap","feedback/tap.wav"],
         ["inferna-beam","ember/inferna-beam.wav"],
         ["cinderfall-descent","ember/cinderfall-descent.wav"],
         ["cinderfall-impact","ember/cinderfall-impact.wav"],
-        ...heroFiles,
+        ...heroFiles.filter(([id])=>!id.startsWith("amora-")),
         ["soul-prison","wick/soul-prison.wav"],
         ["crescent-lance","wick/crescent-lance.wav"],
         ["hook-cast","wick/hook-cast.wav"],
@@ -468,18 +487,12 @@ export class Sfx {
         ...ghostClips.map(name=>[name,"ghoststep/"+name+".wav"]),
         ...tempestClips.map(name=>[name,"tempest/lightning/"+name+".wav"])
       ]){
-        fetch("sfx/"+path,{priority:i==="brass"||i==="oak"?"high":"low"}).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
-          .then(buffer=>this.buffers[i]=buffer).catch(()=>console.warn("Missing clip",path));
+        this.loadClip(i,path);
       }
       const clips={25:"arc-pulse",26:"void-strike"};
-      for(const i of [1,4,5,6,7,23,24,25,26])fetch("sfx/update/"+(clips[i]??i)+".mp3",{priority:"low"})
-        .then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
-        .then(b=>{
-          this.buffers[i]=b;
-          if(i===5 && this.inBoss && !this.boss)this.boss=this.cue(5);
-        }).catch(()=>console.warn("Missing clip",i));
+      for(const i of [1,4,7,23,24,25,26])this.loadClip(i,"update/"+(clips[i]??i)+".mp3");
       this.master = ctx.createGain();
-      this.master.gain.value = 0.55;
+      this.master.gain.value = 0.55*(this.gameVolume??1);
       this.filter=ctx.createBiquadFilter();this.filter.frequency.value=20000;
       this.output=peakGuard(ctx);
       this.master.connect(this.filter);

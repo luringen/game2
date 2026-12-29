@@ -2,6 +2,17 @@ export const heroProtocol=68;
 export const versionError="Game and server versions differ. Restart the game server and reload this page.";
 let ws;
 export function logout(){ws?.close();ws=null}
+export function watchBriefing(receive,lost){
+  const socket=ws;
+  socket.onmessage=({data})=>{
+    const msg=JSON.parse(data);
+    if(msg.t==="briefing")receive(msg);
+  };
+  socket.onclose=()=>{if(socket===ws)lost()};
+  return (board=false)=>{
+    if(socket===ws&&socket.readyState===1)socket.send(JSON.stringify({t:"briefing",board}));
+  };
+}
 export function authenticate(name,password,create,guest){
   if(!guest&&!window.isSecureContext)return Promise.reject(Error("Use HTTPS to sign in, or play as guest."));
   ws?.close();

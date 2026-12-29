@@ -1,4 +1,5 @@
 import {trial} from "./trial-layout.js";
+import {mappedLabel} from "./controls.js";
 import {CampaignField,drawCollisions,footprints} from "./harbor-collision.js";
 import {frame,plaque} from "./nautical-hud.js";
 import {loadScenery} from "./harbor-sprites.js";
@@ -211,9 +212,9 @@ export function portHud(c,h,w,height){
     if(!h.touch){
       c.save();c.translate(span/2,high+34);const zoom=Math.min(1.12,span/184);
       c.scale(zoom,zoom);
-      for(const [key,name,dx] of [["M","MAP",-53],["L","LOBBY",53]]){
+      for(const [key,name,dx] of [[mappedLabel(h.player?.look.key,"KeyM"),"MAP",-53],["L","LOBBY",53]]){
         plaque(c,dx-48,-14,96,28,12);
-        caption(c,key,dx-25,1,18,"#ffc46a");
+        caption(c,key,dx-25,1,Math.min(18,45/key.length),"#ffc46a");
         c.fillStyle="#a88759";c.fillRect(dx-10,-9,1,18);
         caption(c,name,dx+15,1,12,"#fff8e4");
       }

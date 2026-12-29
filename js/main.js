@@ -18,6 +18,9 @@ import { Game } from "./game.js";
 import { sfx } from "./audio.js";
 import { createShowcase } from "./picker.js";
 import {socialMenu} from "./social.js";
+import {portMenu,preparePort} from "./port.js";
+import {preferencesFor,mouseCode} from "./preferences.js";
+import {resolveKey} from "./controls.js";
 import { heroProtocol, versionError, authenticate, connectGame, logout } from "./net.js";
 import { musicButtonRect, musicVolumeRect, LOOKS } from "./draw.js";
 
@@ -106,23 +109,61 @@ function volumeFromPointer(event) {
   return Math.max(0, Math.min(1, (point.x - box.x) / box.w));
 }
 
-// A secondary click must also work while the primary button is held.
+const actionFor=physical=>resolveKey(game.player?.look.key,physical);
+function release(physical){
+  const action=actionFor(physical);
+  if(action==="Mouse1")input.mouse.down=false;
+  input.keys.delete(action);
+}
+function press(code,event){
+  if(!code||game.menuOpen||game.consoleOpen||game.chatOpen)return;
+  if(code==="Escape"){
+    if(game.phaseName==="hub"&&!game.invite&&!event.repeat){
+      event.preventDefault();document.getElementById("port-key").click();
+    }
+    return;
+  }
+  if(code==="Mouse1"||code==="Mouse2"){
+    if(event.repeat)return;
+    const point=game.screenToWorld(input.mouse.cssX,input.mouse.cssY);
+    if(code==="Mouse1"){
+      input.mouse.down=input.mouse.shotTap=true;
+      input.mouse.targetPoint=point;
+    }else if(!game.player?.monster&&["hub","play"].includes(game.phaseName)){
+      input.mouse.secondaryTap=true;
+      input.mouse.secondaryPoint=point;
+    }
+    return;
+  }
+  if(game.port&&event.repeat&&["KeyQ","KeyE","KeyR","KeyF"].includes(code))return;
+  if(game.port&&!event.repeat&&harborKey(game,code)){event.preventDefault();return}
+  if(code==="KeyE"&&!event.repeat&&game.phaseName==="hub"&&game.player&&!game.invite&&nearbyMap(game.player)){
+    event.preventDefault();game.tryUse(game.player);return;
+  }
+  if(["KeyF","KeyQ","KeyE","KeyR","ShiftLeft","Space","Digit1","Digit2","Digit3","Numpad1","Numpad2","Numpad3"].includes(code)&&!event.repeat){
+    input.buffer??=new Set();input.buffer.add(code);
+  }
+  input.keys.add(code);
+}
+// Mouse events fire for each button even when another is already held.
+let consumedClick=false;
 canvas.addEventListener("mousedown",event=>{
-  if(event.button!==2||input.touch||game.menuOpen||game.chatOpen||game.consoleOpen||
-     game.victory||game.player?.monster||!["hub","play"].includes(game.phaseName))return;
+  if(event.button===0&&consumedClick){consumedClick=false;return}
+  if(input.touch||game.victory||game.player?.monster||game.phase==="title")return;
   pointerPos(event);
-  input.mouse.secondaryTap=true;
-  input.mouse.secondaryPoint=game.screenToWorld(input.mouse.cssX,input.mouse.cssY);
+  press(actionFor(mouseCode(event.button)),event);
 });
 window.addEventListener("pointerdown",event=>{
+  if(event.button===0)consumedClick=false;
   if(event.button!==0||event.target!==canvas||!game.port)return;
   pointerPos(event);
   if(harborClick(game,input.mouse.cssX,input.mouse.cssY)){
+    consumedClick=true;
     event.preventDefault();event.stopImmediatePropagation();
   }
 },true);
 window.addEventListener("pointerdown", (event) => {
-  if (game.menuOpen || game.consoleOpen || game.victory || input.touch || event.pointerType === "touch") return;
+  if (event.target!==canvas||game.menuOpen || game.consoleOpen || game.victory || input.touch || event.pointerType === "touch") return;
   pointerPos(event);
   if(game.chase&&game.player?.monster&&event.target===canvas&&(event.button===0||event.button===2)){
     if(game.chatOpen)return;
@@ -137,6 +178,7 @@ window.addEventListener("pointerdown", (event) => {
     const pos=game.screenToWorld(input.mouse.cssX,input.mouse.cssY);
     const pad=nearbyMap(game.player);
     if(pad && overGate(pos,pad)){
+      consumedClick=true;
       game.chooseMode(pad.id);
       return;
     }
@@ -145,31 +187,28 @@ window.addEventListener("pointerdown", (event) => {
   if (event.button === 0 && game.phase !== "title") {
     const amount = volumeFromPointer(event);
     if (amount != null) {
+      consumedClick=true;
       musicDrag = true;
       sfx.setMusicVolume(amount);
       sfx.unlock();
       return;
     }
     if (overMusicButton(event)) {
+      consumedClick=true;
       sfx.toggleMusic();
       sfx.unlock();
       return;
     }
   }
-  if(event.button===0 && event.target===canvas && !game.chatOpen){
-    input.mouse.down=input.mouse.shotTap=true;
-    input.mouse.targetPoint=game.screenToWorld(input.mouse.cssX,input.mouse.cssY);
-  }
   sfx.unlock();
 });
 // Mouseup fires for individual buttons even during a two-button chord.
 window.addEventListener("mouseup",event=>{
-  if(event.button===0)input.mouse.down=false;
+  release(mouseCode(event.button));
 });
 window.addEventListener("pointerup", (event) => {
   if (game.menuOpen || game.consoleOpen || game.victory || input.touch || event.pointerType === "touch") return;
   musicDrag = false;
-  if (event.button === 0) input.mouse.down = false;
   if (event.button === 2) input.mouse.right = false;
 });
 window.addEventListener("blur", () => input.clear());
@@ -207,7 +246,7 @@ function closeChat() {
 
 window.addEventListener("keydown", (event) => {
   if (modes.open || records.open || !lobby.classList.contains("hidden")) return;
-  if(preferences.open)return;
+  if(preferences.open||port.open()||game.consoleOpen)return;
   if(event.code==="F7"&&!event.repeat&&!game.menuOpen&&!game.consoleOpen&&!game.chatOpen&&!game.victory){
     event.preventDefault();
     game.menuOpen=true;
@@ -215,7 +254,7 @@ window.addEventListener("keydown", (event) => {
     preferences.addEventListener("close",()=>{
       game.menuOpen=false;input.clear();canvas.focus();
     },{once:true});
-    preferences.showModal();
+    settings("general");
     return;
   }
   if(social.key(event))return;
@@ -233,19 +272,9 @@ window.addEventListener("keydown", (event) => {
   if(event.code==="KeyL"&&game.port&&!game.chatOpen&&!game.consoleOpen&&!event.repeat){
     game.net.send({t:"leave_harbor"});return;
   }
-  if(game.port&&event.repeat&&["KeyQ","KeyE","KeyR","KeyF"].includes(event.code))return;
-  if(game.port&&!game.chatOpen&&!game.consoleOpen&&!event.repeat&&harborKey(game,event.code)){
-    event.preventDefault();return;
-  }
   if(event.code==="Tab" && game.phaseName==="hub" && !game.invite && !game.menuOpen && !game.consoleOpen){
     event.preventDefault();
     if(!event.repeat)openRecords(false);
-    return;
-  }
-  if(event.code==="KeyE" && !event.repeat && game.phaseName==="hub" && game.player &&
-     !game.menuOpen && !game.invite && !game.consoleOpen && !game.chatOpen && nearbyMap(game.player)){
-    event.preventDefault();
-    game.tryUse(game.player);
     return;
   }
   if (event.code === "Enter" && game.phase === "play") {
@@ -253,16 +282,12 @@ window.addEventListener("keydown", (event) => {
     openChat();
     return;
   }
-  if(["KeyF","KeyQ","KeyE","KeyR","ShiftLeft","ShiftRight","Space","Digit1","Digit2","Digit3","Numpad1","Numpad2","Numpad3"].includes(event.code)&&!event.repeat){
-    input.buffer??=new Set();input.buffer.add(event.code);
-  }
-  if (event.code === "KeyW" || event.code === "KeyA" || event.code === "KeyS" || event.code === "KeyD" || event.code === "Space" || event.code === "KeyQ" || event.code === "KeyE" || event.code === "Tab" || event.code.startsWith("Digit")) {
-    event.preventDefault();
-  }
-  input.keys.add(event.code);
+  if(event.ctrlKey||event.metaKey||event.altKey)return;
+  if(/^(Key|Arrow|Space|Tab|Digit)/.test(event.code))event.preventDefault();
+  press(actionFor(event.code),event);
 });
 window.addEventListener("keyup", (event) => {
-  input.keys.delete(event.code);
+  release(event.code);
 });
 chatForm.querySelector("button").addEventListener("pointerdown",e => e.preventDefault());
 chatForm.addEventListener("submit", (event) => {
@@ -323,7 +348,7 @@ async function enterDeck(){
   setBusy(true);
   setStatus("Connecting…",true);
   try {
-    const [ready]=await Promise.all([game.prepareWorld(),loadSaloon(),showcase.prepareCrew()]);
+    const [ready]=await Promise.all([game.prepareWorld(),saloon,showcase.prepareCrew()]);
     if(!ready)throw Error("Could not load the WebGL2 world. Please reload the game.");
     await connectGame(game,{special:"hand",look:selected.key});
     setStatus("");
@@ -343,9 +368,20 @@ for(const button of choices)button.onclick=()=>{
   if(connecting)return;
   sfx.fighterSelect();
   selectLook(LOOKS[button.dataset.pirate]);
-  showcase.warmSelected();
 };
 const showcase=createShowcase(picker,lobby,calmInput,guide);
+const settings=preferencesFor(game,preferences,choices,()=>showcase.refresh());
+const port=portMenu(game,social,{
+  pick:showPicker,settings,looks:LOOKS,
+  records:()=>openRecords(false),
+  update:data=>{if(records.open&&(data.rows||data.error)&&!(arcade&&guest))board.update(data)},
+  signOut(live){logout();if(live)location.reload();else returnToLogin()},
+  lost(){
+    if(game.phase!=="title"||connecting)return;
+    for(const dialog of document.querySelectorAll("dialog[open]"))dialog.close();
+    returnToLogin();error.textContent="Connection lost. Please sign in again.";
+  }
+});
 game.prepareRoster=keys=>showcase.prepareRoster(keys);
 function selectLook(look) {
   selected=look;
@@ -354,10 +390,10 @@ function selectLook(look) {
 }
 
 document.querySelector("#abilities").onclick=()=>guide.showModal();
-document.querySelector("#fighter-settings").onclick=()=>document.querySelector("#preferences").showModal();
+document.querySelector("#fighter-settings").onclick=()=>settings();
 picker.onkeydown=event=>{
   if(picker.querySelector("dialog[open]")||event.repeat)return;
-  const id={Escape:"back-name",F1:"abilities",KeyI:"info"}[event.code];
+  const id={Escape:"back-name",F1:"abilities",KeyI:"abilities"}[event.code];
   if(id){event.preventDefault();document.getElementById(id).click()}
 };
 
@@ -384,7 +420,7 @@ document.querySelector("#create").onclick=()=>{
 };
 registration.onclose=()=>signup.reset();
 document.querySelector("#details").onclick=()=>guide.showModal();
-document.querySelector("#settings").onclick=()=>document.querySelector("#preferences").showModal();
+document.querySelector("#settings").onclick=()=>settings();
 document.querySelector("#quit").onclick=()=>document.querySelector("#exit-game").showModal();
 document.querySelector("#confirm-quit").onclick=()=>{
   if(window.opener)window.close();
@@ -394,17 +430,15 @@ for(const button of document.querySelectorAll(".sea-menu [data-close]")){
   button.onclick=()=>button.closest("dialog").close();
 }
 
-fetch("/storage",{priority:"high",signal:AbortSignal.timeout(15000)}).then(r=>r.json()).catch(()=>null).then(data=>{
+const saloon=loadSaloon();
+Promise.all([fetch("/storage",{priority:"high",signal:AbortSignal.timeout(15000)}).then(r=>r.json()).catch(()=>null),
+  preparePort(game,saloon)]).then(([data])=>{
   if(data?.heroProtocol!==heroProtocol||data.deckHeight!==DM_H){
     error.textContent=data?versionError:"Server unavailable. Check the connection and reload.";
     return;
   }
   error.textContent="";
   form.inert=false;
-  // Start after the login controls have painted. Lock In reuses this promise.
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    if(!document.hidden)game.prepareWorld();
-  }));
   accountsEnabled=!!data.accounts;
   if(accountsEnabled){
     restoreName();
@@ -438,22 +472,19 @@ async function signIn(event){
     if(create)registration.close();
     pass.value="";
     error.textContent=accountsEnabled?"":"Guest mode · Accounts unavailable";
+    form.hidden=true;
+    port.login(name,guest,()=>selected.key);
   }catch(e){message.textContent=e.message;return}
   finally{form.inert=signup.inert=false}
-  form.inert=true;
+}
+function showPicker(){
+  document.querySelector("#play").textContent="Enter lobby";
   picker.hidden=false;
   selectLook(selected);
-  const gate=new Image();
-  gate.src="img/entry/tide-gate.png";
-  gate.decode().catch(()=>{});
-  backName.setAttribute("aria-label",guest?"Back":"Back and sign out");
+  backName.setAttribute("aria-label","Back to main menu");
   lobby.classList.add("choosing");
-  // Only the presentation fades. Input is live as soon as the server accepts us.
-  const hideForm=()=>{if(!picker.hidden){form.hidden=true;form.inert=false}};
-  if(still.matches||calmInput.checked)hideForm();
-  else{
+  if(!still.matches&&!calmInput.checked){
     arrival=picker.animate([{opacity:0},{opacity:1}],{duration:320,easing:"ease-out"});
-    arrival.onfinish=hideForm;
   }
   document.querySelector("#play").focus({preventScroll:true});
 }
@@ -467,6 +498,8 @@ outfit.onpointerdown=e=>e.stopPropagation();
 outfit.onclick=()=>{
   changing=true;game.menuOpen=true;canvas.inert=true;
   input.clear();setBusy(false);
+  document.querySelector("#play").textContent="Change hero";
+  selected=LOOKS[game.player.look.key];
   selectLook(selected);
   backName.setAttribute("aria-label","Back");
   setStatus("");
@@ -479,7 +512,12 @@ function finishChange(){
 }
 backName.addEventListener("click",()=>{
   if(changing){finishChange();return}
-  logout();
+  arrival?.cancel();
+  picker.hidden=true;
+  lobby.classList.remove("choosing");
+  port.back();
+});
+function returnToLogin(){
   arrival?.cancel();
   form.inert=false;
   if(accountsEnabled)restoreName();
@@ -488,7 +526,7 @@ backName.addEventListener("click",()=>{
   form.hidden = false;
   setStatus("");
   nameInput.focus();
-});
+}
 const skills=document.querySelector("#skills"),ready=document.querySelector("#ready"),stats=document.querySelector("#stats"),records=document.querySelector("#records");
 document.querySelector("#play").onclick=async()=>{
   if(picker.inert)return;
@@ -531,20 +569,24 @@ let arcade=false;
 stats.onclick=()=>openRecords(false);
 game.openArcade=()=>openRecords(true);
 game.openBoard=()=>openRecords(false);
-records.onclose=()=>{game.menuOpen=false;input.clear();canvas.focus()};
+records.onclose=()=>{game.menuOpen=port.live();input.clear();if(!port.open())canvas.focus()};
 const board=crewRecords(records);
 records.querySelector(".dismiss").onclick=()=>records.close();
 records.querySelectorAll("nav button").forEach((b,i)=>b.onclick=()=>openRecords(i===1));
 function openRecords(atMachine){
   arcade=atMachine;
-  game.menuOpen=true;
+  game.menuOpen=game.phase==="play";
   input.clear();
   refresh=performance.now()+15000;
   board.open(arcade,guest,accountsEnabled);
   if(!records.open)records.showModal();
-  if(accountsEnabled&&!(arcade&&guest))game.net.send({t:"stats"});
+  if(accountsEnabled&&!(arcade&&guest)){
+    if(game.phase==="title")port.records();
+    else game.net.send({t:"stats"});
+  }
 }
 game.records=data=>{
+  if(port.live())port.update(data);
   if(records.open&&accountsEnabled&&!(arcade&&guest))board.update(data);
 };
 
@@ -591,8 +633,7 @@ function updateResults(v){
 }
 let refresh=0;
 
-// On touch devices create the audio context inside a real user gesture.
-if (!input.touch) sfx.unlock();
+// The first pointer/key gesture unlocks audio, including on desktop.
 lobby.classList.remove("hidden");
 game.calm = calmInput.checked;
 calmInput.addEventListener("change", () => { game.calm = calmInput.checked; });
@@ -615,6 +656,7 @@ function frame(now) {
     }
   }
   const hub=game.phase==="play"&&game.phaseName==="hub"&&!game.victory;
+  port.frame(hub&&!changing&&!game.invite&&!game.chatOpen);
   social.update(hub&&!changing&&!game.chatOpen&&!game.consoleOpen&&!game.invite);
   if(changing&&(!hub||game.invite))finishChange();
   outfit.hidden=!hub||game.chatOpen||!!game.invite||changing||game.consoleOpen;
@@ -625,8 +667,8 @@ function frame(now) {
     if(records.open)records.close();ready.disabled=game.accepted;
     ready.textContent=modeNames[game.proposal]+" · "+(game.accepted?"READY ✓":input.touch?"TAP TO JOIN":"CLICK TO JOIN")+" · "+game.readyCount+"/"+Math.min(4,game.fighters.length)+" · "+Math.ceil(game.invite)+" s";
   }
-  if(!hub&&records.open)records.close();
-  if(records.open&&accountsEnabled&&!(arcade&&guest)&&now>refresh){refresh=now+15000;game.net.send({t:"stats"})}
+  if(!hub&&records.open&&!port.open())records.close();
+  if(hub&&records.open&&accountsEnabled&&!(arcade&&guest)&&now>refresh){refresh=now+15000;game.net.send({t:"stats"})}
   game.update(dt);
   input.mouse.shotTap=input.mouse.secondaryTap=false;
   input.touch?.taps.clear();input.buffer?.clear();

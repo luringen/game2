@@ -3701,6 +3701,29 @@ async def handle_message(session, writer, host, raw):
         session.update(account=name,user=name.casefold() if name else None,rating=rating)
         await send_json(writer,dict(t="account",name=name) if name else dict(t="error",msg="Name taken or incorrect credentials."))
         return
+    # The signed-in menu has no fighter, spot or snapshot stream. Only return
+    # the public lobby roster and the same records available after boarding.
+    if kind=="briefing" and not session["id"] and session.get("account"):
+        now=time.monotonic()
+        cooldown="board_at" if msg.get("board") else "briefing_at"
+        if now<session.get(cooldown,0):
+            return
+        session[cooldown]=now+1
+        data=dict(t="briefing",crew=[[p["name"],p["look"]]
+            for p in rooms.get(HUB_CODE,{}).get("players",{}).values()
+            if not p.get("bot") and not p.get("absent")])
+        if (HOSTED or not TUNNEL) and accounts.available() and (msg.get("board") or session.get("user")):
+            try:
+                cached=session.get("briefing_cache")
+                if not cached or cached[0]!=session.get("user") or now>=cached[1]:
+                    async with accounts.gate:
+                        stats=await asyncio.to_thread(accounts.stats,session.get("user") or "")
+                    session["briefing_cache"]=cached=(session.get("user"),now+30,stats)
+                data["records"]=cached[2] if msg.get("board") else dict(personal=cached[2]["personal"])
+            except (OSError,sqlite3.Error,ValueError):
+                data["records"]=dict(error="Records temporarily unavailable.")
+        await send_json(writer,data)
+        return
     if kind == "hello":
         await on_hello(session, writer, msg, host)
         return

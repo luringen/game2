@@ -32,7 +32,7 @@
 :is(#records,#rank-result) .ruled::after {transform:scaleX(-1)}
 
 /* Only the ornament and shield regions of the 1672 × 941 reference are sampled. */
-#records header::before, #rank-result::before, #rank-result .insignia, #records td[data-tier] i {
+#records header::before, #rank-result::before, #rank-result .insignia, #records td[data-tier] i, #port-menu .badge {
   background-image:url("../img/records/regalia.webp");
   background-repeat:no-repeat;
   background-size:calc(167200% / var(--w)) calc(94100% / var(--h));
@@ -49,11 +49,11 @@
   mask-image:radial-gradient(ellipse 52% 59% at 50% 67%,black 32%,transparent 100%),
     radial-gradient(ellipse 10% 70% at center,black 58%,transparent);
 }
-:is(#records td,#rank-result)[data-tier="1"] {--finish:grayscale(1) brightness(1.32) sepia(.18) hue-rotate(162deg)}
-:is(#records td,#rank-result)[data-tier="2"] {--finish:brightness(1.25) saturate(1.55) hue-rotate(12deg)}
-:is(#records td,#rank-result)[data-tier="3"] {--finish:hue-rotate(154deg) saturate(1.38) brightness(1.22)}
-:is(#records td,#rank-result)[data-tier="4"] {--finish:hue-rotate(246deg) brightness(1.28) saturate(1.5)}
-:is(#records td,#rank-result)[data-tier="5"] {--finish:hue-rotate(-13deg) saturate(1.7) brightness(1.18)}
+:is(#records td,#rank-result,#port-menu)[data-tier="1"] {--finish:grayscale(1) brightness(1.32) sepia(.18) hue-rotate(162deg)}
+:is(#records td,#rank-result,#port-menu)[data-tier="2"] {--finish:brightness(1.25) saturate(1.55) hue-rotate(12deg)}
+:is(#records td,#rank-result,#port-menu)[data-tier="3"] {--finish:hue-rotate(154deg) saturate(1.38) brightness(1.22)}
+:is(#records td,#rank-result,#port-menu)[data-tier="4"] {--finish:hue-rotate(246deg) brightness(1.28) saturate(1.5)}
+:is(#records td,#rank-result,#port-menu)[data-tier="5"] {--finish:hue-rotate(-13deg) saturate(1.7) brightness(1.18)}
 #rank-result[data-tier="none"] {--finish:grayscale(1) sepia(.5) hue-rotate(135deg)}
 
 /* Crew Records */
@@ -236,7 +236,7 @@
 #records :is(td,th):nth-child(2) {text-align:left;padding-left:.9em;width:18%}
 #records td:nth-child(2) {max-width:10em;overflow:hidden;text-overflow:ellipsis;font-weight:bold}
 #records td[data-tier] {font-size:1.23em;font-weight:bold;text-transform:uppercase}
-#records td[data-tier] i {
+#records td[data-tier] i, #port-menu .badge {
   --x:721;--y:173;--w:230;--h:275;
   display:inline-block;
   width:2.34em;

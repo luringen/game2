@@ -1844,7 +1844,7 @@ export class Game {
   }
 
   beginOnline(msg, net) {
-    sfx.pauseBackground(true);
+    sfx.pauseBackground(msg.place==="arena");
     this.input.clear();
     this.phase = "play";
     this.online = true;

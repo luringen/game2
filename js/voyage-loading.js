@@ -1,4 +1,6 @@
 import {isChallenge} from "./challenges.js";
+import {prepareBell} from "./final-bell.js";
+import {sfx} from "./audio.js";
 import {loadVoices} from "./rift-audio.js";
 import {loadScenery,packed,sceneryProgress} from "./harbor-sprites.js";
 import {preloadSatchel} from "./satchel-pass.js";
@@ -30,6 +32,8 @@ export function syncLoading(g,msg){
     return;
   }
   g.input.clear();
+  prepareBell();
+  sfx.prepareMatch();
   const job=g.loading={token:msg.loading,loaded:msg.loaded,byId:msg.progress,started:performance.now(),frames:0,
     progress:0,stage:msg.port?.standalone?"Preparing the arena":"Preparing the island"};
   const task=(name,work)=>Promise.resolve(work).catch(error=>{

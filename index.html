@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Dreadwake</title>
+  <link rel="icon" href="img/hud/coins.svg" />
   <link rel="preload" as="image" href="img/entry/cabin.png">
   <link rel="preload" as="image" href="img/entry/muster.png">
   <link rel="preload" as="image" href="img/entry/tide-gate.png">
@@ -12,15 +13,60 @@
   <link media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/dreadwake.css" />
+  <link rel="stylesheet" href="css/port.css" />
   <link rel="stylesheet" href="css/crew.css" />
   <link rel="stylesheet" href="css/social.css" />
   <link rel="stylesheet" href="css/training.css" />
   <link rel="stylesheet" href="css/modes.css" />
   <link rel="stylesheet" href="css/match-report.css" />
   <link rel="stylesheet" href="css/records.css" />
-  <link rel="preload" as="image" href="img/entry/honors.webp" fetchpriority="low" />
+  <link rel="stylesheet" href="css/preferences.css" />
+  <link rel="preload" as="image" href="img/entry/moonharbor.webp" />
 </head>
 <body>
+  <div id="boarding" role="status">
+    <div class="wordmark" role="img" aria-label="Dreadwake"></div>
+    <div class="tide-track"><i></i></div>
+    <output>Preparing the lobby…</output>
+    <button hidden>Retry</button>
+  </div>
+  <button id="port-key" hidden>☰　Menu · Esc</button>
+  <dialog id="port-menu" aria-label="Captain's menu">
+    <div class="port-border"></div>
+    <div class="wordmark" role="img" aria-label="Dreadwake"></div>
+    <nav>
+      <button id="board-ship" autofocus>Enter lobby</button>
+      <button data-icon="helm" id="switch-hero" hidden>Change hero</button>
+      <button data-icon="scroll" id="career">Career</button>
+      <button data-icon="crew" id="show-crew">Friends</button>
+      <button data-icon="gear" id="port-options">Settings</button>
+      <button data-icon="power" id="sign-out">Sign out</button>
+    </nav>
+    <section class="captain">
+      <div class="standing"><i class="badge"></i><small>Current rank</small><strong></strong></div>
+      <img class="captain-face" alt="">
+      <div class="identity">
+        <h1></h1>
+        <div id="level-name"></div>
+        <div class="tide-track"><i></i></div>
+        <small id="level-xp"></small>
+      </div>
+    </section>
+    <aside>
+      <section class="logbook">
+        <header>Player profile</header>
+        <div class="tallies">
+          <div class="standing"><i class="badge"></i><small id="skill-rating">Rank</small><strong></strong></div>
+          <div><small>Ranked matches</small><div id="win-loss"></div></div>
+        </div>
+      </section>
+      <section class="logbook">
+        <header>Friends <button id="add-mate" aria-label="Add friend" data-icon="add"></button><button id="manage-mates">Manage</button></header>
+        <div id="shipmates"></div>
+      </section>
+    </aside>
+    <button id="port-quit">Exit game</button>
+  </dialog>
   <output id="frame-meter" hidden aria-live="off"></output>
   <canvas id="game" tabindex="0" aria-label="Game board"></canvas>
   <div id="lobby">
@@ -45,7 +91,7 @@
     <section id="picker" hidden aria-label="Select your fighter">
       <div class="muster">
         <div class="masthead" role="img" aria-label="Dreadwake"></div>
-        <h2>Select your fighter</h2>
+        <h2>Select your hero</h2>
         <nav id="pirate-choice" aria-label="Choose fighter">
           <button type="button" data-pirate="jarl" aria-pressed="true">Tempest</button>
           <button type="button" data-pirate="rift" aria-pressed="false">Bloodfang</button>
@@ -56,22 +102,21 @@
           <button type="button" data-pirate="siren" aria-pressed="false">Siren</button>
           <button type="button" data-pirate="shadowgem" aria-pressed="false">Shadowgem</button>
         </nav>
-        <button id="play">Lock In</button>
+        <canvas id="preview" width="1000" height="800" aria-hidden="true"></canvas>
+        <span class="preview-loading" role="status">Loading hero…</span>
+        <section id="fighter-info">
+          <h1 aria-live="polite"></h1>
+          <p id="hero-style"></p>
+          <button id="details" aria-haspopup="dialog"></button>
+        </section>
+        <button id="play">Enter lobby</button>
       </div>
       <footer>
         <button id="back-name"><kbd>Esc</kbd> Back</button>
         <button id="abilities" aria-haspopup="dialog"><kbd>F1</kbd> Abilities</button>
-        <button id="info" aria-haspopup="dialog"><kbd>I</kbd> Info</button>
         <button id="fighter-settings" aria-haspopup="dialog">&#9881; Settings</button>
       </footer>
       <p id="status" role="status"></p>
-      <dialog class="sea-menu" id="fighter-info">
-        <button data-close aria-label="Close">&#215;</button>
-        <h1 aria-live="polite"></h1>
-        <canvas id="preview" width="1000" height="800" aria-hidden="true"></canvas>
-        <span class="preview-loading" role="status">Loading fighter...</span>
-        <button id="details" aria-haspopup="dialog"></button>
-      </dialog>
     </section>
   </div>
   <dialog id="registration" class="sea-menu">
@@ -85,12 +130,47 @@
       <footer><button type="button" data-close>Back</button><button type="submit">Create account</button></footer>
     </form>
   </dialog>
-  <dialog id="preferences" class="sea-menu">
+  <dialog id="preferences" class="sea-menu" aria-label="Settings">
     <h2>Settings</h2>
+    <nav>
+      <button data-page="general" data-icon="gear">General</button>
+      <button data-page="bindings" data-icon="pad">Controls</button>
+      <button data-page="aim" data-icon="target">Crosshair</button>
+      <button data-page="volume" data-icon="sound">Audio</button>
+      <button data-page="video" data-icon="video">Graphics</button>
+      <button data-page="access" data-icon="access">Accessibility</button>
+    </nav>
+    <main>
+    <section id="bindings">
+      <label>Hero <select id="binding-scope"><option value="all">All heroes</option></select><small id="scope-state"></small></label>
+      <div id="bind-list"></div>
+      <div id="bind-status" role="status"></div>
+    </section>
+    <section id="aim" hidden>
+      <h3>Crosshair</h3>
+      <label>Shape<select id="aim-shape"><option>Compass</option><option>Circle</option><option>Dot</option></select></label>
+      <label>Center dot<input type="checkbox" id="aim-dot"></label>
+      <label>Outline<input type="checkbox" id="aim-edge"></label>
+      <p>Hit and finisher colors stay visible during combat.</p>
+    </section>
+    <section id="volume" hidden>
+      <h3>Audio</h3>
+      <label>Game audio<input id="game-level" type="range"><output></output></label>
+      <label>Music volume<input id="music-level" type="range"><output></output></label>
+      <label>Music<select id="theme"><option>Default</option><option>On</option><option>Off</option></select></label>
+      <p>Default plays the arena score and keeps lobby music off.</p>
+    </section>
+    <section id="video" hidden>
+    <h3>Graphics</h3>
     <label><input id="show-fps" type="checkbox"> Show FPS · F9</label>
     <label>Graphics <select id="quality"><option>Auto</option><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label>
+    </section>
+    <section id="access" hidden>
+    <h3>Accessibility</h3>
     <label>Blood intensity <select id="blood-intensity"><option>Off</option><option>Low</option><option selected>Medium</option><option>High</option></select></label>
     <label><input id="calm" type="checkbox"> Reduce lighting effects</label>
+    </section>
+    <section id="general" hidden>
     <fieldset id="camera-settings">
       <legend>Combat camera · F7</legend>
       <label>Camera mode
@@ -106,9 +186,17 @@
       <label>Camera shake <input data-camera="shake" type="range" min="0" max="100" step="5"><output></output></label>
       <small>Locked stays centered. Adaptive follows your aim. Dynamic looks farther ahead and reacts faster.</small>
     </fieldset>
-    <p class="controls">WASD · Move　 LMB · Basic attack | RMB · Power shot　 Q / E · Skills<br>　 Space · Dash　 Shift · Movement or hook | R · Ultimate</p>
     <p class="controls">Storm · Stormbeard Captain by Meshy AI 6 Lite · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:inherit">CC BY 4.0</a><br>Adapted mesh, textures, rig and animation by Dreadwake</p>
-    <button data-close>Done</button>
+    </section>
+    </main>
+    <aside>
+      <h3>Crosshair preview</h3>
+      <div><canvas id="aim-preview" width="160" height="160"></canvas></div>
+      <label>Size<input id="aim-size" type="range" min="6" max="30"><output></output></label>
+      <label>Opacity<input id="aim-opacity" type="range" min="15" max="100"><output></output></label>
+      <label>Color<input id="aim-color" type="color"></label>
+    </aside>
+    <footer><button id="reset-page">Reset defaults</button><button id="apply-page">Apply</button><button data-close>Back</button></footer>
   </dialog>
   <dialog id="exit-game" class="sea-menu">
     <h2>Quit Dreadwake?</h2>

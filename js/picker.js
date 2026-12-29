@@ -17,7 +17,7 @@ const profiles={
     ready:legendModels[key].ready,face:key,scale:7.55,ground:29,angle:1.52} ])),
   jarl:{ready:()=>tempestReady(),face:"tempest",accent:"#40eabb",rim:"#71e7bf",scale:7.35,ground:26,angle:1.55},
   rift:{ready:()=>riftReady(),face:"moonclaw",accent:"#59caff",rim:"#5db9ff",scale:6.95,ground:24,angle:1.31},
-  wick:{ready:()=>wickReady(),face:"wick",portrait:"juggernaut",accent:"#00d9a2",rim:"#45ffad",scale:7.5,ground:27,angle:1.46},
+  wick:{ready:()=>wickReady(),face:"wick",portrait:"juggernaut",accent:"#00d9a2",rim:"#45ffad",scale:7.05,ground:27,angle:1.46},
   ember:{ready:()=>emberReady(),face:"ember",accent:"#f07932",rim:"#f2b688",scale:8.2,ground:28,angle:1.4},
   rogue:{ready:rogueReady,face:"rogue",accent:"#b45aff",rim:"#68eedf",scale:7.6,ground:26,angle:1.45},
   amora:{ready:amoraReady,face:"amora",accent:"#ff548c",rim:"#ffc187",scale:7.55,ground:29,angle:1.55},
@@ -25,6 +25,16 @@ const profiles={
   king:{ready:loadKing,face:"shadowform",accent:"#40ddef",rim:"#817ce9",scale:7.6,ground:29,angle:1.54}
 };
 
+export function captainFace(key){
+  const p=profiles[key]??profiles.jarl;
+  return captainAsset(p.face,(p.portrait??p.face)+"-face.png");
+}
+
+const roles={
+  jarl:"Storm mage · Control",rift:"Brawler · Dive",wick:"Warden · Control",
+  ember:"Fire mage · Burst",king:"Shadow mage · Burst",rogue:"Assassin · Illusion",
+  siren:"Tide mage · Mobility",shadowgem:"Archer · Precision"
+};
 function paintSkills(f,details,guide){
   const look=f.look,summary=guide.querySelector("#hero-guide");
   details.replaceChildren();
@@ -41,8 +51,13 @@ function paintSkills(f,details,guide){
     const color=i<3?kits[look.key].color:i<5?"#ffda79":"#55ffe1";
     const kingInk=i===0||i===4?"#bc56ff":i<6?"#ccd0f6":color;
     skillArt(pen,a,i-1,38,36,look.key,look.key==="king"?kingInk:color);
-    slot.title=a.key+" · "+a.name;
-    slot.append(glyph,a.key);details.append(slot);
+    const key=a.binding??a.key;
+    slot.title=key+" · "+a.name;
+    const cap=document.createElement("kbd"),name=document.createElement("small");
+    cap.textContent=key;
+    name.textContent=a.name.replace(/(Thunder|Storm|Ship|Star|Shadow|Hell|Blood|Night|Ground|Cinder|Soul|Tide|Flame)(?=[a-z])/gi,"$1\u200b");
+    slot.append(glyph,cap,name);details.append(slot);
+    slot.hidden=a.action==="Space"||a.action==="Mouse1";
     const row=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("span");
     const icon=glyph.cloneNode();
     icon.getContext("2d").drawImage(glyph,0,0);
@@ -128,22 +143,23 @@ export function createShowcase(picker,lobby,calm,guide){
     };
   }
   const activate=fighterFX(grid,lobby,calm);
-  const info=picker.querySelector("#fighter-info");
-  info.onclose=()=>sync();
-  picker.querySelector("#info").onclick=()=>{info.showModal();if(threaded||render!==undefined)sync();else fallback()};
   grid.addEventListener("keydown",event=>{
     const i=choices.indexOf(event.target);
-    if(i<0||!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;
+    if(i<0||!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(event.key))return;
     event.preventDefault();
     const next=event.key==="Home"?0:event.key==="End"?choices.length-1:
-      (i+(event.key==="ArrowRight"?1:-1)+choices.length)%choices.length;
+      (i+({ArrowRight:1,ArrowLeft:-1,ArrowUp:-4,ArrowDown:4})[event.key]+choices.length)%choices.length;
     choices[next].focus();choices[next].click();
   });
 
   let f,render,stop,fade;
   let worker,pending=false,selection=0;
+  // Each preview rig owns its own WebGL context. Recycle the whole worker
+  // before the browser starts evicting earlier heroes on smaller GPUs.
+  const cached=new Set();
   let threaded=!!(window.Worker&&window.OffscreenCanvas&&window.createImageBitmap);
   function release(){
+    cached.clear();
     worker?.terminate();
     worker=null;
     pending=false;
@@ -170,6 +186,8 @@ export function createShowcase(picker,lobby,calm,guide){
     if(pending)return;
     const {face,scale,ground}=profiles[f.look.key];
     try{
+      if(!cached.has(face)&&cached.size>=3)release();
+      cached.add(face);
       if(!worker){
         worker=new Worker(new URL("./crew-worker.js",import.meta.url),{type:"module"});
         worker.onerror=fallback;
@@ -191,7 +209,7 @@ export function createShowcase(picker,lobby,calm,guide){
     }catch{fallback()}
   }
   function visible(){
-    return info.open&&!picker.hidden&&!picker.inert&&!lobby.classList.contains("hidden")&&!document.hidden;
+    return !picker.hidden&&!picker.inert&&!lobby.classList.contains("hidden")&&!document.hidden;
   }
   function paint(t,quiet){
     const key=f.look.key,{accent,scale,ground}=profiles[key];
@@ -206,7 +224,7 @@ export function createShowcase(picker,lobby,calm,guide){
   }
   function sync(){
     stop?.();
-    if(!info.open||picker.hidden||lobby.classList.contains("hidden")){
+    if(picker.hidden||lobby.classList.contains("hidden")){
       release();
       return;
     }
@@ -225,7 +243,7 @@ export function createShowcase(picker,lobby,calm,guide){
   Promise.all([stormIconsReady,skillSheetReady]).then(()=>{if(f)paintSkills(f,details,guide)});
 
   // Prepare the selected rig first, including heroes normally loaded on demand.
-  return {warmSelected(){
+  return {refresh(){if(f)paintSkills(f,details,guide)},warmSelected(){
     // Rapid keyboard navigation should not compile every intermediate rig.
     const current=f;
     requestAnimationFrame(()=>{if(f===current)profiles[current.look.key].ready()});
@@ -236,14 +254,15 @@ export function createShowcase(picker,lobby,calm,guide){
     await profiles[f.look.key].ready();
   },async select(look){
     activate(look.key);
-    if(f?.look===look)return;
+    picker.querySelector("#play").setAttribute("aria-label",picker.querySelector("#play").textContent+" · "+look.name);
+    if(f?.look===look){sync();return}
     const profile=profiles[look.key];
     const current=f={look,level:1,x:0,y:0,walkX:0,walkY:0,stride:0,gait:0,runWeight:0,
       firedAt:-20,grappleCd:0,angle:profile.angle,
       previewRim:look.key==="shadowgem"?[.76,.76,.76]:profile.rim.match(/[a-f0-9]{2}/gi).map(v=>parseInt(v,16)/255)};
     if(look.key==="jarl")current.previewForm=tempestForms[0];
     picker.querySelector("h1").textContent=look.name;
-    picker.querySelector("#play").setAttribute("aria-label","Lock In · "+look.name);
+    picker.querySelector("#hero-style").textContent=roles[look.key];
     picker.style.setProperty("--aura",profile.accent);
     paintSkills(current,details,guide);
     stop?.();
@@ -253,6 +272,6 @@ export function createShowcase(picker,lobby,calm,guide){
     canvas.setAttribute("aria-busy","true");
     selection++;
     if(threaded)sync();
-    else if(info.open)await fallback();
+    else await fallback();
   }};
 }

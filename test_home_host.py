@@ -112,6 +112,32 @@ class HomeServer(unittest.IsolatedAsyncioTestCase):
             await asyncio.gather(*list(server.pending_saves))
         return room["result"]["ranked"]
 
+    async def test_briefing_before_joining(self):
+        session, _ = await self.account("Sailor")
+        await self.account("Neighbor")
+        room = {"players": {"a": dict(name="Buccaneer", look="rift", session={"id":1}),
+                            "b": dict(name="Bot", look="wick", bot=True)}}
+        with patch.dict(server.rooms, {server.HUB_CODE:room}, clear=True), \
+                patch.object(server, "send_json", new_callable=AsyncMock) as send:
+            async def request(client, **options):
+                await server.handle_message(client, None, home_host.DOMAIN,
+                                            json.dumps(dict(t="briefing", **options)))
+            await request(dict(id=None,room=None))
+            send.assert_not_awaited()
+            await request(session,user="neighbor")
+            data = send.await_args.args[1]
+            self.assertEqual(data["crew"], [["Buccaneer","rift"]])
+            self.assertEqual(data["records"], {"personal":[("Sailor",0,0,0,0,0)]})
+            self.assertIsNone(session["id"])
+            self.assertEqual(len(room["players"]),2)
+            await request(session,board=True)
+            self.assertEqual(len(send.await_args.args[1]["records"]["rows"]),2)
+            await request(session,board=True)
+            self.assertEqual(send.await_count,2)
+            guest = dict(id=None,room=None,account="Sailor",user=None)
+            await request(guest)
+            self.assertNotIn("records",send.await_args.args[1])
+
     async def test_accounts_hero_rating_rivals_and_reopen(self):
         a, reply = await self.account("Sailor")
         self.assertEqual(reply, {"t":"account", "name":"Sailor"})

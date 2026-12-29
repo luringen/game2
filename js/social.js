@@ -3,7 +3,9 @@
 export function socialMenu(game,canvas){
   const el=id=>document.getElementById(id);
   const dialog=el("social"),open=el("friends"),form=el("friend-add"),input=form.querySelector("input");
-  let owner,contacts=[],offer,signature,visible=false;
+  let owner,contacts=[],offer,signature,visible=false,account,crew=[];
+  const meNow=()=>visible?game.player:account;
+  const roster=()=>visible?game.fighters:crew;
   const norm=s=>s.trim().toLowerCase();
   const send=(action,id)=>game.net.send({t:"party",action,id});
   const feedback=msg=>el("friend-feedback").textContent=msg;
@@ -14,7 +16,7 @@ export function socialMenu(game,canvas){
     render();
   }
   function add(name){
-    if(!name.trim()||norm(name)===norm(game.player.name))return feedback("Choose another captain.");
+    if(!name.trim()||norm(name)===norm(meNow().name))return feedback("Choose another captain.");
     if(contacts.some(s=>norm(s)===norm(name)))return feedback("Already on your list.");
     input.value="";
     save([...contacts,name.trim()]);
@@ -35,8 +37,9 @@ export function socialMenu(game,canvas){
     title.textContent=heading;panel.replaceChildren(title);return panel;
   }
   function render(){
-    const me=game.player,party=me.party||[me.id],all=game.fighters;
+    const me=meNow(),party=visible?me.party||[me.id]:[],all=roster();
     const mates=section("party-members","Party   ·   "+party.length+" / 4");
+    if(!visible)mates.textContent="Enter the lobby to send party invitations.";
     if(offer){
       const reply=accept=>{send(accept?"accept":"decline",offer.id);offer=null;render()};
       row(mates,offer.name,"Invited you",[["Join",()=>reply(true)],["Decline",()=>reply(false)]]);
@@ -47,7 +50,7 @@ export function socialMenu(game,canvas){
         id===me.id&&party.length>1?[["Leave",()=>send("leave")]]:[]);
     }
     function invite(f){
-      if(!f||f.party?.length||party.length>=4)return [];
+      if(!visible||!f||f.party?.length||party.length>=4)return [];
       return [["Invite",()=>{send("invite",f.id);feedback("Party invitation requested for "+f.name+".")}]];
     }
     const saved=section("friend-list","Friends   ·   "+contacts.length);
@@ -72,9 +75,37 @@ export function socialMenu(game,canvas){
   open.onclick=toggle;
   el("social-close").onclick=()=>dialog.close();
   form.onsubmit=e=>{e.preventDefault();add(input.value)};
-  dialog.onclose=()=>{game.menuOpen=false;game.input.clear();canvas.focus()};
+  dialog.onclose=()=>{
+    game.menuOpen=game.phase==="play"&&el("port-menu").open;
+    game.input.clear();
+    if(!game.menuOpen&&!el("port-menu").open)canvas.focus();
+  };
   dialog.onpointerdown=e=>e.stopPropagation();
+  function load(me){
+    const key=me.rating==null&&/^Guest-[\da-f]{6}$/i.test(me.name)
+      ?"dreadwake-guest-friends":"dreadwake-friends-"+norm(me.name);
+    if(owner===key)return;
+    owner=key;contacts=[];
+    try{contacts=JSON.parse(localStorage.getItem(key)||"[]").filter(s=>typeof s==="string")}catch{}
+  }
   return {
+    account(name,guest){
+      account={name,rating:guest?null:0};
+      load(account);crew=[];
+    },
+    roster(players){
+      crew=players;
+      if(!visible&&dialog.open)render();
+    },
+    friends(){
+      const all=roster();
+      return contacts.map(name=>({name,player:all.find(p=>norm(p.name)===norm(name))}))
+        .sort((a,b)=>Number(!!b.player)-Number(!!a.player));
+    },
+    show(focus=false){
+      feedback("");render();dialog.showModal();
+      if(focus)input.focus();
+    },
     key(event){
       if(event.code==="KeyP"&&visible&&event.target!==input&&!event.ctrlKey&&!event.altKey&&!event.metaKey){
         event.preventDefault();if(!event.repeat)toggle();return true;
@@ -85,17 +116,12 @@ export function socialMenu(game,canvas){
       visible=hub&&!!game.player;
       open.hidden=!visible;
       if(!visible){
-        if(dialog.open)dialog.close();
+        if(dialog.open&&!el("port-menu").open)dialog.close();
         if(game.phaseName!=="hub")offer=null;
         return;
       }
       // Anonymous guests receive a random display name on each reconnect.
-      const key=game.player.rating==null&&/^Guest-[\da-f]{6}$/i.test(game.player.name)
-        ?"dreadwake-guest-friends":"dreadwake-friends-"+norm(game.player.name);
-      if(owner!==key){
-        owner=key;contacts=[];
-        try{contacts=JSON.parse(localStorage.getItem(key)||"[]").filter(s=>typeof s==="string")}catch{}
-      }
+      load(game.player);
       if(offer&&performance.now()>offer.expires){offer=null;signature=null}
       const title=offer?"P   ·   Invite from "+offer.name:"P   ·   Friends    /    Party "+(game.player.party?.length||1)+"/4";
       if(open.textContent!==title)open.textContent=title;

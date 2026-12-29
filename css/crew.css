@@ -1,53 +1,39 @@
-/* The supplied deck plate doubles as an atlas for the crest, portraits and sigils. */
+/* Shared portrait atlas. The preview uses the same rig and material pass as gameplay. */
 #picker {
-  --art:url("../img/entry/muster.png");
-  --size:min(100vw,177.58dvh);
-  background:radial-gradient(ellipse at 50% 70%,#102830,#040b10 66%,#010305);
-  color:#fff1dc;display:grid;place-items:center;
+  --art:url("../img/entry/muster.png");--size:min(100vw,177.58dvh);
+  color:#fff1dc;display:grid;place-items:center;min-height:0;
+  background:linear-gradient(90deg,#03051155,transparent 45% 60%,#0305114d),var(--deck);
 }
 .muster {
-  position:relative;isolation:isolate;width:var(--size);aspect-ratio:1671/941;
-  container-type:inline-size;
+  position:relative;isolation:isolate;width:var(--size);aspect-ratio:1671/941;container-type:inline-size;
 }
-.masthead,.muster::before,.muster::after {
-  position:absolute;inset:0;background:var(--art) center/100% 100% no-repeat;
-  pointer-events:none;z-index:-1;
-}
-.masthead {clip-path:inset(0 0 78.4%);mask-image:linear-gradient(black 19%,transparent 21.6%)}
-.muster::before {
-  content:"";mask-image:linear-gradient(90deg,black 4%,transparent 6.35%,transparent 94.5%,black 97%),linear-gradient(black 88%,transparent 93%);
-  mask-composite:intersect;
-}
-.muster::after {
-  content:"";mask-image:linear-gradient(transparent 78%,black 84%,black 90%,transparent 93%),
-    linear-gradient(90deg,black 26%,transparent 37%,transparent 63%,black 74%);
-  mask-composite:intersect;
+.masthead {
+  position:absolute;top:-1%;left:36%;width:28%;height:14%;
+  background:url("../img/entry/title.webp") center/contain no-repeat;filter:saturate(.6) drop-shadow(0 3px 4px #000)
 }
 #picker h2 {
-  position:absolute;inset:21.9% 0 auto;margin:0;display:flex;align-items:center;justify-content:center;gap:1.55em;
+  position:absolute;inset:11.7% 0 auto;margin:0;display:flex;align-items:center;justify-content:center;gap:1.55em;
   font:600 1.63cqw/1.2 Georgia,serif;text-transform:uppercase;letter-spacing:.32em;text-shadow:0 2px 6px black;
 }
 #picker h2::before,#picker h2::after {content:"";width:11cqw;height:.76cqw;background:linear-gradient(90deg,transparent,#dfd3bf);clip-path:polygon(0 45%,88% 40%,93% 0,100% 50%,93% 100%,88% 60%,0 55%)}
 #picker h2::after {scale:-1 1}
-#pirate-choice {position:absolute;inset:29% 6.3% 21%;display:grid;grid-template-columns:repeat(16,1fr);gap:1.15cqw .92cqw}
-#pirate-choice button {grid-column:span 2}
-#pirate-choice button:nth-child(4n+1) {grid-column:5/span 2}
+#pirate-choice {position:absolute;inset:23% 63% 17% 1.65%;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr);gap:1.55cqw .8cqw}
 #lobby #pirate-choice button {
   position:relative;isolation:isolate;min-width:0;overflow:visible;
   --cut:polygon(10% 0,90% 0,100% 5%,100% 95%,90% 100%,10% 100%,0 95%,0 5%);
   transition:transform .19s ease-out,filter .2s,opacity .2s;
-  opacity:.88;filter:brightness(.93);cursor:pointer;
+  opacity:.97;filter:brightness(.98);cursor:pointer;
 }
 #pirate-choice button::before,#pirate-choice button::after {
   content:"";position:absolute;inset:0;clip-path:var(--cut);z-index:-2;
-  background:linear-gradient(145deg,#fff,#685d60 11%,#f0e2d4 19%,#53515a 40%,#c9b9b1 57%,#605962 84%,#eee);
+  background:var(--brass);
 }
 #pirate-choice button::after {
   inset:max(1.5px,.14cqw);z-index:-1;
   background:radial-gradient(ellipse at 50% 114%,color-mix(in srgb,var(--gem) 34%,black),#040407 24%);
 }
 #pirate-choice .portrait {
-  position:absolute;inset:1% 1.55% 22%;background-image:var(--art);clip-path:polygon(9% 0,91% 0,100% 6%,100% 100%,0 100%,0 6%);
+  position:absolute;inset:1% 1.55% 18%;background-image:var(--art);clip-path:polygon(9% 0,91% 0,100% 6%,100% 100%,0 100%,0 6%);
   mask-image:linear-gradient(black 89%,transparent 99%);
 }
 #pirate-choice span {
@@ -71,64 +57,69 @@
 #lobby #pirate-choice button:focus-visible {outline:none}
 #lobby #pirate-choice button:focus-visible b {outline:2px solid white;outline-offset:2px}
 #lobby #pirate-choice button[aria-pressed=true] {
-  opacity:1;transform:scale(1.07);z-index:2;filter:drop-shadow(0 0 .77cqw var(--gem));
+  opacity:1;transform:scale(1.045);z-index:2;filter:drop-shadow(0 0 .77cqw var(--gem));
 }
 #pirate-choice button:is(:hover,:focus-visible,[aria-pressed=true])::before {
-  background:linear-gradient(155deg,var(--gem),white 33%,var(--gem) 62%,white 93%,var(--gem));
+  background:linear-gradient(155deg,cyan,white 33%,turquoise 62%,white 93%,cyan);
 }
 #pirate-choice [aria-pressed=true]::after {inset:.22cqw}
 #pirate-choice [aria-pressed=true] b {box-shadow:0 0 1cqw var(--gem)}
 #pirate-choice canvas {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:screen}
 #lobby #play {
-  position:absolute;left:37%;top:81.8%;width:26%;height:9.5%;cursor:pointer;
-  background:var(--art) 50.1% 90.3%/382.38% 1045.56%;
-  clip-path:polygon(10% 0,90% 0,100% 50%,90% 100%,10% 100%,0 50%);
-  color:transparent;text-shadow:none;
+  position:absolute;left:72.4%;top:75%;width:25.7%;height:9.1%;cursor:pointer;margin:0;
+  font:normal 2.12cqw Georgia,serif;letter-spacing:.045em;
 }
-#lobby #play:hover {filter:brightness(1.35)}
-#lobby #play:focus-visible {filter:brightness(1.24)}
+#lobby #play:is(:hover,:focus-visible) {filter:brightness(1.38)}
 #picker footer {
-  position:absolute;inset:auto 3% 2.8%;display:flex;align-items:center;gap:2.4vw;
+  position:absolute;inset:auto 2.5% 2.8%;display:flex;align-items:center;gap:2.4vw;
   font:small-caps 600 clamp(12px,1.3vw,26px) Georgia,serif;
 }
 #lobby #picker footer button {padding:.25em 0;cursor:pointer}
 #lobby #picker footer button:hover {color:#64efef}
 #lobby #fighter-settings {margin-left:auto}
-#picker kbd {display:inline-block;font:inherit;border:1px solid #d9cdb9;border-radius:4px;padding:.13em .5em;margin-right:.37em}
-#status {position:absolute;top:91%;width:100%;text-align:center;pointer-events:none}
-#fighter-info {width:min(86vw,68dvh);text-align:center;background:radial-gradient(ellipse at center,#1c3038,#04090c 76%);border-color:var(--aura)}
-#fighter-info h1 {font:normal 1.55em Georgia;letter-spacing:.12em;text-transform:uppercase;margin:0}
-#lobby #fighter-info [data-close] {position:absolute;right:4%;top:1%;font-size:2em}
-#preview {display:block;width:100%;height:auto}
-.preview-loading {position:absolute;top:46%;left:0;right:0;visibility:hidden}
+#picker kbd {display:inline-block;font:inherit;border:1px solid #d9b685;border-radius:4px;padding:.13em .5em;margin-right:.37em}
+#status {position:absolute;bottom:1%;width:100%;text-align:center;pointer-events:none;color:#ff9789;text-shadow:0 2px 6px black}
+#status.ok {color:#8ffff0}
+#preview {position:absolute;top:8%;width:66%;height:auto;left:20.9%;pointer-events:none;z-index:-1}
+.preview-loading {position:absolute;top:48%;left:38%;right:30%;visibility:hidden;text-align:center;text-shadow:0 1px 5px #000}
 #preview[aria-busy=true]+.preview-loading {visibility:visible;transition:visibility 0s .35s}
-#lobby #details {display:flex;gap:1.5%;font-size:13px;width:100%;justify-content:center}
-#details span {display:grid;justify-items:center;gap:.45em;width:12%}
-#details canvas {width:100%;height:auto;border-radius:5px;border:1px solid #98929c;background:#0d0e17}
-@media(max-aspect-ratio:6/5){
-  #picker {--size:min(98vw,85dvh);min-height:0}
-  .muster {aspect-ratio:1/1.15}
-  .masthead {inset:0 -17% auto;aspect-ratio:1671/941}
-  #picker h2 {top:14%;font-size:2.6cqw}
-  #pirate-choice {inset:20% 14% 14%;grid-template-columns:repeat(6,1fr);gap:3.3cqw 1.8cqw}
-  #pirate-choice button,#pirate-choice button:nth-child(4n+1) {grid-column:span 2}
-  #pirate-choice button:nth-child(7) {grid-column:2/span 2}
-  #pirate-choice span {font-size:1.88cqw;line-height:4.15cqw}
-  #pirate-choice b {width:2.25cqw}
-  #lobby #play {width:42%;height:7.6%;left:29%;top:88%}
+#fighter-info {
+  position:absolute;left:70.3%;width:29%;top:21%;min-height:45%;text-align:center;
+  padding:2.6cqw .88cqw 2cqw;filter:drop-shadow(0 3px 9px #000);
+}
+#fighter-info h1 {
+  font:normal 2.94cqw Georgia,serif;letter-spacing:.045em;text-transform:uppercase;margin:0;
+  background:linear-gradient(#fffdf1 16%,#f2cd88 66%,#986439);background-clip:text;color:transparent;
+}
+#hero-style {
+  text-transform:uppercase;font:1cqw Georgia,serif;letter-spacing:.14em;
+  border-block:1px solid #b596635e;margin:1.25cqw 1cqw 2.25cqw;padding:.55em 0;
+}
+#lobby #details {display:flex;gap:1.7%;font-size:.87cqw;width:100%;justify-content:center;align-items:flex-start}
+#details span {display:grid;justify-items:center;gap:.65em;width:18.4%;min-width:0}
+#details small {font-size:.88em;overflow-wrap:anywhere;max-width:100%;text-transform:uppercase;line-height:1.34;text-wrap:balance}
+#details kbd {margin:0;border-color:#c0945b;background:#141219;max-width:100%;padding:.18em .34em;overflow:hidden;font-size:.96em}
+#details canvas {width:100%;aspect-ratio:1;object-fit:cover;border-radius:50%;border:2px solid #cfad75;background:#0d0e17;box-shadow:0 3px 9px black}
+@media(max-aspect-ratio:11/10){
+  #picker {--size:min(100vw,76dvh)}
+  .muster {aspect-ratio:1/1.49}
+  .masthead {left:26%;width:48%;top:-3%}
+  #picker h2 {top:9%;font-size:2.7cqw}
+  #pirate-choice {inset:17% 53% 55% 1%;grid-template-columns:repeat(4,1fr);gap:2cqw 1cqw}
+  #pirate-choice span {font-size:1.26cqw;line-height:3.8cqw}
+  #pirate-choice b {width:2cqw}
+  #preview {width:89%;left:29%;top:8%}
+  .preview-loading {left:52%;right:2%;top:32%}
+  #fighter-info {left:5%;top:52%;width:90%;min-height:0;padding:2.2cqw 4cqw}
+  #fighter-info h1 {font-size:5cqw}
+  #hero-style {font-size:2.2cqw}
+  #lobby #details {font-size:2.2cqw}
+  #details canvas {width:77%}
+  #lobby #play {width:56%;height:6.7%;left:22%;top:83%;font-size:4cqw}
   #picker footer {inset:auto 2% 1%;justify-content:space-between;font-size:clamp(11px,2.7vw,16px)}
   #lobby #fighter-settings {margin:0}
-  #picker kbd {display:none}
-  .muster::after {display:none}
-}
-@media(max-aspect-ratio:3/4){
-  .muster {aspect-ratio:1/1.56}
-  #pirate-choice {inset:18% 2% 14%;gap:2.6cqw 1.6cqw}
-  #pirate-choice span {font-size:2.06cqw;line-height:5.35cqw}
-  #pirate-choice b {width:3.3cqw}
-  #lobby #play {width:54%;height:7.6%;left:23%;top:89%}
-  #picker h2 {top:11%;font-size:3.1cqw}
-  .muster::before {mask-image:linear-gradient(90deg,black,transparent 5%,transparent 95%,black),linear-gradient(transparent,black 16%,black 84%,transparent 92%)}
+  #picker footer kbd {display:none}
+  #status {bottom:5%;font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){#lobby #pirate-choice button {transition:none}}
 

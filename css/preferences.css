@@ -1,0 +1,87 @@
+#preferences {
+  --accent:#4bf2df;
+  width:min(89vw,157dvh);max-width:97vw;height:min(83dvh,54vw);max-height:92dvh;
+  padding:2.1em 1em 0 .45em;margin:auto;inset:5dvh 0 0;
+  background:linear-gradient(112deg,#0e0e1afa 23%,#191926fa 68%,#0b0d1afa);
+  border:3px double #cda973;border-radius:20px;box-shadow:0 12px 40px #000b,inset 0 0 1.5em #000;
+  overflow:visible;color:#fcecd1;font:normal min(1.34vw,2.4dvh) Georgia,serif;
+  grid-template-columns:20% minmax(0,1fr) 26%;grid-template-rows:minmax(0,1fr) 4.65em;gap:.7em 1.05em;
+  text-shadow:0 2px 3px #000;
+}
+#preferences[open]{display:grid}
+#preferences::backdrop {background:linear-gradient(#05071f4a,#02071550),var(--deck);backdrop-filter:none}
+body:has(#lobby.hidden) #preferences::backdrop {background:#07081b55}
+#preferences h2 {
+  position:absolute;top:-.2em;left:50%;translate:-50% -50%;width:30%;padding:.32em 0;
+  background:var(--brass);clip-path:var(--hex);isolation:isolate;color:#fff4d7;
+  font:normal 1.67em Georgia,serif;letter-spacing:.11em;
+}
+#preferences h2::before {content:"";position:absolute;inset:3px;background:var(--night);clip-path:inherit;z-index:-1}
+#preferences h3 {font:normal 1.05em Georgia,serif;text-transform:uppercase;letter-spacing:.04em;margin:.22em 0 .56em}
+#preferences nav {border-right:1px solid #85775480;overflow:auto;scrollbar-width:thin}
+#preferences button {
+  font:inherit;padding:.45em .95em;margin:0;color:#ffefcf;cursor:pointer;border:1px solid #b19976;
+  background:linear-gradient(#262630,#11111d);border-radius:5px;text-transform:uppercase;box-shadow:inset 0 1px #fff3,0 3px 4px #0008;
+}
+#preferences nav button {
+  font-size:.88em;border-width:1px 0 0;border-radius:0;border-color:#ebe0d127;display:flex;align-items:center;
+  gap:.72em;width:100%;padding:1.04em .95em;text-transform:uppercase;background:none;box-shadow:none;
+}
+#preferences nav svg {width:1.4em;height:1.4em}
+#preferences nav button[aria-pressed=true] {
+  color:white;background:linear-gradient(110deg,#16454d,#0f1b28 90%);
+  box-shadow:inset 0 0 0 2px #56e9de,inset 0 0 1em #38ffff6b;
+}
+#preferences [aria-pressed=true] svg {color:var(--accent)}
+#preferences main {min-height:0;overflow:auto;padding:.22em .28em;scrollbar-width:thin;scrollbar-color:#916b48 transparent}
+#preferences aside {
+  display:flex;flex-direction:column;border:1px solid #a68b69;background:linear-gradient(#23212c,#10101d);
+  border-radius:9px;padding:.65em;font-size:.95em;min-height:0;overflow:auto;
+}
+#preferences aside>div {
+  display:grid;place-items:center;min-height:4em;flex:1;background:linear-gradient(#06071a4d,#050b1644),url("../img/entry/target.webp") center/cover no-repeat,#0b0f1a;
+  border-radius:4px;border:1px solid #49424a;
+}
+#aim-preview {width:80px;height:80px;max-height:100%}
+#preferences label,#preferences #camera-settings label {
+  display:flex;align-items:center;justify-content:space-between;gap:.72em;margin:.75em 0;font:inherit;color:#fff2da;
+}
+#preferences aside label {font-size:.92em;margin:.9em .12em 0}
+#preferences select {
+  min-width:0;width:auto;font:inherit;background:#12131f;padding:.29em .6em;border:1px solid #ccb48e;
+  color:#fff6e2;border-radius:4px;box-shadow:inset 0 0 7px #0008;height:auto;
+}
+#preferences input[type=range] {flex:1;min-width:0;max-width:55%;margin:0;padding:0;box-shadow:none;height:1.3em;background:none;accent-color:var(--accent);cursor:pointer}
+#preferences input[type=color] {display:block;width:45%;height:2em;padding:0 .2em;background:#171723;border:1px solid #d6bd8b;box-shadow:none;border-radius:3px;margin:0;cursor:pointer}
+#preferences output,#preferences #camera-settings output {min-width:3em;font:inherit;font-size:.88em;padding:.26em .32em;text-align:center;border:1px solid #927655a6;background:#0f0f19;margin:0;border-radius:3px}
+#preferences input[type=checkbox] {width:1em;height:1em;margin:0}
+#preferences #bindings label {margin:0 0 .84em;justify-content:flex-start}
+#binding-scope {flex:1;max-width:53%}
+#preferences #scope-state {font:normal .8em Georgia;color:#78ebdb;margin-left:auto}
+#bind-list {border:1px solid #6f6b7b;border-radius:5px;overflow:hidden}
+#bind-list>div {display:grid;grid-template-columns:1fr 44% 11%;align-items:center;min-height:2.04em;padding-left:.73em;background:linear-gradient(90deg,#12111b,#252634,#10101c)}
+#bind-list>div+div {border-top:1px solid #d2d7fe26}
+#bind-list>div:nth-child(even) {background:#080a1555}
+#bind-list>div>div {display:flex;gap:.3em;justify-content:center;flex-wrap:wrap}
+#bind-list button {font-size:.82em;min-width:2.2em;padding:.25em .52em;letter-spacing:.035em}
+#bind-list button.listening {border-color:var(--accent);box-shadow:0 0 8px #2cfaf896}
+#bind-list>div>button {font-size:1.15em;color:#e3c18d;background:none;border:0;border-left:1px solid #75604455;box-shadow:none;padding:0;line-height:1.7}
+#preferences :is(p,small),#bind-status {color:#dccebf;font:normal .82em/1.45 Georgia,serif}
+#bind-status {margin-top:.65em;color:#ffe1a0}
+#preferences footer {grid-column:1/-1;align-items:center;justify-content:flex-end;gap:2em;border-top:1px solid #77674a96;padding-right:2.4%}
+#preferences footer button {min-width:17%;font-size:.98em}
+#preferences #apply-page {border-color:#5ffff3;box-shadow:inset 0 0 .8em #14ada9,0 0 .52em #04c9c988}
+@media(max-aspect-ratio:11/10){
+  #preferences {width:94vw;height:83dvh;font-size:clamp(13px,2.65vw,18px);display:none;overflow:auto;padding:1em;scrollbar-width:thin}
+  #preferences[open] {display:block}
+  #preferences h2 {position:static;translate:none;width:75%;margin:0 auto .42em;font-size:1.28em}
+  #preferences nav {display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:1em;border:none}
+  #preferences nav button {font-size:.79em;justify-content:center;padding:.85em .28em;gap:.36em}
+  #preferences main {overflow:visible}
+  #preferences aside {margin:.8em auto;max-width:32em}
+  #preferences aside>div {min-height:10em}
+  #preferences footer {gap:2%;justify-content:center;position:sticky;bottom:-1em;padding:.7em 0;background:#13121c}
+  #preferences footer button {padding:.72em .74em;font-size:.85em}
+  #preferences #bind-list button {min-width:1.9em;padding:.4em .25em}
+  #preferences #bind-list>div {font-size:.96em;padding:.12em .3em}
+}

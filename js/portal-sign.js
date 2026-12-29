@@ -1,4 +1,5 @@
 import {HUB_MAPS} from "./map.js";
+import {mappedLabel} from "./controls.js";
 
 const gate=HUB_MAPS[0];
 
@@ -50,7 +51,7 @@ export function portalSign(c,g,view){
   }
   c.textAlign="center";c.textBaseline="middle";
   c.shadowBlur=2;c.shadowOffsetY=1;c.shadowColor="#000";
-  c.font="bold 17px Georgia, serif";c.fillText("E",-78,1);
+  c.font="bold 17px Georgia, serif";c.fillText(mappedLabel(g.player?.look.key,"KeyE"),-78,1,29);
   c.fillStyle="#ffeabd";c.font="bold 16px Georgia, serif";c.fillText(gate.label,19,1,137);
   c.restore();
 }

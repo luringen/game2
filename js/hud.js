@@ -15,6 +15,7 @@ import {portraitSources} from "./crew.js";
 import {chapters} from "./voyage.js";
 import {seaBeast} from "./pirate.js";
 import {drawCharacter,compassSight,musicPanelY} from "./draw.js";
+import {mappedLabel,shotLabel} from "./controls.js";
 
 const mint="#55ffe1", gold="#ffda79", hot="#ff7952", dim="#83a6b6";
 export const icons={
@@ -240,6 +241,9 @@ export function abilities(h){
   if(scope)for(const item of list)if(["M2","SHIFT","SPACE"].includes(item.key)){
     Object.assign(item,{locked:true,desc:"Unavailable while scoped",timer:"—",fill:0});
   }
+  if(!h.touch)for(const item of list){
+    item.binding=item.action==="Mouse2"?shotKeys(h):mappedLabel(f.look.key,item.action,item.key);
+  }
   return list;
 }
 function label(c,value,x,y,n,color="#fff6e2",width=500){
@@ -385,9 +389,9 @@ function skillTile(c,a,i,x,y,hero,color){
     cutCorners(c,-48,-48,96,96,8);
     c.strokeStyle=a.flash?"#fff1a7":mint;c.lineWidth=3;c.stroke();
   }
-  const w=a.key.length>=5?78:66;
+  const key=a.binding??a.key,w=key.length>=5?78:66;
   plaque(c,-w/2,42,w,26,10);
-  label(c,a.key,0,56,19,a.locked||waiting?"#b2b9bc":lit?mint:"#fff9ee",w-10);
+  label(c,key,0,56,19,a.locked||waiting?"#b2b9bc":lit?mint:"#fff9ee",w-10);
   c.restore();
 }
 function skillTip(c,a,y){
@@ -407,7 +411,7 @@ function skillTip(c,a,y){
   label(c,a.name,0,top+17,17,gold);
 }
 function shotKeys(h){
-  return !h.touch&&combat.kits[h.player.look.key]?"M1/M2":"M2";
+  return !h.touch&&combat.kits[h.player.look.key]?shotLabel(h.player.look.key):"M2";
 }
 // Use CSS pixels at the projected feet, independent of world zoom and pitch.
 export function reloadMeter(c,feet,remaining,duration,locked,scale,keys="M2"){
@@ -417,7 +421,7 @@ export function reloadMeter(c,feet,remaining,duration,locked,scale,keys="M2"){
   c.translate(Math.round(feet.x),Math.round(feet.y+Math.max(20,feet.radius)+26));
   const size=Math.max(.82,Math.min(1.2,scale));
   c.scale(size,size);
-  const extra=keys==="M1/M2"?11:0;
+  const extra=Math.max(0,keys.length-2)*3.67;
   plaque(c,-68-extra,-10,136+2*extra,20,7);
   c.translate(extra,0);
   cutCorners(c,-40,-5,74,10,3);c.fillStyle="#041416";c.fill();

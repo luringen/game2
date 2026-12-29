@@ -2957,24 +2957,37 @@ function drawChatLog(ctx, hud, cssW, cssH) {
   });
 }
 
-export function compassSight(c,{x,y},golden,hit,finisher){
+import {controlPrefs} from "./controls.js";
+export function compassSight(c,{x,y},golden,hit,finisher,prefs=controlPrefs.sight){
   c.save();c.translate(x,y);
+  c.scale(prefs.size/12,prefs.size/12);
+  c.globalAlpha*=prefs.opacity/100;
   c.lineCap="round";
-  const tint=hit?(finisher?"#ff7666":"#fff1aa"):golden?"#ffe567":"#71ffed";
+  const tint=hit?(finisher?"#ff7666":"#fff1aa"):golden?"#ffe567":prefs.color;
+  if(prefs.shape==="Circle"){
+    c.beginPath();c.arc(0,0,8,0,Math.PI*2);
+    if(prefs.edge){c.strokeStyle="#04101f";c.lineWidth=3.3;c.stroke()}
+    c.strokeStyle=tint;c.lineWidth=1.5;c.stroke();
+  }
   for(let i=0;i<4;i++){
     c.rotate(Math.PI/2);
+    if(prefs.shape!=="Dot"){
     c.beginPath();c.moveTo(0,hit?4:6);c.lineTo(0,11);
-    c.strokeStyle="#04101f";c.lineWidth=4;c.stroke();
+    if(prefs.edge){c.strokeStyle="#04101f";c.lineWidth=4;c.stroke()}
     c.strokeStyle=tint;c.lineWidth=1.8;c.stroke();
+    }
     if(hit){
       c.beginPath();c.moveTo(6,6);c.lineTo(10,10);
       c.strokeStyle="#04101f";c.lineWidth=3.5;c.stroke();
       c.strokeStyle=tint;c.lineWidth=1.6;c.stroke();
     }
   }
-  c.beginPath();c.arc(0,0,1.45,0,Math.PI*2);
-  c.strokeStyle="#071424";c.lineWidth=2.6;c.stroke();
-  c.fillStyle=tint;c.fill();c.restore();
+  if(prefs.dot||prefs.shape==="Dot"){
+    c.beginPath();c.arc(0,0,prefs.shape==="Dot"?2.5:1.45,0,Math.PI*2);
+    if(prefs.edge){c.strokeStyle="#071424";c.lineWidth=2.6;c.stroke()}
+    c.fillStyle=tint;c.fill();
+  }
+  c.restore();
 }
 
 export function drawHud(ctx, hud, cssW, cssH) {

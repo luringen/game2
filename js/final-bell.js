@@ -2,7 +2,9 @@
 // brass fittings cover the last live frame. Time is the server score clock.
 const art=new Image();
 art.fetchPriority="low";
-art.src="img/entry/hourglass.webp";
+export function prepareBell(){
+  if(!art.src)art.src="img/entry/hourglass.webp";
+}
 const sat=x=>Math.min(1,Math.max(0,x));
 const rise=t=>1-(1-sat(t))**3;
 const crest=new Path2D(`M275 439 C345 428 337 331 406 331 L469 330
@@ -26,6 +28,7 @@ function flare(c,x,y,w,h,color){
 }
 
 export function finalBell(c,g){
+  prepareBell();
   const w=g.cssW,h=g.cssH,t=Math.max(0,4-g.remaining),still=g.calm;
   const u=still?1:rise(t/.46),scale=Math.min(w/1330,h/940);
   c.save();
