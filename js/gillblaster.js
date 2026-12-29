@@ -2,6 +2,7 @@ import {blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} fro
 import {tideclawRig} from "./tideclaw.js";
 import {campaign} from "./campaign-rules.js";
 import {linkAsync} from "./captain-pass.js";
+import {bodySample,recordGuard} from "./blood-pose.js";
 
 const ease=x=>{const t=Math.max(0,Math.min(1,x));return t*t*(3-2*t)};
 const bytes=data=>Uint8Array.fromBase64?Uint8Array.fromBase64(data):Uint8Array.from(atob(data),c=>c.charCodeAt(0));
@@ -163,6 +164,7 @@ async function loadGuard(name,rig,origin,scale){
   }));
   const pose=rig(asset),width=asset.skeleton.parents.length*4;
   const vertices=bytes(body.vertices),triangles=new Uint16Array(bytes(body.indices).buffer);
+  const surface=bodySample(vertices,body);
   return async (gl,capacity)=>{
     const program=await linkAsync(gl,vertex,fragment);
     gl.useProgram(program);
@@ -190,7 +192,11 @@ async function loadGuard(name,rig,origin,scale){
         gl.activeTexture(gl.TEXTURE0+i);
         gl.bindTexture(target,textures[i]);
       }
-      for(let i=0;i<group.length;i++)rows.set(pose(group[i],g.time,g.calm),i*width*4);
+      for(let i=0;i<group.length;i++){
+        const f=group[i],bones=pose(f,g.time,g.calm);
+        rows.set(bones,i*width*4);
+        if(g.blood?.level&&f.fell==null)recordGuard(f,g.time,surface,bones,origin,scale);
+      }
       gl.texSubImage2D(target,0,0,0,width,group.length,gl.RGBA,gl.FLOAT,rows);
     }
     return {vertices,triangles,program,animate};

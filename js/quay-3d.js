@@ -5,6 +5,7 @@ import {bakeShipLight} from "./lounge-light.js";
 import {visibleShots} from "./battle.js";
 import {shotColor} from "./combat-light.js";
 import {link,linkAsync} from "./captain-pass.js";
+import {makeBloodPass} from "./blood-pass.js";
 import {buildQuay,RISE,shipRaster} from "./quay-geometry.js";
 import {makeTileLight} from "./harbor-grade.js";
 import {bindMesh} from "./ship-battery.js";
@@ -134,6 +135,7 @@ export async function makeQuay(){
     const world=initialize(canvas,gl,images,wick,dispose,main,baked,poster);
     await new Promise(resolve=>requestAnimationFrame(resolve));
     world.ship=bindShip(kit);
+    world.blood=await makeBloodPass(gl,main).catch(e=>console.warn("Blood effects unavailable",e));
     world.lightTerrain=await makeTileLight(gl,main).catch(e=>{
       console.warn("Using original terrain colours",e);
     });
@@ -337,6 +339,7 @@ function initialize(canvas,gl,images,wick,dispose,main,baked,poster){
       if(gl.getError()!==gl.NO_ERROR)throw Error("World draw failed");
       ready=true;
     }
+    g.blood?.ground(g,{x,y,w,h,bias:8});
     c.save();
     if(ship)c.imageSmoothingEnabled=true;
     c.drawImage(canvas,x,y,w,h);

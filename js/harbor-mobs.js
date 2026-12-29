@@ -100,6 +100,7 @@ export function prepareCrew(c,g,units,visible){
     const tier=g.layout[7].leaders?.[id];
     f.height=pirates[role][0]*(tier==="boss"?1.25:tier==="elite"?1.12:1);
     crewPose(f,u,g.time,g.battleAt??g.time,g.calm,g.battle.disoriented?.includes(id));
+    f.air=u[11];
     f.light=actorLight(g,f);
     batch.push(f);
   }

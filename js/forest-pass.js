@@ -220,6 +220,7 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
     for(const [x,y,z] of mesh.magic)s.meshLights.push([x/s.S,y/s.S,27,"#32ffe3",z/s.S*RISE]);
     for(const [x,y,z,r] of mesh.crystals)s.meshLights.push([x,y,Math.abs(r)*.59,r<0?"#ae79fe":"#32ffe3",z*RISE]);
     current={scene:s,vao,batches:mesh.batches,groves,gates:mesh.gates,beacons};
+    current.floor=groundZ.bind(null,g.layout[7]);
     g.releaseForest=()=>{g.releaseForest=g.forestCover=null;release?.()};
     g.forestCover=(ctx,f,local=false)=>{
       if(!current||f.leap||f.airborne)return;
@@ -312,6 +313,7 @@ export async function prepareForest(gl,main,ship,bakeSun,lightGrid){
       gl.uniform1i(frame[5],0);
       gl.bindVertexArray(null);
       ship.bloom(x,y,w,h,true,shots,g.detail,true);
+      g.blood?.ground(g,{x,y,w,h,floor:current.floor,bias:3*s.S});
       gl.useProgram(main);
       if(fresh&&gl.getError()!==gl.NO_ERROR)throw Error("Campaign material upload failed");
       ctx.drawImage(gl.canvas,x/s.S,y/s.S,w/s.S,h/s.S);

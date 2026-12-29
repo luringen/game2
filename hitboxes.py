@@ -85,6 +85,33 @@ def sweep(shape,dx,dy,vx,vy,r):
     return first
 
 
+def surface_point(shape,dx,dy):
+    """Project the swept projectile centre onto the struck body, without its flight radius.
+
+    Offsets stay relative to the pose. The client adds its interpolated position
+    and visual knock-up, even when the collision silhouette stays on the ground.
+    """
+    body,lift=shape
+    dy+=lift
+    x,y,r=min(body[-1],key=lambda disc:hypot(dx-disc[0],dy-disc[1])-disc[2])
+    scale=min(1,r*.84/max(.001,hypot(dx-x,dy-y)))
+    return x+(dx-x)*scale,y+(dy-y)*scale
+
+
+def torso_point(v,now,a):
+    body,_=frame(v,now)
+    return surface_point((body,0),-18*cos(a),-34-12*sin(a))
+
+
+def impact_code(angle,critical=False,point=None):
+    # One optional integer on an existing damage event. 8-bit heading,
+    # critical flag, then signed X/Y biased by 128 (absent for radial hits).
+    code=(round(angle*128/pi)&255) | (256 if critical else 0)
+    if point is None:return code
+    x,y=(max(1,min(255,round(value)+128)) for value in point)
+    return code | x<<9 | y<<17
+
+
 def in_swing(v,now,origin,angle,reach,half_angle=pi*.38):
     """Intersect the discs with the front sector, including both radial edges."""
     body,lift=frame(v,now)

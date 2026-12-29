@@ -1,5 +1,6 @@
 import {loadPlates} from "./captain-hud.js";
 import {loadSpellFX} from "./spell-vfx.js";
+import {BloodSystem} from "./blood.js";
 
 // A single character pass is shared by all rooms, replays and portraits.
 // It remains available even when the Deathmatch deck pass is inactive.
@@ -12,6 +13,14 @@ export function graphics(game){
   const query=new URLSearchParams(location.search);
   const read=k=>{try{return localStorage.getItem(k)}catch{return null}};
   const save=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+  const blood=document.querySelector("#blood-intensity");
+  const level=["Off","Low","Medium","High"].indexOf(read("sea-blood"));
+  game.blood=new BloodSystem(level<0?2:level);
+  blood.selectedIndex=game.blood.level;
+  blood.onchange=()=>{
+    game.blood.setLevel(blood.selectedIndex);
+    save("sea-blood",blood.value);
+  };
   let world;
   function failed(error){
     console.warn("WebGL world unavailable",error);
@@ -22,6 +31,7 @@ export function graphics(game){
     import("./quay-3d.js").then(m=>m.makeQuay()),loadSpellFX(),loadPlates()
   ]).then(async ([renderer])=>{
     world=renderer;
+    game.blood.pass=world.blood;
     await renderer.prepareShip(game.detail);
     return true;
   }).catch(error=>{failed(error);return false});

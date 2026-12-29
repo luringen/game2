@@ -1,4 +1,5 @@
 import {charm} from "./heart-magic.js";
+import {bodySample,recordPose} from "./blood-pose.js";
 import {tidalFocus} from "./water-magic.js";
 import {captainLight,bindActorLights} from "./captain-light.js";
 import {amoraSkirt,skirtSurface} from "./amora-skirt.js";
@@ -500,6 +501,7 @@ export async function makeCaptain(hero,game){
   const taps=aniso?Math.min(4,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):0;
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
   const maps=new Map();
+  let surface;
   const parts=await Promise.all(data.parts.map(async part=>{
     const files=part.maps?[part.maps.color,part.maps.normal,part.maps.metal].filter(Boolean):[part.name+".png"];
     const textures=await Promise.all(files.map(file=>{
@@ -525,6 +527,7 @@ export async function makeCaptain(hero,game){
     if(part.name==="amora-skirt")return amoraSkirt(gl,textures[0],data.anchors);
     const vao=gl.createVertexArray();gl.bindVertexArray(vao);
     const vertices=bytes(part.vertices),index=bytes(part.indices);
+    if(part===data.parts[0]&&!game.previewWorker)surface=bodySample(vertices,part);
     if(part.name==="ghoststep-weapon")shapeHammer(vertices);
     for(const [type,raw] of [[gl.ARRAY_BUFFER,vertices],[gl.ELEMENT_ARRAY_BUFFER,index]]){
       gl.bindBuffer(type,gl.createBuffer());gl.bufferData(type,raw,gl.STATIC_DRAW);
@@ -672,6 +675,7 @@ export async function makeCaptain(hero,game){
       if(orb&&!black&&!f.fallen&&!f.trialDepth&&depth<.47&&(tip.strike??tip.cast)>.01)
         orb(tip,game.calm?0:t,drop,game.calm?1:t-(f.voidAt??-1));
       const screen=c.getTransform();
+      recordPose(c,f,screen,surface,pose,a,profile.bodyScale??1,zoom);
       const span=Math.hypot(screen.a,screen.b)*1.2*(profile.bodyScale??1)*(156/zoom);
       pass.finish(f.ambush&&!game.calm?f.blur:0,a,fire?.resolve,quality,span/(f.sceneDpr||1),field);
       if(idle){

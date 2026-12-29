@@ -232,6 +232,48 @@ class Combat(unittest.TestCase):
                     self.assertEqual([u["hp"] for u in pack],[80,80,120,80])
                     for pirate in (self.b,self.d):self.assertEqual(pirate["hp"],heroes.cap(pirate))
 
+    def test_impact_geometry_is_attached_to_the_three_existing_damage_events(self):
+        self.play()
+        for key in server.LOOKS:
+            with self.subTest(key=key):
+                pack=self.ranged_lane(key)
+                with patch.object(server,"broadcast") as wire:
+                    self.fire_once()
+                hits=[c.args[1] for c in wire.call_args_list if c.args[1].get("kind")=="impact"]
+                self.assertEqual([m["target"] for m in hits],[pack[i]["id"] for i in (0,1,3)])
+                for m in hits:
+                    self.assertEqual((m["n"],m["cap"]),(40,120))
+                    self.assertGreaterEqual(m["fx"],512)
+                    self.assertFalse(m["fx"]&256)
+                self.assertLess((hits[0]["fx"]>>9)&255,128)
+                self.assertEqual(hits[0]["fx"]&255,0)
+
+    def test_impact_only_on_confirmed_unshielded_damage(self):
+        self.play()
+        a,b=self.a,self.b
+        with patch.object(server,"broadcast") as wire:
+            b["safe"]=self.now+1
+            self.assertFalse(self.sim.hit(a,b,10,"magic",0))
+            b.update(safe=0,god=True)
+            self.sim.hit(a,b,10,"magic",0)
+            b.update(god=False,shield=15)
+            for _ in range(2):self.sim.hit(a,b,10,"magic",0)
+            self.sim.hit(a,b,10,"magic",1.57,critical=True,contact=(-7,-32))
+        hits=[c.args[1] for c in wire.call_args_list if c.args[1].get("t")=="hurt"]
+        self.assertEqual(len(hits),3)
+        for m in hits[:2]:self.assertNotIn("fx",m)
+        fx=hits[2]["fx"]
+        self.assertEqual((fx&255,fx&256,((fx>>9)&255)-128,(fx>>17)-128),(64,256,-7,-32))
+        self.assertEqual(hits[2]["dealt"],10)
+
+    def test_body_contact_stays_on_model_in_air(self):
+        for key in server.LOOKS:
+            for stance in range(5):
+                shape=hitboxes.frame(dict(look=key,stance=stance),0)
+                x,y=hitboxes.surface_point((shape[0],60),-80,-94)
+                self.assertEqual((x,y),hitboxes.surface_point(shape,-80,-34))
+                self.assertTrue(any((x-u)**2+(y-v)**2<=r*r for u,v,r in shape[0][-1]))
+
     def test_bounce_chooses_nearest_live_visible_crew_and_respects_range(self):
         self.play()
         first,near,far,last=self.ranged_lane()

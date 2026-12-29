@@ -457,6 +457,7 @@ export class Game {
     this.input.clear();
     this.phase = "play";
     this.time = 0;
+    this.blood?.clear();
     this.playTime = 0;
     this.bullets = [];
     this.particles = [];
@@ -1857,6 +1858,7 @@ export class Game {
     this.spawnWait = 0;
     this.stateAcc = 0;
     this.time = 0;
+    this.blood?.clear();
     this.playTime = 0;
     this.bullets = [];
     this.particles = [];
@@ -2133,6 +2135,7 @@ export class Game {
     const crossing=this.port&&msg.match?.port&&msg.match.port.revision!==this.port.revision;
     const transition=next!==this.phaseName||crossing;
     if(crossing){
+      this.blood?.clear();
       this.campaignText=null;
       this.blasts=[];this.floaters=[];this.echoes=[];this.particles=[];
       this.camera=null;this.sentStates.length=0;this.hooks=[];this.heroFX=[];this.veils=[];
@@ -2584,6 +2587,7 @@ export class Game {
       if(victim.isPlayer&&msg.source==="creep")sfx.feedback("mob",.85);
     }
     const soaked = msg.soaked || 0;
+    this.blood?.hurt(this,victim,msg,dealt);
     if (msg.knife || dealt > 0 || soaked > 0) {
       victim.hitFlash = 1;
       if(msg.source!=="kingundertow"||!dealt)this.spark(victim.x,victim.y,soaked?"#6efbff":"#fffaf0",7);
@@ -3653,6 +3657,7 @@ export class Game {
     const halfH = this.cssH / (2*view.scale*this.pitchScale);
     const left = view.camX-halfW, top = view.camY-halfH;
     prepareBattle(this,{...view,halfW,halfH});
+    this.blood?.begin(this,left,top,2*halfW,2*halfH);
     ctx.save();
     // The projected world, HUD and all input use this single view rectangle.
     this.deckLamps=null;
@@ -3818,6 +3823,7 @@ export class Game {
     }
 
 
+    this.blood?.front(ctx);
     weaponArt(ctx,this);
     if(this.phaseName==="hub"&&me){
       const vault=byVault(me);

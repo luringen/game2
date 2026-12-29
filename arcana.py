@@ -50,8 +50,8 @@ class Magic:
     def each(self,p):
         return list(self.sim.targets(p))
 
-    def strike(self,p,v,n,a,*,critical=False):
-        return self.sim.hit(p,v,int(n),"magic",a,critical=critical)
+    def strike(self,p,v,n,a,*,critical=False,contact=None):
+        return self.sim.hit(p,v,int(n),"magic",a,critical=critical,contact=contact)
 
     def bind(self,p,targets,group=None):
         if group is None:
@@ -278,12 +278,18 @@ class Magic:
             if k=="orb":continue
             for v in targets:
                 if v["hp"]<=0 or v["id"] in b["hits"]:continue
+                contact=None
                 if k in ("tide","pulse"):
                     if abs(along(t,a,xy(v)))>34 or abs(along(t,a+pi/2,xy(v)))>b["r"]+18:continue
-                elif hitboxes.sweep(hitboxes.frame(v,self.now),o[0]-v["x"],o[1]-v["y"],
-                                    t[0]-o[0],t[1]-o[1],b["r"]) is None:continue
+                else:
+                    shape=hitboxes.frame(v,self.now)
+                    dx,dy=o[0]-v["x"],o[1]-v["y"]
+                    vx,vy=t[0]-o[0],t[1]-o[1]
+                    u=hitboxes.sweep(shape,dx,dy,vx,vy,b["r"])
+                    if u is None:continue
+                    contact=hitboxes.surface_point(shape,dx+u*vx,dy+u*vy)
                 b["hits"].add(v["id"])
-                if not self.strike(p,v,b["damage"],a):continue
+                if not self.strike(p,v,b["damage"],a,contact=contact):continue
                 if k=="gale" and combat.control(v,self.now,combat.CC["gale"]):
                     stop(v,self.now+combat.CC["gale"],combat.CC["gale"],lift_hitbox=False)
                 if k=="venom":v["brine"]=self.now+2

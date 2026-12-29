@@ -1716,7 +1716,7 @@ def apply_lifesteal(room,attacker,lost,now):
             broadcast(room,dict(t="healed",id=attacker["id"],hp=attacker["hp"],gain=gain,drain=True))
 
 
-def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin=None):
+def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin=None, *, impact=None):
     if victim.get("god"):return
     if room.get("portgame") and room["portgame"].locked:return
     if attacker and victim is not attacker and allies(victim,attacker):return
@@ -1761,8 +1761,11 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
         victim["helpers"]={}
         room.get("runs",{}).pop(victim["id"],None)
     event=kill_player(room,victim,attacker) if victim["hp"]<=0 else ""
+    if impact is None and origin:
+        impact=heroes.hitboxes.impact_code(math.atan2(victim["y"]-origin[1],victim["x"]-origin[0]))
     broadcast(room, {
         "t": "hurt", "rivalry":event,"source":source,
+        **({"fx":impact} if impact is not None and before>victim["hp"] and not soaked else {}),
         "combo": attacker["combo"] if attacker and victim["hp"] <= 0 else 0,
         "id": victim["id"],
         "hp": victim["hp"],

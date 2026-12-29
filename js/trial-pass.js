@@ -84,6 +84,7 @@ function batch(gl,materials,vertices){
     }else if(g)g.shotLights=noShots;
     gl.uniform3fv(lights,shots);gl.uniform3fv(colors,tints);
     gl.drawArrays(gl.TRIANGLES,0,count);
+    g?.blood?.ground(g,{x:x*unit,y:y*unit,w:w*unit,h:h*unit,unit});
     for(let i=0;i<saved.length;i++){
       gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,saved[i]);
     }

@@ -212,6 +212,7 @@ void main(){pixel=vec4(pos.y*2.+.5,0.,0.,1.);}`);
         gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,offset);
       offset+=4*n;
     }
+    g.blood?.ground(g,{x,y,w,h,pit:true});
     gl.bindVertexArray(null);bind(saved);gl.activeTexture(unit);gl.useProgram(program);
     c.drawImage(canvas,x,y,w,h);
     if(!g.detail||g.calm)return;

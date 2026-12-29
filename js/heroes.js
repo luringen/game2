@@ -397,6 +397,8 @@ export function heroEvent(g,m){
     const look=crew[m.look];
     const victim={...g.trainingActors?.get(m.target),id:m.target,look,name:look.name,x:m.x,y:m.y,angle:m.a};
     g.fallFX(victim);
+    // The lethal impact follows trainingKill in the same server tick.
+    if(g.blood?.level)g.blood.fallen=g.trainingActors?.get(m.target);
     g.trainingActors?.delete(m.target);
     return;
   }
@@ -678,6 +680,7 @@ export function heroEvent(g,m){
     if(m.gain>0)sfx.playEffect("health-potion",.8);
   }
   else if(m.kind==="impact"){
+    g.blood?.impact(g,f,m);
     if(m.slot==="undertow"&&m.n>0)grip(g,m.id,m.x,m.y,m.a);
     if(g.port&&m.target!=null)campaignImpact(g,f,m);
     else if(m.slot!=="undertow"&&!(f?.look.key==="king"&&["r","darkfall","e"].includes(m.slot)))

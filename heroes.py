@@ -357,12 +357,12 @@ class Arena:
 
         return collided
 
-    def soul_hit(self,p,v,b):
+    def soul_hit(self,p,v,b,contact=None):
         # The whole fan is one cleave. Only its owner can follow their hook
         # through the usual crowd-control immunity, once.
         b["hits"].add(v["id"])
         angle=arcana.angle(b["origin"],pos(v))
-        if not self.hit(p,v,b["damage"],"buck",angle) or not v["hp"]:return
+        if not self.hit(p,v,b["damage"],"buck",angle,contact=contact) or not v["hp"]:return
         hook=v.get("hook_combo")
         chained=hook and hook[0]==p["id"] and self.now<=hook[1]
         if not combat.control(v,self.now,.2,chained=chained):return
@@ -394,7 +394,7 @@ class Arena:
             owner["cd"].pop("e",None)
             self.emit("hookRefund",id=owner["id"],look="wick",x=owner["x"],y=owner["y"])
 
-    def hit(self,p,v,damage,slot,a,*,critical=False):
+    def hit(self,p,v,damage,slot,a,*,critical=False,contact=None):
         now=self.now
         if self.port:
             if self.port.locked or (self.port.boarded and (p.get("npc") or v.get("npc"))):return False
@@ -416,9 +416,14 @@ class Arena:
                 if p.get("learning") and v.get("learning"):
                     p["pvp_until"]=v["pvp_until"]=now+CAMPAIGN["recovery"]["combat"]
                 return True
+        # A radial strike has no swept projectile. Anchor it to the near
+        # side of the chest in the current pose, before death resets it.
+        if contact is None and hero and v.get("look"):
+            contact=hitboxes.torso_point(v,now,a)
         if v.get("npc"):
             if v.get("training_bot"):
                 before=v["hp"]
+                shield=v.get("shield",0)
                 self.api.hurt_player(self.room,v,p,damage,source=hero+slot)
                 damage=before-v["hp"]
                 if not v["hp"]:
@@ -457,7 +462,8 @@ class Arena:
         else:
             source=("sniper" if slot=="r" else "arc" if slot=="arc" else hero+slot) if hero else "creep"
             if hero=="king" and slot=="r":source="kings"
-            self.api.hurt_player(self.room,v,None if p.get("npc") else p,damage,source=source)
+            self.api.hurt_player(self.room,v,None if p.get("npc") else p,damage,source=source,
+                                 impact=hitboxes.impact_code(a,critical,contact))
         if hp_before>v["hp"]:self.magic.echo(p,v,hp_before-v["hp"],a,slot)
         if v.get("npc"):
             info={}
@@ -465,6 +471,11 @@ class Arena:
                 info=dict(target=v["id"],a=round(a,3),crit=bool(critical),
                           heavy=bool(critical or damage>=CAMPAIGN["effects"]["heavyDamage"]),
                           hp=v["hp"],cap=v["cap"])
+            elif v.get("training_bot"):
+                info=dict(target=v["id"],cap=cap(v))
+                if shield:info["soaked"]=shield
+            if hp_before>v["hp"] and not info.get("soaked") and (contact is not None or not self.port):
+                info["fx"]=hitboxes.impact_code(a,critical,contact)
             self.emit("impact",slot=slot,x=round(v["x"]),y=round(v["y"]),id=p["id"],
                       n=hp_before-v["hp"],lethal=not v["hp"],**info)
         return True
@@ -1155,7 +1166,8 @@ class Arena:
             # Recheck dodge, invulnerability, stealth and directional shields
             # at impact. A deflected shot never retargets a different player.
             if any(p is target for p in self.targets(b["p"])):
-                self.hit(b["p"],target,b["damage"],"npc",b["a"])
+                point=hitboxes.torso_point(target,self.now,b["a"])
+                self.hit(b["p"],target,b["damage"],"npc",b["a"],contact=point)
             return False
         b["x"]+=dx*step/gap
         b["y"]+=dy*step/gap
@@ -1172,9 +1184,12 @@ class Arena:
                 dx,dy=b["x"]-v["x"],b["y"]-v["y"]
                 if abs(dx)>abs(vx)+210 or abs(dy)>abs(vy)+210:continue
                 mx,my=(motion or {}).get(v["id"],(0,0))
-                if hitboxes.sweep(hitboxes.frame(v,self.now),dx+mx,dy+my,vx-mx,vy-my,b["r"]) is None:continue
+                shape=hitboxes.frame(v,self.now)
+                u=hitboxes.sweep(shape,dx+mx,dy+my,vx-mx,vy-my,b["r"])
+                if u is None:continue
                 b["hits"].add(v["id"])
-                self.hit(b["p"],v,b["damage"],"salvo",b["a"])
+                self.hit(b["p"],v,b["damage"],"salvo",b["a"],
+                         contact=hitboxes.surface_point(shape,dx+mx+u*(vx-mx),dy+my+u*(vy-my)))
             b.update(x=b["x"]+vx,y=b["y"]+vy,left=b["left"]-travel)
             return b["left"]>.01
         if "lock" in b:return self.seek(b,dt)
@@ -1270,9 +1285,10 @@ class Arena:
                         dodged.append((contact,v))
                     continue
                 if b["slot"]=="buck":
-                    self.soul_hit(p,v,b)
+                    self.soul_hit(p,v,b,hitboxes.surface_point(shape,dx+vx*contact,dy+vy*contact))
                     continue
                 first,victim=contact,v
+                strike_shape,hit_x,hit_y=shape,dx+vx*contact,dy+vy*contact
             # A nearer hit consumes the shot even if it was tested last.
             if dodged:
                 for contact,v in dodged:
@@ -1288,7 +1304,8 @@ class Arena:
                 if b["slot"]=="round":
                     health=v["cap"] if v.get("npc") else cap(v)
                     damage=(health*7+5)//10
-                landed=self.hit(p,v,damage,b["slot"],a)
+                landed=self.hit(p,v,damage,b["slot"],a,
+                                contact=hitboxes.surface_point(strike_shape,hit_x,hit_y))
                 if landed and b["slot"] in ("shadebolt","phantom"):
                     self.emit("veilHit",id=p["id"],slot=b["slot"],x=x,y=y,a=a)
                 if landed and b["slot"]=="arc":
