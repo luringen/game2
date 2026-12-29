@@ -957,6 +957,10 @@ def match_blob(room):
     now=combat_time(room,real)
     elapsed = 0 if room.get("place") != "arena" else now - room["started"]
     phase = room.get("phase") or "hub"
+    port=room["portgame"].snapshot(real) if room.get("portgame") else None
+    if port and phase=="score" and room["locked"].get("test"):
+        # Stop any active summoning or music without switching the underlying map.
+        port.update(phase="victory",locked=True,winner=room["locked"]["winners"][0])
     ult_id = room.get("ult") or ""
     ult_left = max(0.0, room.get("ult_until", 0) - now) if ult_id else 0.0
     podium = []
@@ -965,7 +969,7 @@ def match_blob(room):
         podium = [{"name": p["name"], "frags": p["frags"]} for p in ranked[:3]]
     return {
         "e": round(elapsed, 3),
-        "port":room["portgame"].snapshot(real) if room.get("portgame") else None,
+        "port":port,
         **({"loading":room["loading"],"loaded":sorted(room["loaded"]),"progress":room["load_progress"]} if room.get("loading") else {}),
         "layout":room["portgame"].layout() if room.get("portgame") and phase=="ready" else None,
         "rush":round(crown_rush(room,now),2) if phase=="play" else 0,
@@ -2694,7 +2698,7 @@ async def save_scores(entries,duels,teams=False):
         enqueue(player,dict(t="rating",total=total,points=points if total is not None else 0))
 
 
-def end_match(room,now):
+def end_match(room,now,*,test_winner=None):
     phase=room["phase"]
     if phase=="result":return
     if phase not in ("score","highlight","outro"):
@@ -2702,7 +2706,7 @@ def end_match(room,now):
             moment(room,max(room["players"].values(),key=lambda p:p["damage"]),1,"ON THE HIGH SEAS")
         room["reel"]=None if room.get("portgame") else finish_reel(room,now)
         room.update(runs={},history=[],events=[],cast={},clip=None,standings=ranking(room),bot_shots=[],ult="",ult_until=0)
-        room["locked"]=final_score(room)
+        room["locked"]=final_score(room,test_winner=test_winner)
         room.update(phase="score",deadline=time.monotonic()+4,result=None,weather=None)
         broadcast(room,snap_of(room))
         return
@@ -2718,8 +2722,11 @@ def end_match(room,now):
     publish_result(room)
 
 
-def final_score(room):
+def final_score(room,*,test_winner=None):
     standings=room["standings"]
+    if test_winner is not None:
+        # Preview victory without fabricating kills, gold or damage.
+        standings.sort(key=lambda row:row["id"]!=test_winner)
     comeback=room.get("boss_won",False)
     mode=room["mode"]
     monster=room.get("monster")
@@ -2729,7 +2736,7 @@ def final_score(room):
     winners={standings[0]["id"]} if standings else set()
     detail=""
     draw=False
-    if mode in ("dm","dm2","deck","pit") and len(standings)>1 and all(standings[0][k]==standings[1][k] for k in ("frags","deaths")):
+    if test_winner is None and mode in ("dm","dm2","deck","pit") and len(standings)>1 and all(standings[0][k]==standings[1][k] for k in ("frags","deaths")):
         title,winners,draw="Draw",set(),True
     if mode=="ctf":
         scores=room["ctf_score"]
@@ -2752,6 +2759,7 @@ def final_score(room):
         detail=f'{room["eaten"]} lives taken'
     result=dict(title=title,mode=mode,hunter=monster,detail=detail,draw=draw,winners=list(winners),
                         comeback=comeback,rows=standings)
+    if test_winner is not None:result["test"]=True
     if port:=room.get("portgame"):
         # Keep the gameplay ranking untouched. Only merge stats for display.
         standings=result["rows"]=[dict(row,damageTaken=room["players"][row["id"]].get("damageTaken",0))
@@ -2777,7 +2785,7 @@ def publish_result(room):
     mode,standings,winners,draw=(result[k] for k in ("mode","rows","winners","draw"))
     room.update(bombs=[],deadline=0,monster="")
     finishers=[p for pid,p in room["players"].items() if pid in room.get("participants",())]
-    ranked=mode not in harbor.ISLANDS and len(finishers)>=2 and bool(standings) and not draw
+    ranked=not result.get("test") and mode not in harbor.ISLANDS and len(finishers)>=2 and bool(standings) and not draw
     room["result"]["ranked"]=ranked
     if ranked:
         entries=[(p["session"],p,30 if p["id"] in winners else 10)
@@ -3542,6 +3550,15 @@ def console_message(room, player, msg):
     name = msg.get("command")
     if not LOCAL_ONLY:
         enqueue(player,dict(t="console",text="Test commands are only available on localhost."))
+        return
+    if name=="end":
+        port=room.get("portgame")
+        if (room["place"]!="arena" or room["phase"]!="play" or room.get("loading")
+                or port and (port.finished or port.winner is not None or port.standalone and port.phase=="prize")):
+            enqueue(player,dict(t="console",text="End requires an active match."))
+            return
+        end_match(room,time.monotonic(),test_winner=player["id"])
+        enqueue(player,dict(t="console",text="Test victory. No SR awarded.",close=True))
         return
     if name in ("bot0", "bot1", "bot2", "bot3"):
         limit = room["bot_limit"] = int(name[-1])

@@ -873,13 +873,59 @@ class PortTest(unittest.TestCase):
 
     def test_public_commands_have_no_effect(self):
         with patch.object(server,"LOCAL_ONLY",False), patch.object(server,"enqueue") as reply:
-            for name in ("bot0","bot1","bot2","bot3","god","demon","chest","lobby"):
+            for name in ("bot0","bot1","bot2","bot3","god","demon","chest","lobby","end"):
                 server.console_message(self.room,self.a,dict(command=name))
                 self.assertIn("localhost",reply.call_args.args[1]["text"])
         self.assertNotIn("god",self.a)
         self.assertEqual(self.game.phase,"islands")
         self.assertEqual(self.game.next_hunt,600)
         self.assertEqual(self.room["bot_limit"],3)
+
+    @patch.object(server,"LOCAL_ONLY",True)
+    def test_end_requires_active_match(self):
+        room=server.fresh_room()
+        p=server.new_player(room,"one","Pirate",harbor.PORTS[0])
+        room["players"][p["id"]]=p
+        server.console_message(room,p,dict(command="end"))
+        self.assertEqual(room["phase"],"hub")
+        p["session"]={"user":"one"}
+        server.begin_match(room,"hero",self.now)
+        self.assertTrue(room["loading"])
+        server.console_message(room,p,dict(command="end"))
+        self.assertEqual(room["phase"],"play")
+        self.assertIsNone(room["locked"])
+
+    @patch.object(server,"LOCAL_ONLY",True)
+    def test_end_previews_unranked_victory_and_locks_real_stats(self):
+        for mode in ("hero","maelstrom","trial"):
+            with self.subTest(mode=mode),patch.dict(server.rooms,{"test":self.room}):
+                room=self.room
+                server.begin_match(room,mode,self.now)
+                g=self.game=room["portgame"]
+                if mode=="hero":
+                    g.start_forest(self.now)
+                    self.board()
+                self.a.update(damage=123,frags=1,hp=50)
+                self.b.update(objective=700,damage=456,frags=4,hp=118)
+                self.assertNotEqual(server.ranking(room)[0]["id"],self.a["id"])
+                def end(p):
+                    session=dict(room="test",id=p["id"])
+                    asyncio.run(server.handle_message(session,None,None,json.dumps(dict(t="console_command",command="end"))))
+                end(self.a)
+                self.assertEqual(room["phase"],"score")
+                self.assertEqual(server.match_blob(room)["port"]["phase"],"victory")
+                end(self.b)
+                self.now=room["deadline"]+.01
+                server.update_match(room,.05,self.now)
+                self.assertEqual(room["phase"],"result")
+                result=room["result"]
+                self.assertEqual(result["winners"],[self.a["id"]])
+                self.assertFalse(result["ranked"])
+                self.assertEqual(result["rows"][0]["id"],self.a["id"])
+                self.assertEqual(result["rows"][0]["damage"],123)
+                self.assertEqual(result["rows"][1]["frags"],4)
+                self.assertEqual(result["rows"][1]["objective"],700)
+                self.assertIn(self.a["id"],room["pending"])
 
     @patch.object(server,"LOCAL_ONLY",True)
     def test_local_commands_during_match_and_return(self):

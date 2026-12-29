@@ -23,7 +23,7 @@ export function installConsole(game, input, closeChat) {
     closeChat();
     game.consoleOpen = true;
     panel.showModal();
-    status.textContent = local ? "bot0 – bot3   ·   god   ·   Campaign only: demon, chest" : "";
+    status.textContent = local ? "bot0 – bot3   ·   god   ·   end (test win)   ·   Campaign only: demon, chest" : "";
     command.focus();
   }
 
@@ -62,8 +62,11 @@ export function installConsole(game, input, closeChat) {
       god = !god;
       status.textContent = "God mode on join: " + (god ? "ON" : "OFF");
     } else {
-      status.textContent = "Join a Campaign match first.";
+      status.textContent = name==="end" ? "End requires an active match." : "Join a Campaign match first.";
     }
   });
-  game.consoleReply = msg => { status.textContent = msg.text; };
+  game.consoleReply = msg => {
+    status.textContent = msg.text;
+    if (msg.close && panel.open) panel.close();
+  };
 }
