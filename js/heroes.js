@@ -87,6 +87,17 @@ export const beamDuration=2.8,beamLive=2.4;
 export function syncHero(g,f,p,phase,port=g.port){
   if(!p.hero?.cap)return;
   const prev=f.hero;
+  const step=f.rangerRoll;
+  if(p.look==="shadowgem"&&step?.roll&&step.stop==null&&g.time-step.at<step.duration+.1){
+    // Only cue the burst when a snapshot confirms travel beyond the roll.
+    const along=(p.x-step.x)*Math.cos(step.a)+(p.y-step.y)*Math.sin(step.a);
+    if(!p.hp||p.stun||(!p.hero.legendTravel&&prev?.legendTravel&&g.time-step.at<step.duration-.04)){
+      step.stop=g.time;
+    }else if(!step.launched&&along>combat.kits.shadowgem.move[2]*combat.eclipseStep.split){
+      step.launched=true;
+      if(f.isPlayer)sfx.playEffect("shadowgem-blink",.64,{rate:1.08});
+    }
+  }
   if(p.look==="rift"){
     if(!p.hp||p.stun)f.riftCast=null;
     if(!p.hp)f.ghostInk=null;
@@ -185,7 +196,6 @@ export function syncHero(g,f,p,phase,port=g.port){
   }
   if((phase==="play"&&!port?.stage&&!port?.locked||phase==="hub"&&prev)&&p.level>f.level){
     f.ascend=g.time;
-    if(f.isPlayer)sfx.feedback("level");
     if(!g.calm)g.spark(f.x,f.y,"#ffcf5a",p.level===(port?.carriedBank?campaign.maelstrom.maxLevel:15)?38:18);
   }
   if(phase==="hub"&&f.isPlayer){
@@ -446,10 +456,7 @@ export function heroEvent(g,m){
   if(m.kind==="blink"&&f){
     g.spark(m.fromX??f.x,m.fromY??f.y,"#a289ff",12);
     f.x=f.tx=m.x;f.y=f.ty=m.y;f.segment=f.grapple=f.seat=null;f.dodgeT=0;
-    if(f.isPlayer){
-      if(f.look.key==="shadowgem")sfx.playEffect("shadowgem-blink",.78);
-      else sfx.brush(.27,1750,80,.23);
-    }
+    if(f.isPlayer)sfx.brush(.27,1750,80,.23);
     g.spark(m.x,m.y,"#c0afff",18);return;
   }
   if(m.kind==="land"&&f){

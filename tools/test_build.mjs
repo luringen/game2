@@ -75,6 +75,7 @@ for(const [key,kit] of Object.entries(combat.kits)){
   assert.equal(get().find(a=>a.key==="SPACE").max,4);
   for(let n=1;n<=5;n++){
     player.level=n;
+    assert.match(get()[4].desc,/40 damage.*3 PvE targets/);
     assert.equal(!!get()[5].locked,n<4,key);
     assert.equal(!!get()[0].unbound,true,key);
   }
@@ -94,7 +95,7 @@ for(const [key,kit] of Object.entries(combat.kits)){
       assert.ok(a.desc.includes(a.max+"s CD"));
       if(s==="s"){
         assert.equal(a.max,2);
-        assert.match(a.desc,/40 damage.*3 PvE targets/);
+        assert.match(a.desc,/40 damage.*5 PvE targets/);
       }
     }
   }

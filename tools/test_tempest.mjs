@@ -133,10 +133,11 @@ for(const f of [remote,player]){
   for(const kind of ["prison","chainBreak","impact"])heroEvent(g,{kind,id:f.id,look:"wick",x:1,y:2,a:0});
   if(!f.isPlayer)assert.deepEqual(heard,[]);
 }
-sfx.dodge();
+sfx.dodge("jarl");
+sfx.dodge("ember");
 sfx.impact=impact;
 assert.deepEqual(heard.map(([,clip])=>clip),["swing-1","contact","swing-2","contact","swing-3","contact",131,"shockwave",
-  "upheaval","groundbreaker","shipbreaker","veil-step","soul-prison",34]);
+  "upheaval","groundbreaker","shipbreaker","veil-step","soul-prison","slipstream",34]);
 const sent=[];
 g.net={send:msg=>sent.push(msg)};
 g.screenToWorld=()=>({x:player.x-300,y:player.y+400});

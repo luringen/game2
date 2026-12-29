@@ -65,7 +65,8 @@ export function nearbyCast(g,f,m){
   if(m.kind==="dodge"){
     // Close movement is quieter and never spends the attack budget.
     if(d>=475||now<g.nextNearbyCast||now<g.nextNearbyDodge)return;
-    sfx.playEffect(34,1.35*(1-(d/475)**2),{pan});
+    const tempest=key==="jarl";
+    sfx.playEffect(tempest?"slipstream":34,(tempest?.74:1.35)*(1-(d/475)**2),{pan});
     g.nextNearbyDodge=now+.46;
     return;
   }

@@ -14,9 +14,19 @@ PATTERNS = {
                   "r": ("seal", 205, .42, 4, .34)},
 }
 STUN = {"siren": 1.7, "shadowgem": 1.55}
-TRAVEL = {"siren": .29, "shadowgem": .34}
-# Eclipse Step spends the first part on foot, then blinks along the same ray.
-ROLL_FRACTION = .62
+STEP = combat.RULES["eclipseStep"]
+TRAVEL = {"siren": .29, "shadowgem": STEP["roll"]+STEP["dash"]}
+
+
+def eclipse_progress(elapsed):
+    """Keep the roll's exit speed, accelerate into the dash, then brake."""
+    split, roll, dash = STEP["split"], STEP["roll"], STEP["dash"]
+    if elapsed <= roll:
+        u = max(0, elapsed/roll)
+        return split*u*(.85+.15*u)
+    u = min(1, (elapsed-roll)/dash)
+    entry = 1.15*split*dash/(roll*(1-split))
+    return 1-(1-split)*(1-u)**3*(1+(3-entry)*u)
 
 
 def clear(battle, start, end):
@@ -41,7 +51,8 @@ def cast(battle, p, button, a, d, damage, reach):
     kit = combat.RULES["variants"].get(key,key)
     if button == "move":
         shape, radius, delay, count, gap = "dash", 0, TRAVEL[kit], 1, 0
-        reach = arcana.clamp(d, reach)
+        if kit != "shadowgem":
+            reach = arcana.clamp(d, reach)
         p.update(legend_step=p.get('legend_step',0)+1, legend_until=battle.now+delay)
         p.pop('seat', None)
     else:
@@ -70,19 +81,14 @@ def tick(battle, z):
         return False
     if shape == "dash":
         progress = min(1, elapsed/z["delay"])
-        blink = key=="shadowgem"
-        travel = z["reach"]*(ROLL_FRACTION*progress if blink else 1-(1-progress)**2)
+        if key=="shadowgem":
+            # Cover truncates the motion, never slows the whole roll down.
+            travel = min(z["reach"], combat.KITS[key]["move"][2]*eclipse_progress(elapsed))
+        else:
+            travel = z["reach"]*(1-(1-progress)**2)
         blocked = battle.push(p, z["a"], travel-z["moved"], patrol=True)
         z["moved"] = travel
-        if blink and not blocked and progress>=1:
-            # Sweep the blink in the same substeps as the roll. A moving
-            # blocker or an island corner may have closed the destination.
-            before = arcana.xy(p)
-            battle.push(p, z["a"], z["reach"]-travel, patrol=True)
-            if dist(before, arcana.xy(p))>1:
-                battle.emit("blink", id=p["id"], x=p["x"], y=p["y"],
-                            fromX=before[0], fromY=before[1])
-        if blocked or progress>=1:
+        if blocked or progress>=1-1e-8 or travel>=z["reach"]:
             p.pop("legend_until",None)
             return False
         return True

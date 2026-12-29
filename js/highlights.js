@@ -211,7 +211,7 @@ function sample(r,t){
     const hero=id===reel.hero;
     if(f.monster&&p[10]&&!f.boost)sfx.whoosh();
     if(hero&&f.life===life){
-      if(bits&1&&!f.dodgeT)sfx.dodge();
+      if(bits&1&&!f.dodgeT)sfx.dodge(f.look.key);
       if(bits&2&&!f.knifeT&&level<10)sfx.cue(4);
       if(rope&&!f.grapple){
         if(f.look.key==="wick")sfx.soulGrapple(true);

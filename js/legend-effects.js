@@ -1,4 +1,5 @@
 import {legends} from "./legends.js";
+import {combat} from "./combat-rules.js";
 import {drawEffects} from "./spell-vfx.js";
 import {geyser,splash,surf} from "./water-magic.js";
 import {sfx} from "./audio.js";
@@ -138,11 +139,14 @@ export function beginLegend(g,f,m){
   }
   if(f){
     f.legendSlot=m.slot;f.legendAt=g.time;
-    if(m.look==="shadowgem"&&m.slot==="move")f.rangerRoll={at:g.time,a:m.a,duration:m.delay};
+    if(m.look==="shadowgem"&&m.slot==="move"){
+      f.rangerRoll={at:g.time,a:m.a,x:m.x,y:m.y,duration:m.delay,roll:combat.eclipseStep.roll};
+    }
   }
   const list=g.legendSpells??=[];
   if(list.length>=48)list.shift();
-  list.push({...m,start:g.time,life:m.delay+(m.count-1)*m.gap+(water?.59:.4),actor:f});
+  const tail=water?.59:m.shape==="dash"?.14:.4;
+  list.push({...m,start:g.time,life:m.delay+(m.count-1)*m.gap+tail,actor:f});
   if(!f?.isPlayer)return;
   const big=m.slot==="r",rush=m.slot==="move";
   if(water){
@@ -244,13 +248,35 @@ export function legendFields(c,g,view,visible){
     const t=g.calm?0:age;
     c.save();c.globalCompositeOperation="lighter";
     if(m.shape==="dash"&&f){
-      const dx=f.x-m.x,dy=f.y-m.y,d=Math.hypot(dx,dy);
-      c.translate(m.x,m.y);c.rotate(Math.atan2(dy,dx));
-      c.globalAlpha*=1-age/m.life;
-      lens(c,d*.5,0,d*.5,18,0,p.accent+"9b");lens(c,d*.5,0,d*.5,3,0,p.rim);
-      if(!g.calm)for(let i=0;i<21;i++){
-        const w=i/21;
-        lens(c,d*w,Math.sin(i*17)*33,11,2,t*3+i,p.rim);
+      // Pin the wake to the cast ray. Turning after braking cannot drag it.
+      const step=f.rangerRoll;
+      if(!step?.roll||step.at!==m.start||step.stop!=null)m.life=Math.min(m.life,age+.12);
+      else if(age<=m.delay){
+        const along=(f.x-m.x)*Math.cos(m.a)+(f.y-m.y)*Math.sin(m.a);
+        m.distance=Math.max(m.distance||0,Math.min(m.reach,along));
+      }
+      const d=m.distance||0,burst=clamp((age-combat.eclipseStep.roll+.03)/.1);
+      const length=Math.min(d,62+burst*145);
+      c.translate(m.x,m.y);c.rotate(m.a);c.translate(d,0);
+      c.globalAlpha*=clamp((m.life-age)/.14)*(.31+.69*burst);
+      if(length>1){
+        const streak=c.createLinearGradient(-length,0,0,0);
+        streak.addColorStop(0,p.accent+"00");
+        streak.addColorStop(.55,p.accent+"8a");
+        streak.addColorStop(1,p.rim+"00");
+        c.beginPath();c.moveTo(-length,0);c.lineTo(0,0);
+        stroke(c,streak,2.6);
+        c.globalAlpha*=.74;
+        for(const sign of [-1,1]){
+          const bend=sign*(6+10*burst);
+          c.beginPath();c.moveTo(-length,-bend*.5);
+          c.bezierCurveTo(-length*.62,bend,-length*.2,bend,0,0);
+          stroke(c,streak,4);
+        }
+      }
+      if(!g.calm)for(let i=0;i<12;i++){
+        const w=(i/12+t*1.6)%1;
+        lens(c,-length*w,Math.sin(i*17)*(9+w*22),(.8+burst*14)*(1-w),1.6,0,p.rim);
       }
     }else for(let i=0;i<m.count;i++){
       const u=age-m.delay-m.gap*i;

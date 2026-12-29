@@ -24,7 +24,8 @@ heroEvent(g,reward);heroEvent(g,reward);
 assert.equal(player.lootFlights.length,1);
 assert.deepEqual(heard,[]); // One purse sound at collection, no second latch on death.
 snap(13,191,2);snap(13,191,2);
-assert.deepEqual(heard,["campCoins","level"]);
+assert.deepEqual(heard,["campCoins"]);
+assert.equal(player.ascend,g.time); // Visual level-up, no extra sound.
 assert.equal(xpFill(player,1),.8);
 assert(Math.abs(xpFill(player,1.5)-21/(campaign.levels[2]-campaign.levels[1]))<1e-6);
 assert.equal(bagDisplay(player,1).value,8);
@@ -32,7 +33,7 @@ assert(bagDisplay(player,1.1).pulse>0);
 assert.equal(bagDisplay(player,1.5).value,13);
 snap(0,191,2); // Bank, no new gold sound.
 assert.deepEqual(bagDisplay(player,1.1),{value:0,pulse:0});
-assert.equal(heard.length,2);
+assert.equal(heard.length,1);
 const event={kind:"impact",slot:"a",x:40,y:8,id:1,target:"crew",n:9,hp:31,a:0};
 heroEvent(g,event);
 g.time+=.06;

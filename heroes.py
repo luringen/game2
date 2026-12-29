@@ -511,7 +511,8 @@ class Arena:
         # All M2 variants chain on island crews, independently of the M1 type.
         if (self.port and self.port.phase=="islands" and p.get("learning")
                 and combat.slot_of(slot)=="s" and p["look"] in combat.KITS):
-            shot["bounces"]=FARM["rangedTargets"]-1
+            targets=FARM["upgradedTargets"] if p["level"]>=FARM["upgradeLevel"] else FARM["rangedTargets"]
+            shot["bounces"]=targets-1
         return shot
 
     def clear_attacks(self,p):

@@ -81,7 +81,7 @@ export function rangerRig(anchors,sk){
   const {bind,id,n,frame,local,world,clip,skin,project}=rig(anchors,sk);
   const pose=new Float32Array(16*(n+2)),archery=clip("Draw_and_Shoot_from_Back");
   const walk=closeLoop(clip("Walking")),aim=frame();
-  const run=tempestRun(closeLoop(clip("Run_03")),id,sk.parents,sk.offsets);
+  const sprint=clip("Run_03"),run=tempestRun(closeLoop(sprint),id,sk.parents,sk.offsets);
   const boots={walk:.21,run:.15,support:-.096};
   const roll=clip("Roll_Dodge"),dodge=clip("Roll_Dodge_3");
   const feet=[id.LeftFoot,id.RightFoot,id.LeftToeBase,id.RightToeBase,id.LeftToe_End,id.RightToe_End];
@@ -90,11 +90,16 @@ export function rangerRig(anchors,sk){
     const gait=ease(f.gait||0),phase=(f.stride||0)/(2*pi),breath=Math.sin(2.42*t);
     const slot=f.legendSlot,age=t-(f.legendAt??-10),shot=t-(f.firedAt??-10);
     const rollState=f.rangerRoll;
-    const u=rollState?(t-rollState.at)/rollState.duration:2;
-    const tuck=ease(u/.17)*(1-ease((u-.83)/.17));
+    const shift=rollState?.roll,elapsed=rollState?t-rollState.at:0;
+    const u=rollState?elapsed/(shift||rollState.duration):2;
+    const recovery=rollState?.stop==null?1:1-ease((t-rollState.stop)/.085);
+    const dash=shift?(elapsed-shift)/(rollState.duration-shift):0;
+    const tuck=shift?ease(u/.16)*(1-ease((u-.86)/.23))*recovery:ease(u/.17)*(1-ease((u-.83)/.17));
+    const launch=shift?ease((u-.82)/.2)*(1-ease((dash-.61)/.39))*recovery:0;
+    const action=tuck+(1-tuck)*launch;
     const fire=slot==="move"?shot:Math.min(age,shot);
     const cast=ease(fire/.12)*(1-ease((fire-.26)/.30)),release=ease((fire-.133)/.075);
-    const draw=cast*(1-release)*(1-tuck),power=cast*(.74+.26*release)+.3*tuck;
+    const draw=cast*(1-release)*(1-action),power=cast*(.74+.26*release)+.3*action;
     // Keep an arrow ready. The full take includes reaching behind the back,
     // a several-second hold and recovery. Play the draw and release keys.
     sample(aim,archery,(108+cast*(26+64*release))/(archery.length-1),1,false);
@@ -118,24 +123,33 @@ export function rangerRig(anchors,sk){
     }
     const pivot=(f.legYaw||0)*gait;
     turn(local.rot[0],pivot,0,0);
-    const drive=running*(1-cast)*(1-tuck);
+    const drive=running*(1-cast)*(1-action);
     turn(local.rot[id.Spine],-pivot*.58,.135*drive,.045*(f.bank||0)*drive);
     turn(local.rot[id.Spine1],-pivot*.27,0,0);
+    if(launch){
+      // Uncoil directly into the long stride of Run_03. Keep the bow low
+      // and the upper body pitched into the burst until the braking step.
+      sample(local,sprint,(8+5*ease(dash))/(sprint.length-1),launch,false);
+      turn(local.rot[0],0,.21*launch,0);
+      turn(local.rot[id.Spine],0,.11*launch,0);
+      turn(local.rot[id.Head],0,-.24*launch,0);
+    }
     if(tuck){
       // The short dodge travels diagonally in the source clip. Rotate
       // the hips back onto the authoritative dash ray before blending.
       const fast=rollState.dash;
-      sample(local,fast?dodge:roll,fast?(3+42*u)/49:(11+44*u)/55,tuck,false);
-      const offset=a-rollState.a-(fast?pi/4:.09);
+      sample(local,fast?dodge:roll,fast?(3+42*u)/49:(11+38*u)/55,tuck,false);
+      const heading=shift?Math.atan2(Math.sin(rollState.a)/.484,Math.cos(rollState.a)):rollState.a;
+      const offset=a-heading-(fast?pi/4:.09);
       turn(local.rot[0],Math.atan2(Math.sin(offset),Math.cos(offset))*tuck,0,0);
     }
     // Never double the distance by applying the FBX/GLB root translation.
     local.root[0]=local.root[1]=0;
     worldPose(local,sk.parents,sk.offsets,world);
-    if(f.stormStep)plantFeet(f.stormStep,f,t,a,phase,f.airborne||f.fallen?0:gait*(1-ease(tuck*3)),
+    if(f.stormStep)plantFeet(f.stormStep,f,t,a,phase,f.airborne||f.fallen?0:gait*(1-ease(action*3)),
       f.runWeight||0,0,id,world.pos,world.rot,bind,sk.parents,sk.offsets,boots);
-    blend(world.rot[id.Head],yaw(-.03),.86*(1-tuck));
-    turn(world.rot[id.Head],0,(-.16+.025*breath)*(1-tuck),0);
+    blend(world.rot[id.Head],yaw(-.03),.86*(1-action));
+    turn(world.rot[id.Head],0,(-.16+.025*breath)*(1-action),0);
     let floor=Infinity;
     for(const i of feet)floor=Math.min(floor,world.pos[i][2]-bind[i][2]);
     if(tuck){
@@ -153,7 +167,7 @@ export function rangerRig(anchors,sk){
     const grip=hand.map((v,i)=>v+.36*(finger[i]-v));
     const weapon=yaw(pi/2);
     const tilt=(.68+.54*gait)*(1-cast);
-    turn(weapon,0,.02+.12*(1-cast),tilt+(pi*.5-tilt)*tuck+.07*gait*Math.sin(phase*2*pi));
+    turn(weapon,0,.02+.12*(1-cast),tilt+(pi*.5-tilt)*action+.07*gait*Math.sin(phase*2*pi));
     matrix(pose,n*16,weapon,gripOrigin,grip);
     const rest=add(grip,rotate(weapon,[.268,0,0]));
     const pull=world.pos[id.RightHand].map((v,i)=>draw*(v-rest[i]));

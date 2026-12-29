@@ -102,8 +102,9 @@ for(const key of Object.keys(legends)){
     assert.deepEqual(mounts,new Set([0,1]));
     assert.equal(parts[1].name,"shadowgem-weapon");
     for(const dash of [false,true])for(let i=0;i<8;i++){
-      const duration=dash?.225:.34,a=i*Math.PI/4;
-      const f={rangerRoll:{at:0,a,duration,dash}};
+      const {roll,dash:burst}=combat.eclipseStep;
+      const duration=dash?.225:roll+burst,a=i*Math.PI/4;
+      const f={rangerRoll:{at:0,a,duration,dash,roll:dash?undefined:roll}};
       const idle=move({},0,a).pose.slice();
       let inverted=false;
       for(let j=0;j<=24;j++){
@@ -114,6 +115,12 @@ for(const key of Object.keys(legends)){
         assert(Math.hypot(pose[12],pose[13])<.15,"root motion doubled the roll");
       }
       assert(inverted,"the clip must actually roll over");
+      if(!dash){
+        const mid=roll+.4*burst;
+        const stride=move(f,mid,a).pose.slice();
+        assert.ok(stride[10]>0,"upright after the roll");
+        assert.notDeepEqual(stride,move({},mid,a).pose,"burst should have its own pose");
+      }
       assert.deepEqual(move(f,duration+.01,a).pose.slice(),move({},duration+.01,a).pose);
     }
   }

@@ -2,6 +2,7 @@
 import asyncio
 from collections import Counter
 import json
+import math
 import random
 import unittest
 from unittest.mock import patch
@@ -167,7 +168,7 @@ class Combat(unittest.TestCase):
         self.assertFalse(b["alive"])
         self.assertEqual((a["wallet"],a["xp"]),receipt)
 
-    def ranged_lane(self,key="wick",level=2):
+    def ranged_lane(self,key="wick",level=2,extended=False):
         x,y=harbor.CENTER
         p=self.a
         p["look"]=key
@@ -181,8 +182,10 @@ class Combat(unittest.TestCase):
             heroes.reset(pirate)
         self.port.move(self.b,(x,y-60))
         self.port.move(self.d,(x,y-115))
-        self.sim.units=self.sim.units[:4]
-        for u,(dx,dy) in zip(self.sim.units,[(0,0),(0,-170),(200,0),(200,-170)]):
+        positions=[(0,0),(0,-170),(200,0),(200,-170)]
+        if extended:positions.extend([(200,150),(0,195)])
+        self.sim.units=self.sim.units[:len(positions)]
+        for u,(dx,dy) in zip(self.sim.units,positions):
             u.update(x=x+dx,y=y+dy,hp=120,cap=120)
         return self.sim.units
 
@@ -219,17 +222,19 @@ class Combat(unittest.TestCase):
                 with self.subTest(key=key,slot=slot):
                     self.assertEqual(trace(key,slot),trace("jarl",slot))
 
-    def test_every_m2_hits_up_to_three_distinct_monsters_from_level_one(self):
+    def test_every_shot_chains_to_three_monsters_then_five_at_level_six(self):
         self.play()
         for key in server.LOOKS:
-            for level in (1,2,15):
+            for level in (1,5,6,15):
                 with self.subTest(key=key,level=level):
-                    pack=self.ranged_lane(key,level)
+                    pack=self.ranged_lane(key,level,extended=True)
+                    self.assertEqual(self.a["level"],level)
                     self.assertFalse(combat.train(self.a,"a",0))
                     self.assertFalse(self.fire_once("a"))
                     self.assertNotIn("a",self.a["cd"])
-                    self.assertEqual(len(self.fire_once()),2)
-                    self.assertEqual([u["hp"] for u in pack],[80,80,120,80])
+                    self.assertEqual(len(self.fire_once()),4 if level>=6 else 2)
+                    self.assertEqual([u["hp"] for u in pack],
+                                     [80,80,80,80,80,120] if level>=6 else [80,80,120,80,120,120])
                     for pirate in (self.b,self.d):self.assertEqual(pirate["hp"],heroes.cap(pirate))
 
     def test_impact_geometry_is_attached_to_the_three_existing_damage_events(self):
@@ -476,31 +481,39 @@ class Combat(unittest.TestCase):
             z=sim.zones.pop()
             self.assertEqual((z["key"],z["shape"],z["delay"],z["count"]),("siren",shape,delay,count))
 
-    def test_shadowgem_roll_and_blink(self):
+    def test_shadowgem_roll_flows_into_swept_dash(self):
         self.play()
         sim,p=self.sim,self.a
-        p.update(look="shadowgem")
-        heroes.reset(p)
-        p["level"]=5
-        combat.auto_train(p)
+        p["look"]="shadowgem"
         x,y=harbor.CENTER
-        self.port.move(p,(x-140,y))
-        sim.cast(p,"move",0,200)
-        zone=sim.zones.pop()
-        self.assertEqual(zone["reach"],200)
-        sim.now+=zone["delay"]*.96
-        self.assertTrue(sim.update_zone(zone,.02))
-        self.assertAlmostEqual(p["x"],x-140+200*.62*.96)
-        sim.now+=.03
-        with patch.object(sim,"emit") as send:
-            self.assertFalse(sim.update_zone(zone,.03))
-            self.assertEqual(send.call_args.args[0],"blink")
-            self.assertAlmostEqual(send.call_args.kwargs["fromX"],x-16)
-        self.assertAlmostEqual(p["x"],x+60)
-        self.assertNotIn("legend_until",p)
-        self.assertGreater(p["cd"]["move"],sim.now)
+        for i in range(8):
+            a=i*math.pi/4
+            heroes.reset(p)
+            p["level"]=5
+            combat.auto_train(p)
+            self.port.move(p,(x,y))
+            with patch("legends.clip",side_effect=lambda b,o,a,d:d):
+                sim.cast(p,"move",a,30 if i%2 else 900)
+            zone=sim.zones.pop()
+            self.assertEqual(zone["reach"],520)
+            path=[0]
+            with patch.object(sim,"port",None), patch.object(sim,"blocked",return_value=False), \
+                    patch.object(sim,"water",return_value=False), patch.object(sim,"emit") as send:
+                for tick in range(1,57):
+                    sim.now=zone["start"]+tick*.01
+                    self.assertEqual(sim.update_zone(zone,.01),tick<56)
+                    path.append(math.hypot(p["x"]-x,p["y"]-y))
+                send.assert_not_called()
+            self.assertAlmostEqual(path[30],208)
+            self.assertGreater(path[40]-path[30],2*(path[30]-path[20]))
+            self.assertTrue(all(0<b-a<21 for a,b in zip(path,path[1:])))
+            self.assertLess(path[-1]-path[-2],1)
+            self.assertAlmostEqual(p["x"],x+520*math.cos(a))
+            self.assertAlmostEqual(p["y"],y+520*math.sin(a))
+            self.assertNotIn("legend_until",p)
+            self.assertAlmostEqual(p["cd"]["move"],zone["start"]+8)
 
-    def test_shadowgem_cannot_blink_through_blocker_or_stun(self):
+    def test_shadowgem_cannot_dash_through_blocker_or_stun(self):
         self.play()
         sim,p=self.sim,self.a
         x,y=harbor.CENTER

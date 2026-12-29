@@ -1004,7 +1004,7 @@ export class Game {
         life: 0.35, max: 0.35, s: 10, color: "#ef6b4a", kind: "spark", rot: 0,
       });
     }
-    if(f.isPlayer)sfx.dodge();
+    if(f.isPlayer)sfx.dodge(f.look?.key);
     for (let i = 0; i < 7; i++) {
       this.particles.push({
         x: f.x,
@@ -2189,6 +2189,12 @@ export class Game {
                (p.hero?.legendStep!=null&&p.hero.legendStep!==f.hero?.legendStep))){
         if(p.hero?.disoriented||p.hero?.legendTravel)sampleRemote(f,p,this.time,!f.hero?.disoriented&&!f.hero?.legendTravel);
         else{
+          // The last confirmed dash sample releases input immediately. Ease
+          // the remaining interpolation gap on the model only.
+          const step=f.rangerRoll;
+          if(step?.roll&&f.hero?.legendTravel&&p.hp&&!p.stun&&Math.hypot(f.x-p.x,f.y-p.y)<100){
+            step.brake={at:this.time,x:f.x-p.x,y:f.y-p.y};
+          }
           f.segment=null;
           f.x=f.tx=p.x;f.y=f.ty=p.y;
         }
@@ -3774,6 +3780,11 @@ export class Game {
       ctx.save();
       if(this.port?.stage&&!this.port.ships.find(a=>a.id===f.id)?.alive||this.port?.locked&&liftPirate(ctx,this,f)){ctx.restore();continue}
       if(f.look.key==="rogue")travelOffset(ctx,f,this.time);
+      const brake=f.rangerRoll?.brake;
+      if(brake&&this.time-brake.at<.055){
+        const k=(1-(this.time-brake.at)/.055)**2;
+        ctx.translate(brake.x*k,brake.y*k);
+      }
       if(f.leap)ctx.translate(f.leap.x-f.x,f.leap.y-f.y);
       f.harborLight=this.port?.phase==="islands"?watchMark(ctx,this,f):null;
       f.matterLight=this.port?.locked&&f.riftLight||matterLight(this,f);

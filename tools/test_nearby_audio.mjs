@@ -105,7 +105,7 @@ dodge([],0);
 dodge([3.91]);
 dodge([3.85]);
 assert.equal(casts.length,start+1);
-assert.equal(casts.at(-1).name,34);
+assert.equal(casts.at(-1).name,"slipstream");
 assert(casts.at(-1).pan<0);
 fire(190);
 assert.equal(casts.at(-1).name,"thunderpiercer");

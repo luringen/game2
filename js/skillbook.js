@@ -26,7 +26,7 @@ export const arsenal = {
     ["Starflight","Pierce a line of enemies with a volley of arrows.",5.5,"pierce"],
     ["Night Snare","Spring a star trap at the target, stunning foes for 1.55s.",10,"prison"],
     ["Meteor Rain","Rain down four volleys of astral arrows.",33,"barrage"],
-    ["Eclipse Step","Roll forward, then blink farther along your aim. Walls stop both.",8,"mist"]],
+    ["Eclipse Step","Roll forward into a fast dash along your aim. Stops at cover.",8,"mist"]],
   "amora":[
     ["Rose Spiral","Send a whirlwind of petals forward, lifting and stunning foes for 2s.",7,"vortex"],
     ["Heartfall","Call down a heartstone after 1s. You can move during the cast.",6,"eruption"],

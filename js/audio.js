@@ -12,15 +12,12 @@ const feedbackClips={
   plunder:["plunder",.70,1,.675,.29,5],
   ...Object.fromEntries([1,2,3,4,5].map(i=>["kill"+i,["takedown-"+i,.86,1,Infinity,.10,6]])),
   mend:["mend",.33,1,.31,.16,4],
-  rebirth:["respawn",.48,1,.882,.45,5],
-  level:["ascend",.68,1,1.35,.45,5]
+  rebirth:["respawn",.48,1,.882,.45,5]
 };
 
-// Short inharmonic glass transients. Render once per audio context and reuse
-// the same priority, gain and voice budget as impact sounds.
-const transients={mend:[380,490,14],ascend:[545,740,7]};
-function transient(ctx,key,length){
-  const [base,sweep,decay]=transients[key];
+// Short healing transient, rendered once per audio context.
+function mend(ctx,length){
+  const [base,sweep,decay]=[380,490,14];
   const buffer=ctx.createBuffer(1,Math.ceil(length*ctx.sampleRate),ctx.sampleRate);
   const samples=buffer.getChannelData(0);
   for(let i=0;i<samples.length;i++){
@@ -29,24 +26,12 @@ function transient(ctx,key,length){
     const env=Math.min(t*280,1)*Math.exp(-t*decay);
     samples[i]=env*(.65*Math.sin(phase)+.23*Math.sin(phase*1.516)+.12*Math.sin(phase*2.71));
   }
-  if(key==="ascend"){
-    // Rising shimmer over a low impact, then a long metallic ring.
-    for(let i=0;i<samples.length;i++){
-      const t=i/ctx.sampleRate,u=Math.max(0,t-.11);
-      samples[i]=.52*samples[i]+.37*Math.sin(2*Math.PI*(66*t+2.6*(1-Math.exp(-38*t))))*Math.exp(-9*t)
-        +Math.min(1,80*u)*Math.exp(-3.1*u)*(.32*Math.sin(2*Math.PI*880*u)
-        +.18*Math.sin(2*Math.PI*1322*u)+.12*Math.sin(2*Math.PI*2212*u));
-    }
-  }
   return buffer;
 }
 
 export const stormFade=(t,duration=40)=>Math.max(0,Math.min(1,(duration-t)/3));
 
-const tempestClips=[
-  "thunderpiercer","storm-spiral",
-  "gather","thunderfall","storm-beam","stormflight"
-];
+const tempestClips=["thunderpiercer","storm-spiral","storm-beam"];
 
 const ghostClips=[
   "swing-1","swing-2","swing-3","shockwave","upheaval","groundbreaker","shipbreaker","hellrush","veil-step"
@@ -478,7 +463,8 @@ export class Sfx {
         ["crescent-lance","wick/crescent-lance.wav"],
         ["hook-cast","wick/hook-cast.wav"],
         ["hook-catch","wick/hook-catch.wav"],
-        ["strike-1","tempest/strike-1.wav"],["storm-bolt-2","tempest/storm-bolt-2.wav"],
+        ...["strike-1","storm-bolt-2","gather","thunderfall","stormflight","slipstream"]
+          .map(name=>[name,"tempest/"+name+".wav"]),
         ...ghostClips.map(name=>[name,"ghoststep/"+name+".wav"]),
         ...tempestClips.map(name=>[name,"tempest/lightning/"+name+".wav"])
       ]){
@@ -568,8 +554,8 @@ export class Sfx {
     src.stop(t + 0.22);
   }
 
-  dodge() {
-    this.playEffect(34);
+  dodge(look) {
+    this.playEffect(look==="jarl"?"slipstream":34);
   }
 
   soulGrapple(attached){
@@ -661,7 +647,7 @@ export class Sfx {
     const ctx=this.ctx;
     if(!ctx||ctx.state!=="running"||volume<=0)return;
     const [key,gain,rate,length,interval,priority]=feedbackClips[kind];
-    if(transients[key])this.buffers[key]??=transient(ctx,key,length);
+    if(key==="mend")this.buffers[key]??=mend(ctx,length);
     const buffer=this.buffers[key],now=ctx.currentTime;
     if(!buffer||now<(this.feedbackTimes.get(kind)??0))return;
     const {effects}=campaign,voices=this.feedbackVoices;
@@ -673,7 +659,7 @@ export class Sfx {
       voice.node.stop(release(voice.gain));
       voices.delete(voice);
     }
-    // Let a level or bounty cut through a crowd without stacking hits.
+    // Let a kill or bounty cut through a crowd without stacking hits.
     if(voices.size>=effects.voices){
       let quiet;
       for(const voice of voices){
