@@ -154,7 +154,7 @@ export function reachArt(c,g,s,t,visible){
     // with the last guard and returns with the pack, with no countdown.
     for(const camp of world.camps){
       if(!camp.goldBonus)continue;
-      const [u,v]=camp.center;
+      const [u,v]=camp.groups[0].center;
       if(g.port.camps?.some(([a,b])=>u===a&&v===b))continue;
       c.save();c.translate(u/s.S,v/s.S);c.scale(1,.82);
       const pulse=g.calm?0:Math.sin(t*2.7+u);

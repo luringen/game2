@@ -331,7 +331,7 @@ class HeroChallengeTests(ChallengeChecks,unittest.TestCase):
         distances={}
         for camp in m.camps:
             start=m.ports[camp["biome"]]
-            end=camp["center"]
+            end=camp["groups"][0]["center"]
             path=m.nav.smooth(start,m.nav.route(start,end,connected=True))
             self.assertEqual(path[-1],end)
             length=sum(dist(a,b) for a,b in zip([start]+path,path))
@@ -352,6 +352,33 @@ class HeroChallengeTests(ChallengeChecks,unittest.TestCase):
                 self.assertFalse(m.nav.walk(x+side*(w/2+42),y))
                 self.assertLess(dist((x,y),m.nav.slide((x,y),(x+side*w,y))),w/2)
 
+    def test_idle_packs_ignore_passing_pirates_but_defend_their_post(self):
+        sim=self.room["battle"]
+        sim.now=self.now
+        self.a.update(safe=0,dodge=False)
+        m=self.chart
+        # Walk the old pull points at the mouths of all twenty camps.
+        for camp in m.camps:
+            base=m.bases[camp["biome"]]
+            lane=camp["id"].split("-")[-1]
+            x,y={"watch":(246,362),"crossing":(136,362),"shoal":(400,215),
+                 "narrows":(400,156),"crown":(88,65)}[lane]
+            at=harbor.point(580-base["side"]*x,580-base["approach"]*y)
+            self.assertTrue(m.nav.walk(*at),camp["id"])
+            self.game.move(self.a,at)
+            sim.npcs(.05)
+            self.assertTrue(all(v["state"]=="idle" for v in sim.units),camp["id"])
+        for camp in m.camps:
+            post=camp["groups"][0]["center"]
+            sim.now+=5  # Let the previous group's alert expire.
+            self.game.move(self.a,post)
+            sim.npcs(.05)
+            engaged=[v for v in sim.units if v.get("alert",0)>sim.now]
+            self.assertEqual(len(engaged),5,camp["id"])
+            for v in engaged:
+                self.assertEqual(v["guard"],post)
+                self.assertEqual(v["quarry"],self.a["id"])
+
     def test_all_guards_can_leave_and_return(self):
         m=self.chart
         sim=self.room["battle"]
@@ -363,6 +390,7 @@ class HeroChallengeTests(ChallengeChecks,unittest.TestCase):
             dx,dy={"watch":(194,319),"crossing":(194,319),"shoal":(370,286),
                    "narrows":(305,125),"crown":(35,99)}[lane]
             goal=harbor.point(580-x*dx,580-y*dy)
+            self.assertTrue(m.nav.clear(v["home"],v["guard"]),v["id"])
             self.assertTrue(m.nav.clear(v["home"],camp["center"]),v["id"])
             for leg,dest in enumerate((goal,v["home"])):
                 for tick in range(160):
@@ -377,7 +405,7 @@ class HeroChallengeTests(ChallengeChecks,unittest.TestCase):
         for camp in self.chart.camps:
             pack=[v for v in sim.units if v["camp"] is camp]
             for v in pack[:4]:sim.hit(self.a,v,500,"a",0)
-            self.assertNotIn(camp["center"],self.game.pack_timers)
+            self.assertNotIn(pack[0]["guard"],self.game.pack_timers)
             sim.hit(self.a,pack[-1],500,"a",0)
         self.assertEqual(len(self.game.pack_timers),20)
         sim.tick(.05,self.now+59.95)

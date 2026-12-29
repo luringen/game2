@@ -48,18 +48,22 @@ def build(point, pack_respawn, *, hero=False):
         def road(*path):
             routes.append([pt(x,y) for x,y in path])
 
-        def camp(label,kind,x,y,w,d,side=False,*,premium=False):
-            # The side pockets are shallower than the coves. Pull in the
-            # outside rank so every guard can return past its own end pier.
-            if hero and side:
-                formation = [(-17,-8),(0,-24),(17,-8),(-11,14),(11,14)]
-            elif hero and label=="Watch" and sy>0:
-                # Leave the outer fighter clear of the lamp and palm crown.
-                formation = [(-17,-5),(0,-14),(17,-5),(-12,10),(10,10)]
-            else:
-                formation = [(-24,-8),(0,-14),(24,-8),(-13,13),(13,13)]
+        def camp(label,kind,x,y,w,d,side=False,*,premium=False,post=None):
+            # Keep the clearing and its grass mask in place. The home rank,
+            # detection circle, minimap and respawn all follow the guard post.
+            gx,gy = post or (x,y)
+            formation = [(-24,-8),(0,-14),(24,-8),(-13,13),(13,13)]
+            aggro = 335
+            if hero:
+                # Keep the paired flank triggers separate without shortening
+                # pursuit. Bend the back row around the barrels and rocks.
+                aggro = 155 if side else 200
+                span = 17 if side or sy>0 else 20
+                rear = 5 if side and sy<0 else 9
+                inner = 6 if label=="Crossing" and sy>0 else rear
+                formation = [(-span,-6),(0,-11),(span,-6),(-10,inner),(10,rear)]
             count = len(formation)
-            spawns = [pt(x+u,y+v) for u,v in
+            spawns = [pt(gx+u,gy+v) for u,v in
                       ((b,a) if side else (a,b) for a,b in formation)]
             facing = atan2(0,-sx) if side else atan2(-sy,0)
             center = pt(x,y)
@@ -68,9 +72,9 @@ def build(point, pack_respawn, *, hero=False):
                          (.46,.36),(.21,.5),(-.34,.45),(-.5,.21))]
             camps.append(dict(id=(name+"-"+label).lower(), name=name+" "+label,
                 kind=kind, biome=i, center=center, size=point(w,d), boundary=boundary,
-                spawns=spawns, groups=[dict(center=center,count=count,facing=facing)],
+                spawns=spawns, groups=[dict(center=pt(gx,gy),count=count,facing=facing)],
                 mechanics=["swabbie"]*(count-2)+["gunner"]*2, difficulty=1,
-                aggro=335, leash=400, reset=495, respawn=pack_respawn, loot=["xp","coins"]))
+                aggro=aggro, leash=400, reset=495, respawn=pack_respawn, loot=["xp","coins"]))
             if premium:
                 camps[-1]["goldBonus"]=50
 
@@ -94,11 +98,13 @@ def build(point, pack_respawn, *, hero=False):
             # first camp to equalise the walk around both sets of piers.
             watch=232 if sy<0 else 246
             crossing=127 if sy<0 else 135
-            camp("Watch","small",watch,398,119,107)
-            camp("Shoal","elite",414,215,112,86,True)
-            camp("Crossing","small",crossing,398,114,107)
-            camp("Narrows","elite",414,151,112,86,True)
-            camp("Crown","boss",98,61,96,80,premium=True)
+            # The southern parapet and the rock behind Crossing leave less
+            # room for the back row than the long northern wall.
+            camp("Watch","small",watch,398,119,107,post=(watch,426 if sy<0 else 408))
+            camp("Shoal","elite",414,215,112,86,True,post=(441 if sy<0 else 435,215))
+            camp("Crossing","small",crossing,398,114,107,post=(136,411) if sy<0 else (143,406))
+            camp("Narrows","elite",414,151,112,86,True,post=(442,156))
+            camp("Crown","boss",98,61,96,80,premium=True,post=(134,78 if sy<0 else 69))
             for x,y,w,d,kind in HERO_COVER:
                 wall(sx*x,sy*y,w,d,kind)
             # Two independent openings. The south-facing masonry overhangs
