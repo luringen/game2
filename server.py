@@ -2,6 +2,7 @@
 
 Use python server.py --local for loopback multiplayer with local accounts.
 Use python server.py --tunnel for a separate, guest-only HTTPS tunnel origin.
+Use python server.py --hosted for the dedicated dreadwake.cloud origin.
 """
 
 import asyncio
@@ -13,6 +14,7 @@ from ship_layout import (CABIN, DECK, SHIP, SHIP_PLANES, SHIP_BASES, CAPTAINS_VA
                          CABIN_COVER, DECK_COVER, DECK_NO_HOOK)
 import sys
 import accounts, secrets, sqlite3
+import home_host
 import base64
 import hashlib
 import json
@@ -30,10 +32,11 @@ from locomotion import PLAYER, BOT, TUNING, steer
 from urllib.parse import unquote, urljoin
 
 LOCAL_ONLY = __name__ == "__main__" and "--local" in sys.argv
-TUNNEL = __name__ == "__main__" and "--tunnel" in sys.argv
-if LOCAL_ONLY and TUNNEL:
-    raise SystemExit("Choose either --local or --tunnel.")
-PORT = 8735 if TUNNEL else 8734
+HOSTED = __name__ == "__main__" and "--hosted" in sys.argv
+TUNNEL = HOSTED or (__name__ == "__main__" and "--tunnel" in sys.argv)
+if (LOCAL_ONLY and TUNNEL) or (HOSTED and "--tunnel" in sys.argv):
+    raise SystemExit("Choose one of --local, --tunnel or --hosted.")
+PORT = home_host.PORT if HOSTED else 8735 if TUNNEL else 8734
 HERO_PROTOCOL = 68
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
@@ -678,6 +681,8 @@ def open_router_port(port, internal_ip):
 
 
 def share_origin(host_header=""):
+    if HOSTED:
+        return "https://" + home_host.DOMAIN
     host = (host_header or "").strip()
     lowered = host.lower()
     local = lowered.startswith("localhost") or lowered.startswith("127.0.0.1") or lowered.startswith("[::1]")
@@ -1576,7 +1581,7 @@ def kill_player(room, victim, attacker):
     if attacker is not None and attacker is not victim:
         killer=attacker.get("session",{}).get("user")
         killed=victim.get("session",{}).get("user")
-        if killer and killed:
+        if killer and killed and not attacker.get("bot") and not victim.get("bot"):
             room["duels"].append((killer,killed))
         if port:=room.get("portgame"):
             port.record_kill(attacker["id"],victim["id"],time.monotonic())
@@ -2788,8 +2793,10 @@ def publish_result(room):
     result=room["result"]=room.pop("locked")
     mode,standings,winners,draw=(result[k] for k in ("mode","rows","winners","draw"))
     room.update(bombs=[],deadline=0,monster="")
-    finishers=[p for pid,p in room["players"].items() if pid in room.get("participants",())]
-    ranked=not result.get("test") and mode not in harbor.ISLANDS and len(finishers)>=2 and bool(standings) and not draw
+    finishers=[p for pid,p in room["players"].items() if pid in room.get("participants",())
+               and not p.get("bot") and not p.get("absent")]
+    eligible=mode not in harbor.ISLANDS or (HOSTED and mode=="hero")
+    ranked=not result.get("test") and eligible and len(finishers)>=2 and bool(standings) and not draw
     room["result"]["ranked"]=ranked
     if ranked:
         entries=[(p["session"],p,30 if p["id"] in winners else 10)
@@ -3675,10 +3682,13 @@ async def handle_message(session, writer, host, raw):
         await send_json(writer,dict(t="account",name=session["account"]))
         return
     if kind=="account" and not session["id"]:
-        if TUNNEL or not accounts.available():
+        if (TUNNEL and not HOSTED) or not accounts.available():
             await send_json(writer,dict(t="error",msg="Account storage unavailable. Reload for guest mode."))
             return
-        if time.monotonic()<session.get("retry",0):
+        if (time.monotonic()<session.get("retry",0) or
+                (HOSTED and (not home_host.logins.allow(session["address"]) or
+                 (msg.get("create") is True and not home_host.registrations.allow(session["address"]))))):
+            await send_json(writer,dict(t="error",msg="Too many attempts. Please wait before trying again."))
             return
         session["retry"]=time.monotonic()+1
         try:
@@ -3718,7 +3728,7 @@ async def handle_message(session, writer, host, raw):
             player.update(look=msg["look"],special=msg["special"],gold=False,active=0)
             broadcast(room,snap_of(room))
         return
-    if kind=="stats" and room["phase"]=="hub" and not TUNNEL and accounts.available():
+    if kind=="stats" and room["phase"]=="hub" and (HOSTED or not TUNNEL) and accounts.available():
         if not now_stats(player):
             enqueue(player,player.get("recent_stats",dict(t="stats",error="Try again in one second.")))
             return
@@ -3900,7 +3910,7 @@ async def read_frame(reader, buf):
     return opcode, payload
 
 
-async def websocket(reader, writer, headers, rest):
+async def websocket(reader, writer, headers, rest, address=None):
     key = headers.get("sec-websocket-key", "")
     if not key:
         writer.close()
@@ -3916,7 +3926,7 @@ async def websocket(reader, writer, headers, rest):
     sock = writer.get_extra_info("socket")
     if sock is not None:
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-    session = {"id": None, "room": None}
+    session = {"id": None, "room": None, "address": address}
     buf = bytearray(rest)
     host = headers.get("host", "")
     try:
@@ -3981,7 +3991,9 @@ def accepts_gzip(value):
 
 async def serve_static(writer, url_path, headers=None, keep=False):
     if url_path=="/storage":
-        body=json.dumps({"accounts":not TUNNEL and accounts.available(),"heroProtocol":HERO_PROTOCOL,"deckHeight":DM_H}).encode()
+        info={"accounts":(HOSTED or not TUNNEL) and accounts.available(),"heroProtocol":HERO_PROTOCOL,"deckHeight":DM_H}
+        if HOSTED:info["instance"]=home_host.INSTANCE
+        body=json.dumps(info).encode()
         writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"+body)
         await writer.drain()
         return
@@ -4058,8 +4070,21 @@ async def handle(reader, writer):
             if len(parts) != 3:
                 return
             method, path, version = parts
-            if headers.get("upgrade","").lower()=="websocket" and path.split("?",1)[0]=="/ws":
-                await websocket(reader, writer, headers, rest)
+            upgrade=headers.get("upgrade","").lower()=="websocket" and path.split("?",1)[0]=="/ws"
+            address=None
+            if HOSTED:
+                status,address=home_host.access(headers,upgrade)
+                if status==308:
+                    writer.write(b"HTTP/1.1 308 Permanent Redirect\r\nLocation: https://dreadwake.cloud/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                    await writer.drain()
+                    return
+                if status!=200 or (upgrade and not home_host.connections.allow(address)):
+                    error=b"403 Forbidden" if status!=200 else b"429 Too Many Requests"
+                    writer.write(b"HTTP/1.1 "+error+b"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                    await writer.drain()
+                    return
+            if upgrade:
+                await websocket(reader, writer, headers, rest, address)
                 return
             if method != "GET":
                 writer.write(b"HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
@@ -4070,7 +4095,7 @@ async def handle(reader, writer):
                     "transfer-encoding" not in headers and "content-length" not in headers)
             if not await serve_static(writer,path,headers,keep):
                 return
-    except (ConnectionError, OSError, asyncio.IncompleteReadError, RuntimeError):
+    except (ConnectionError, OSError, asyncio.IncompleteReadError, RuntimeError, ValueError):
         pass
     finally:
         writer.close()
@@ -4100,7 +4125,9 @@ async def discover_sharing():
 
 async def main():
     host = "127.0.0.1" if LOCAL_ONLY or TUNNEL else "0.0.0.0"
-    if LOCAL_ONLY:
+    if HOSTED:
+        home_host.prepare()
+    elif LOCAL_ONLY:
         accounts.cloud = False
         accounts.url = accounts.api_key = accounts.token = ""
     print(f"Starting Hero Arena on {host}:{PORT} ...", flush=True)
@@ -4115,9 +4142,18 @@ async def main():
         print("Checking public address and router in the background ...", flush=True)
         asyncio.create_task(discover_sharing())
     asyncio.create_task(ensure_packs())
-    asyncio.create_task(world_tick())
+    world=asyncio.create_task(world_tick())
     async with server:
-        await server.serve_forever()
+        if HOSTED and "--managed" in sys.argv:
+            monitor=asyncio.create_task(home_host.monitor(rooms))
+            stop=asyncio.create_task(home_host.wait_for_stop())
+            done,pending=await asyncio.wait((world,stop,monitor),return_when=asyncio.FIRST_COMPLETED)
+            server.close()
+            for task in pending:task.cancel()
+            if pending_saves:await asyncio.gather(*list(pending_saves))
+            for task in done:task.result()
+        else:
+            await server.serve_forever()
 
 
 if __name__ == "__main__":

@@ -798,8 +798,8 @@ class Harbor:
         self.tried=True
         self.frozen_at=real
         self.island=self.room["battle"]
-        self.duels=self.room["duels"]
-        self.room["duels"]=[]
+        # Account duels belong to the whole match, even if a player reaches
+        # the gold goal during the Trial and never returns to the island.
         # End casts once. No transient references to targets or projectiles
         # can survive a dimension change. Preserve the island simulation itself.
         boosts={pid:p["quick_until"] for pid,p in self.players.items()}
@@ -871,7 +871,6 @@ class Harbor:
     def restore(self,real):
         self.transfer("return",real)
         self.room["battle"]=self.island
-        self.room["duels"]=self.duels
         for pid,p in self.players.items():
             life=p["life"]+1
             self.trial_totals[pid]={k:p.get(k,0) for k in self.REPORT_FIELDS}

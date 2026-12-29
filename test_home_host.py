@@ -1,0 +1,166 @@
+"""Checks for the dedicated home server. Never use live players or storage."""
+import asyncio
+import base64
+import json
+import os
+from pathlib import Path
+import tempfile
+import time
+import unittest
+from unittest.mock import patch, AsyncMock
+
+import accounts
+import home_host
+import server
+
+
+class HomeServer(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        data = tempfile.TemporaryDirectory()
+        self.addCleanup(data.cleanup)
+        self.directory = Path(data.name)
+        for setting in (patch.dict(os.environ, DREADWAKE_DATA=data.name),
+                        patch.multiple(server, HOSTED=True, TUNNEL=True, LOCAL_ONLY=False),
+                        patch.multiple(accounts, directory=self.directory, cloud=False,
+                                       api_key="", url="", token=""),
+                        patch.object(home_host, "logins", home_host.Limit(15, 60)),
+                        patch.object(home_host, "registrations", home_host.Limit(8, 600))):
+            setting.start()
+            self.addCleanup(setting.stop)
+        home_host.prepare()
+
+    def test_browser_origins_and_static_files(self):
+        for host in ("dreadwake.cloud", "www.dreadwake.cloud"):
+            h = {"host": host, "cf-connecting-ip": "203.0.113.8",
+                 "x-forwarded-proto": "https", "origin": "https://" + host}
+            self.assertEqual(home_host.access(h, True), (200, "203.0.113.8"))
+            for key, value in (("origin", "https://other.invalid"), ("host", "localhost:8736"),
+                               ("x-forwarded-proto", "http"), ("cf-connecting-ip", "unknown")):
+                self.assertEqual(home_host.access({**h, key:value}, True)[0], 403)
+            h["x-forwarded-proto"] = "http"
+            self.assertEqual(home_host.access(h, False)[0], 308)
+        local = {"host":"127.0.0.1:8736", "origin":"http://127.0.0.1:8736"}
+        self.assertEqual(home_host.access(local, True)[0], 200)
+        self.assertEqual(home_host.access({"host":"dreadwake.cloud"}, False)[0], 403)
+        self.assertTrue(server.safe_file("/js/net.js"))
+        for path in ("/server.py", "/World/players.sqlite", "/tools/DreadwakeServer.cs",
+                     "/.git/config", "/img/%2e%2e/index.html", "/tunnel.bin"):
+            self.assertIsNone(server.safe_file(path))
+
+    def test_rate_limits(self):
+        limit = home_host.Limit(2, 60)
+        with patch.object(home_host.time, "monotonic", return_value=101) as clock:
+            self.assertEqual([limit.allow("one") for _ in range(3)], [True, True, False])
+            self.assertTrue(limit.allow("two"))
+            clock.return_value += 60
+            self.assertTrue(limit.allow("one"))
+
+    async def test_hosted_websocket_account_round_trip(self):
+        listener = await asyncio.start_server(server.handle, "127.0.0.1", 0)
+        async with listener:
+            async def connect(origin):
+                reader, writer = await asyncio.open_connection(*listener.sockets[0].getsockname())
+                key = base64.b64encode(os.urandom(16)).decode()
+                writer.write(("GET /ws HTTP/1.1\r\nHost: dreadwake.cloud\r\n"
+                              "Upgrade: websocket\r\nConnection: Upgrade\r\n"
+                              "CF-Connecting-IP: 192.0.2.28\r\nX-Forwarded-Proto: https\r\n"
+                              f"Origin: {origin}\r\nSec-WebSocket-Key: {key}\r\n"
+                              "Sec-WebSocket-Version: 13\r\n\r\n").encode())
+                headers = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), 3)
+                return headers.split()[1], reader, writer
+
+            status, _, writer = await connect("https://other.invalid")
+            writer.close()
+            await writer.wait_closed()
+            self.assertEqual(status,b"403")
+            for create in (True, False):
+                status, reader, writer = await connect("https://dreadwake.cloud")
+                try:
+                    self.assertEqual(status,b"101")
+                    data = json.dumps(dict(t="account",name="Ranger",create=create,
+                                           password="test-only-fixture")).encode()
+                    mask = os.urandom(4)
+                    writer.write(bytes([129,128+len(data)]) + mask +
+                                 bytes(x ^ mask[i%4] for i,x in enumerate(data)))
+                    _, raw = await asyncio.wait_for(server.read_frame(reader, bytearray()), 6)
+                    self.assertEqual(json.loads(raw), {"t":"account", "name":"Ranger"})
+                finally:
+                    writer.close()
+                    await writer.wait_closed()
+
+    async def account(self, name, create=True, password="test-only-fixture"):
+        session = dict(id=None, room=None, address="192.0.2.1")
+        raw = json.dumps(dict(t="account", name=name, password=password, create=create))
+        with patch.object(server, "send_json", new_callable=AsyncMock) as send:
+            await server.handle_message(session, None, home_host.DOMAIN, raw)
+            response = send.await_args.args[1]
+        return session, response
+
+    def match(self, mode, sessions):
+        room = server.fresh_room()
+        for key in ("jarl","rift")[:len(sessions)]:
+            room["players"][key] = server.new_player(room, key, key, (0,0))
+        server.begin_match(room, mode, time.monotonic())
+        for player, session in zip(room["players"].values(), sessions):
+            player["session"] = session
+        return room
+
+    async def finish(self, room):
+        server.end_match(room, time.monotonic())
+        server.end_match(room, room["deadline"] + .1)
+        if server.pending_saves:
+            await asyncio.gather(*list(server.pending_saves))
+        return room["result"]["ranked"]
+
+    async def test_accounts_hero_rating_rivals_and_reopen(self):
+        a, reply = await self.account("Sailor")
+        self.assertEqual(reply, {"t":"account", "name":"Sailor"})
+        b, _ = await self.account("Captain")
+        room = self.match("hero", [a,b])
+        island = room["portgame"]
+        island.tick(island.until + .01)
+        winner, loser = (room["players"][k] for k in ("jarl","rift"))
+        server.kill_player(room, loser, winner)
+        self.assertEqual(room["duels"], [("sailor","captain")])
+        winner.update(wallet=10000, objective=10000)
+        self.assertTrue(await self.finish(room))
+        self.assertEqual((a["rating"],b["rating"]), (30,10))
+        home_host.prepare()
+        self.assertEqual(len(list((self.directory/"Backups").glob("*.sqlite"))), 1)
+        again, _ = await self.account("SAILOR", False)
+        self.assertEqual(again["rating"], 30)
+        stats = accounts.stats("sailor")
+        self.assertEqual(stats["personal"], [("Sailor",1,1,1,0,30)])
+        self.assertEqual(stats["rivals"], [("Captain",1,1,1,0)])
+        _, wrong = await self.account("Sailor", False, "wrong-password")
+        self.assertEqual(wrong["t"], "error")
+
+    async def test_rank_requires_two_human_finishers(self):
+        for mode in ("hero","trial"):
+            room = self.match(mode,[{}])
+            self.assertFalse(await self.finish(room))
+            room = self.match(mode,[{},{}])
+            room["players"]["rift"]["absent"] = time.monotonic()
+            self.assertFalse(await self.finish(room))
+            room = self.match(mode,[{},{}])
+            self.assertTrue(await self.finish(room))
+
+    def test_trial_kills_stay_in_account_history_on_return(self):
+        room = self.match("hero",[{"user":"a"},{"user":"b"}])
+        island = room["portgame"]
+        island.tick(island.until + .01)
+        a, b = room["players"]["jarl"], room["players"]["rift"]
+        server.kill_player(room,b,a)
+        for phase in ("dusk","lift","stun","seal","slam","extract","muster",
+                      "hush","ritual","scatter","battle"):
+            island.tick(island.until + .01)
+            self.assertEqual(island.phase,phase)
+        server.kill_player(room,a,b)
+        island.restore(island.until + .01)
+        self.assertEqual(room["duels"], [("a","b"),("b","a")])
+
+    async def test_legacy_tunnel_stays_guest_only(self):
+        with patch.object(server,"HOSTED",False):
+            _, reply = await self.account("Sailor")
+            self.assertEqual(reply["t"],"error")
+            self.assertFalse(await self.finish(self.match("hero",[{},{}])))
