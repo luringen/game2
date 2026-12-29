@@ -669,7 +669,10 @@ export function heroEvent(g,m){
     g.spark(m.x,m.y,"#35ff84",20);
     if(f?.isPlayer)sfx.chime([392,587,784]);
   }
-  else if(m.kind==="coin"&&f?.isPlayer)sfx.chime([988,1318]);
+  // The server confirms a health potion with a coin event and the actual HP gained.
+  else if(m.kind==="coin"&&f?.isPlayer){
+    if(m.gain>0)sfx.playEffect("health-potion",.8);
+  }
   else if(m.kind==="impact"){
     if(g.port&&m.target!=null)campaignImpact(g,f,m);
     else if(!(f?.look.key==="king"&&["r","darkfall","e"].includes(m.slot)))

@@ -71,7 +71,7 @@ const heroFiles=Object.entries(heroClips).flatMap(([hero,names])=>
     const key=hero+"-"+name;
     return Array.from({length:takeCounts[key]??1},(_,i)=>{
       const suffix=i?"-"+(i+1):"";
-      return [key+suffix,hero+"/"+name+suffix+".wav?v=3"];
+      return [key+suffix,hero+"/"+name+suffix+".wav?v=4"];
     });
   })
 );
@@ -441,6 +441,7 @@ export class Sfx {
         [38,"update/yodguard-fire-magic-6-378641.mp3"],
         ...["last-bell","treasure","anchor"].map(name=>[name,"finish/"+name+".wav"]),
         ["dragon-breath","ember/dragon-breath.wav"],
+        ["health-potion","health/potion.wav"],
         ["inferna-beam","ember/inferna-beam.wav"],
         ...heroFiles,
         ["soul-prison","wick/soul-prison.wav"],

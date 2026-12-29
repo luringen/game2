@@ -42,6 +42,13 @@ sfx.playEffect=(name,volume,{delay=0,rate=1,offset=0,interruptible=false}={})=>{
 };
 const player={id:1,isPlayer:true,look:{key:"shadowgem"},level:1,x:0,y:0};
 const g={player,fighters:[player,{...player,id:2,isPlayer:false}],time:1,spark(){}};
+const potion={kind:"coin",x:0,y:0,gain:35};
+heroEvent(g,{...potion,id:2});
+heroEvent(g,{...potion,id:1,gain:0});
+assert.equal(calls.length,0);
+heroEvent(g,{...potion,id:1,gain:1});
+assert.deepEqual(calls.map(c=>c.name),["health-potion"]);
+calls.length=0;
 const legend=(slot,delay,count=1,gap=0,id=1)=>heroEvent(g,{kind:"legend",look:"shadowgem",id,slot,delay,count,gap});
 legend("r",.42,4,.34,2);
 assert.equal(calls.length,0);
