@@ -7,115 +7,85 @@ const clamp=t=>Math.max(0,Math.min(1,t));
 
 function routes(){
   const network=[];
-  // Width is a half-width. Reflect the control points, never the material.
-  // One continuous run around both sides of the octagon.
-  const loop=[[0,-202],[117,-193],[202,-163],[259,-103],[271,-6],
-              [262,108],[205,173],[118,209],[0,217]];
-  network.push([27,[...loop,...loop.slice(1,-1).reverse().map(([x,y])=>[-x,y]),loop[0]]]);
-  for(const south of [false,true]){
-    const sign=south?1:-1;
-    const cross=south?215:201, arch=south?419:415;
-    const inner=south?109:87, high=south?342:321;
-    const lane=[[0,high+35],[61,high+2],[130,high-3],[205,high-12],
-                [250,high-62],[298,cross+3],[360,cross-3],[402,161],
-                [405,inner],[406,30],[371,-1],[301,-1]];
-    const map=([x,y])=>[x,sign*y-1.5];
-    // Both portals face the midline. Continue straight across the ring
-    // road to the upper landing of each new stair (rows 451 and 798).
-    const branch=[[0,arch],[0,high+35],[0,cross],[0,south?193:154]];
-    network.push([23,[...lane.slice(1).reverse().map(([x,y])=>[-x,y]),...lane].map(map)]);
-    network.push([32,branch.map(map)]);
+  // Mirror the four courts about the exact portal axes. The two inner
+  // elbows clear each camp entrance without crossing an objective.
+  for(const sign of [-1,1]){
+    const north=sign<0, y=north?326:341, shoulder=north?236:247;
+    network.push([36,[[0,north?-416.5:417.5],[0,north?-155.5:191.5]]]);
     for(const side of [-1,1]){
-      const stroke=(w,pts)=>network.push([w,pts.map(([x,y])=>map([side*x,y]))]);
-      // Keep the lane on the open side of the battery end posts.
-      // The walled camps and the recess behind the spire stay unpaved.
-      stroke(20,[[414,429],[412,370],[414,305],[402,264],[394,cross+19],[360,cross-3]]);
-      stroke(22,[[308,cross+1],[270,cross-3],[219,cross-25],[188,cross-34],[132,cross-4]]);
+      const line=(w,...ps)=>network.push([w,ps.map(([x,y])=>[x*side,y*sign])]);
+      line(22,[412,north?413.5:419.5],[412,368],[336,y],[257,y],[235,y-22],
+        [84,y-22],[50,y-56],[0,y-56]);
+      line(24,[412,368],[412,302],[401,291],[401,64],[365,28],[365,0]);
+      line(22,[401,shoulder],[309,shoulder],[268,shoulder-41],[268,0]);
+      line(21,[257,y],[292,y-35],[292,shoulder+17],[309,shoulder]);
+      line(22,[235,y-22],[235,shoulder],[268,shoulder-33]);
     }
   }
-  network.push([23,[[-451,1.5],[-373,-1],[-309,-4],[-228,-6.5]]]);
-  network.push([23,[[451,1.5],[373,-1],[309,-4],[228,-6.5]]]);
+  for(const side of [-1,1])
+    network.push([28,[[444*side,1.5],[365*side,1.5],[310*side,-6.5],[228*side,-6.5]]]);
   return network;
 }
 
+// Subdivide the surveyed line segments without softening their corners.
 function spline(points){
-  const closed=points.at(-1)===points[0],last=points.length-1,curve=[points[0]];
-  const at=i=>closed?points[(i+last)%last]:points[Math.max(0,Math.min(i,last))];
-  for(let i=0;i<last;i++){
-    const [a,b,c,d]=[at(i-1),at(i),at(i+1),at(i+2)];
-    const steps=Math.ceil(Math.hypot(c[0]-b[0],c[1]-b[1])/4);
-    for(let j=1;j<=steps;j++){
-      const t=j/steps;
-      curve.push(b.map((v,k)=>{
-        const m=(c[k]-a[k])*.5,n=(d[k]-v)*.5;
-        return v+t*(m+t*((3-2*t)*(c[k]-v)+(t-2)*m+(t-1)*n));
-      }));
-    }
+  const curve=[points[0]];
+  for(let i=1;i<points.length;i++){
+    const [x,y]=points[i-1],[u,v]=points[i];
+    const steps=Math.ceil(Math.hypot(u-x,v-y)/4);
+    for(let n=1;n<steps;n++)curve.push([x+(u-x)*n/steps,y+(v-y)*n/steps]);
+    curve.push(points[i]);
   }
   return curve;
 }
 
-// Rasterise the nearest point of each spline only within its support.
-// A smooth union rounds Y junctions. Fade back to continuous world UVs
-// where two independent arc-length parameterisations meet.
+// Sweep an octagonal brush along the centre lines. An inset of the
+// expanded union gives an uninterrupted kerb through multi-way junctions.
 function field(){
-  const data=Buffer.alloc(N*N*4);
-  const nearest=new Float32Array(N*N).fill(32);
-  const work=new Float32Array(N*N).fill(Infinity);
-  const along=new Float32Array(N*N),across=new Float32Array(N*N);
-  const touched=new Int32Array(N*N);
-  for(const [id,[width,points]] of routes().entries()){
-    const curve=spline(points),length=curve.map(()=>0);
-    for(let i=1;i<curve.length;i++){
-      const [x,y]=curve[i-1],[u,v]=curve[i];
-      length[i]=length[i-1]+Math.hypot(u-x,v-y);
-    }
-    const total=length.at(-1),loop=points.at(-1)===points[0];
-    const repeats=loop?Math.round(total/144):total/144;
-    const radius=width*1.22+25;
-    let count=0;
-    for(let i=1;i<curve.length;i++){
-      const [x,y]=curve[i-1],[u,v]=curve[i],step=length[i]-length[i-1];
-      const dx=(u-x)/step,dy=(v-y)/step;
-      const left=Math.floor((Math.min(x,u)-radius)*pixels+N/2);
-      const right=Math.ceil((Math.max(x,u)+radius)*pixels+N/2);
-      const top=Math.floor((Math.min(y,v)-radius)*pixels+N/2);
-      const bottom=Math.ceil((Math.max(y,v)+radius)*pixels+N/2);
+  const data=Buffer.alloc(N*N*4),d=new Float32Array(N*N);
+  const bevel=16, diagonal=Math.SQRT2;
+  for(const [w,path] of routes()){
+    const reach=w+bevel;
+    for(let i=1;i<path.length;i++){
+      const [x,y]=path[i-1],[u,v]=path[i],len=Math.hypot(u-x,v-y);
+      const tx=(u-x)/len,ty=(v-y)/len;
+      const left=Math.floor((Math.min(x,u)-reach)*pixels+N/2);
+      const right=Math.ceil((Math.max(x,u)+reach)*pixels+N/2);
+      const top=Math.floor((Math.min(y,v)-reach)*pixels+N/2);
+      const bottom=Math.ceil((Math.max(y,v)+reach)*pixels+N/2);
       for(let j=top;j<bottom;j++){
-        const py=(j+.5-N/2)/pixels-y;
+        const dy=(j+.5-N/2)/pixels-y;
         for(let k=left;k<right;k++){
-          const px=(k+.5-N/2)/pixels-x,h=py*dy+px*dx;
-          const t=Math.max(0,Math.min(step,h)),a=px-t*dx,b=py-t*dy;
-          const d=a*a+b*b,p=j*N+k;
-          if(d>=work[p]||d>radius*radius)continue;
-          if(work[p]===Infinity)touched[count++]=p;
-          work[p]=d;along[p]=length[i-1]+t;across[p]=py*dx-px*dy;
+          const dx=(k+.5-N/2)/pixels-x,h=dx*tx+dy*ty;
+          const a=Math.max(0,-h,h-len),b=Math.abs(dx*ty-dy*tx);
+          const edge=Math.max(a,b,(a+b)/diagonal)-reach;
+          const p=j*N+k;
+          if(edge<0)d[p]=1000;
         }
       }
     }
-    for(let i=0;i<count;i++){
-      const p=touched[i],s=along[p]/total,d=Math.sqrt(work[p]);
-      work[p]=Infinity;
-      const wave=loop?s*8*Math.PI:s*total/74;
-      const edge=d-width*(1+.15*Math.sin(wave+id)+.05*Math.cos(3*wave-id));
-      if(edge>24)continue;
-      const delta=edge-nearest[p],q=p*4;
-      const blend=clamp(1-Math.abs(delta)/23);
-      nearest[p]=Math.min(edge,nearest[p])-5.75*blend*blend;
-      if(delta<0){
-        const phase=2*Math.PI*(s*repeats+id*.371);
-        const end=loop?1:clamp(Math.min(s,1-s)*total/13);
-        const r=127*end*(1-blend);
-        data[q]=Math.round(128+Math.cos(phase)*r);
-        data[q+1]=Math.round(128+Math.sin(phase)*r);
-        data[q+2]=Math.round(128+across[p]*2);
-      }else if(blend>0){
-        for(let c=q;c<=q+1;c++)data[c]=Math.round(data[c]*(1-blend)+128*blend);
-      }
+  }
+  // Eight-neighbour distance to the unpaved side of the outline.
+  for(const sign of [1,-1]){
+    for(let i=N+1;i<N*N-N-1;i++){
+      const p=sign===1?i:d.length-i-1;
+      if(d[p]===0)continue;
+      const back=p-N*sign;
+      d[p]=Math.min(d[p],1+Math.min(d[p-sign],d[back]),
+        diagonal+Math.min(d[back-1],d[back+1]));
     }
   }
-  for(let i=0;i<N*N;i++){
-    data[i*4+3]=Math.round(clamp(.5-nearest[i]/64)*255);
+  for(let i=0;i<d.length;i++){
+    if(!d[i])continue;
+    const dx=d[i+1]-d[i-1],dy=d[i+N]-d[i-N];
+    const x=(i%N+.5-N/2)/pixels,y=(Math.floor(i/N)+.5-N/2)/pixels;
+    const facing=Math.round(Math.atan2(dy,dx)*4/Math.PI)*Math.PI/4;
+    const run=x*Math.sin(facing)-y*Math.cos(facing);
+    const phase=Math.PI*run/9;
+    data[4*i]=Math.round(128+127*Math.cos(phase));
+    data[4*i+1]=Math.round(128+127*Math.sin(phase));
+    data[4*i+2]=Math.round(255*Math.abs(Math.sin(facing)));
+    data[4*i+3]=Math.round(clamp((d[i]-.5)/pixels/(2*bevel))*255);
   }
   return data;
 }

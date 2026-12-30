@@ -62,6 +62,49 @@ class TestModelMap(unittest.TestCase):
                         self.assertAlmostEqual(z,a*x+b*y+c,places=1)
         self.assertEqual(count,8)
 
+    def test_return_from_base_and_walk_to_objective(self):
+        c = self.chart
+        seq = 0
+        decks = [(227,109),(1057,109),(1054,1110),(230,1110)]
+        for start,(column,row) in zip(c.ports,decks):
+            with self.subTest(base=start):
+                deck = point(c,column,row)
+                self.assertTrue(server.clear_shot(self.room,start,deck))
+                self.assertTrue(server.clear_shot(self.room,deck,start))
+                route = c.nav.route(start,c.center,connected=True)
+                self.assertTrue(route)
+                self.game.move(self.actor,start)
+                self.actor.update(last_state=self.now,travel=0)
+                for dest in [deck,start,*route,c.center]:
+                    src = server.position(self.actor)
+                    self.assertTrue(c.nav.clear(src,dest))
+                    steps = max(1,math.ceil(math.dist(src,dest)/18))
+                    for i in range(1,steps+1):
+                        seq += 1
+                        xy = tuple(a+(b-a)*i/steps for a,b in zip(src,dest))
+                        self.send(xy,seq)
+                        self.assertLess(math.dist(xy,server.position(self.actor)),.001)
+                self.assertEqual(c.nav.height(*server.position(self.actor)),-105)
+
+    def test_openings_beside_every_camp(self):
+        c = self.chart
+        for side in (-1,1):
+            def at(x,y):
+                return point(c,642+side*(642-x),y)
+            for x,y,u,v in [(154,380,242,380),(154,515,242,515),
+                            (154,710,242,710),(154,845,242,845),
+                            (457,214,457,284),(457,1013,457,946)]:
+                start, end = at(x,y), at(u,v)
+                with self.subTest(start=start):
+                    for a,b in ((start,end),(end,start)):
+                        self.assertTrue(c.nav.clear(a,b))
+                        self.assertTrue(server.clear_shot(self.room,a,b))
+                    self.assertTrue(c.nav.route(start,c.center,connected=True))
+            for y in (437,786):
+                a, b = at(154,y), at(242,y)
+                self.assertFalse(c.nav.clear(a,b))
+                self.assertFalse(server.clear_shot(self.room,a,b))
+
     def test_portal_to_portal_through_arena(self):
         for values in ({}, {"depth":205, "run":75, "width":75}, {"run":145, "width":135}):
             with self.subTest(values=values):

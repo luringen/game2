@@ -1,12 +1,9 @@
 // Source crop and destination in the 2048px master. The offline baker
 // and WebGL sampling share these bounds, including the transparent gutters.
 const full=[0,0,1254,1254];
-export const retained={haven:[627,0,627,485],reefs:null,cooper:full,leaves:full,lumen:full,orrery:full};
+export const retained={haven:[627,0,627,485],reefs:null,cooper:full,leaves:full,lumen:null,orrery:full};
 export const walls={
   reefs:{
-    quayWave:["harborbank",[367,135,836,287],[1290,1674,646,222]],
-    quayLid:["harborbank",[358,1085,846,127],[1290,1908,732,110]],
-    quayMoss:["harborbank",[342,831,885,188],[10,1267,600,128]],
     quayCliff:["harborbank",[0,0,338,1254],[1006,10,166,616]],
     // The original ferns stay at native resolution beside the coastal shelves.
     fern:["reefs",[0,627,627,627],[10,1408,627,627]],
@@ -24,13 +21,6 @@ export const walls={
   },
   leaves:{
     // Keep the four existing foliage cells in the original 1254px square.
-    pitTorch:["nightcourt",[74,543,192,665],[1780,560,192,665]],
-    pitFrieze:["nightcourt",[35,80,1182,330],[976,1304,1060,296]],
-    pitSeal:["nightcourt",[723,554,523,529],[1170,1614,412,417]],
-    gemIslet:["gemgarden",[19,160,933,640],[1268,12,768,527]],
-    gemSteps:["gemwatch",[26,860,497,335],[1268,555,497,335]],
-    helm:["gemwatch",[590,843,317,378],[1268,909,317,378]],
-    gemCourt:["gemwatch",[54,26,947,381],[12,1268,947,381]],
     wisp:["gemgarden",[43,919,359,196],[12,1665,359,196]],
     plume:["gemgarden",[427,901,428,218],[386,1665,428,218]],
     bud:["gemgarden",[909,924,312,186],[830,1665,312,186]]
@@ -40,44 +30,36 @@ export const walls={
     fernBank:["greenbank",[23,13,575,543],[1649,10,384,363]],
     flatBank:["greenbank",[630,94,624,382],[1649,385,384,235]],
     lilyBank:["greenbank",[556,670,698,530],[1649,632,384,292]],
-    geode:["geode",[0,0,1122,1402],[1270,544,365,456]],
-    cleats:["rigging",[477,50,754,330],[1270,1036,425,186]],
-    hawser:["rigging",[489,400,565,301],[1707,1036,320,170]],
-    quayPanel:["quay",[390,183,992,630],[8,1268,722,462]],
-    quayPost:["quay",[64,64,298,748],[744,1268,185,464]],
-    fishnet:["rigging",[54,20,370,1222],[942,1268,215,754]],
-    coil:["rigging",[554,742,425,455],[1798,1268,228,246]],
-    mapleFace:["mapleface",[30,40,1548,823],[10,1744,582,292]],
-    gemFacet:["gemfacet",[62,73,1129,1133],[1168,1268,615,617]]
+    geode:["geode",[0,0,1122,1402],[1270,544,365,456]]
   },
   haven:{
-    quayNet:["harborbank",[360,480,766,329],[12,1714,594,255]],
-    // Keep only the garland from the old right half.
-    arena:["marble",[0,0,1254,1254],[630,509,737,737]],
-    frostPlain:["frostbasalt",[25,480,868,341],[12,12,601,236]],
-    frostCorner:["frostbasalt",[27,96,864,343],[12,264,601,239]],
-    frostPillar:["frostbasalt",[929,58,136,1151],[12,534,136,1151]],
-    frostReturn:["frostbasalt",[1093,56,134,1151],[166,534,134,1151]],
-    pitAnchor:["nightcourt",[407,547,267,663],[318,534,267,663]],
-    gemPier:["gemgarden",[975,74,268,725],[1532,12,248,671]],
-    gemGate:["gemwatch",[1044,41,173,1173],[1792,12,173,1173]],
-    shard:["gempiers",[187,64,98,113],[1532,700,98,113]],
-    frostLantern:["frostbasalt",[18,851,879,342],[628,1269,879,342]],
-    gemVault:["gemwatch",[50,420,955,410],[628,1662,797,342]],
-    gemWall:["gemwall",[45,790,1170,362],[1441,1662,597,352]]
+    // The source garland still occupies the middle of the first row.
+    pitStone:["rampart",[6,6,868,745],[12,10,600,475]],
+    pitCap:["rampart",[4,764,871,485],[1270,12,762,424]],
+    pitTorch:["rampart",[918,16,295,1228],[905,502,295,1228]],
+    arena:["marble",[0,0,1254,1254],[12,502,870,870]],
+    elder:["starbloom",[15,149,610,374],[1265,458,610,374]],
+    aster:["starbloom",[632,174,613,343],[1215,849,613,343]],
+    cluster:["starbloom",[19,740,599,405],[1215,1210,599,405]],
+    bluefern:["starbloom",[622,776,624,362],[1215,1631,624,362]],
+    pitAnchor:["nightcourt",[407,547,267,663],[902,1750,113,280]],
+    gemWall:["gemwall",[45,790,1170,362],[12,1400,800,250]]
   },
   lumen:{
-    redBank:["emberspine",[69,0,316,1254],[1272,12,248,1232]],
-    redGate:["emberpiers",[524,50,282,1680],[1532,12,202,1232]],
-    redCorner:["maplestairs",[737,468,541,690],[1746,12,292,372]],
-    redRun:["maplestairs",[39,21,535,1137],[1746,396,292,621]],
-    emberWall:["emberwall",[18,23,1738,790],[8,1270,1556,764]],
+    lava:["skerries",[0,105,712,355],[12,12,712,355]],
+    basaltVein:["skerries",[0,480,700,342],[12,381,700,342]],
+    iceTeeth:["skerries",[0,825,705,332],[12,738,705,332],[[0,825],[644,825],[705,975],[705,1157],[0,1157]]],
+    snowberry:["skerries",[718,83,536,503],[742,12,536,503]],
+    maple:["skerries",[670,626,584,473],[742,538,584,473],[[713,626],[1254,626],[1254,1099],[713,1099],[670,925],[697,820]]],
+    chimney:["vent",[150,154,351,387],[1343,12,351,387]],
+    smoke:["vent",[736,24,430,569],[12,1090,430,569]],
+    flame:["vent",[199,651,253,551],[1350,425,253,551]],
+    sconce:["vent",[790,687,310,495],[1708,12,310,495]],
     snowLedge:["headland",[66,24,914,680],[1578,1270,460,344]],
     bloomLedge:["headland",[27,709,982,806],[1578,1630,460,390]]
   },
   orrery:{
     anchorWreck:["anchorwreck",[76,0,838,1536],[1280,10,742,1238]],
-    gemLode:["gemlode",[45,74,2080,568],[1174,1268,864,390]],
     dragon:["dragon",[0,0,1536,1024],[10,1268,1152,768]],
     mooring:["battery",[126,532,1302,470],[1174,1676,864,350]]
   }

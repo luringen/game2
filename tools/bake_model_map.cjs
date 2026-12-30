@@ -72,7 +72,7 @@ async function surfaceMap(src){
     }
     const s=127/Math.hypot(dx,dy,1);
     out[4*i]=128+s*dx;out[4*i+1]=128+s*dy;
-    out[4*i+2]=255*Math.max(.27,Math.min(.88,.56-2.6*h[i]+.36*curvature));
+    out[4*i+2]=255*Math.max(.27,Math.min(.88,.63-.72*h[i]+.19*curvature));
     out[4*i+3]=255;
   }
   ctx.putImageData(result,0,0);
@@ -88,7 +88,7 @@ async function surfaceMap(src){
     for(const name of assets){
       if(process.argv.length>2&&!process.argv.slice(2).includes(name))continue;
       const p=await browser.newPage();
-      const painting=name==="slate"?"flagstone":name==="biomes"?"glade":name;
+      const painting=name==="slate"?"causeway":name==="biomes"?"glade":name;
       const png=fs.readFileSync("art/model-map/"+painting+".png");
       let src="data:image/png;base64,"+png.toString("base64"),n=png.readUInt32BE(16);
       if(walls[name]){
@@ -169,7 +169,7 @@ async function surfaceMap(src){
           return c.toDataURL();
         },{src,flag,n,ornaments,palms,sedge});
       }
-      if(["parquet","basalt","ocean","slate"].includes(name)){
+      if(["parquet","basalt","ocean"].includes(name)){
         const tile=await p.evaluate(periodic,{src,parquet:name==="parquet",slate:name==="slate"});
         console.log("Matched period",tile.w,tile.h);src=tile.src;n=tile.size;
       }

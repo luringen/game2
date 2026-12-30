@@ -2,24 +2,20 @@ import {walls} from "./model-wall-atlas.js";
 
 // Model Map only. The texture samplers decode sRGB; all lighting is linear.
 export const surface={
-  floor:0,plain:1,emblem:2,lamp:3,cap:4,brass:5,terrace:6,
-  prism:7,barrel:8,rail:9,tread:10,skirt:11,post:12,ring:13,grey:14,arena:15,
-  fern:18,flowers:19,ocean:20,surf:21,amethyst:22,tideLamp:23,
-  outcrop:24,bed:25,tuft:27,planter:28,rope:29,badge:30,globe:31,
-  pendant:32,garland:36,helm:38,shelf:39,smuggler:40,
-  palm:41,thicket:42,chain:43,ensign:44,emberFern:45,
-  quayPanel:46,quayPost:47,spring:48,cleats:49,hawser:50,fishnet:51,coil:52,
-  redBank:53,redCorner:54,redGate:55,emberWall:56,
-  frostLantern:57,frostPlain:58,frostCorner:59,frostPillar:60,frostReturn:61,
-  gemPier:65,gemGate:66,gemVault:67,gemLode:68,gemFacet:69,gemWall:70,
-  snowLedge:71,bloomLedge:72,dragon:73,mooring:74,anchorWreck:75,redRun:76,shard:77,mapleFace:78,
+  floor:0,plain:1,lamp:3,cap:4,brass:5,terrace:6,
+  barrel:8,rail:9,skirt:11,post:12,grey:14,arena:15,
+  fern:18,flowers:19,ocean:20,surf:21,outcrop:24,bed:25,tuft:27,
+  badge:30,garland:36,palm:41,thicket:42,emberFern:45,
+  spring:48,gemWall:70,snowLedge:71,bloomLedge:72,dragon:73,mooring:74,anchorWreck:75,
   fernBank:79,flatBank:80,lilyBank:81,geode:82,sedge:83,bracken:84,
-  gemIslet:85,gemCourt:86,gemSteps:87,wisp:88,plume:89,bud:90,
-  pitTorch:91,pitAnchor:92,pitFrieze:93,pitSeal:94,
+  wisp:88,plume:89,bud:90,
+  pitTorch:91,pitAnchor:92,
   pitStone:95,pitSilver:96,pitCap:97,pitRail:98,pitTread:99,
   mapleRim:100,mapleShelf:101,mapleShoal:102,lilacRim:103,lilacShelf:104,lilacShoal:105,
   iceRim:106,iceSpur:107,iceShelf:108,iceShoal:109,
-  quayWave:110,quayLid:111,quayMoss:112,quayCliff:113,quayNet:114
+  quayCliff:113,
+  elder:115,aster:116,cluster:117,bluefern:118,tideTip:119,amethystTip:120,
+  lava:121,basaltVein:122,iceTeeth:123,snowberry:124,maple:125,chimney:126,smoke:127,flame:128,sconce:129
 };
 // Survey offsets of the wreck's waterline. Both the rock and the
 // broken reflection below its lantern scale with the map.
@@ -31,10 +27,11 @@ export const campCorner={north:[313,313],south:[284,338]};
 const cells=Object.entries(Object.assign({},...Object.values(walls)));
 const wallRects=cells.map(([name,[,,box]])=>
   `if(kind==${surface[name]})box=vec4(${box});`).join("\n      ");
-export const maxLights=112;
+export const maxLights=156;
 export const fragment=`#version 300 es
 precision highp float;
 in vec2 light;
+in vec3 planeNormal;
 in vec3 world;
 in vec2 uv;
 flat in int kind;
@@ -44,11 +41,17 @@ uniform sampler2D parquet,admiralty,lumen,cooper,biomes,routes,basalt,reefs,ocea
 uniform sampler2D slate,reliefMap,leaves,orrery,crest,haven;
 uniform vec2 chart;
 uniform float clock;
-uniform vec2 archOpacity;
+
 uniform float unit;
+uniform vec2 ringCenters[4];
 uniform int lightCount;
 uniform vec4 lamps[${maxLights}]; // XYZ, inverse radius (negative for cyan, +1 for violet)
 
+vec4 panelBox(){
+  vec4 box=vec4(0.);
+  ${wallRects}
+  return box/2048.;
+}
 vec3 display(vec3 linear){
   vec3 c=max(linear,vec3(0));
   return mix(12.92*c,1.055*pow(c,vec3(1./2.4))-.055,step(vec3(.0031308),c));
@@ -63,9 +66,6 @@ float lineAt(float d,float w,float aa){
   return 1.-smoothstep(w,w+aa,abs(d));
 }
 
-// The RG phase runs along a Catmull-Rom spline. Its length controls
-// reversion to the unbroken ground near junctions. B crosses the road,
-// A measures signed distance from the smoothly joined shoulders.
 float noise2(vec2 p){
   vec2 i=floor(p),f=fract(p);
   f=f*f*(3.-2.*f);
@@ -74,80 +74,97 @@ float noise2(vec2 p){
   h=fract(h*(h+7.13));
   return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y)-.5;
 }
-vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone,out float shoulder){
+// The route field describes a bevelled union. Paired brass strands on
+// its inner edge continue through every junction, across zone borders.
+float rimLine(float d,float w,float aa){
+  return 1.-smoothstep(max(0.,w-aa),w+aa,abs(d));
+}
+float spokes(vec2 p,float count){
+  float arc=6.2831853/count;
+  return length(p)*abs(sin(mod(atan(p.y,p.x+.00001)+arc*.5,arc)-arc*.5));
+}
+vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone,out float shoulder,out vec3 emission){
+  float aa=clamp(.62*max(length(dx),length(dy)),.075,1.35);
   vec2 a=abs(loc);
-  vec2 zone=smoothstep(vec2(-115.),vec2(115.),loc);
+  vec2 zone=smoothstep(vec2(-85.),vec2(85.),loc);
   vec4 plan=textureGrad(routes,loc/1280.+.5,dx/1280.,dy/1280.);
-  vec2 phase=(plan.rg*255.-128.)/127.;
-  float lateral=(plan.b*255.-128.)*.5;
-  float edge=(.5-plan.a)*64.;
-  shoulder=edge;
-  float grit=noise2(loc*.47),wash=noise2(loc*.084);
-  float weather=wash*2.7+grit*.84+noise2(loc*.029)*4.;
-  float width=1.-smoothstep(-9.,8.,edge+weather*1.65);
-  float worn=1.-smoothstep(-21.,-2.,edge+weather);
-
-  // The gradients come from the phase vector instead of the discontinuous
-  // wrapped angle. This also supplies a local tangent frame for the normal.
-  vec2 phaseAxis=vec2(-phase.y,phase.x)*.159155/max(.08,dot(phase,phase));
-  vec2 ux=vec2(dot(phaseAxis,dFdx(phase)),dFdx(lateral)/108.);
-  vec2 uy=vec2(dot(phaseAxis,dFdy(phase)),dFdy(lateral)/108.);
-  vec2 tangent=vec2(ux.x,-uy.x);
-  float strength=length(phase);
-  float flow=width*smoothstep(.04,.9,strength)*(1.-smoothstep(1.7,3.8,
-    max(length(ux),length(uy))*128./max(length(dx),length(dy))));
-  vec2 road=vec2(atan(phase.y,phase.x+.00001)*.159155,lateral/108.);
-  road+=.038*sin(loc*.043+sin(loc.yx*.016));
-  vec3 face=textureGrad(slate,road,ux,uy).rgb;
-  vec3 faceData=textureGrad(reliefMap,road,ux,uy).rgb;
-
-  // Skew and warp only the world coordinates. The cracks stay still as
-  // the camera crosses a district or the game scales the terrain.
-  mat2 bond=mat2(.00763,.00155,-.00126,.00848);
-  vec2 st=bond*loc+.055*sin(loc.yx*.039+sin(loc*.019));
-  vec3 slab=textureGrad(slate,st,bond*dx,bond*dy).rgb;
-  vec3 slabData=textureGrad(reliefMap,st,bond*dx,bond*dy).rgb;
-  float flake=textureGrad(slate,loc/38.,dx/38.,dy/38.).g;
-  vec2 axis=tangent/max(.000001,length(tangent));
-  vec2 normal=mix(slabData.rg-.5,mat2(axis,-axis.y,axis.x)*(faceData.rg-.5),flow);
-  float rough=clamp(mix(slabData.b,faceData.b,flow)+.085*(1.-width)+.08*wash,.31,.89);
-  float facet=clamp(.96+3.1*(flake-.043)+dot(normal,vec2(-1.,-1.3))+.072*grit,.65,1.39);
-  vec3 rock=mix(slab,face,flow)*facet*(1.+.18*noise2(loc*.011));
-  vec3 tint=mix(mix(vec3(1.31,1.57,1.29),vec3(1.7,2.11,2.2),zone.x),
-                mix(vec3(1.9,1.18,.88),vec3(1.76,.99,1.44),zone.x),zone.y);
-  vec3 color=rock*(1.+.49*worn)*mix(tint,vec3(2.42,2.38,1.87),.50*width+.41*worn);
-  // Fine deposits grow in lower joints. Traffic clears the lane centre.
-  vec3 deposit=mix(mix(vec3(.109,.119,.024),vec3(.24,.32,.38),zone.x),
-                   mix(vec3(.179,.059,.013),vec3(.112,.034,.18),zone.x),zone.y);
-  float cracks=1.-smoothstep(.013,.029,rock.g);
-  float flecks=smoothstep(.03,.46,grit+.78*wash+noise2(loc*.021)-.1);
-  float moss=(1.-zone.x)*(1.-zone.y)*(1.-width);
-  color=mix(color,deposit,.7*cracks*flecks*(1.-width*.85));
-  color*=mix(vec3(1.),vec3(.92,1.08,.67),moss);
-  color*=mix(.65,1.04,smoothstep(.011,.046,rock.g));
-  // Narrow, chipped reveal. The two sides join into one outline at forks.
-  float aa=clamp(max(length(dx),length(dy))*.78,.10,2.);
-  float groove=edge+.32*weather;
-  color*=1.-.38*lineAt(groove,.22,aa+.38)-.08*lineAt(groove,.5,2.);
-  vec3 trim=mix(vec3(.39,.192,.076),vec3(.39,.43,.50),zone.x*(1.-zone.y*.45));
-  float wear=smoothstep(.012,.065,rock.g+grit*.025+wash*.046);
-  color=mix(color,trim,lineAt(groove+1.1,.15,aa)*wear*.29);
-  color+=vec3(.028,.023,.013)*lineAt(groove+2.,.09,aa+.23)*wear;
-
-  // Timber remains on the seaward galleries, outside the footpaths.
+  float edge=(.5-plan.a)*32.;
+  mat2 rotate=mat2(.7071,.7071,-.7071,.7071)/94.;
+  vec2 lane=rotate*loc;
+  vec3 slab=textureGrad(slate,lane,rotate*dx,rotate*dy).rgb;
+  vec3 relief=textureGrad(reliefMap,lane,rotate*dx,rotate*dy).rgb;
+  vec2 n=transpose(rotate)*(relief.rg-.5)*53.;
+  float grain=slab.g*(.93+dot(n,vec2(-.54,-.58)));
+  vec2 joint=abs(fract(lane*4.+.5)-.5)*23.5;
+  grain*=1.-.33*rimLine(min(joint.x,joint.y),.37,aa);
+  vec3 paving=vec3(.76,.76,.98)*grain+vec3(.019,.016,.028);
+  vec3 base=mix(mix(vec3(.39,.65,1.04),vec3(.78,1.55,1.85),zone.x),
+                mix(vec3(1.48,.65,.59),vec3(.94,.56,1.39),zone.x),zone.y);
+  vec2 gardenUV=.5-.38*cos(loc*.024+vec2(noise2(loc*.021),noise2(loc.yx*.035)));
+  vec2 quadrant=step(vec2(0.),loc);
+  vec4 meadow=textureGrad(biomes,(quadrant+gardenUV)*.5,dx/195.,dy/195.);
+  float ground=mix(.055,meadow.g,smoothstep(.15,.83,meadow.a));
+  float noise=noise2(loc*.07)*.28+noise2(loc*.28)*.18;
+  vec3 field=base*(.021+.54*ground+.15*grain)*(.94+noise);
   float hall=max(a.x-525.,min(a.y-429.,a.x-300.));
-  // Hide the cold gallery join beneath the eastern stone return.
-  float icePier=smoothstep(208.,294.,loc.x)*smoothstep(220.,320.,-loc.y);
-  hall=mix(hall,max(a.x-497.,min(a.y-412.,a.x-303.)),icePier);
-  float deck=smoothstep(-aa,aa,hall);
-  oak*=mix(mix(vec3(1.),vec3(.85,1.13,1.45),zone.x),
-           mix(vec3(1.14,.90,.76),vec3(.81,.8,1.62),zone.x),zone.y);
-  color=mix(color,oak*1.23,deck);
-  color=mix(color,trim*(.66+4.*slab.g),lineAt(hall+1.75,.17,aa)*.73);
-  // Cold reflected light from the snow on the northeastern gallery.
-  float frost=smoothstep(220.,355.,loc.x)*smoothstep(128.,292.,-loc.y);
-  color*=mix(vec3(1.),mix(vec3(.26,1.03,1.52),vec3(.36,.68,1.),deck),frost);
-  stone=vec4(normal*2.15,max(.295,rough-.09+.046*grit),1.-deck);
+  field=mix(field,oak*base*.72,smoothstep(-aa,aa,hall));
+  vec3 brass=mix(vec3(.78,.385,.119),vec3(.61,.57,.45),zone.x*(1.-zone.y)*.65);
+  brass*=.72+1.3*grain;
+  // Circular spawn courts and four portal sills. Work in the same plan
+  // as the ramps so the fan axes stay concentric with their thresholds.
+  vec2 plaza=a-vec2(412.,368.);
+  float r=length(plaza);
+  vec2 gate=a.x>310.?vec2(loc.y-1.5,444.-a.x):
+            vec2(loc.x,(loc.y<0.?416.5:417.5)-a.y);
+  float rg=length(gate);
+  float border=min(min(r-73.,rg-54.),edge);
+  shoulder=border;
+  float kerb=smoothstep(-7.-aa,-7.+aa,border);
+  float inset=rimLine(border+6.6,.94,aa)+rimLine(border+2.9,.51,aa);
+  float cut=1.-smoothstep(.02,.085,1.-plan.r);
+  if(r<60.)cut=rimLine(spokes(plaza,20.),.45,aa);
+  if(rg<58.)cut=rimLine(spokes(gate,24.),.43,aa);
+  vec3 path=paving*mix(1.,.52+.12*plan.b,kerb)*(1.-.56*kerb*cut);
+  path*=1.-.52*rimLine(border+6.6,1.54,aa);
+  float metalMask=inset;
+  if(r<73.){
+    float diamond=abs(plaza.x)+abs(plaza.y);
+    float radial=spokes(plaza,12.);
+    float ring=rimLine(r-31.,.88,aa)+rimLine(r-62.,.51,aa);
+    path=mix(path,paving*vec3(.91,.8,.93),1.-smoothstep(63.,73.,r));
+    path*=1.-.39*rimLine(radial,.56,aa)*step(20.,r)*step(r,62.);
+    metalMask=max(metalMask,ring+step(29.,r)*step(r,62.)*rimLine(radial,.38,aa));
+    path=mix(path,vec3(.008,.045,.086),1.-smoothstep(19.,21.,diamond));
+    metalMask+=rimLine(diamond-21.,1.16,aa)+rimLine(r-19.,.46,aa);
+    float gem=1.-smoothstep(8.-aa,8.+aa,diamond);
+    vec3 team=loc.y<0.?(loc.x<0.?vec3(.01,.87,.94):vec3(1.,.026,.018)):
+                       (loc.x<0.?vec3(1.,.34,.009):vec3(.81,.021,1.));
+    emission+=vec3(.56)*gem+team*(gem*(.5+.45*step(0.,plaza.y))+
+      rimLine(diamond-12.,.9,aa)+.41*exp(-r*.074));
+  }
+  if(rg<104.&&gate.y>0.){
+    float flare=spokes(gate,28.);
+    float fan=step(36.,rg)*(1.-smoothstep(27.,29.,abs(gate.x)));
+    metalMask+=rimLine(rg-36.,1.2,aa)+rimLine(rg-45.,.54,aa)
+            +fan*rimLine(flare,.56,aa)*(1.-smoothstep(76.,98.,rg));
+  }
+  // Inlaid fan narrowing to the landing, mirrored at the southern gate.
+  float entry=loc.y<0.?-loc.y-155.5:loc.y-191.5;
+  if(entry>0.&&entry<86.&&a.x<46.){
+    vec2 fan=vec2(loc.x,entry+12.);
+    float crown=entry+.76*a.x-69.;
+    float outer=a.x-.44*entry-6.;
+    float line=rimLine(spokes(fan,40.),.64,aa);
+    metalMask+=max(line*step(outer,0.),max(rimLine(outer,.86,aa),rimLine(crown,.85,aa)*step(outer,1.)))
+                *step(crown,1.)*step(6.,entry);
+  }
+  float road=1.-smoothstep(-aa,aa,border);
+  float trim=clamp(metalMask,0.,1.)*road;
+  vec3 color=mix(field,path,road);
+  color=mix(color,brass,trim*.91);
+  color*=1.-.55*rimLine(border,.97,aa);
+  emission+=brass*trim*.24;
+  stone=vec4(n*1.52,mix(clamp(relief.b,.41,.8),.25,trim),.64+.32*trim);
   return color;
 }
 // The continuous marble painting follows the pit. Retain the relief
@@ -156,15 +173,44 @@ vec3 marble(vec2 uv,vec2 dx,vec2 dy){
   vec4 box=vec4(${walls.haven.arena[2]})/2048.;
   return textureGrad(haven,box.xy+box.zw*clamp(uv,.004,.996),dx*box.zw,dy*box.zw).rgb;
 }
-vec3 pitFloor(vec2 local,vec2 dx,vec2 dy,out vec4 stone){
-  vec2 flow=local/158.+.044*sin(local.yx*.039+sin(local*.019));
-  vec3 slab=textureGrad(slate,flow,dx/158.,dy/158.).rgb;
-  vec3 data=textureGrad(reliefMap,flow,dx/158.,dy/158.).rgb;
-  stone=vec4((data.rg-.5)*1.36,max(.32,data.b-.13),.84);
-  vec2 scale=vec2(470.,336.);
-  vec3 vein=marble(local/scale+.5,dx/scale,dy/scale);
-  float glint=smoothstep(.038,.125,vein.g);
-  return vec3(.45,.17,.81)*(vein.g*.43+slab.g*.61)+vec3(.072,.029,.11)*glint;
+vec3 pitFloor(vec2 local,vec2 dx,vec2 dy,out vec4 stone,out vec3 emission){
+  vec2 p=local*vec2(.84,1.14*chart.y/unit);
+  vec3 data=textureGrad(reliefMap,p/201.,dx/201.,dy/201.).rgb;
+  vec2 scale=vec2(461.,354.);
+  vec3 vein=marble(p/scale+.5,dx/scale,dy/scale);
+  float mineral=.44+vein.g*5.2+.49*noise2(p*.044)+.21*noise2(p*.12);
+  vec3 tiles=textureGrad(slate,p/90.,dx/90.,dy/90.).rgb;
+  vec3 tile=vec3(.004,.069,.083)*(.66+tiles.g*2.34+vein.g*3.1)*min(mineral,1.92);
+  float r=length(p);
+  float aa=clamp(max(length(dx),length(dy))*.60,.085,1.26);
+  float arc=spokes(p,4.);
+  float star=abs(arc+abs(r-100.)*.41-12.5);
+  float ring=rimLine(r-113.,.65,aa)+rimLine(r-108.,.38,aa)+rimLine(r-81.,.54,aa)
+            +rimLine(r-76.,.42,aa)+rimLine(r-30.,.56,aa);
+  float bars=rimLine(r-56.,.33,aa);
+  float diamond=rimLine(star,.64,aa)*step(71.,r);
+  float axis=rimLine(arc,.38,aa)*(1.-smoothstep(120.,128.,r));
+  float d=abs(p.x)+abs(p.y);
+  float level=ring+bars+diamond+axis+rimLine(d-19.,.6,aa);
+  float bloom=exp(-abs(r-111.)*.16)*.19+exp(-abs(r-80.)*.23)*.1;
+  tile*=1.-.36*rimLine(arc,.85,aa)*smoothstep(29.,33.,r);
+  // Mark the four existing monster rings in the floor without props.
+  vec2 grid=abs(fract(local/21.+.5)-.5)*21.;
+  tile*=1.-.27*rimLine(min(grid.x,grid.y),.31,aa);
+  vec2 spot=(world.xy-ringCenters[0])/vec2(unit,chart.y);
+  for(int i=1;i<4;i++){
+    vec2 other=(world.xy-ringCenters[i])/vec2(unit,chart.y);
+    if(dot(other,other)<dot(spot,spot))spot=other;
+  }
+  float mr=length(spot);
+  float metal=rimLine(mr-25.,1.,aa)+rimLine(mr-22.,.34,aa);
+  float pin=abs(mr-25.)+.93*spokes(spot,4.);
+  metal+=1.-smoothstep(2.8-aa,2.8+aa,pin);
+  tile=mix(tile,vec3(.69,.32,.067),clamp(metal,0.,1.));
+  float spark=smoothstep(.22,.31,noise2(p*.109))*.62;
+  emission=vec3(.004,.63,.63)*((.82+spark)*min(1.,level)+bloom+.12*exp(-r*.021));
+  stone=vec4((data.rg-.5)*.8,max(.25,data.b-.22),.97);
+  return tile;
 }
 vec3 terraceFloor(vec3 oak,vec2 dx,vec2 dy){
   vec2 q=abs(uv-.5);
@@ -194,9 +240,9 @@ vec3 floorLight(vec3 wood,float relief,vec4 stone){
   // Local canopy shade falls off before the two shared roads. Apply
   // it to indirect light only, leaving the lanterns and crystals legible.
   vec2 nw=smoothstep(vec2(0.,18.),vec2(229.,189.),(chart.x-world.xy)/vec2(unit,chart.y));
-  float shade=nw.x*nw.y;
+  float shade=kind==${surface.arena}?0.:nw.x*nw.y;
   float dapple=noise2(world.xy/(unit*52.))*.17+noise2(world.xy/(unit*21.))*.085;
-  diffuse*=mix(vec3(1.),vec3(.75,.74,.62)+dapple,shade);
+  diffuse*=mix(vec3(1.),vec3(.87,.86,.81)+dapple,shade);
   vec3 spec=vec3(0);
   for(int i=0;i<lightCount;i++){
     vec4 source=lamps[i];
@@ -230,46 +276,42 @@ void main(){
   // Some D3D11 drivers cannot compile implicit LOD after early returns.
   vec2 p=uv;
   bool paving=kind==${surface.floor}||kind==${surface.bed};
-  vec4 stone=vec4(0.);
+  vec4 stone=vec4(0.);vec3 emission=vec3(0);
   float shoulder=0.;
   if(paving||kind==${surface.terrace})p=world.xy/(unit*157.);
   else if(kind==${surface.outcrop})p=world.xy/(unit*39.);
   else if(kind==${surface.skirt})p=vec2((world.x+world.y)*.0015,world.z*.0025);
   else if(kind==${surface.cap})p=mix(vec2(.016,.017),vec2(.134,.116),uv);
-  else if(kind==${surface.lamp}||kind==${surface.amethyst}||kind==${surface.tideLamp})p=mix(vec2(.011,.022),vec2(.141,.489),uv);
-  else if(kind==${surface.emblem})p=mix(vec2(.138,.022),vec2(.862,.492),uv);
+  else if(kind==${surface.lamp})p=mix(vec2(.011,.022),vec2(.141,.489),uv);
+
   else if(kind==${surface.plain}||kind==${surface.post})
     p=mix(vec2(.03,.501),vec2(.97,.996),kind==${surface.post}?uv.yx:uv);
-  else if(kind==${surface.rail}||kind==${surface.shelf})p=vec2(.1+.8*uv.x,.59+.3*uv.y);
-  else if(kind==${surface.tread})p=mix(vec2(.13,.5),vec2(.87,.982),uv);
-  else if(kind==${surface.brass}||kind==${surface.ring})
+  else if(kind==${surface.rail})p=vec2(.1+.8*uv.x,.59+.3*uv.y);
+
+  else if(kind==${surface.brass})
     p=vec2(.5,.75)+.2*sin((world.xy+world.z)/(unit*11.));
 
   vec2 dx=dFdx(p),dy=dFdy(p);
   vec2 loc=(world.xy-chart.x)/vec2(unit,chart.y);
   vec2 du=dFdx(loc),dv=dFdy(loc),su=dFdx(uv),sv=dFdy(uv);
-  bool lantern=kind==${surface.lamp}||kind==${surface.tideLamp}||kind==${surface.amethyst};
+  bool lantern=kind==${surface.lamp};
   bool reef=kind==${surface.fern}||kind==${surface.flowers};
   bool shore=kind>=${surface.mapleRim}&&kind<=${surface.iceShoal};
-  bool ornament=kind>=${surface.pitTorch}&&kind<=${surface.pitSeal};
-  bool masonry=kind>=${surface.pitStone}&&kind<=${surface.pitTread};
-  bool harbor=kind>=${surface.quayWave}&&kind<=${surface.quayNet};
+  bool masonry=kind==${surface.pitTorch}||kind==${surface.pitAnchor}||
+               (kind>=${surface.pitStone}&&kind<=${surface.pitTread});
+  bool bloom=kind>=${surface.elder}&&kind<=${surface.bluefern};
+  bool beacon=kind==${surface.tideTip}||kind==${surface.amethystTip};
+  bool harbor=kind==${surface.quayCliff};
   bool sea=kind==${surface.ocean}||kind==${surface.surf};
-  bool quay=kind==${surface.quayPanel}||kind==${surface.quayPost};
-  bool tackle=kind>=${surface.cleats}&&kind<=${surface.coil};
-  bool autumnWall=(kind>=${surface.redBank}&&kind<=${surface.emberWall})||
-                  kind==${surface.redRun}||kind==${surface.mapleFace};
-  bool iceWall=kind>=${surface.frostLantern}&&kind<=${surface.frostReturn};
+  bool detail=kind>=${surface.lava}&&kind<=${surface.sconce};
   bool bank=kind==${surface.spring}||(kind>=${surface.fernBank}&&kind<=${surface.geode});
   bool strand=(kind>=${surface.snowLedge}&&kind<=${surface.anchorWreck})||bank;
-  bool facade=kind>=${surface.gemIslet}&&kind<=${surface.gemSteps};
-  bool gem=facade||(kind>=${surface.gemPier}&&kind<=${surface.gemWall});
   bool purplePlants=kind>=${surface.wisp}&&kind<=${surface.bud};
   vec4 texel=vec4(1.);
   if(painted){
     if(paving||kind==${surface.terrace}){
       vec3 oak=textureGrad(parquet,p,dx,dy).rgb;
-      texel.rgb=paving?layFloor(loc,du,dv,oak,stone,shoulder):terraceFloor(oak,su,sv);
+      texel.rgb=paving?layFloor(loc,du,dv,oak,stone,shoulder,emission):terraceFloor(oak,su,sv);
       if(kind==${surface.bed}){
         // The road field is measured in chart units. It cuts a continuous
         // open path through each painting, including at the forks.
@@ -306,14 +348,12 @@ void main(){
         }
         if(sideCamp)inner=min(inner,p.x-425.-.41*abs(p.y-179.));
         float coverage=smoothstep(.002,.048,rim)
-          *smoothstep(-4.,camp?8.:16.,min(inner,shoulder)+fringe*1.55);
+          *smoothstep(-4.,camp?8.:16.,min(inner+fringe*1.55,shoulder-1.));
         vec3 soil=paint.rgb;
         if(cell.x+cell.y==0.){
-          // Moss gives way to dry trampled soil in the open part of each camp.
-          soil=soil*vec3(1.04,1.08,.72)+vec3(.021,.028,.006);
-          float bare=1.-smoothstep(.055,.34,length(uv-.5)+jitter.x*.065);
-          if(camp)soil=mix(soil,vec3(.12,.098,.053)*(.85+noise2(loc*.34)*.23),bare*.62);
-          coverage*=smoothstep(.006,.093,rim);
+          float fern=soil.g+soil.r*.19;
+          soil=mix(vec3(.16,.22,.85),vec3(.11,.85,1.26),smoothstep(-.4,.4,noise2(loc*.028)))*fern;
+          soil+=vec3(.008,.015,.039);
         }
         else if(cell.x>cell.y){
           // Keep the high snow streaks softer than the hero's silhouette.
@@ -334,69 +374,78 @@ void main(){
         texel.rgb=mix(texel.rgb,soil,coverage);
         stone.w*=1.-coverage;
       }
-      if(kind==${surface.terrace}&&loc.x>0.){
+      if(kind==${surface.terrace}&&(loc.x>0.||loc.y>0.)){
         vec3 cloth=texel.rgb;
         float fabric=smoothstep(.008,.066,cloth.r-cloth.g*2.5)*(1.-smoothstep(.42,.46,max(abs(uv.x-.5),abs(uv.y-.5))));
-        texel.rgb=mix(cloth,(loc.y<0.?vec3(.09,.32,.49):vec3(.33,.1,.51))*cloth.r,fabric);
+        texel.rgb=mix(cloth,(loc.x<0.?vec3(1.48,.61,.09):
+            loc.y<0.?vec3(.09,.32,.49):vec3(.49,.16,.71))*cloth.r,fabric);
       }
-    }else if(kind==${surface.arena})texel.rgb=pitFloor(loc,du,dv,stone);
+    }else if(kind==${surface.arena})texel.rgb=pitFloor(loc,du,dv,stone,emission);
     else if(kind==${surface.skirt})texel=textureGrad(basalt,p,dx,dy);
-    else if(kind==${surface.prism}||kind==${surface.barrel}){
+    else if(kind==${surface.barrel}){
       float scale=1254./2048.;
-      texel=kind==${surface.prism}?textureGrad(lumen,p*scale,dx*scale,dy*scale):
-                                      textureGrad(cooper,p*scale,dx*scale,dy*scale);
+      texel=textureGrad(cooper,p*scale,dx*scale,dy*scale);
     }
     else if(masonry){
-      vec2 f=(world.xy-chart.x+vec2(.34,-1.)*world.z)/unit;
-      vec2 scale=vec2(590.,428.);
-      texel.rgb=marble(f/scale+.5,du/scale,dv/scale);
-    }
-    else if(quay||tackle||autumnWall||iceWall||gem||strand||purplePlants||reef||shore||ornament||harbor||
-            kind==${surface.helm}||kind==${surface.shard}||kind==${surface.emberFern}){
-      vec4 box=vec4(0.);
-      ${wallRects}
+      vec4 box=vec4(${walls.haven.pitStone[2]});
+      if(kind==${surface.pitCap}||kind==${surface.pitRail}||kind==${surface.pitTread})
+        box=vec4(${walls.haven.pitCap[2]});
+      if(kind==${surface.pitTorch})box=vec4(${walls.haven.pitTorch[2]});
+      if(kind==${surface.pitAnchor})box=vec4(${walls.haven.pitAnchor[2]});
+      vec2 t=uv;
+      if(kind==${surface.pitTread}){
+        t=vec2(.05,.13)+uv*vec2(.9,.65);
+        su*=vec2(.9,.65);sv*=vec2(.9,.65);
+      }
+      if(kind==${surface.pitSilver}){
+        t.y=.012+.139*uv.y;su.y*=.139;sv.y*=.139;
+      }
       box/=2048.;
+      texel=textureGrad(haven,box.xy+box.zw*clamp(t,.003,.997),su*box.zw,sv*box.zw);
+      if(kind==${surface.pitAnchor})texel=vec4(mix(vec3(.021,.016,.009),texel.rgb,texel.a),1.);
+      if(kind==${surface.pitStone}&&loc.x>252.&&loc.y>53.){
+        vec4 slab=vec4(${walls.haven.gemWall[2]})/2048.;
+        vec2 size=slab.zw*vec2(.84,.6);
+        vec3 quartz=textureGrad(haven,slab.xy+slab.zw*vec2(.08,.27)+uv*size,su*size,sv*size).rgb;
+        texel.rgb=mix(texel.rgb,quartz,step(.32,uv.y)*step(uv.y,.82));
+      }
+    }
+    else if(beacon)texel=vec4(1.);
+    else if(detail){
+      vec4 box=panelBox();
+      vec2 q=uv;
+      if(kind==${surface.smoke}){
+        q.x+=.051*sin(uv.y*8.+clock*2.+loc.x)*pow(1.-uv.y,1.4);
+        q.y+=.036*sin(uv.y*5.+clock*3.)*(1.-uv.y);
+      }
+      texel=textureGrad(lumen,box.xy+box.zw*clamp(q,.005,.995),su*box.zw,sv*box.zw);
+    }
+    else if(bloom){
+      vec4 box=panelBox();
+      vec2 q=uv;
+      if(kind!=${surface.cluster})q.x+=.009*sin(clock*1.41+loc.x*.051+loc.y*.013)*(1.-q.y);
+      texel=textureGrad(haven,box.xy+box.zw*clamp(q,.005,.995),su*box.zw,sv*box.zw);
+    }
+    else if(strand||purplePlants||reef||shore||harbor||kind==${surface.emberFern}){
+      vec4 box=panelBox();
       vec2 q=uv;
       if(reef||kind==${surface.emberFern})q.x+=.005*sin(clock*1.72+world.x/unit*.035)*(1.-q.y);
       if(kind==${surface.emberFern})box=vec4(${walls.reefs.fern[2]})/2048.;
       if(purplePlants&&kind!=${surface.bud})q.x+=.006*(1.-q.y)*sin(clock*1.41+loc.x*.051+loc.y*.013);
-      if(kind==${surface.redGate}||kind==${surface.redBank}||kind==${surface.emberWall})q.x+=.003*sin(clock*1.72+loc.x*.071)*(1.-smoothstep(.0,.32,q.y));
       vec2 cell=box.xy+box.zw*clamp(q,.005,.995);
-      if(kind==${surface.gemGate}&&q.y<0.){
-        vec4 end=vec4(${walls.leaves.gemCourt[2]})/2048.;
-        vec2 stretch=vec2(.165,2.64);
-        vec2 join=vec2(.825,.883)+q*stretch;
-        texel=textureGrad(leaves,end.xy+join*end.zw,su*end.zw*stretch,sv*end.zw*stretch);
-      }
-      else if(kind==${surface.gemLode}||(kind>=${surface.dragon}&&kind<=${surface.anchorWreck}))texel=textureGrad(orrery,cell,su*box.zw,sv*box.zw);
-      else if(quay||tackle||bank||kind==${surface.gemFacet}||kind==${surface.mapleFace})
-        texel=textureGrad(cooper,cell,su*box.zw,sv*box.zw);
-      else if(kind==${surface.pitAnchor}||kind==${surface.quayNet})texel=textureGrad(haven,cell,su*box.zw,sv*box.zw);
+      if(kind>=${surface.dragon}&&kind<=${surface.anchorWreck})texel=textureGrad(orrery,cell,su*box.zw,sv*box.zw);
+      else if(bank)texel=textureGrad(cooper,cell,su*box.zw,sv*box.zw);
       else if(shore||reef||harbor||kind==${surface.emberFern})texel=textureGrad(reefs,cell,su*box.zw,sv*box.zw);
-      else if(ornament||facade||purplePlants||kind==${surface.helm})texel=textureGrad(leaves,cell,su*box.zw,sv*box.zw);
-      else if(iceWall||gem||kind==${surface.shard})texel=textureGrad(haven,cell,su*box.zw,sv*box.zw);
+      else if(purplePlants)texel=textureGrad(leaves,cell,su*box.zw,sv*box.zw);
       else texel=textureGrad(lumen,cell,su*box.zw,sv*box.zw);
-      // Fill the old mitred stone strips, but preserve the broken silhouette
-      // along the free edges of the new paintings.
-      bool joint=(kind==${surface.gemPier}&&uv.y>.66)||
-                 (kind==${surface.gemSteps}&&(loc.x<412.?uv.x<.22:uv.x>.71));
-      if((joint||kind==${surface.gemWall}||kind==${surface.gemLode}||kind==${surface.gemFacet})&&texel.a<1.){
-        vec4 stoneBox=vec4(${walls.haven.gemWall[2]})/2048.;
-        vec2 tile=stoneBox.zw*vec2(.12,.38);
-        vec2 origin=stoneBox.xy+stoneBox.zw*vec2(.23,.29);
-        vec3 base=textureGrad(haven,origin+tile*uv,su*tile,sv*tile).rgb;
-        texel=vec4(mix(base,texel.rgb,texel.a),1.);
-      }
     }
     else if(kind==${surface.outcrop})texel=textureGrad(slate,p,dx,dy);
-    else if(kind>=${surface.tuft}&&kind<=${surface.rope}){
-      int slot=kind-${surface.tuft}+1;
+    else if(kind==${surface.tuft}){
       vec2 q=uv;
-      if(slot==1)q.x+=.006*sin(clock*1.53+world.x/unit*.031)*(1.-q.y);
+      q.x+=.006*sin(clock*1.53+world.x/unit*.031)*(1.-q.y);
       float scale=627./2048.;
-      texel=textureGrad(leaves,(vec2(slot%2,slot/2)+clamp(q,.005,.995))*scale,su*scale,sv*scale);
+      texel=textureGrad(leaves,(vec2(1.,0.)+clamp(q,.005,.995))*scale,su*scale,sv*scale);
     }
-
     else if(kind==${surface.sedge}||kind==${surface.bracken}){
       vec2 q=uv;
       q.x+=.009*(1.-q.y)*sin(clock*1.41+loc.x*.051+loc.y*.013);
@@ -404,26 +453,15 @@ void main(){
       vec2 span=vec2(268.,94.);
       texel=textureGrad(crest,(origin+span*clamp(q,.005,.995))/2048.,su*span/2048.,sv*span/2048.);
     }
-    else if(kind>=${surface.palm}){
+    else if(kind==${surface.palm}||kind==${surface.thicket}){
       vec2 q=uv;
-      if(kind<=${surface.thicket}||kind==${surface.ensign}){
-        float weight=kind==${surface.ensign}?q.y:1.-q.y;
-        q.x+=.008*weight*sin(clock*1.3+loc.x*.036);
-      }
-      vec4 box=kind==${surface.palm}?vec4(1764,32,268,268):
-               kind==${surface.thicket}?vec4(1764,600,268,268):
-               kind==${surface.chain}?vec4(37,659,225,140):vec4(52,327,191,250);
-      box/=2048.;
+      q.x+=.008*(1.-q.y)*sin(clock*1.3+loc.x*.036);
+      vec4 box=vec4(1764.,kind==${surface.palm}?32.:600.,268.,268.)/2048.;
       texel=textureGrad(crest,box.xy+box.zw*clamp(q,.005,.995),su*box.zw,sv*box.zw);
     }
-    else if(kind==${surface.badge}||kind==${surface.smuggler}){
-      vec4 box=(kind==${surface.badge}?vec4(300.,32.,1448.,1086.):vec4(32.,1200.,1983.,793.))/2048.;
+    else if(kind==${surface.badge}){
+      vec4 box=vec4(300.,32.,1448.,1086.)/2048.;
       texel=textureGrad(crest,box.xy+uv*box.zw,su*box.zw,sv*box.zw);
-    }
-    else if(kind==${surface.globe}||kind==${surface.pendant}){
-      vec4 box=kind==${surface.globe}?vec4(.119,0.,.333,.594):vec4(.631,.01,.208,.56);
-      box*=1254./2048.;
-      texel=textureGrad(orrery,box.xy+box.zw*uv,su*box.zw,sv*box.zw);
     }
     else if(kind==${surface.garland}){
       vec2 q=uv;
@@ -474,57 +512,89 @@ void main(){
   float relief=clamp(dFdx(grain)-dFdy(grain),-.065,.065);
   vec3 rgb=vec3(light.x);
   float opacity=light.y;
-  bool cutout=(kind>=${surface.outcrop}&&!masonry)||reef||sea||kind==${surface.prism}||kind==${surface.barrel};
-  // The orthographic projection flips Y. Back and bottom faces would
-  // otherwise show through the chipped silhouette of the facing stone.
-  if(painted&&gem&&gl_FrontFacing)discard;
-  bool post=kind==${surface.pitAnchor}||kind==${surface.pitTorch};
-  if((!painted&&cutout&&!gem&&!post)||(painted&&(kind==${surface.grey}||texel.a<(kind==${surface.garland}?.59:.45))))discard;
+  bool cutout=(kind>=${surface.outcrop}&&!masonry&&!beacon)||reef||sea||kind==${surface.barrel};
+  if((!painted&&cutout)||(painted&&(kind==${surface.grey}||texel.a<(kind==${surface.garland}?.59:kind==${surface.smoke}?.02:.45))))discard;
 
   if(painted){
     vec3 wood=texel.rgb,alloy=metal(wood);
     vec2 zone=smoothstep(vec2(-90.),vec2(90.),loc);
     if(light.y<1.){
       rgb=vec3(0);opacity=min(.87,light.y*1.25);
-    }else if(paving||kind==${surface.arena}||kind==${surface.terrace})rgb=floorLight(wood,relief,stone);
+    }else if(paving||kind==${surface.arena}||kind==${surface.terrace})rgb=floorLight(wood,relief,stone)+emission;
     else if(kind==${surface.outcrop}){
       vec3 cold=mix(vec3(1.2,1.15,.88),vec3(3.2,3.8,4.6),zone.x);
       vec3 dark=mix(vec3(1.32,.93,.8),vec3(1.52,1.08,1.84),zone.x);
       rgb=floorLight(wood*mix(cold,dark,zone.y),relief,stone);
     }
     else if(sea)rgb=wood;
-    else if(ornament){
-      float glow=smoothstep(.06,.42,wood.b-wood.g);
-      float fire=smoothstep(.45,.85,wood.r)*smoothstep(.15,.43,wood.r-wood.b);
-      rgb=wood*vec3(.74,.74,.87);
-      rgb+=wood*glow*(.21+.14*sin(clock*1.8+loc.y*.05));
-      rgb+=vec3(.36,.19,.037)*fire*(.96+.04*sin(clock*4.3+loc.x));
+    else if(beacon){
+      vec3 hue=kind==${surface.amethystTip}?vec3(.69,.13,1.12):vec3(.011,1.28,1.15);
+      rgb=hue*(light.x*1.34+.42+.10*sin(clock*2.+loc.x*.15));
     }
-    else if(masonry){
-      float l=wood.g+.35*wood.b;
-      float fissure=smoothstep(.031,.091,wood.g);
-      vec3 violet=vec3(.38,.30,.86)*l;
-      vec3 silver=vec3(.59,.53,.69)*(.19+l*2.);
-      float rim=min(uv.x,1.-uv.x),end=min(uv.y,1.-uv.y);
-      if(kind==${surface.pitSilver})rgb=violet*(.61+light.x*1.94);
-      else if(kind==${surface.pitTread}){
-        rgb=mix(violet*(.22+.58*light.x),silver*.72,smoothstep(.79,.98,uv.y));
-      }else if(kind==${surface.pitRail}||kind==${surface.pitCap}){
-        float seam=kind==${surface.pitRail}?abs(fract(uv.x*4.+.5)-.5):1.;
-        float edge=min(min(rim,end),seam*.47);
-        rgb=violet*(.48+light.x)*(.39+.61*smoothstep(.001,.022,edge))+silver*fissure*.73;
-        rgb+=silver*.24*lineAt(edge-.019,.004,.008);
-      }else{
-        float band=lineAt(uv.y-.15,.016,.009)+lineAt(uv.y-.83,.023,.009);
-        rgb=violet*(.32+.41*light.x)+silver*band*.5;
+    else if(detail){
+      rgb=wood*vec3(.79,.82,.92);
+      if(kind==${surface.smoke}){
+        opacity=texel.a*.59*smoothstep(0.,.39,uv.y)*(.9+.1*sin(clock*1.6+loc.x));
+      }else if(kind==${surface.sconce}||kind==${surface.flame}){
+        rgb=wood*(1.55+.10*sin(clock*4.9+loc.x));
+      }else if(kind==${surface.lava}||kind==${surface.basaltVein}){
+        rgb+=wood*smoothstep(.26,.65,wood.r)*(.75+.17*sin(clock*1.72+loc.x*.1));
       }
+    }
+    else if(bloom)rgb=wood*vec3(.58,.68,.77)*(1.-uv.y*.37);
+    else if(masonry){
+      // Painted dielectric and metal occupy the same drawn panel. Classify
+      // before applying district dyes, so an icy fitting still reflects.
+      float metalMask=smoothstep(.018,.09,wood.r-wood.b);
+      float glass=kind==${surface.pitTorch}?smoothstep(.42,.91,wood.r)*smoothstep(.12,.49,wood.g)
+                   *rimLine(uv.y-.347,.107,.04)*rimLine(uv.x-.5,.185,.05):0.;
+      bool court=max(abs(loc.x)/241.,abs(loc.y)/202.)<1.;
+      bool frost=!court&&loc.x>0.&&loc.y<0.;
+      bool ember=!court&&loc.x<0.&&loc.y>0.;
+      bool quartz=!court&&loc.x>0.&&loc.y>0.;
+      float edge=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
+      vec3 pigment=wood;
+      if(kind==${surface.pitTread}){
+        pigment=vec3(.086,.076,.083)+wood*1.57;
+        float nosing=smoothstep(.85,.96,uv.y);
+        pigment+=vec3(.57,.45,.28)*nosing;
+        metalMask=nosing;
+      }else if(kind==${surface.pitRail}||kind==${surface.pitCap}){
+        float band=rimLine(edge-.032,.019,.016);
+        metalMask=max(metalMask,band);
+        pigment=mix(wood*1.26,vec3(.8,.42,.18),band*.63);
+        if(frost)pigment+=smoothstep(.08,.39,noise2(loc*.127)+.4*noise2(loc*.44))*vec3(.26,.39,.49);
+      }
+      vec3 dielectric=frost?vec3(.82,1.23,1.51):ember?vec3(.74,.58,.52):
+                      quartz?vec3(1.35,.59,1.51):vec3(.90,.89,.97);
+      vec3 bronze=pigment*(ember?vec3(1.,.76,.70):vec3(1.,1.24,1.22));
+      if(frost&&kind!=${surface.pitTorch})bronze=mix(bronze,vec3(.57,.72,.95)*(.18+1.8*grain),.26*(1.-glass));
+      pigment=mix(pigment*dielectric,bronze,metalMask);
+      vec3 data=textureGrad(reliefMap,(world.xy+vec2(.31,-1.)*world.z)/(unit*129.),du/129.,dv/129.).rgb;
+      vec3 n=normalize(planeNormal+vec3(data.xy-.5,0.)*.47);
+      if(n.y+n.z<0.)n=-n;
+      float rough=mix(clamp(data.z,.47,.86),.32,metalMask);
+      float ao=.67+.33*smoothstep(.025,.18,grain);
+      float glint=reflection(n,normalize(vec3(-.25,-.61,.95)),rough);
+      rgb=pigment*ao*(.53+.66*light.x)+min(.32,glint)*mix(vec3(.18),pigment*1.9,metalMask);
+      if(court&&kind==${surface.pitStone}&&loc.y>92.&&world.z>=0.&&abs(planeNormal.z)<.1){
+        float plinth=world.z/unit;
+        rgb=mix(rgb,vec3(.039,.031,.042)+wood*.44,1.-smoothstep(3.,4.,plinth));
+        rgb+=vec3(.38,.13,.021)*rimLine(plinth-3.7,.61,.27);
+      }
+      if(kind==${surface.pitAnchor}){
+        float jewel=smoothstep(.04,.31,wood.b-wood.g);
+        rgb=mix(rgb,vec3(.007,.93,.49)*wood.b,jewel);
+      }
+      if(kind==${surface.pitTorch})rgb+=wood*vec3(.69,.21,.03)*metalMask;
+      rgb+=vec3(2.07,.75,.03)*glass*(1.+.055*sin(clock*4.25+loc.x));
+      if(ember)rgb+=vec3(.15,.021,.002)*smoothstep(.8,1.,uv.y)*metalMask;
+      if(quartz)rgb+=wood*vec3(.43,.11,.73)*smoothstep(.2,.6,wood.b-wood.g);
     }
     else if(harbor){
       rgb=wood*vec3(.68,.74,.72);
-      if(kind==${surface.quayCliff}){
-        float spray=smoothstep(.15,.55,wood.b)*smoothstep(.04,.12,wood.g-wood.r);
-        rgb+=vec3(.12,.21,.23)*spray*(.75+.25*sin(uv.y*97.-clock*4.));
-      }
+      float spray=smoothstep(.15,.55,wood.b)*smoothstep(.04,.12,wood.g-wood.r);
+      rgb+=vec3(.12,.21,.23)*spray*(.75+.25*sin(uv.y*97.-clock*4.));
     }
     else if(shore){
       float foam=smoothstep(.055,.25,wood.g-wood.r)*smoothstep(.1,.47,wood.g);
@@ -537,14 +607,10 @@ void main(){
       vec3 night=g*vec3(.53,.36,1.24)+vec3(.07,.01,.3)*wood.r;
       rgb=mix(mix(wood*vec3(.63,.77,.71),frost,zone.x),mix(autumn,night,zone.x),zone.y)*(.63+.45*(1.-uv.y));
     }
-    else if(kind==${surface.shelf})rgb=min(uv.y,1.-uv.y)<.13?alloy*.73:wood*.9;
-    else if(kind==${surface.smuggler}||kind==${surface.garland}){
-      vec2 pin=uv-vec2(.90,.44);
-      if(kind==${surface.garland}){
-        float index=clamp(floor((uv.x-.5)*2.99+.5),-1.,1.);
-        pin=uv-vec2(.496+index*.338,.76-.107*abs(index));
-        pin.y*=.79;
-      }
+    else if(kind==${surface.garland}){
+      float index=clamp(floor((uv.x-.5)*2.99+.5),-1.,1.);
+      vec2 pin=uv-vec2(.496+index*.338,.76-.107*abs(index));
+      pin.y*=.79;
       float core=max(0.,1.-length(pin*vec2(16.,6.)));
       rgb=wood*vec3(.96,.91,.86)+vec3(1.,.51,.083)*core*core*(.84+.07*sin(clock*4.2+loc.x));
     }
@@ -571,60 +637,6 @@ void main(){
       }
     }
     else if(purplePlants)rgb=wood*vec3(.69,.66,.83)*(1.-uv.y*.39);
-    else if(gem||kind==${surface.shard}){
-      // Bright mineral seams breathe slowly. Preserve the bronze chain and coins.
-      float violet=smoothstep(.04,.3,wood.b-wood.g)*smoothstep(.17,.61,wood.r);
-      float pulse=.93+.07*sin(clock*1.85+loc.x*.051);
-      bool dressed=facade||kind==${surface.gemVault}||kind==${surface.gemPier}||kind==${surface.gemGate};
-      rgb=wood*(dressed?vec3(.73,.81,1.02):vec3(.76,.80,.93))*(.82+.26*light.x);
-      violet*=smoothstep(.06,.35,wood.r-wood.g);
-      rgb+=vec3(.22,.045,.36)*pulse*violet;
-      if(kind==${surface.shard})rgb*=vec3(1.45,1.22,1.5);
-    }
-    else if(iceWall){
-      // Cold light on the snow, a thin turquoise glint in the clefts
-      // and the same amber glass as the lamps on the other shores.
-      float core=smoothstep(.64,.99,wood.r)*smoothstep(.24,.57,wood.r-wood.b);
-      float pulse=.95+.05*sin(clock*4.1+loc.x*.062+sin(clock*6.6));
-      float fissure=smoothstep(.09,.38,wood.g-wood.r)*smoothstep(.24,.62,wood.g);
-      rgb=wood*vec3(.82,.92,1.08)*(.82+.26*light.x);
-      rgb+=vec3(.015,.17,.23)*fissure*(.86+.14*sin(clock*1.65+loc.x*.09));
-      rgb=mix(rgb,(wood*vec3(1.16,1.08,.94)+vec3(.25,.07,.004))*pulse,core);
-    }
-    else if(tackle){
-      rgb=wood*(kind==${surface.coil}||kind==${surface.fishnet}?vec3(.61,.65,.67):vec3(.65,.66,.68));
-    }
-    else if(quay){
-      // Keep lantern light off the anchor, the rope and the slate cap.
-      float fire=.95+.05*sin(clock*3.65+world.x/unit*.025+sin(clock*6.1));
-      float glass=kind==${surface.quayPost}?smoothstep(.39,.91,wood.r)*smoothstep(.13,.51,wood.g)
-                   *smoothstep(.39,.49,uv.y)*(1.-smoothstep(.68,.76,uv.y)):0.;
-      float edge=smoothstep(0.,.04,min(uv.x,1.-uv.x));
-      // Amber wear on the chipped leading edge of the darker coping.
-      float lip=kind==${surface.quayPost}?.143:.19;
-      float rim=1.-smoothstep(.002,.026,abs(uv.y-lip));
-      float wear=rim*smoothstep(.083,.32,wood.b);
-      rgb=wood*vec3(.75,.79,.84)*(.92+.17*light.x)*(.78+.22*edge);
-      rgb*=mix(vec3(.58,.55,.49),vec3(1.),smoothstep(lip,lip+.06,uv.y));
-      rgb+=vec3(.27,.115,.028)*wear;
-      rgb=mix(rgb,(wood*vec3(1.34,1.12,.87)+vec3(.27,.071,.003))*fire,glass);
-    }
-    else if(autumnWall){
-      float warm=smoothstep(.35,.91,wood.r)*smoothstep(.045,.35,wood.g);
-      float cyan=smoothstep(.032,.21,wood.g-wood.r)*smoothstep(.038,.19,wood.b);
-      float fire=.93+.07*sin(clock*3.65+world.x/unit*.025+sin(clock*6.1));
-      float breath=.94+.06*sin(clock*2.+world.y/unit*.035);
-      vec3 ambient=wood*vec3(1.04,.96,.96)*(.82+.30*light.x);
-      rgb=mix(ambient,wood*vec3(1.47,1.21,.93)*fire,warm);
-      rgb=mix(rgb,wood*vec3(.53,.98,.89)*breath,cyan);
-      rgb+=vec3(.31,.089,.009)*warm*fire;
-      rgb+=vec3(.004,.056,.075)*cyan*breath;
-      if(kind==${surface.mapleFace}){
-        float base=smoothstep(.73,.995,uv.y);
-        rgb*=vec3(.83,.85,.9)*(1.-.21*base);
-        rgb+=vec3(.008,.003,.001)*base;
-      }
-    }
     else if(kind==${surface.palm}||kind==${surface.thicket}){
       float glow=exp(-length((uv-vec2(.55,.78))*vec2(9.,10.)));
       rgb=wood*vec3(.48,.65,.51)*(1.03-.77*uv.y)+vec3(.002,.104,.083)*glow;
@@ -638,9 +650,8 @@ void main(){
       vec3 south=mix(vec3(1.,.165,.08),vec3(.49,.26,1.04),zone.x)*grain;
       rgb=mix(north,south,zone.y)*(1.-.52*uv.y);
     }
-    else if(kind>=${surface.planter})rgb=wood*vec3(.87,.86,.92);
+    else if(kind==${surface.badge})rgb=wood*vec3(.87,.86,.92);
 
-    else if(kind==${surface.prism})rgb=wood*.87;
     else if(kind==${surface.barrel})rgb=wood*.79;
     else if(kind==${surface.cap})rgb=wood*.71;
     else if(lantern){
@@ -648,23 +659,27 @@ void main(){
       float lamp=smoothstep(.22,.67,wood.r)*(1.-smoothstep(.095,.31,abs(uv.y-.52)));
       lamp*=.94+.06*sin(clock*3.35+loc.x*.18+sin(clock*2.67+loc.y*.21));
       rgb*=1.+lamp*.054*sin(clock*3.7+loc.y*.12+sin(clock*4.9+loc.x));
-      if(kind==${surface.amethyst})rgb=mix(rgb,vec3(.58,.135,1.4)*wood.r+vec3(.41,.19,.38)*wood.g,lamp);
-      if(kind==${surface.tideLamp})rgb=mix(rgb,vec3(.025,.94,.98)*wood.r+vec3(.28,.11,.08)*wood.g,lamp);
     }
-    else if(kind==${surface.emblem})rgb=wood*(.48+.55*light.x);
+
     else if(kind==${surface.brass})rgb=alloy*.68;
-    else if(kind==${surface.ring})rgb=alloy*(.53+1.3*smoothstep(.6,.81,light.x));
+
     else if(kind==${surface.rail})rgb=min(uv.y,1.-uv.y)<.052?alloy*.63:wood*1.9+vec3(.006,.011,.016);
     else if(kind==${surface.skirt})rgb=wood*vec3(.16,.27,.39)*(.32+light.x);
-    else if(kind==${surface.tread})rgb=wood*(.68+light.x*2.35)+vec3(.005,.011,.014);
+
     else{
       float y=min(uv.y,1.-uv.y);
       if(kind==${surface.post}&&(y<.08||(y>.115&&y<.128)))wood=alloy*.53;
       rgb=wood*(.39+light.x*1.03);
     }
   }
-  if(kind==${surface.redRun})opacity*=archOpacity.x;
-  if(kind==${surface.frostReturn})opacity*=archOpacity.y;
+  // Match even the tiny moss patches in the northwest cliffs to the
+  // indigo and sea-green beds. Preserve ocean foam, masonry and the falls.
+  if(painted&&loc.x<0.&&loc.y<0.&&(reef||strand||harbor||kind==${surface.tuft}||
+      kind==${surface.thicket}||kind==${surface.palm}||kind==${surface.sedge}||kind==${surface.bracken})){
+    float weight=smoothstep(.001,.012,rgb.g-rgb.b);
+    vec3 leaves=mix(vec3(.36,.28,.96),vec3(.10,.91,1.28),smoothstep(-.35,.4,noise2(loc*.029)));
+    rgb=mix(rgb,leaves*rgb.g,weight);
+  }
   color=vec4(display(rgb),opacity);
 }`;
 
@@ -697,7 +712,7 @@ export async function uploadMaterials(gl,program,signal){
   }
   signal.onabort=()=>worker?.terminate();
   try{
-    const versions={cooper:5,biomes:4,routes:4,crest:2,orrery:3,haven:5,lumen:3,leaves:3,reefs:3};
+    const versions={cooper:6,biomes:4,routes:5,crest:2,orrery:4,haven:6,lumen:4,slate:2,reliefMap:2,leaves:4,reefs:4};
     // Fetch compressed bytes together, decode only one 4K bitmap at a time.
     const files=await Promise.all(assets.map(async name=>{
       const file=name==="routes"?"routes.png":name==="reliefMap"?"relief.webp":name+".webp";

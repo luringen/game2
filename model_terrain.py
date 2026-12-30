@@ -134,6 +134,9 @@ def build(size, span, values, respawn):
             smooth.append(tuple(a*prev[d]+(1-a-b)*p[d]+b*nxt[d] for d in (0,1)))
     rim_half = smooth
     rim = polygon(rim_half + [(642,1110)] + reflect(rim_half[1:]))
+    wide = 29*width
+    # Keep the corner and the entry column apart at maximum stair width.
+    knee = min(539, 600-wide-29)
     for right in (False, True):
         def side(x):
             return 1284-x if right else x
@@ -141,10 +144,14 @@ def build(size, span, values, respawn):
         def point(x, y):
             return side(x), y
 
-        def fence(x,y,u,v,thick=12,w=21):
-            rail(point(x,y),point(u,v),thick)
-            post(side(x),y,w)
-            post(side(u),v,w)
+        # Supports and panels share a centre line with their blocking
+        # polygons. A corner has one post even when two panels meet it.
+        def curtain(points, widths=None):
+            widths = widths or {}
+            for p, q in zip(points, points[1:]):
+                rail(point(*p), point(*q), 16, wall*1.12)
+            for i, (x, y) in enumerate(points):
+                post(side(x), y, widths.get(i, 22), wall*1.24)
 
         h = 20*width
         top = [(110,91),(143,67),(368,67),(398,88),(398,119),(358,143),
@@ -155,35 +162,29 @@ def build(size, span, values, respawn):
         for x in (154,354,227-h,227+h):
             post(side(x),143,14,66*ratio,upper)
         stairs(point(227,143),point(227,143+50*run),h,upper,0)
-        for x in (227-h-3,227+h+3):
-            post(side(x),143+50*run,14,wall*.79)
+
         low = [(146,bottom),(122,bottom+17),(122,bottom+45),(160,bottom+65),
                (300,bottom+65),(337,bottom+45),(337,bottom+17),(310,bottom),
                (230+low_width,bottom),(230-low_width,bottom)]
         terrace([point(*p) for p in low],-lower,{8})
         stairs(point(230,1026),point(230,bottom),low_width,0,-lower)
         for x in (230-low_width,230+low_width):
-            post(side(x),1026,14,110*ratio)
             post(side(x),bottom,15,134*ratio,-lower)
 
-        fence(395,143,523,143,13)
-        fence(366,1102,501,1102,12)
-        fence(145,239,145,288,18,22)
-        # Leave the inner stair pier free of a projecting foot on both sides.
-        fence(326,201,326,248,20,25)
-        fence(158,194,227-h-4,194,10,15)
-        rail(point(227+h+4,194),point(326,194),10,wall*.72)
-        fence(145,963,145,1020,18,22)
-        fence(332,986,332,1030,20,25)
-        for y in (350,878):
-            fence(475,y,541,y,12,18)
-        # Extend each camp 28 survey units toward the side portal. The
-        # seaward wall shares its ends with the two transverse walls.
-        camp_length = 196
-        for start, end in ((350,350+camp_length),(876-camp_length,876)):
-            rail(point(84,start),point(84,end),18)
-            for y in (start,end):
-                fence(84,y,202,y,13,24)
+        # The four landings open out onto their diamond courts. Keep the
+        # cut to the coast open between these arms and the side camps.
+        landing = 143+50*run
+        curtain([(145,288),(145,landing+18),(227-h-5,landing)], {2:16})
+        curtain([(227+h+5,landing),(326,landing+10),(326,248)], {0:16})
+        curtain([(145,963),(145,1026),(230-low_width-5,1026)], {2:16})
+        curtain([(230+low_width+5,1026),(332,1026),(332,973)], {0:16})
+        curtain([(396,185),(396,153),(522,153),(522,181)])
+        curtain([(389,1046),(389,1078),(515,1078),(515,1046)])
+        for y, tip in ((350,376),(878,852)):
+            curtain([(475,tip),(475,y),(541,y)], {0:16,1:20,2:20})
+        for start, end in ((350,546),(680,876)):
+            curtain([(202,start),(84,start),(84,end),(202,end)])
+            curtain([(202,start+61),(202,end-61)])
         for x,y in ((294,304),(287,525),(288,708),(290,916)):
             outline = polygon([point(x,y-15),point(x+21,y),point(x,y+17),point(x-21,y)])
             if right:
@@ -196,27 +197,23 @@ def build(size, span, values, respawn):
         post(side(172),589,23,150*ratio)
         post(side(172),661,23)
         post(side(172),676,21,wall*.66)
-        for y,end in ((147,211),(1027,1080)):
-            fence(562,y,562,end,21,26)
-        for y in (207,1052):
-            rail(point(562,y),point(598,y),10,wall*.68)
-            post(side(596),y,16,wall*.95)
+        for y,end in ((207,148),(1052,1092)):
+            curtain([(562,end),(562,y),(596,y)], {2:16})
         for y,sgn in ((190,-1),(1024,1)):
             arc = [point(642-44*cos(i*pi/16),y+sgn*36*sin(i*pi/16)) for i in range(9)]
             curves.append([polygon(arc),10*k,wall*.78])
             for p,q in zip(arc,arc[1:]):
                 rail(p,q,10,wall*.78,arc=True)
         # Recessed arena. Keep the two side entrances between the diagonals.
-        wide = 29*width
-        for p,q in [((499,470),(414,539)),((414,539),(414,600-wide)),
+        for p,q in [((499,470),(414,knee)),((414,knee),(414,600-wide)),
                     ((414,600+wide),(414,681)),((414,681),(479,754))]:
             rail(point(*p),point(*q),15,wall+depth,-depth)
-        for x,y in ((467,496),(470,744),(414,539),
-                    (414,600-wide),(414,600+wide),(414,681)):
+        for x,y in ((499,470),(479,754),(414,knee),
+                    (414,600-wide-8),(414,600+wide+8),(414,681)):
             post(side(x),y,20,wall*1.31+depth,-depth)
         stairs(point(414,600),point(414+65*run,600),wide,0,-depth)
         post(side(613),613,32,wall*1.44,-depth)
-        for x,y in ((514,518),(521,663)):
+        for x,y in ((495,520),(487,654)):
             rings.append(pt(side(x),y))
 
     def arena_entry(row, corner, start, end):
@@ -236,8 +233,8 @@ def build(size, span, values, respawn):
     # the camera, so y - z must stay monotone even at maximum depth.
     south_start = 754+min(44*run,48)
     south = arena_entry(754,479,south_start,south_start-max(69*run,depth/sy+25))
-    arena = (north + polygon([(870,539),(870,681)]) +
-             south[::-1] + polygon([(414,681),(414,539)]))
+    arena = (north + polygon([(870,knee),(870,681)]) +
+             south[::-1] + polygon([(414,681),(414,knee)]))
     post(642,154,16,wall)
     post(642,1060,19,wall)
     # Ramps precede the underlying arena in both height samplers.

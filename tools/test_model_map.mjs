@@ -47,15 +47,14 @@ for(const name of assets){
 // The baker and shader must agree on every crop, including the folded
 // snow and maple corners. Leave space for mip filtering.
 assert.equal(new Set(Object.values(surface)).size,Object.keys(surface).length);
-const districts=new Map();
+const packed=new Set();
 const details=new Map([
-  [surface.quayCliff,0],[surface.quayNet,0],[surface.quayMoss,0],[surface.quayWave,0],
+  [surface.quayCliff,0],[surface.lava,2],[surface.basaltVein,3],[surface.iceTeeth,1],
   [surface.mapleRim,2],[surface.mapleShelf,2],[surface.mapleShoal,2],
   [surface.lilacRim,3],[surface.lilacShelf,3],[surface.lilacShoal,3],
   [surface.iceRim,1],[surface.iceSpur,1],[surface.iceShelf,1],[surface.iceShoal,1],
-  [surface.wisp,3],[surface.plume,3],[surface.bud,3],[surface.helm,3],
+  [surface.wisp,3],[surface.plume,3],
   [surface.spring,0],[surface.fernBank,0],[surface.lilyBank,0],[surface.flatBank,0],[surface.geode,3],
-  [surface.cleats,0],[surface.hawser,0],[surface.fishnet,0],[surface.coil,0],
   [surface.anchorWreck,2],[surface.dragon,3],[surface.bloomLedge,3],
   [surface.mooring,1],[surface.snowLedge,1]
 ]);
@@ -73,11 +72,8 @@ for(const [atlas,cells] of Object.entries(walls)){
       assert(x+w+8<=u||u+p+8<=x||y+h+8<=v||v+q+8<=y,name+" atlas bleed");
     }
     occupied.push(rect);
-    assert(Number.isInteger(surface[name])&&!districts.has(surface[name]),name);
-    if(name.startsWith("frost"))assert.equal(art,"frostbasalt");
-    if(["nightcourt","marble","reefs"].includes(art))continue;
-    if(details.has(surface[name])||surface[name]===surface.shard)continue;
-    districts.set(surface[name],art.startsWith("gem")?3:art==="mapleface"||atlas==="lumen"?2:atlas==="cooper"||art==="harborbank"?0:1);
+    assert(Number.isInteger(surface[name])&&!packed.has(surface[name]),name);
+    packed.add(surface[name]);
   }
 }
 const paths=routes().map(([width,points])=>{
@@ -95,8 +91,12 @@ assert(gate.vertices.some((v,i)=>i%13===11&&v===14),"missing lobby whirlpool");
 
 const layouts=JSON.parse(execFileSync("python",["-B","-c",[
   "import harbor, json, model_terrain",
-  "variants = [{}, *({k:v[i] for k,v in model_terrain.CONTROLS.items()} for i in [1,2]), dict(depth=205,run=75)]",
-  "print(json.dumps([harbor.layout(chart=harbor.model_chart(v)) for v in variants]))"
+  "variants = [{}, *({k:v[i] for k,v in model_terrain.CONTROLS.items()} for i in [1,2]), dict(depth=205,run=75), dict(lower=105)]",
+  "def survey(c):",
+  "    wire = harbor.layout(chart=c)",
+  "    wire[7]['survey'] = [c.nav.walk(c.size*x/60,c.size*y/60) for x in range(60) for y in range(60)]",
+  "    return wire",
+  "print(json.dumps([survey(harbor.model_chart(v)) for v in variants]))"
 ].join("\n")],{encoding:"utf8",windowsHide:true,cwd:new URL("../",import.meta.url)}));
 
 for(const layout of layouts){
@@ -106,7 +106,11 @@ for(const layout of layouts){
   assert.equal(world.collision.length,1);
   assert(!("ship" in world));
   const field=new CampaignField(world.collision[0]);
-  const {buffer,count,archStart,attributes,lamps}=terrainMesh(layout);
+  const {buffer,count,mistStart,attributes,lamps}=terrainMesh(layout);
+  for(const [i,open] of world.survey.entries()){
+    const x=layout[2]*Math.floor(i/60)/60,y=layout[2]*(i%60)/60;
+    assert.equal(field.walk(x,y),open,"client/server disagreement at "+[x,y]);
+  }
   assert.equal(attributes.length,buffer.length/8*3);
   assert(attributes.every(Number.isFinite));
   const areas=new Set();
@@ -161,11 +165,8 @@ for(const layout of layouts){
       assert(junction||gates.some(([u,v])=>Math.hypot(u-x,v-y)<21),"dead end at "+[x,y]);
     }
   }
-  // Every district's walls must reach the high post caps without
-  // spilling into another district or across a landing.
-  const peaks=new Map(),{settings,k,sy}=world.model;
-  const capZ=Math.fround(settings.wall*settings.scale/100*1.38);
-  const campFaces=new Set();
+  const {settings,k,sy}=world.model;
+  const coping=[],caps=[],types=new Map();
   for(const sign of [-1,1]){
     const at=(x,y)=>[mid+sign*(642-x)*k,mid+(y-606.5)*sy];
     assert(field.walk(...at(350,248)),"stair shelf still blocks movement");
@@ -177,13 +178,16 @@ for(const layout of layouts){
   }
   for(let i=0;i<count;i++){
     const [x,y,z]=buffer.subarray(i*8,i*8+3),kind=attributes[3*i+2];
+    types.set(kind,(types.get(kind)??0)+1);
+    if(kind===surface.pitRail)coping.push([x,y,z]);
+    if(kind===surface.pitCap)caps.push([x,y,z]);
     if(details.has(kind)){
-      if(kind>=surface.mapleRim&&kind<=surface.iceShoal){
+      if((kind>=surface.mapleRim&&kind<=surface.iceShoal)||kind===surface.basaltVein){
         const zone=details.get(kind);
         assert(Math.abs(y-mid)>305*sy||Math.abs(x-mid)>471*k,"coast extends into play");
         assert(zone===2?x<mid+23*k:x>mid-23*k,"wrong coast");
         assert(zone===1?y<mid+48*sy:y>mid-64*sy,"wrong coast "+kind);
-      }else assert.equal((x>mid?1:0)+(y>mid?2:0),details.get(kind),"detail quadrant");
+      }else assert.equal((x>mid?1:0)+(y>mid?2:0),details.get(kind),"detail quadrant "+kind);
       // Keep the new cascades outside the two timber walkways.
       if(kind===surface.geode)assert((x-mid)/k>600,"grotto covers the eastern path");
       if(kind===surface.spring)assert((mid-x)/k>595,"spring covers the western path");
@@ -193,85 +197,28 @@ for(const layout of layouts){
       }
       continue;
     }
-    if(kind===surface.shard)assert(z>capZ,"floating shard intersects the cap");
-    if(kind>=surface.frostLantern&&kind<=surface.frostReturn)assert(z>=0&&z<=capZ,"frost wall height");
-    if(kind===surface.quayPanel||kind===surface.quayPost)
-      assert(z===0||z===capZ,"uneven slate cap");
-    if(!districts.has(kind))continue;
-    assert.equal((x>mid?1:0)+(y>mid?2:0),districts.get(kind));
-    peaks.set(kind,Math.max(peaks.get(kind)??0,z));
-    const col=642-Math.abs(x-mid)/k,row=(y-mid)/sy+606.5;
-    if(col<220&&z===capZ&&(Math.abs(row-546)<14||Math.abs(row-680)<14))campFaces.add(kind);
-    if(Math.abs(row-194)<20)assert(Math.abs(col-227)>=20*settings.width/100-1.1);
-    if(Math.abs(row-1026)<18)assert(Math.abs(col-230)>=37*settings.width/100-.01);
   }
-  for(const name of ["quayPanel","frostCorner","emberWall","gemCourt"])
-    assert(campFaces.has(surface[name]),"missing portal-facing camp wall "+name);
-  // Check the actual GPU positions. Closed solids share every edge
-  // twice in opposite directions, including at the three-way mitre.
-  const edges=new Map(),vertices=new Set(),sides=[];
-  const caps=new Set(),folds=[];
-  const cornerUV=i=>[...buffer.subarray(i*8,i*8+3),...attributes.subarray(i*3,i*3+2)].join();
-  let faces=0,diagonal=false,front=false,cheek=false;
-  for(let i=0;i<count;i+=3){
-    const type=attributes[3*i+2];
-    const paintedFace=type>=surface.gemIslet&&type<=surface.gemSteps;
-    if(!paintedFace&&(type<surface.gemPier||type>surface.gemWall))continue;
-    const points=[i,i+1,i+2].map(j=>Array.from(buffer.subarray(j*8,j*8+3)));
-    faces++;
-    for(const [j,p] of points.entries()){
-      const q=points[(j+1)%3];
-      assert(p[2]===0||p[2]===capZ,"amethyst wall has a sloped or stepped cap");
-      vertices.add(p.join());
-      const key=p+"|"+q;
-      assert(!edges.has(key),"duplicate face edge");
-      edges.set(key,[p,q]);
-      // UV seams can run along a mitre, never across a painted bevel.
-      if((paintedFace||type===surface.gemVault||type===surface.gemLode||type===surface.gemFacet)&&p[2]===capZ&&q[2]===capZ){
-        const a=cornerUV(i+j),b=cornerUV(i+(j+1)%3);
-        if(buffer[i*8+5]===1)caps.add(a+"|"+b);
-        else folds.push(b+"|"+a);
-      }
+  // Check GPU positions against the actual collision span, including
+  // both edges of each diagonal. Posts have a separate, higher crown.
+  const floor=-settings.depth*settings.scale/100;
+  const onIsland=(y,z)=>z===0||(Math.abs(z-floor)<.001&&Math.abs(y-mid)<200*sy);
+  for(const [x,y,u,v,w,h,z] of world.model.rails){
+    if(!onIsland(y,z))continue;
+    const length=Math.hypot(u-x,v-y),dx=(u-x)/length,dy=(v-y)/length;
+    assert(!field.walk((x+u)/2,(y+v)/2),"walkable inside wall");
+    const sides=new Set();
+    for(const [a,b,c] of coping){
+      if(Math.abs(c-(z+h))>.002)continue;
+      const along=(a-x)*dx+(b-y)*dy,across=(b-y)*dx-(a-x)*dy;
+      if(along<-.002||along>length+.002||Math.abs(Math.abs(across)-w/2)>.002)continue;
+      sides.add(Math.sign(across));
     }
-    if(points.every(p=>p[2]===capZ)){
-      assert.equal(buffer[i*8+5],1,"inverted top");
-      for(const [x,y] of points){
-        const row=(y-mid)/sy+606.5;
-        if(row>1090)front=true;
-        if(Math.abs(row-1026)<16&&Math.abs((x-mid)/k-412)<68)cheek=true;
-      }
-    }
-    if(points.some(p=>p[2]!==points[0][2])){
-      assert(buffer[i*8+5]===0,"non-vertical face");
-      const rim=points.filter(p=>p[2]===capZ);
-      if(rim.length===2)sides.push(rim);
-      if(Math.abs(buffer[i*8+3])>.1&&Math.abs(buffer[i*8+4])>.1)diagonal=true;
-    }
+    assert.equal(sides.size,2,"uneven or missing coping at "+[x,y,u,v]);
   }
-  assert(front&&diagonal&&cheek);
-  assert.equal(folds.length,7);
-  for(const fold of folds)assert(caps.has(fold),"discontinuous amethyst bevel");
-  // Measure perpendicular to the actual edge, including the diagonal.
-  // A free end is one thickness long. Every other edge must have a
-  // parallel opposing face at exactly that distance along its length.
-  const width=21*k,nearWidth=d=>Math.abs(Math.abs(d)-width)<.002;
-  for(const [[x,y],[u,v]] of sides){
-    const len=Math.hypot(u-x,v-y);
-    if(nearWidth(len))continue;
-    const dx=(u-x)/len,dy=(v-y)/len;
-    const across=([a,b])=>(b-y)*dx-(a-x)*dy;
-    const along=([a,b])=>(a-x)*dx+(b-y)*dy;
-    assert(sides.some(([a,b])=>nearWidth(across(a))&&nearWidth(across(b))&&
-      across(a)*across(b)>0&&Math.min(len,along(a))>Math.max(0,along(b))+.01),
-      "inconsistent wall width");
-  }
-  for(const [p,q] of edges.values())assert(edges.has(q+"|"+p),"open mitre or exposed edge");
-  assert.equal(vertices.size-edges.size/2+faces,8,"four closed amethyst walls");
-  // Only the two overhanging spans fade at their respective passages.
-  assert.equal(count-archStart,12);
-  for(let i=archStart;i<count;i++){
-    assert.equal(attributes[i*3+2],i<archStart+6?surface.redRun:surface.frostReturn);
-    assert.equal(buffer[i*8+2],capZ);
+  for(const [x,y,w,h,z] of world.model.posts){
+    if(!onIsland(y,z))continue;
+    assert(!field.walk(x,y),"missing pier collision");
+    assert(caps.some(([a,b,c])=>Math.abs(c-(z+h))<.002&&Math.hypot(a-x,b-y)<w*.72),"missing pier cap");
   }
   for(const [column,row] of [[57,400],[1218,837]]){
     assert(field.walk(mid+(column-642)*k,mid+(row-606.5)*sy),"walkway beside spring");
@@ -281,16 +228,18 @@ for(const layout of layouts){
       assert(field.walk(mid+(column+offset-642)*k,mid+(row-606.5)*sy),"open passage");
     }
   }
-  for(const id of districts.keys()){
-    assert(Math.abs(peaks.get(id)-settings.wall*settings.scale/100*1.38)<.01,"wall height "+id);
+  for(const [name,id] of Object.entries(surface)){
+    // gemWall is a subregion of the shared pitStone material.
+    if(id!==surface.gemWall)assert(types.has(id),name+" missing from terrain");
   }
-  const types=new Set();
-  for(let i=2;i<count*3;i+=3)types.add(attributes[i]);
-  for(const [name,id] of Object.entries(surface))assert(types.has(id),name+" missing from terrain");
-  for(const [kind,n] of [[surface.pitSeal,4],[surface.pitFrieze,4],[surface.pitAnchor,2]]){
-    let vertices=0;
-    for(let i=0;i<count;i++)if(attributes[i*3+2]===kind)vertices++;
-    assert.equal(vertices,n*6,"arena panels "+kind);
+  assert.equal(types.get(surface.pitAnchor),2*6,"both objective panels");
+  assert.equal(types.get(surface.chimney),16*6,"vents in all four districts");
+  assert.equal(count-mistStart,types.get(surface.smoke));
+  for(let i=mistStart;i<count;i++)assert.equal(attributes[i*3+2],surface.smoke);
+  assert.equal(world.model.rings.length,4);
+  for(const [x,y] of world.model.rings){
+    assert(field.walk(x,y)&&Math.abs(elevation(planes,x,y)-floor)<.01,"monster ring above pit");
+    assert(Math.hypot((x-mid)*.84/k,(y-mid)*1.14/k)>113+25,"overlapping inlays");
   }
   assert(lamps.length<=maxLights&&lamps.flat().every(Number.isFinite));
   const frames=portalFrames(layout);
@@ -317,4 +266,4 @@ for(const layout of layouts){
   }
   assert.equal(stairs,8);
 }
-console.log("Model Map mesh, walkability and aiming passed at default and both slider limits.");
+console.log("Model Map mesh, walkability and aiming passed at default, both slider limits and mixed elevations.");
