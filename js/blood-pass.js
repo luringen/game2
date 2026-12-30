@@ -106,7 +106,7 @@ void main(){
 }`;
 
 const stride=19;
-export async function makeBloodPass(gl,main){
+export async function makeBloodPass(gl,main,atlasUnit=16){
   const image=new Image();
   image.src=new URL("../img/vfx/blood-splats.png",import.meta.url);
   const [program]=await Promise.all([linkAsync(gl,vertex,fragment),image.decode()]);
@@ -122,14 +122,14 @@ export async function makeBloodPass(gl,main){
     gl.vertexAttribPointer(i,i===4?3:4,gl.FLOAT,false,stride*4,i*16);
     gl.vertexAttribDivisor(i,1);
   }
-  // One dedicated texture binding beyond the terrain's units 0..15.
+  // Keep the splat atlas clear of any additional passes (e.g. Model Map gates).
   gl.useProgram(program);
-  gl.activeTexture(gl.TEXTURE0+16);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+  gl.activeTexture(gl.TEXTURE0+atlasUnit);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,5);
-  gl.uniform1i(loc("atlas"),16);
+  gl.uniform1i(loc("atlas"),atlasUnit);
   gl.activeTexture(active);gl.useProgram(previous);
   gl.bindVertexArray(array);gl.bindBuffer(gl.ARRAY_BUFFER,old);
 

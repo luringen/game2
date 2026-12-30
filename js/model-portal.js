@@ -1,5 +1,6 @@
 import {surfaceNoise,portalTide} from "./lounge-shaders.js";
 import {link} from "./captain-pass.js";
+import {radianceCodec} from "./pbr-shading.js";
 import {assets,portalAssets} from "./model-materials.js";
 
 // The server orders the rune centres north, east, south, west.
@@ -70,6 +71,7 @@ flat in int kind;
 uniform sampler2D tidalArch,tidalSill,tidalLamp;
 uniform float time;
 out vec4 color;
+${radianceCodec}
 float noise(vec2 p){
   vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);
   return fract((q.x+q.y)*q.z);
@@ -96,8 +98,9 @@ void main(){
     if(length(vec2(p.x-.5,min(p.y-.45,0.)))<.515&&p.y<1.){
       paint=vec4(mix(tide(p),paint.rgb,paint.a),1.);
     }
-    paint.rgb*=vec3(.69,.7,.76);
-    paint.rgb+=vec3(.006,.17,.19)*pulse*exp(-length((st-vec2(.5,.738))*vec2(10.,17.)));
+    float ether=smoothstep(.01,.055,paint.g-paint.r);
+    paint.rgb*=mix(vec3(.69,.7,.76),vec3(.314,1.217,.806),ether);
+    paint.rgb+=vec3(.001,.29,.221)*pulse*exp(-length((st-vec2(.5,.738))*vec2(8.,13.)));
   }else if(kind==${pool}){
     vec2 p=st-.5;
     float r=length(p);
@@ -105,7 +108,7 @@ void main(){
     paint=texture(tidalSill,(vec2(743.,612.)+p*vec2(918.,936.))/1254.);
     paint.rgb*=.62;
     float glow=1.-smoothstep(.21,.36,r);
-    paint.rgb+=vec3(.006,.15,.17)*glow*(.5+lace(p*24.+vec2(0.,time*.73)))*pulse;
+    paint.rgb+=vec3(.003,.42,.29)*glow*(.5+lace(p*24.+vec2(0.,time*.73)))*pulse;
     paint.rgb*=1.-.3*smoothstep(.42,.49,r);
     paint.rgb*=.5+.5*smoothstep(-.21,-.07,p.x);
     vec2 lit=vec2(p.x+.056,abs(p.y)-.32);
@@ -149,8 +152,7 @@ void main(){
     paint.rgb*=.75;
   }
   if(paint.a<.1)discard;
-  vec3 light=paint.rgb;
-  color=vec4(mix(12.92*light,1.055*pow(light,vec3(1./2.4))-.055,step(vec3(.0031308),light)),paint.a);
+  color=vec4(encodeLight(paint.rgb),paint.a);
 }`;
 
 export function portalPass(gl,terrain){

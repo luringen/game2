@@ -7,7 +7,7 @@ void main(){
   vec2 st=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
   gl_Position=vec4(2.*st-1.,0.,1.);
 }`;
-const header=`#version 300 es
+export const bloomHeader=`#version 300 es
 precision highp float;
 precision highp int;
 uniform ivec2 offset;
@@ -17,7 +17,7 @@ out vec4 result;
 
 // Pool all four samples in linear space before reducing resolution. A
 // shoulder limits isolated specular glints on moving, subpixel geometry.
-const extract=header+`
+const extract=bloomHeader+`
 void main(){
   ivec2 origin=2*ivec2(gl_FragCoord.xy)-offset,last=textureSize(scene,0)-1;
   if(any(lessThan(origin,ivec2(-1)))||any(greaterThan(origin,last))){
@@ -35,7 +35,7 @@ void main(){
   result=vec4(total/16.,1.);
 }`;
 
-const resolve=header+outputTransform+`
+const resolve=bloomHeader+outputTransform+`
 uniform highp sampler2D glow;
 uniform bool moored,island,cabin;
 // Neutral black point for Campaign slate. Roll off only the brightest
@@ -124,22 +124,18 @@ export function bloomGrid(x,y,w,h){
   return [x&(period-1),(-y-h)&(period-1),align(w),align(h)];
 }
 
-// The lobby renders before characters, projectiles and UI. Resolve to the
-// same canvas; no second full-resolution depth buffer or CPU readback.
-export function makeBloom(gl){
+// Pool HDR highlights on the same world-aligned grid.
+// Each renderer owns its sampler bindings and final colour transform.
+export function bloomPyramid(gl,resolveShader,sceneUnit,glowUnit){
   function program(code){
     const p=link(gl,triangle,code);
     gl.useProgram(p);
-    gl.uniform1i(gl.getUniformLocation(p,"scene"),15);
+    gl.uniform1i(gl.getUniformLocation(p,"scene"),sceneUnit);
     return p;
   }
-  const down=program(extract),up=program(resolve);
+  const down=program(extract),up=program(resolveShader);
   const downOffset=gl.getUniformLocation(down,"offset"),upOffset=gl.getUniformLocation(up,"offset");
-  const island=gl.getUniformLocation(up,"island"),cabin=gl.getUniformLocation(up,"cabin");
-  const mooring=gl.getUniformLocation(up,"moored"),quality=gl.getUniformLocation(up,"loungeQuality");
-  const lenses=gl.getUniformLocation(up,"lenses[0]"),count=gl.getUniformLocation(up,"lensCount");
-  const rect=gl.getUniformLocation(up,"worldRect"),fields=new Float32Array(16);
-  gl.uniform1i(gl.getUniformLocation(up,"glow"),4);
+  gl.uniform1i(gl.getUniformLocation(up,"glow"),glowUnit);
   const target=gl.createFramebuffer(),scene=gl.createTexture(),glow=gl.createTexture();
   function allocate(w,h,mips){
     const tex=gl.TEXTURE_2D;
@@ -150,17 +146,17 @@ export function makeBloom(gl){
     if(mips)gl.texParameteri(tex,gl.TEXTURE_MAX_LEVEL,lastLevel);
   }
   let width=0,height=0;
-  return (x,y,spanX,spanY,moored,positions,detail=0,campaign=false,lobby=false)=>{
+  function capture(x,y,spanX,spanY){
     const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
     const [dx,dy,u,v]=bloomGrid(Math.round(x*w/spanX),Math.round(y*h/spanY),w,h);
     const resize=w!==width||h!==height;
     gl.disable(gl.DEPTH_TEST);
-    gl.activeTexture(gl.TEXTURE15);
+    gl.activeTexture(gl.TEXTURE0+sceneUnit);
     gl.bindTexture(gl.TEXTURE_2D,scene);
     if(resize)allocate(w,h,false);
     gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,w,h);
     gl.bindFramebuffer(gl.FRAMEBUFFER,target);
-    gl.activeTexture(gl.TEXTURE4);
+    gl.activeTexture(gl.TEXTURE0+glowUnit);
     gl.bindTexture(gl.TEXTURE_2D,glow);
     if(resize){
       width=w;height=h;
@@ -176,6 +172,28 @@ export function makeBloom(gl){
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.viewport(0,0,w,h);
     gl.useProgram(up);
+    gl.uniform2i(upOffset,dx,dy);
+  }
+  function finish(){
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.enable(gl.DEPTH_TEST);
+  }
+  function dispose(){
+    gl.deleteFramebuffer(target);gl.deleteTexture(scene);gl.deleteTexture(glow);
+    gl.deleteProgram(down);gl.deleteProgram(up);
+  }
+  return {up,capture,finish,dispose};
+}
+
+// The lobby renders before characters, projectiles and UI.
+export function makeBloom(gl){
+  const {up,capture,finish}=bloomPyramid(gl,resolve,15,4);
+  const island=gl.getUniformLocation(up,"island"),cabin=gl.getUniformLocation(up,"cabin");
+  const mooring=gl.getUniformLocation(up,"moored"),quality=gl.getUniformLocation(up,"loungeQuality");
+  const lenses=gl.getUniformLocation(up,"lenses[0]"),count=gl.getUniformLocation(up,"lensCount");
+  const rect=gl.getUniformLocation(up,"worldRect"),fields=new Float32Array(16);
+  return (x,y,spanX,spanY,moored,positions,detail=0,campaign=false,lobby=false)=>{
+    capture(x,y,spanX,spanY);
     let n=0;
     for(let i=0;i<16;i+=4)if(positions?.[i+3]>1){
       fields.set(positions.subarray(i,i+4),4*n++);
@@ -189,8 +207,6 @@ export function makeBloom(gl){
     gl.uniform1i(island,campaign?1:0);
     gl.uniform1i(cabin,lobby?1:0);
     gl.uniform1i(quality,detail);
-    gl.uniform2i(upOffset,dx,dy);
-    gl.drawArrays(gl.TRIANGLES,0,3);
-    gl.enable(gl.DEPTH_TEST);
+    finish();
   };
 }

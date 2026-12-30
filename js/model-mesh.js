@@ -2,7 +2,10 @@ import {makeBloodPass} from "./blood-pass.js";
 import {portalPass} from "./model-portal.js";
 import {link} from "./captain-pass.js";
 
-import {surface as mat,fragment as fs,maxLights,uploadMaterials,wreck,fountain,grotto,campCorner} from "./model-materials.js";
+import {surface as mat,fragment as fs,maxLights,assets,portalAssets,uploadMaterials,wreck,campCorner} from "./model-materials.js";
+import {tidePass,fountain,grotto} from "./model-tide.js";
+
+const impactUnit=assets.length+portalAssets.length;
 
 // Orthographic WebGL2 terrain. World Y increases south. Positive Z
 // projects north by the same amount before the existing camera pitch transform.
@@ -1013,7 +1016,7 @@ export function terrainMesh(layout){
         lamps.push([u,v,9*k,1/(k*36)]);
       }
     }
-    lamps.push([...p,k*6,-1/(k*70)]);
+    lamps.push([...p,k*6,-1/(k*(side?89:70))]);
   }
   // One hinged, non-blocking coffer, drawn only for the live hunt.
   // Local Y places the lock over the exact centre of the inlay.
@@ -1067,6 +1070,8 @@ export class ModelRenderer {
     const gl=this.gl,program=link(gl,vs,fs);
     gl.useProgram(program);
     this.portals=portalPass(gl,program);
+    this.tide=tidePass(gl,impactUnit+1);
+    gl.useProgram(program);
     this.program=program;this.view=gl.getUniformLocation(program,"view");
     gl.bindBuffer(gl.ARRAY_BUFFER,this.vbo=gl.createBuffer());
     for(const [i,n,offset] of [[0,3,0],[1,3,12],[2,2,24]]){
@@ -1075,7 +1080,7 @@ export class ModelRenderer {
     gl.bindBuffer(gl.ARRAY_BUFFER,this.appearance=gl.createBuffer());
     gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,3,gl.FLOAT,false,12,0);
     this.uniform={};
-    for(const id of ["landing","claim","painted","unit","chart","clock","ringCenters[0]","lamps[0]","lightCount"])this.uniform[id]=gl.getUniformLocation(program,id);
+    for(const id of ["coastMask","claim","painted","unit","chart","clock","ringCenters[0]","lamps[0]","lightCount"])this.uniform[id]=gl.getUniformLocation(program,id);
     this.controller?.abort();
     const ctrl=this.controller=new AbortController();
     this.ready=this.loaded=false;
@@ -1090,7 +1095,7 @@ export class ModelRenderer {
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
     gl.clearColor(.115,.115,.115,1);
     this.impacts=null;
-    makeBloodPass(gl,program).then(pass=>{
+    makeBloodPass(gl,program,impactUnit).then(pass=>{
       if(this.program===program)this.impacts=pass;
     }).catch(err=>console.warn("Model Map impacts unavailable",err));
   }
@@ -1098,11 +1103,9 @@ export class ModelRenderer {
     this.layout=layout;
     const {buffer,count,attributes,lamps,chestStart,mistStart}=terrainMesh(layout),gl=this.gl;
     this.lamps=lamps;this.portals.upload(layout);
+    this.bakeCoast=true;
     gl.uniform2f(this.uniform.chart,layout[2]/2,layout[7].model.sy);
     gl.uniform1f(this.uniform.unit,layout[7].model.k);
-    const {arena,planes,sy}=layout[7].model;
-    gl.uniform2f(this.uniform.landing,...["north","south"].map(side=>
-      Math.abs(planes[arena.entries[side]][0][1][1]-layout[2]/2)/sy));
     gl.uniform2fv(this.uniform["ringCenters[0]"],layout[7].model.rings.flat());
     gl.bindBuffer(gl.ARRAY_BUFFER,this.appearance);
     gl.bufferData(gl.ARRAY_BUFFER,attributes,gl.STATIC_DRAW);
@@ -1117,11 +1120,15 @@ export class ModelRenderer {
       c.width=width;c.height=height;gl.viewport(0,0,width,height);this.last=null;
     }
     const painted=this.textured&&this.loaded;
-    const tick=painted?Math.floor(performance.now()*.04):0;
+    const tick=painted&&!this.calm?Math.floor(performance.now()*.04):0;
     if(this.last&&this.last[0]===x&&this.last[1]===y&&this.last[2]===w&&this.last[3]===h&&this.last[4]===tick)return c;
     gl.uniform1f(this.uniform.clock,tick/40);
     gl.uniform1i(this.uniform.painted,painted);
     if(painted){
+      if(this.bakeCoast){
+        this.tide.bake(this.layout,this.view,this.uniform.coastMask,this.chestStart);
+        this.bakeCoast=false;
+      }
       const lights=[];
       for(const [a,b,z,f] of this.lamps){
         const r=1/(f>1?f-1:Math.abs(f));
@@ -1143,17 +1150,18 @@ export class ModelRenderer {
     gl.drawArrays(gl.TRIANGLES,this.solid,this.shadows);
     if(painted)gl.drawArrays(gl.TRIANGLES,this.mistStart,this.solid-this.mistStart);
     gl.depthMask(true);
+    if(painted)this.portals.draw(x,y,w,h,tick/40);
+    gl.disable(gl.BLEND);
     if(painted){
-      this.portals.draw(x,y,w,h,tick/40);
+      this.tide.draw(x,y,w,h,tick/40,this.layout,!!this.calm);
       gl.useProgram(this.program);
     }
-    gl.disable(gl.BLEND);
     this.last=[x,y,w,h,tick];
     return c;
   }
   dispose(){
     const gl=this.gl;
-    this.controller.abort();this.portals.dispose();
+    this.controller.abort();this.portals.dispose();this.tide.dispose();
     gl.deleteBuffer(this.appearance);gl.deleteBuffer(this.vbo);gl.deleteProgram(this.program);
     gl.getExtension("WEBGL_lose_context")?.loseContext();
     this.canvas.width=this.canvas.height=1;

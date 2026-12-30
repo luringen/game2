@@ -1,7 +1,7 @@
 # Model Map materials
 
-The [current atlas catalogue](meridian.md) records every packed region for the
-brass causeways, arena, walls and coast. The [previous catalogue](walls.md)
+The [atlas catalogue](meridian.md) records the packed regions for the
+arena, walls and coast. The [previous catalogue](walls.md)
 documents the earlier district paintings. The palms come from
 `img/harbor/Emerald_Palms.png`. The other originals live here. The runtime
 colour images in `img/model-map` use learned super-resolution to reach
@@ -34,15 +34,20 @@ The table gives the packed sizes after its learned 2× pass.
 | southbank | quartzShelf | 1254 × 258 | 840 × 172 |
 | southbank | southGarden | 1254 × 490 | 840 × 328 |
 
-The `slate` bake reads `causeway.png` and also rebuilds `relief`. The latter
-encodes tangent-space normal XY and roughness in RGB from three scales of
-the stone. The previous slate and garden paintings remain archived.
-The marble painting now supplies the arena floor through the haven atlas.
+### Graphite paving
+
+Run `node tools/bake_model_map.cjs slate` to build both stone maps from the
+original 1254 × 1254 `flagstone.png`. The bake blends the edges of the
+1147 × 1074 repeat, squares it to 1148 × 1148 and uses learned reconstruction
+at 2296 × 2296 and 4096 × 4096. The earlier brass road painting
+(`causeway.png`) remains archived. The linear relief map encodes tangent-space
+normal XY and roughness in RGB from three scales of the finished stone.
+The arena also samples the marble painting through the haven atlas.
 Run `node tools/model_routes.cjs` with Node 22.2+ to rebuild the path field.
 RG encodes the paving joint phase along the nearest bevel and B the edge
 orientation. A stores the distance to the perimeter of the expanded path
-network. Its midpoint defines the kerb. The shader traces two brass strips
-through junctions and suppresses ground cover on the paved surface.
+network. Its midpoint defines the kerb. A narrow stone bevel, the contact
+shadow and the fade from mist to clear paving all follow this field.
 Each district has a diamond court, two walled camps and planted beds.
 Paths end at a stair, a portal or another lane. Both data maps use linear RGBA8 and bypass BC7.
 
@@ -53,7 +58,7 @@ Paths end at a stair, a portal or another lane. Both data maps use linear RGBA8 
 | cooper | 1254 × 1254 | 4096 × 4096 | Cask, slate shelves and springs |
 | lumen | 1254 × 1254 | 4096 × 4096 | Vents, foliage, glowing shores, fires and headlands |
 | routes (PNG) | 4096 × 4096 | 4096 × 4096 | Bevelled path field |
-| slate (causeway.png) | 1254 × 1254 | 4096 × 4096 | Roads, arena, courtyards and portal steps |
+| slate (flagstone.png) | 1147 × 1074 | 4096 × 4096 | Roads, arena, courtyards and outcrops |
 | relief | 4096 × 4096 | 4096 × 4096 | Normals and roughness from slate |
 | glade + rime + loam + indigo | four 1254 × 1254 | 4096 × 4096 | Indigo harbour, frost, autumn and amethyst |
 | leaves | 1254 × 1254 | 4096 × 4096 | Ivy, flowers, planter, rope and amethyst foliage |
@@ -89,6 +94,23 @@ have 12. Both support up to 8× anisotropy.
 A worker compresses colour and cutout alpha to BC7 on compatible devices.
 It prioritises coverage along cutout edges and alpha-weights the mip colours.
 The fallback uses SRGB8_ALPHA8. The 19 textures total approximately
-45.4 MiB on the wire and 485 MiB of GPU memory with BC7, including mipmaps.
+42.2 MiB on the wire and 485 MiB of GPU memory with BC7, including mipmaps.
 The uncompressed GPU fallback needs about 1429 MiB. The F6 panel
 can switch to grey geometry. No surface affects the physics or map data.
+
+### Lighting and comparison view
+
+Model Map bakes a 2048 × 2048 R8 coverage mask from the textured island
+mesh on upload. Its mip levels guide the moving shore foam and mist in
+world space. The HDR pass uses the scene alpha for water coverage and
+resolves highlights before characters, attacks and the HUD. Campaign and
+the lobby retain their own colour transform.
+
+For the variant A comparison, upload `harbor.layout(chart=harbor.model_chart({}))`
+to `ModelRenderer`, wait for materials, leave the hunt inactive and
+freeze the render clock at 7250 ms. Capture the bare canvas with
+`render(1254, 1254, -186.584532, -201.889154, 6799.844776, 6808.952768)`.
+The compass centre projects to (612, 617) and the four team diamonds to
+columns 277 and 947 on rows 287 and 941. The normal zoom checks use
+1280 × 720, scale 0.726503226 and pitch 0.91. These are capture parameters
+only. The match camera continues to follow the player.

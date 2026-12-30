@@ -180,6 +180,7 @@ export class ModelMap {
     this.drawMonsters=null;
     this.visible=this.regions.filter(r=>(r.a||r.b||r.c)&&r.l<right&&r.r>x&&r.t<bottom&&r.d>y);
     const dpr=this.g.detail>0?1:.8;
+    this.renderer.calm=this.g.calm;
     const p=this.g.port;
     const claim=p.hunt!=null?0:p.taken?p.claimAge:-1;
     if(this.renderer.claim!==claim){
