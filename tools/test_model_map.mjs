@@ -107,7 +107,7 @@ const layouts=JSON.parse(execFileSync("python",["-B","-c",[
 for(const layout of layouts){
   const world=layout[7], {planes}=world.model;
   assert.equal(world.island,"model");
-  assert.deepEqual(world.camps.map(c=>c.spawns.length),[5,5,5,5]);
+  assert.deepEqual(world.camps.map(c=>c.spawns.length),[5,5,5,5,8,8,8,8]);
   const stairs=world.model.stairs.map(i=>planes[i]);
   assert.equal(world.collision.length,1);
   assert(!("ship" in world));

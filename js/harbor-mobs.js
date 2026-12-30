@@ -95,10 +95,11 @@ export function prepareCrew(c,g,units,visible){
     let f=actors.get(id);
     if(!f||g.time-f.at>.35||f.role!==role){
       actors.set(id,f=newCrewActor(u,g.time));
-      f.skin=tideLook(id,role);
+      f.skin=tideLook(id,role,g.layout[7].camps);
     }
     const tier=g.layout[7].leaders?.[id];
-    f.height=pirates[role][0]*(tier==="boss"?1.25:tier==="elite"?1.12:1);
+    f.height=f.skin.clan?(role==="gunner"?101:121):
+      pirates[role][0]*(tier==="boss"?1.25:tier==="elite"?1.12:1);
     crewPose(f,u,g.time,g.battleAt??g.time,g.calm,g.battle.disoriented?.includes(id));
     f.air=u[11];
     f.light=actorLight(g,f);
@@ -151,11 +152,27 @@ function ghostWake(c,f,t,size){
   c.restore();
 }
 
+// One arrow silhouette for both the nocked pose and the server projectile.
+export function watchArrow(c,x,y,angle,length,clan){
+  c.save();c.translate(x,y);c.rotate(angle);
+  const tint=clan==="jade"?"#66ffbf":"#9de9ff";
+  c.lineCap="round";
+  c.beginPath();c.moveTo(-length,0);c.lineTo(-2,0);
+  c.strokeStyle="#081224";c.lineWidth=3.4;c.stroke();
+  c.strokeStyle="#fede96";c.lineWidth=1.5;c.stroke();
+  c.beginPath();c.moveTo(4,0);c.lineTo(-8,-4);c.lineTo(-6,0);c.lineTo(-8,4);
+  for(const d of [-1,1]){
+    c.moveTo(-length,0);c.lineTo(-length-3,d*3);c.lineTo(5-length,d*3);c.lineTo(9-length,0);
+  }
+  c.fillStyle=tint;c.fill();
+  c.restore();
+}
+
 function attackLight(c,f,gun,size){
   const u=f.strike/.18;
   if(u>=1)return;
   c.save();
-  const barrel=gun&&f.tile?.model===5&&f.muzzle;
+  const barrel=gun&&f.tile&&f.muzzle;
   if(barrel){
     const [x,y]=muzzle(f);
     c.translate(x*f.height,y*f.height);
@@ -255,6 +272,12 @@ export function inhabitant(c,unit,t,g){
     else transition(c,f,f.drawFrame,height,f.prior,f.blend);
   }
   else {c.fillStyle=mid;c.beginPath();c.arc(0,0,23,0,Math.PI*2);c.fill()}
+  if(f.skin.clan&&gun&&f.muzzle&&f.draw>0&&wind){
+    const [x,y]=muzzle(f);
+    const length=f.height*Math.hypot(Math.cos(f.meshAngle),.458*Math.sin(f.meshAngle))*.48;
+    const lead=length*(.78-.6*f.draw);
+    watchArrow(c,x*height+lead*Math.cos(a),y*height+lead*Math.sin(a),a,length,f.skin.clan);
+  }
   c.restore();
   if(!air)g.forestCover?.(c,f,true);
   if(!g.calm)attackLight(c,f,gun,size);

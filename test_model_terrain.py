@@ -149,7 +149,9 @@ class TestModelMap(unittest.TestCase):
     def test_displaced_monsters_return_via_stairs(self):
         battle = self.room["battle"]
         c = self.chart
-        for unit in battle.units[::5]:
+        for unit in battle.units:
+            if not unit["camp"]["id"].startswith("ring-") or not unit["id"].endswith("-0"):
+                continue
             # Displace a real member of each pack outside the closed wall.
             left = unit["home"][0] < c.center[0]
             unit["x"],unit["y"] = point(c,380 if left else 904,606)
@@ -274,7 +276,7 @@ class TestModelMap(unittest.TestCase):
                 far = tuple((x+y)/2 for x,y in zip(q,r))
                 self.assertTrue(c.nav.clear(near,far))
         self.assertEqual(harbor.ISLANDS["model"].model["settings"]["scale"],100)
-        self.assertEqual(len(self.room["battle"].units),20)
+        self.assertEqual(len(self.room["battle"].units),52)
         self.assertEqual(self.chart.nav.height(*self.chart.model["rings"][0]),0)
         for v in (float("nan"),None,False,{},-1,1e100):
             with self.assertRaises(ValueError):
@@ -376,10 +378,25 @@ class TestModelMap(unittest.TestCase):
             self.assertTrue(route)
             self.assertLess(math.dist(end,route[-1]),80)
 
+    def test_northern_watches(self):
+        for scale in (80,100,125):
+            chart = harbor.model_chart({"scale":scale})
+            camps = chart.camps[4:]
+            self.assertEqual([camp["clan"] for camp in camps], ["jade","jade","frost","frost"])
+            for camp in camps:
+                x,y = camp["center"]
+                self.assertLess(y,chart.size/2)
+                self.assertEqual(x<chart.size/2, camp["clan"]=="jade")
+                self.assertEqual(camp["mechanics"], ["swabbie"]*4+["gunner"]*4)
+                self.assertEqual(len(set(camp["spawns"])),8)
+                for p in camp["spawns"]:
+                    self.assertTrue(chart.nav.walk(*p))
+                    self.assertTrue(chart.nav.clear(p,camp["center"]))
+
     def test_monster_combat(self):
         self.game.change_model({"monsters":True})
         battle = self.room["battle"]
-        self.assertEqual(len(battle.units),20)
+        self.assertEqual(len(battle.units),52)
         u = max(battle.units[:5],key=lambda actor:actor["x"])
         self.game.move(self.actor,(u["x"]+180,u["y"]))
         self.actor.update(safe=0)

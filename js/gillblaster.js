@@ -90,6 +90,8 @@ layout(location=7) in vec3 incident;
 layout(location=8) in vec4 joints;
 layout(location=9) in vec4 weights;
 uniform highp sampler2D bones;
+uniform float weaponJoint;
+flat out int gear;
 uniform vec4 modelSpace;
 uniform vec2 grid;
 out vec3 N,P;
@@ -102,6 +104,7 @@ mat4 joint(int i){
     texelFetchOffset(bones,at,0,ivec2(2,0)),texelFetchOffset(bones,at,0,ivec2(3,0)));
 }
 void main(){
+  gear=int(joints.x>=weaponJoint);
   mat4 skin=joint(int(joints.x))*weights.x;
   for(int i=1;i<4;i++)if(weights[i]>0.)skin+=joint(int(joints[i]))*weights[i];
   vec3 p=((skin*vec4(position/16384.,1.)).xyz-modelSpace.xyz)/modelSpace.w;
@@ -125,14 +128,24 @@ void main(){
 const fragment=`#version 300 es
 precision highp float;
 uniform sampler2D pigment,detail,finish;
+uniform sampler2D gearColor,gearNormal,gearMetal;
+flat in int gear;
 in vec3 N,P;
 in vec2 tex,local;
 flat in vec3 tint,fill,source;
 out vec4 result;
 void main(){
-  vec3 base=texture(pigment,tex).rgb;
-  vec3 bump=texture(detail,tex).rgb*2.-1.;
-  vec2 material=texture(finish,tex).gb;
+  vec3 base,bump;
+  vec2 material;
+  if(gear==1){
+    base=texture(gearColor,tex).rgb;
+    bump=texture(gearNormal,tex).rgb*2.-1.;
+    material=texture(gearMetal,tex).gb;
+  }else{
+    base=texture(pigment,tex).rgb;
+    bump=texture(detail,tex).rgb*2.-1.;
+    material=texture(finish,tex).gb;
+  }
   vec3 n=normalize(N),x=cross(dFdy(P),n),y=cross(n,dFdx(P));
   vec2 a=dFdx(tex),b=dFdy(tex);
   vec3 u=x*a.x+y*b.x,v=x*a.y+y*b.y;
@@ -153,7 +166,7 @@ void main(){
 export const loadGillblaster=()=>loadGuard("gillblaster",gillRig,pivot,height);
 export const loadTideclaw=()=>loadGuard("tideclaw",tideclawRig,[0,0,-.95],1.90);
 
-async function loadGuard(name,rig,origin,scale){
+export async function crewAsset(name){
   const response=await fetch("img/harbor/"+name+".json");
   if(!response.ok)throw Error("Missing rig "+name);
   const asset=await response.json(),{body}=asset;
@@ -162,12 +175,31 @@ async function loadGuard(name,rig,origin,scale){
     image.src="img/"+body.maps[key];await image.decode();
     return image;
   }));
-  const pose=rig(asset),width=asset.skeleton.parents.length*4;
+  return {asset,images};
+}
+
+export async function loadGuard(name,rig,origin,scale,weapon){
+  const {asset,images}=await crewAsset(name),{body}=asset;
+  const joint=asset.skeleton.parents.length;
+  const pose=rig(asset),width=(joint+(weapon?2:0))*4;
   const vertices=bytes(body.vertices),triangles=new Uint16Array(bytes(body.indices).buffer);
   const surface=bodySample(vertices,body);
-  return async (gl,capacity)=>{
+  // Keep the weapon out of the hit surface. Attach its vertices to the
+  // two extra palette entries so each rank still costs one instanced draw.
+  let mesh={vertices,triangles};
+  if(weapon){
+    const gear=weapon.asset.body,extra=bytes(gear.vertices),offset=vertices.length/24;
+    if(offset+extra.length/24>65535)throw Error("Crew mesh too large");
+    for(let i=14;i<extra.length;i+=24)for(let j=0;j<4;j++)extra[i+j]+=joint;
+    const faces=new Uint16Array(bytes(gear.indices).buffer);
+    mesh={vertices:new Uint8Array(vertices.length+extra.length),triangles:new Uint16Array(triangles.length+faces.length)};
+    mesh.vertices.set(vertices);mesh.vertices.set(extra,vertices.length);
+    mesh.triangles.set(triangles);mesh.triangles.set(faces.map(i=>i+offset),triangles.length);
+  }
+  return async (gl,capacity,shared)=>{
     const program=await linkAsync(gl,vertex,fragment);
     gl.useProgram(program);
+    gl.uniform1f(gl.getUniformLocation(program,"weaponJoint"),joint);
     gl.uniform4f(gl.getUniformLocation(program,"modelSpace"),...origin,scale);
     const target=gl.TEXTURE_2D,textures=[];
     for(const [i,name] of ["pigment","detail","finish","bones"].entries()){
@@ -184,10 +216,25 @@ async function loadGuard(name,rig,origin,scale){
         gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
       }
     }
+    if(weapon){
+      for(const [i,key] of ["gearColor","gearNormal","gearMetal"].entries()){
+        const image=weapon.images[i];
+        if(!shared.has(image)){
+          const texture=gl.createTexture();
+          gl.activeTexture(gl.TEXTURE0+4+i);
+          gl.bindTexture(target,texture);
+          gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+          gl.generateMipmap(target);
+          shared.set(image,texture);
+        }
+        textures.push(shared.get(image));
+        gl.uniform1i(gl.getUniformLocation(program,key),4+i);
+      }
+    }
     // One row of bone matrices per visible monster, one instanced draw.
     const rows=new Float32Array(width*4*capacity);
     function animate(group,g){
-      // Both rigs draw into one atlas. Leave the bone texture active for its update.
+      // All rigs draw into one atlas.
       for(let i=0;i<textures.length;i++){
         gl.activeTexture(gl.TEXTURE0+i);
         gl.bindTexture(target,textures[i]);
@@ -197,8 +244,9 @@ async function loadGuard(name,rig,origin,scale){
         rows.set(bones,i*width*4);
         if(g.blood?.level&&f.fell==null)recordGuard(f,g.time,surface,bones,origin,scale);
       }
+      gl.activeTexture(gl.TEXTURE3);
       gl.texSubImage2D(target,0,0,0,width,group.length,gl.RGBA,gl.FLOAT,rows);
     }
-    return {vertices,triangles,program,animate};
+    return {...mesh,program,animate};
   };
 }

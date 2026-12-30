@@ -17,7 +17,7 @@ import {releaseTime} from "./sovereign.js";
 import {isMatter,prepareMatter,drawMatter,matterLight} from "./matter-vfx.js";
 import {gale,chargeGround,thunderHit,shotWake,stormBeam,stormImpact} from "./storm-weather.js";
 import {magicArt,missile} from "./arcana.js";
-import {inhabitant,prepareCrew,shotGlow} from "./harbor-mobs.js";
+import {inhabitant,prepareCrew,shotGlow,watchArrow} from "./harbor-mobs.js";
 import {sigil} from "./sigil.js";
 import {animateCrew} from "./lighting.js";
 import {roundArt,shotLight} from "./shot-art.js";
@@ -271,6 +271,8 @@ function shot(c,data,g,t){
   if(legends[key])return legendBolt(c,s,t,g.calm);
   if(elementArt[key])return elementArt[key].shot(c,s,t,g.calm);
   if(slot==="seeker"){
+    const clan=g.harborActors?.get(owner)?.skin?.clan;
+    if(clan)return watchArrow(c,x,y,a,40,clan);
     c.save();c.translate(x,y);c.rotate(a);
     const bend=g.calm?0:Math.sin(t*18+id)*4;
     for(const d of [-1,1]){

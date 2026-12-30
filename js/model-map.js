@@ -1,5 +1,5 @@
 import {ModelRenderer} from "./model-mesh.js";
-import {loadTidebound} from "./tidebound.js";
+import {loadWatch} from "./tidebound.js";
 import {inside} from "./harbor-collision.js";
 
 function path(points,shape=new Path2D()){
@@ -135,7 +135,7 @@ export class ModelMap {
     this.layout=layout;
     const world=layout[7];
     this.planes=world.model.planes;
-    if(world.model.settings.monsters)loadTidebound();
+    if(world.model.settings.monsters)loadWatch();
     this.footprints=null;
     this.panel.refresh(world.model.settings);
     this.renderer.upload(layout);

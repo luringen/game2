@@ -267,6 +267,28 @@ def build(size, span, values, respawn):
                           kind="small", biome=0, groups=[dict(center=(x,y),count=len(spawns),facing=facing)],
                           spawns=spawns, mechanics=["swabbie" if i%2 else "gunner"]*len(spawns), difficulty=1,
                           aggro=255, leash=480, reset=600, respawn=respawn, loot=["xp","coins"]))
+    # Keep the original ring IDs. Both northern biomes have a camp along
+    # the top road and one with two side entrances. Face the melee rank
+    # towards the lane and leave the archers a clear line past it.
+    for clan, biome, sign in (("jade",0,1), ("frost",1,-1)):
+        for side in (False,True):
+            def post_at(along, depth):
+                if side:
+                    u,v = 162-depth,430+along
+                else:
+                    u,v = 452+along,239-depth
+                return pt(642+sign*(u-642),v)
+
+            facing = (0 if sign==1 else pi) if side else pi/2
+            spawns = [post_at(a+shift,depth) for depth,shift in ((0,-5),(37,5))
+                      for a in (-60,-20,20,60)]
+            center = post_at(0,18)
+            camps.append(dict(id=clan+("-coast" if side else "-ridge"), clan=clan,
+                              name="Jade Watch" if clan=="jade" else "Frostguard",
+                              center=center, size=(190*k,165*sy), kind="small", biome=biome,
+                              groups=[dict(center=center,count=8,facing=facing)],
+                              spawns=spawns, mechanics=["swabbie"]*4+["gunner"]*4, difficulty=1,
+                              aggro=290, leash=500, reset=600, respawn=respawn, loot=["xp","coins"]))
     model = dict(controls=CONTROLS, settings=cfg, planes=surfaces, rails=rails, posts=posts,
                  floors=floors, arena=court, stairs=stair_ids, sy=sy, curves=curves,
                  sideCamps=side_camps, spires=spires, rings=rings, k=k)

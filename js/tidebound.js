@@ -1,6 +1,7 @@
 import {linkAsync} from "./captain-pass.js";
 import {campaign} from "./campaign-rules.js";
-import {loadGillblaster,loadTideclaw} from "./gillblaster.js";
+import {crewAsset,loadGuard,loadGillblaster,loadTideclaw} from "./gillblaster.js";
+import {watchRig} from "./watch-rig.js";
 
 // One instance per visible actor. The island name determines the livery even
 // while chasing across a border.
@@ -8,9 +9,14 @@ const liveries=[
   0x9652ba,0x505887,0xa12a5c, 0x7db346,0x27baa1,0x19a6c4,
   0xf55c46,0xca2047,0xee8d36, 0x4275e0,0x4caacf,0x8687ed
 ];
-export function tideLook(id,role){
+export function tideLook(id,role,camps){
   const camp=parseInt(id.slice(4),10),gun=role==="gunner";
   const fallback=gun?0:2;
+  const clan=camps?.[camp]?.clan;
+  if(clan==="jade"||clan==="frost"){
+    const jade=clan==="jade";
+    return {model:(jade?7:9)+(gun?0:1),clan,fallback,tint:jade?[.16,.94,.61]:[.42,.77,1.]};
+  }
   const pigment=liveries[camp]??0x539ac8;
   return {model:gun?5:6,fallback,tint:[pigment>>16,(pigment>>8)&255,pigment&255].map(n=>n/255)};
 }
@@ -141,8 +147,17 @@ export function tideMeshes(buffer){
     return {vertices,triangles};
   });
 }
-let render,loading;
+let render,loading,watch,installWatch;
 const capacity=144;
+// Only Model Map uses the northern camps. The other modes keep their
+// original two actors and never request the extra skins or weapons.
+export function loadWatch(){
+  if(!watch)watch=Promise.all([crewAsset("verdant"),crewAsset("runeforge")])
+    .then(([bow,hammer])=>Promise.all(["lizard","jade","feline","frostguard"].map((name,i)=>
+      loadGuard(name,watchRig,[0,0,-.95],1.9,i%2?hammer:bow))))
+    .catch(error=>{console.warn("Northern camp meshes unavailable",error);return []});
+  return loadTidebound().then(()=>installWatch?.());
+}
 export function loadTidebound(fallback){
   return loading??=Promise.all([loadGillblaster(),loadTideclaw()]).catch(async error=>{
     console.warn("Using original Tidebound crew",error);
@@ -166,7 +181,7 @@ export function loadTidebound(fallback){
       const instances=new Float32Array(capacity*stride);
       const bodies=legacy??Array(5);
       if(gill)bodies.push(await gill(gl,capacity),await claw(gl,capacity));
-      const meshes=bodies.map(({vertices,triangles,program:shader=program,animate},i)=>{
+      function upload({vertices,triangles,program:shader=program,animate},i){
         if(legacy&&i!==0&&i!==2)return null;
         const vao=gl.createVertexArray();gl.bindVertexArray(vao);
         const v=gl.ARRAY_BUFFER;
@@ -187,7 +202,15 @@ export function loadTidebound(fallback){
           gl.vertexAttribPointer(i+3,i===4?3:4,gl.FLOAT,false,stride*4,i*16);gl.vertexAttribDivisor(i+3,1);
         }
         return {vao,poses,count:triangles.length,group:[],shader,animate,grid:gl.getUniformLocation(shader,"grid")};
-      });
+      }
+      const meshes=bodies.map(upload);
+      let installed;
+      const shared=new Map();
+      installWatch=()=>installed??=watch.then(async guards=>{
+        if(!gill)return;
+        for(const [i,create] of guards.entries())meshes[7+i]=upload(await create(gl,capacity,shared),7+i);
+      }).catch(e=>console.warn("Using original camp guards",e));
+      if(watch&&gill)await installWatch();
       // One filtered silhouette atlas follows the same animated geometry.
       const mask=document.createElement("canvas");
       mask.width=mask.height=384;
@@ -198,13 +221,16 @@ export function loadTidebound(fallback){
         const cell=Math.min([128,192,256,320][g.detail]??192,4*Math.floor(384/cols));
         const px=cell*cols;
         for(const m of meshes)if(m)m.group.length=0;
-        for(const actor of actors)meshes[gill?actor.skin.model:actor.skin.fallback].group.push(actor);
+        for(const actor of actors){
+          const index=actor.skin.model;
+          (meshes[index]??meshes[gill?(actor.role==="gunner"?5:6):actor.skin.fallback]).group.push(actor);
+        }
         gl.viewport(0,0,px,px);gl.enable(gl.SCISSOR_TEST);gl.scissor(0,0,px,px);
         gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
         let cursor=0;
         for(const [i,m] of meshes.entries()){
           if(!m?.group.length)continue;
-          const zoom=[.59,.66,.68,.59,.63,.54,.63][i];
+          const zoom=[.59,.66,.68,.59,.63,.54,.63,.57,.51,.57,.51][i];
           let offset=0;
           for(const f of m.group){
             const x=cursor%cols,y=Math.floor(cursor/cols),l=f.light;
