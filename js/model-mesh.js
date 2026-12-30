@@ -875,7 +875,6 @@ export function terrainMesh(layout){
         [491,82,42],[538,31,37],[514,16,30],[280,408,54],[278,425,57],[206,461,49],
         [134,455,44],[105,413,37],[118,363,32],[215,376,25],[219,175,35],
         [148,187,45],[117,219,35],[96,239,28],[196,135,36],[232,75,18]].entries()){
-      if(!north&&west&&col===280&&row===408)continue;
       const [x,y]=pos(col,row+(north?0:col<240?16:0));
       prop(x,y,.4,side*k*size,size*k*(i%3===0?.73:.62),i%3===0?leaves:spray);
       plantShadow(x,y-k*4,size*k*.41,size*k*.29,.48);
