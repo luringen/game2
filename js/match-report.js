@@ -36,7 +36,7 @@ function portrait(row){
   if(!look)return frame;
   const canvas=node("canvas");
   canvas.width=canvas.height=128;
-  const art=portraitArt({look});
+  const art=portraitArt({look,skin:row.skin});
   const size=Math.min(art.width,art.height);
   if(size)canvas.getContext("2d").drawImage(art,(art.width-size)/2,0,size,size,0,0,128,128);
   frame.title=look.name;frame.append(canvas);

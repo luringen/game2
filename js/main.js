@@ -397,7 +397,7 @@ for(const button of choices)button.onclick=()=>{
 const showcase=createShowcase(picker,lobby,calmInput,guide);
 const settings=preferencesFor(game,preferences,choices,()=>showcase.refresh());
 const port=portMenu(game,social,{
-  pick:showPicker,changeHero,settings,looks:LOOKS,selectedHero:()=>selected.key,
+  pick:showPicker,changeHero,settings,looks:LOOKS,selectedHero:()=>selected.key,selectedSkin:()=>showcase.skin,
   records:()=>openRecords(false),
   update:data=>{if(records.open&&(data.rows||data.error)&&!(arcade&&guest))board.update(data)},
   signOut(live){logout();if(live)location.reload();else returnToLogin()},

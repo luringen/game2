@@ -1,10 +1,15 @@
 import {combat} from "./combat-rules.js";
 import {captainAsset,makeCaptain} from "./captains.js";
 import {drawEffects} from "./spell-vfx.js";
-import {eclipseClaws} from "./eclipse-fang.js";
+import {eclipseClaws,eclipseFang} from "./eclipse-fang.js";
 import {collectAuras} from "./ghost-aura.js";
 export const riftPortrait=new Image();
 riftPortrait.src=captainAsset("moonclaw","moonclaw-face.png");
+const eclipsePortrait=new Image();
+eclipsePortrait.src=eclipseFang.face;
+export function bloodfangFace(skin){
+  return skin===eclipseFang.id&&eclipsePortrait.naturalWidth?eclipsePortrait:riftPortrait;
+}
 function elementalModel(key){
   const portrait=new Image();
   portrait.src=captainAsset(key,key+"-face.png");
@@ -122,7 +127,8 @@ export function drawRift(c,f,t,flash,scale=1){
     else if(tip.claws)clawTrails(c,f,t,tip.claws,scale);
     return tip;
   }
-  if(riftPortrait.naturalWidth)c.drawImage(riftPortrait,-33,-48,85,85);
+  const face=bloodfangFace(f.skin);
+  if(face.naturalWidth)c.drawImage(face,-33,-48,85,85);
   return {x:0,y:0};
 }
 let riftLoad;

@@ -213,9 +213,9 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
       const landing=layer.slot==="r"||layer.slot==="e";
       const spin=layer.slot==="q";
       const clip=landing?takes.Basic_Jump:spin?takes.Axe_Spin_Attack:
-        layer.claw&&layer.swing!==1?takes.Left_Hook_from_Guard:takes.Right_Hand_Sword_Slash;
-      // The leading paw crosses the forward axis at frame 29. Keep root
-      // translation server-owned and blend back during the long idle tail.
+        layer.claw?takes.Triple_Combo_Attack:takes.Right_Hand_Sword_Slash;
+      // Q crosses the forward axis at frame 29. Keep the claw combo
+      // on its own continuous timeline, including the follow-through.
       const key=landing||layer.claw?layer.frame:spin?layer.frame+Math.max(0,layer.frame-29)*.64:9+(layer.frame-24)*.86;
       sample(low,clip,key/(clip.length-1),1,false);
       if(landing){

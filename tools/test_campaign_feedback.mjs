@@ -8,7 +8,7 @@ const {combat}=await import("../js/combat-rules.js");
   const fighter={id:7,look:{key:"rift"}};
   const battle={fighters:[fighter],time:0};
   const cast={kind:"riftCast",id:7,look:"rift",a:0};
-  for(const [swing,contact] of [8.45,17.45,8.45].entries()){
+  for(const [swing,contact] of [23,45,69].entries()){
     battle.time=swing*combat.fangCombo.interval;
     heroEvent(battle,{...cast,slot:"a",swing,duration:combat.fangCombo.wind});
     const claw=fighter.riftCast;

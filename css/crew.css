@@ -47,9 +47,32 @@
 #picker[data-active=wick] #hero-art {height:44%;bottom:22.9%}
 #picker[data-active=rift] #hero-art {height:41%;bottom:23.85%}
 #picker[data-active=ember] #hero-art {height:39.6%;bottom:24.35%}
-#fang-skin {color:#ffd2af}
-#fang-skin[aria-pressed=true] {color:#ffe8df;text-shadow:0 0 .65em #ff1838;border-color:#f69372;background:#420d19}
-#fang-skin[hidden] {display:none}
+#fang-skins:not([hidden]) {
+  position:absolute;top:17.4%;left:50%;translate:-50% -50%;
+  display:flex;gap:.62em;filter:drop-shadow(0 .3em .42em #010812a6);
+}
+#fang-skins button {
+  --edge:#58ede5;--tone:#10415a;--cut:polygon(5% 0,100% 0,95% 100%,0 100%);
+  position:relative;isolation:isolate;display:flex;align-items:center;
+  height:5em;width:15em;padding-left:.6em;clip-path:var(--cut);
+  text-align:left;text-transform:uppercase;background:#657883;transition:background .16s,translate .16s;
+}
+#fang-skins #fang-skin {--edge:#ffcf80;--tone:#7e1526}
+#fang-skins button::before {
+  content:"";position:absolute;inset:1px;z-index:-1;clip-path:var(--cut);
+  background:linear-gradient(115deg,var(--tone),#0b1824 48%,#040c16);
+}
+#fang-skins img {width:4.7em;height:97%;object-fit:cover;align-self:end;mask-image:linear-gradient(95deg,black 73%,transparent)}
+#fang-skins span {font:italic 700 1.48em/1.1 var(--heading);white-space:nowrap;color:#fff4de}
+#fang-skins small {display:block;color:var(--edge);font:700 .61em/1.6 Gauge,sans-serif;letter-spacing:.13em}
+#fang-skins button:is(:hover,:focus-visible,[aria-pressed=true]) {background:var(--edge)}
+#fang-skins button:is(:hover,:focus-visible) {translate:0 -.16em}
+#fang-skins button[aria-pressed=true]::before {inset:.16em;background:linear-gradient(110deg,#0b131e,var(--tone),#0d1620 103%)}
+#fang-skins button[aria-pressed=true]::after {
+  content:"";position:absolute;right:.82em;top:.62em;width:.8em;height:.45em;rotate:-45deg;
+  border:solid var(--edge);border-width:0 0 .19em .19em;
+}
+#picker[data-skin=eclipse_fang] #hero-art {filter:drop-shadow(0 .42em .4em #160510cc) drop-shadow(0 0 .95em #ff1d383d)}
 #show-model[aria-pressed=true] kbd {color:var(--aqua);border-color:currentColor}
 #preview[aria-busy=true] {opacity:.25}
 .preview-loading {position:absolute;top:57%;left:51%;translate:-50%;visibility:hidden;font:600 1.55em var(--heading);text-shadow:0 2px 6px black}
@@ -99,6 +122,7 @@
 }
 @media(max-aspect-ratio:1/1){
   #picker {font-size:min(1.7vw,.97dvh)}
+  #fang-skins:not([hidden]) {left:63%;top:12%;font-size:.92em}
   .muster {width:100%;height:100dvh}
   #picker h2 {translate:-50%;top:0;height:7.7dvh;left:47%;font-size:3.7vw}
   #picker .wordmark {font-size:0}

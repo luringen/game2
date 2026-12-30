@@ -45,10 +45,10 @@ export function socialMenu(game,canvas){
     clearTimeout(timer);
     contactRequest("request",name);
   }
-  function row(parent,name,info,actions=[],key){
+  function row(parent,name,info,actions=[],key,skin){
     const item=document.createElement("div"),title=document.createElement("span");
     if(key){
-      const image=new Image();image.src=captainFace(key);image.alt="";item.append(image);
+      const image=new Image();image.src=captainFace(key,skin);image.alt="";item.append(image);
     }
     title.title=title.textContent=name;item.append(title);
     const status=document.createElement("small");status.textContent=info;status.classList.toggle("away",info==="Offline");item.append(status);
@@ -79,7 +79,7 @@ export function socialMenu(game,canvas){
     for(const id of group){
       const f=players.find(f=>f.id===id);
       row(members,f?.name||"Away",f?f.look.name:"In match",
-        id===me.id&&group.length>1?[["Leave",()=>party("leave")]]:[],f?.look.key);
+        id===me.id&&group.length>1?[["Leave",()=>party("leave")]]:[],f?.look.key,f?.skin);
     }
     function invite(f){
       if(!visible||!f||f.isPlayer||f.party?.length||group.length>=4)return [];
@@ -110,7 +110,7 @@ export function socialMenu(game,canvas){
       empty.append(el("manage-mates").firstElementChild.cloneNode(true),guest?"Save names here or sign in for friend requests.":"Add a name or choose a player below.");main.append(empty);
     }
     for(const {name,status,player,key} of list){
-      row(main,name,status,[...invite(player),["Remove",()=>guest?save(saved.filter(n=>n!==name)):contactRequest("remove",name)]],key);
+      row(main,name,status,[...invite(player),["Remove",()=>guest?save(saved.filter(n=>n!==name)):contactRequest("remove",name)]],key,player?.skin);
     }
     const local=section("friend-bookmarks","Bookmarks");
     if(!guest)for(const name of saved)if(!known.has(norm(name))){
@@ -121,7 +121,7 @@ export function socialMenu(game,canvas){
     for(const f of players){
       if(f.isPlayer||list.some(friend=>friend.player===f||norm(friend.name)===norm(f.name)))continue;
       const extra=known.has(norm(f.name))?[]:[[guest?"Save":"Add",()=>request(f.name)]];
-      row(others,f.name,f.look.name,[...extra,...invite(f)],f.look.key);
+      row(others,f.name,f.look.name,[...extra,...invite(f)],f.look.key,f.skin);
     }
     if(others.childElementCount===1)row(others,"No other captains here yet.","");
   }
@@ -180,7 +180,7 @@ export function socialMenu(game,canvas){
       }
       if(offer&&performance.now()>offer.expires){offer=null;signature=null}
       if(!dialog.open)return;
-      const state=game.fighters.map(f=>[f.id,f.name,f.party,f.look.key].join(":")).join("|");
+      const state=game.fighters.map(f=>[f.id,f.name,f.party,f.look.key,f.skin].join(":")).join("|");
       if(state!==signature){signature=state;render()}
     }
   };

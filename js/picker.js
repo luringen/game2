@@ -9,6 +9,8 @@ import {legends} from "./legends.js";
 import {legendModels,loadKing,amoraReady,sirenReady,rogueReady,emberReady,wickReady,riftReady} from "./rift.js";
 import {stormIconsReady} from "./storm-assets.js";
 import {menuLoop,still} from "./portraits.js";
+import {eclipseFang} from "./eclipse-fang.js";
+export {eclipseFang};
 
 // Same rigs, equipment, ability art and idle states as in the match. These
 // offsets register each rig's support plane to the platform, in preview pixels.
@@ -35,7 +37,8 @@ const artwork={
 };
 const illustration=key=>"img/entry/citadel/"+artwork[key][0]+".webp";
 
-export function captainFace(key){
+export function captainFace(key,skin){
+  if(key===eclipseFang.hero&&skin===eclipseFang.id)return eclipseFang.face;
   const p=profiles[key]??profiles.jarl;
   return captainAsset(p.face,(p.portrait??p.face)+"-face.png");
 }
@@ -154,8 +157,6 @@ function stage(c,key,accent,t,quiet){
   c.restore();
 }
 
-export const eclipseFang=Object.freeze({id:"eclipse_fang",hero:"rift",name:"Eclipse Fang",rarity:"Legendary",forSale:false});
-
 export function createShowcase(picker,lobby,calm,guide){
   const grid=picker.querySelector("nav"),choices=[...grid.querySelectorAll("[data-pirate]")];
   const details=picker.querySelector("#details"),canvas=picker.querySelector("#preview");
@@ -172,33 +173,51 @@ export function createShowcase(picker,lobby,calm,guide){
   }
   const hero=picker.querySelector("#hero-art"),toggle=picker.querySelector("#show-model");
   let model=false,missingArt;
-  const skinButton=picker.querySelector("#fang-skin");
-  function dress(id){
-    const skin=id===eclipseFang.id&&f.look.key===eclipseFang.hero?eclipseFang:null;
-    f.skin=skin?.id||"";
-    skinButton.hidden=f.look.key!==eclipseFang.hero;
-    skinButton.setAttribute("aria-pressed",String(!!skin));
-    skinButton.textContent=skin?"✓ Eclipse Fang":eclipseFang.name;
-    skinButton.title=skin?"Return to original Bloodfang":skinButton.textContent+" · "+eclipseFang.rarity;
-    if(skin)model=true;
-    picker.style.setProperty("--aura",skin?"#ff3851":profiles[f.look.key].accent);
+  const skins=picker.querySelector("#fang-skins");
+  const original=skins.querySelector("#fang-original"),legendary=skins.querySelector("#fang-skin");
+  // Keep the choice in memory as well, even with site storage disabled.
+  let chosen=eclipseFang.id;
+  try{chosen=localStorage.getItem("sea-bloodfang-skin")??chosen}catch{}
+  function setPortrait(button,key,skin){
+    const [,x,y,size]=artwork[key];
+    const face=button.querySelector(".portrait");
+    face.style.backgroundImage='url("'+(skin?.face??illustration(key))+'")';
+    face.style.backgroundSize=skin?"auto 111%":"auto "+size+"%";
+    face.style.backgroundPosition=skin?"57% 0":x+"% "+y+"%";
+    button.style.setProperty("--gem",skin?.accent??profiles[key].accent);
   }
-  skinButton.onclick=()=>{
-    dress(f.skin?"":eclipseFang.id);
-    try{localStorage.setItem("sea-bloodfang-skin",f.skin)}catch{}
-    model=true;present();
-  };
+  function dress(id){
+    const key=f.look.key,profile=profiles[key];
+    const skin=id===eclipseFang.id&&key===eclipseFang.hero?eclipseFang:null;
+    f.skin=skin?.id||"";
+    picker.dataset.skin=f.skin;
+    skins.hidden=key!==eclipseFang.hero;
+    if(!skins.hidden){
+      original.setAttribute("aria-pressed",String(!skin));
+      legendary.setAttribute("aria-pressed",String(!!skin));
+      setPortrait(grid.querySelector('[data-pirate="rift"]'),key,skin);
+      f.previewRim=skin?.rim??profile.rim.match(/[a-f0-9]{2}/gi).map(v=>parseInt(v,16)/255);
+    }
+    activate(key);
+    picker.style.setProperty("--aura",skin?.accent??profile.accent);
+  }
+  function equip(id){
+    if(!f||f.look.key!==eclipseFang.hero||f.skin===id||picker.inert||picker.querySelector("#play").disabled)return;
+    chosen=id;
+    try{localStorage.setItem("sea-bloodfang-skin",chosen)}catch{}
+    dress(chosen);
+    sfx.fighterSelect();
+    present();
+  }
+  original.onclick=()=>equip("");
+  legendary.onclick=()=>equip(eclipseFang.id);
   for(const button of choices){
-    const key=button.dataset.pirate,profile=profiles[key];
+    const key=button.dataset.pirate;
     const label=document.createElement("span"),face=document.createElement("i");
     label.textContent=button.textContent;
     face.className="portrait";
-    const [,x,y,size]=artwork[key];
-    face.style.backgroundImage='url("'+illustration(key)+'")';
-    face.style.backgroundSize="auto "+size+"%";
-    face.style.backgroundPosition=x+"% "+y+"%";
-    button.style.setProperty("--gem",profile.accent);
     button.replaceChildren(face,label);
+    setPortrait(button,key,key===eclipseFang.hero&&chosen===eclipseFang.id?eclipseFang:null);
     button.onpointerenter=e=>{
       if(e.pointerType==="mouse"&&button.getAttribute("aria-pressed")!=="true")sfx.fighterHover();
     };
@@ -267,7 +286,7 @@ export function createShowcase(picker,lobby,calm,guide){
     }
     release();
     missingArt=null;
-    hero.src=illustration(f.look.key);
+    hero.src=f.skin?eclipseFang.art:illustration(f.look.key);
     hero.decode().then(()=>{
       if(id!==selection)return;
       hero.hidden=false;
@@ -313,7 +332,7 @@ export function createShowcase(picker,lobby,calm,guide){
           if(data.error){console.warn(data.error);fallback();return}
           if(data.id===selection&&visible()){
             ctx.clearRect(0,0,canvas.width,canvas.height);
-            stage(ctx,f.look.key,profiles[f.look.key].accent,data.t,data.quiet);
+            stage(ctx,f.look.key,f.skin?eclipseFang.accent:profiles[f.look.key].accent,data.t,data.quiet);
             ctx.drawImage(data.frame,150,0,700,800);
             reveal();
           }
@@ -332,7 +351,7 @@ export function createShowcase(picker,lobby,calm,guide){
     fit();
     const key=f.look.key,{accent,scale,ground}=profiles[key];
     ctx.clearRect(0,0,canvas.width,canvas.height);
-    stage(ctx,key,accent,t,quiet);
+    stage(ctx,key,f.skin?eclipseFang.accent:accent,t,quiet);
     if(!model)return;
     ctx.save();
     ctx.translate(500,715-ground*scale);
@@ -373,7 +392,6 @@ export function createShowcase(picker,lobby,calm,guide){
     release();
     await profiles[f.look.key].ready();
   },async select(look){
-    activate(look.key);
     picker.querySelector("#play").setAttribute("aria-label",picker.querySelector("#play").textContent+" · "+look.name);
     if(f?.look===look){sync();return}
     const profile=profiles[look.key];
@@ -389,9 +407,7 @@ export function createShowcase(picker,lobby,calm,guide){
     slash.textContent=" / ";
     picker.querySelector("#hero-style").replaceChildren(role,slash,type);
     picker.dataset.active=look.key;
-    let saved;
-    try{saved=localStorage.getItem("sea-bloodfang-skin")}catch{}
-    dress(saved);
+    dress(chosen);
     paintSkills(current,details,guide);
     present();
   }};

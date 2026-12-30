@@ -3524,6 +3524,11 @@ export class Game {
     }
     this.flags = (msg.flags || []).map((flag) => ({ ...flag }));
     this.result = msg.result || null;
+    if(this.result?.rows){
+      for(const row of this.result.rows){
+        if(row.look==="rift")row.skin=this.fighters.find(f=>f.id===row.id)?.skin;
+      }
+    }
     this.waiting = msg.waiting || 0;
     if (msg.ctf) this.ctf = msg.ctf;
     for (const f of this.fighters) f.bounty = !this.chase && f.id === msg.bounty;
@@ -3955,7 +3960,7 @@ export class Game {
     const rows = [...this.fighters]
       .sort((a,b)=>(this.port||this.mode==="hill"?b.objective-a.objective:0)||b.frags-a.frags||a.deaths-b.deaths)
       .map((f) => ({
-        id:f.id, rating:f.rating, look:f.look, monster:f.monster,x:f.x,y:f.y,eaten:f.eaten,
+        id:f.id, rating:f.rating, look:f.look,skin:f.skin, monster:f.monster,x:f.x,y:f.y,eaten:f.eaten,
         name: f.name, team:f.team, objective:f.objective||0,hero:f.hero,hp:f.hp,
         frags: f.frags,
         deaths: f.deaths,

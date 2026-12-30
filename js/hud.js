@@ -1,7 +1,7 @@
 import {detail,slots,shiftLocked} from "./build.js";
 import {combat,stormMage} from "./combat-rules.js";
 import {inPractice} from "./map.js";
-import {legendModels,amoraPortrait,sirenPortrait,kingPortrait,roguePortrait,corsairPortrait,emberPortrait,wickPortrait,riftPortrait} from "./rift.js";
+import {legendModels,amoraPortrait,sirenPortrait,kingPortrait,roguePortrait,corsairPortrait,emberPortrait,wickPortrait,bloodfangFace} from "./rift.js";
 import {stormIcon,stormSlots} from "./storm-assets.js";
 import {tempestForm,formCooldown} from "./tempest-forms.js";
 import {stormRenderer} from "./graphics.js";
@@ -95,7 +95,10 @@ export function portraitArt(r){
   if(r.look.key==="jarl"&&tempestPortrait.naturalWidth)return tempestPortrait;
   if(r.look.key==="ember"&&emberPortrait.naturalWidth)return emberPortrait;
   if(r.look.key==="wick"&&wickPortrait.width)return wickPortrait;
-  if(r.look.key==="rift"&&riftPortrait.naturalWidth)return riftPortrait;
+  if(r.look.key==="rift"){
+    const face=bloodfangFace(r.skin);
+    if(face.naturalWidth)return face;
+  }
   // Refresh the cached preview when the asynchronous 3D model is ready.
   const key=r.look.key==="jarl"&&stormRenderer ? stormRenderer : r.look;
   if(!portraits.has(key)){

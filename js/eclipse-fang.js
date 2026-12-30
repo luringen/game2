@@ -1,3 +1,9 @@
+export const eclipseFang=Object.freeze({
+  id:"eclipse_fang",hero:"rift",name:"Eclipse Fang",rarity:"Legendary",forSale:false,
+  art:"img/entry/citadel/eclipse-fang.webp",face:"img/entry/citadel/eclipse-fang-face.webp",
+  accent:"#ff3851",rim:[1,.34,.28]
+});
+
 // Meshy's painted pigment and metal/roughness textures encode the trim,
 // recessed leather and hair fibres. Use bind space to disambiguate matching
 // pigments on the claws and muzzle, and keep each shoulder seal on the plate.

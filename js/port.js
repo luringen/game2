@@ -111,7 +111,7 @@ export function portMenu(game,social,options){
   function friends(){
     const node=el("shipmates"),list=social.friends();
     const incoming=social.incoming();
-    const signature=JSON.stringify([incoming,...list.map(f=>[f.name,f.key,f.status,f.player?.party?.length])]);
+    const signature=JSON.stringify([incoming,...list.map(f=>[f.name,f.key,f.status,f.player?.party?.length,f.player?.skin])]);
     if(signature===lastList)return;
     lastList=signature;
     el("mate-count").textContent="· "+list.length;
@@ -129,7 +129,7 @@ export function portMenu(game,social,options){
       const row=document.createElement("button"),label=document.createElement("span"),tag=document.createElement("small");
       row.className="mate";row.onclick=()=>social.show();
       if(key){
-        const face=new Image();face.src=captainFace(key);face.alt="";row.append(face);
+        const face=new Image();face.src=captainFace(key,player?.skin);face.alt="";row.append(face);
       }else{
         const initial=document.createElement("i");initial.textContent=name.slice(0,1).toUpperCase();row.append(initial);
       }
@@ -146,7 +146,8 @@ export function portMenu(game,social,options){
   }
   function show(inLobby){
     live=inLobby;lastList=null;
-    root.querySelector(".captain-face").src=captainFace(options.selectedHero());
+    root.querySelector(".captain-face").src=live?captainFace(game.player.look.key,game.player.skin):
+      captainFace(options.selectedHero(),options.selectedSkin());
     root.classList.toggle("live",live);
     el("switch-hero").hidden=!live;
     el("leave-lobby").hidden=!live;
