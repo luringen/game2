@@ -167,29 +167,35 @@ def build(size, span, values, respawn):
             post(side(x),1026,14,110*ratio)
             post(side(x),bottom,15,134*ratio,-lower)
 
-        # Outlying forts, L-shaped walls, short barriers and four pointed rocks.
         fence(395,143,523,143,13)
         fence(366,1102,501,1102,12)
         fence(145,239,145,288,18,22)
+        # Leave the inner stair pier free of a projecting foot on both sides.
         fence(326,201,326,248,20,25)
-        rail(point(326,248),point(362,248),13,wall*.65)
         fence(158,194,227-h-4,194,10,15)
         rail(point(227+h+4,194),point(326,194),10,wall*.72)
         fence(145,963,145,1020,18,22)
         fence(332,986,332,1030,20,25)
         for y in (350,878):
             fence(475,y,541,y,12,18)
-        for y in (350,708):
-            rail(point(84,y),point(84,y+168),18)
-            for yy in (y,y+168):
-                fence(84,yy,202,yy,13,24)
+        # Extend each camp 28 survey units toward the side portal. The
+        # seaward wall shares its ends with the two transverse walls.
+        camp_length = 196
+        for start, end in ((350,350+camp_length),(876-camp_length,876)):
+            rail(point(84,start),point(84,end),18)
+            for y in (start,end):
+                fence(84,y,202,y,13,24)
         for x,y in ((294,304),(287,525),(288,708),(290,916)):
             outline = polygon([point(x,y-15),point(x+21,y),point(x,y+17),point(x-21,y)])
             if right:
                 outline.reverse()
             spires.append([outline,wall*1.48])
             block(outline)
-        fence(172,578,172,661,18,23)
+        # Tuck the backing under the arch. The 43-unit gap leaves at least
+        # one navigation row between the end posts even at 80% map scale.
+        rail(point(172,589),point(172,661),18,130*ratio)
+        post(side(172),589,23,150*ratio)
+        post(side(172),661,23)
         post(side(172),676,21,wall*.66)
         for y,end in ((147,211),(1027,1080)):
             fence(562,y,562,end,21,26)

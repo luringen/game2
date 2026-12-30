@@ -150,6 +150,16 @@ for(const layout of layouts){
   // spilling into another district or across a landing.
   const peaks=new Map(),{settings,k,sy}=world.model;
   const capZ=Math.fround(settings.wall*settings.scale/100*1.38);
+  const campFaces=new Set();
+  for(const sign of [-1,1]){
+    const at=(x,y)=>[mid+sign*(642-x)*k,mid+(y-606.5)*sy];
+    assert(field.walk(...at(350,248)),"stair shelf still blocks movement");
+    for(const [old,wall] of [[518,546],[708,680]]){
+      assert(field.walk(...at(145,old)),"former camp wall still blocks movement");
+      assert(!field.walk(...at(145,wall)),"missing wall near side portal");
+      assert(!field.walk(...at(84,(old+wall)/2)),"gap in the seaward wall");
+    }
+  }
   for(let i=0;i<count;i++){
     const [x,y,z]=buffer.subarray(i*8,i*8+3),kind=attributes[3*i+2];
     if(details.has(kind)){
@@ -170,9 +180,12 @@ for(const layout of layouts){
     assert.equal((x>mid?1:0)+(y>mid?2:0),districts.get(kind));
     peaks.set(kind,Math.max(peaks.get(kind)??0,z));
     const col=642-Math.abs(x-mid)/k,row=(y-mid)/sy+606.5;
+    if(col<220&&z===capZ&&(Math.abs(row-546)<14||Math.abs(row-680)<14))campFaces.add(kind);
     if(Math.abs(row-194)<20)assert(Math.abs(col-227)>=20*settings.width/100-1.1);
     if(Math.abs(row-1026)<18)assert(Math.abs(col-230)>=37*settings.width/100-.01);
   }
+  for(const name of ["quayPanel","frostChain","emberWall","gemWall"])
+    assert(campFaces.has(surface[name]),"missing portal-facing camp wall "+name);
   // Check the actual GPU positions. Closed solids share every edge
   // twice in opposite directions, including at the three-way mitre.
   const edges=new Map(),vertices=new Set(),sides=[];

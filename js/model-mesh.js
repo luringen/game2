@@ -355,10 +355,17 @@ export function terrainMesh(layout){
   });
   // Use the surveyed ground-level barricades, mirrored on the east.
   // Leave the central arena, portal frames and upper/lower decks intact.
-  const districtWall=(x,y,z)=>z===0&&Math.abs(x-mid)>k*35&&Math.abs(y-mid)>80*m.sy&&
+  const columnOf=x=>Math.round(642-Math.abs(x-mid)/k);
+  // The camp walls now reach into the portal approach. Exclude only the
+  // portal back at column 172, not a whole band across the island.
+  const backing=x=>columnOf(x)===172;
+  const districtWall=(x,y,z)=>z===0&&Math.abs(x-mid)>k*35&&!backing(x)&&
     !(x>mid&&x<mid+100*k&&y>mid); // The timber shelf at the south portal
+  const campSides=m.rails.filter(([x,,u])=>x===u&&columnOf(x)===84);
+  const facesPortal=(x,y)=>campSides.some(([a,b,,d])=>x===a&&y===(b<mid?d:b));
   const chartY=row=>mid+(row-606.5)*m.sy;
   const wallHeight=m.settings.wall*m.settings.scale/100;
+  const blockHeight=(x,z,h)=>z===0&&!backing(x)?Math.max(wallHeight,h):h;
   const WALL_HEIGHT=wallHeight*1.38,WALL_THICKNESS=21*k;
   const violetWall=(x,y,z)=>x>mid&&y>mid&&districtWall(x,y,z);
   const violetRails=[];
@@ -473,7 +480,7 @@ export function terrainMesh(layout){
   }
   let mapleSpan,snowSpan;
   function dressWall(x,y,u,v){
-    const column=Math.round(642-Math.abs(x-mid)/k),row=Math.round((y-mid)/m.sy+606.5);
+    const column=columnOf(x),row=Math.round((y-mid)/m.sy+606.5);
     const north=y<mid,ice=x>mid&&north;
     const post=posts.get([x,y].join())||posts.get([u,v].join());
     const height=WALL_HEIGHT;
@@ -600,15 +607,9 @@ export function terrainMesh(layout){
       lamps.push([x-sign*2*k,foot,wallHeight*.37,1/(k*41)]);
     }
     if(returns){
-      // Clad the 36-unit corner returns under the adjoining end posts.
+      // Only the two portal shelves have a short horizontal return.
       if(ice){
-        const edge=row===248?10:12;
-        const cap=row===248?wallHeight:height;
-        clad(mat.frostPanel,u-k,x-edge*k,[[y-6*k,cap,0],[y+6*k,cap,.16],[y+6*k,0,1]],
-          row===248?[[0,0],[1,.226]]:undefined);
-        if(row===248){
-          for(const [offset,w] of [[7,12],[19,14]])prop(u+offset*k,y+4*k,cap+.3,w*k,w*1.1*k,mat.barrel);
-        }
+        clad(mat.frostPanel,u-k,x-12*k,[[y-6*k,height,0],[y+6*k,height,.16],[y+6*k,0,1]]);
       }
       else arch(mat.emberWall,6,5,true,0,.38);
     }else if(ice){
@@ -617,18 +618,18 @@ export function terrainMesh(layout){
         else if(column===84)spine(mat.frostEast,36);
         // Both stair returns are already included in the folded corners.
       }else if(row===194)snowCorner();
-      else arch(row===350&&column===84?mat.frostGun:mat.frostChain,14,14,row===518);
+      else arch(row===350&&column===84?mat.frostGun:mat.frostChain,14,14,facesPortal(x,y));
     }else if(x===u){
       if(column===84)spine(mat.redBank,54);
       else if(column===145||column===332)mapleCorner();
       else spine(mat.redGate,34,true);
     }else if(column===475&&row===878)arch(mat.mapleFace,15,15);
-    else arch(mat.emberWall,15,15,row===708||row===1102);
+    else arch(mat.emberWall,15,15,facesPortal(x,y)||row===1102);
     surface=mat.floor;
   }
   for(const [i,[x,y,u,v,w,originalHeight,z]] of m.rails.entries()){
     const shape=shapes[i];
-    const h=z===0?Math.max(wallHeight,originalHeight):originalHeight;
+    const h=blockHeight(x,z,originalHeight);
     const shelf=y===v&&Math.abs(Math.abs(u-x)/k-36)<.01;
     if(violetWall(x,y,z)){
       violetRails.push(m.rails[i]);
@@ -687,7 +688,7 @@ export function terrainMesh(layout){
         if(left)run(junction,end,mat.gemFacet);
         else run(end,junction,mat.gemFacet);
       }else if(x===u)run([x,y],[u,v],mat.gemGate,true);
-      else run([u-half,y],[x+(row===878?half:0),y],row===876?mat.gemVault:mat.gemWall,row===708);
+      else run([u-half,y],[x+(row===878?half:0),y],row===876?mat.gemVault:mat.gemWall,facesPortal(x,y));
     }
     const shoulder=runs.find(s=>s.kind===mat.gemPier).b;
     run(bend,shoulder,mat.gemFacet);
@@ -790,7 +791,7 @@ export function terrainMesh(layout){
   for(const [x,y,w,originalHeight,z] of m.posts){
     const violet=violetWall(x,y,z);
     if(violet&&w>=16*k)continue; // Already joined into the stone mesh.
-    const h=violet?WALL_HEIGHT:z===0?Math.max(wallHeight,originalHeight):originalHeight;
+    const h=violet?WALL_HEIGHT:blockHeight(x,z,originalHeight);
     if(districtWall(x,y,z)&&(y<mid||w>=16*k)){
       block(chamfer(x,y,w,w*.1),z,h,k*1.35,1.04,mat.grey);
       continue;
@@ -851,10 +852,15 @@ export function terrainMesh(layout){
     // the foot of the walls rather than ending on an inset oval.
     const north=end<0,west=side<0;
     const [reach,mouth]=north?campCorner.north:campCorner.south;
+    // Let the turf and fringe follow the actual camp footprint, with a
+    // little overlap under each cross wall to hide the feathered edges.
+    const [,back,,front]=campSides.find(([x,y])=>(x<mid)===west&&(y<mid)===north);
+    const near=Math.abs((north?front:back)-mid)/m.sy;
+    const far=Math.abs((north?back:front)-mid)/m.sy;
     const beds=[
       [246,430,202,north?378:397], [246,430,12,201],
       [68,reach,mouth,north?462:502],
-      [431,565,north?81:94,north?264:279],
+      [431,565,near-8,far+8],
       [5,245,north?181:198,mouth-1]
     ];
     for(const [index,[l,r,t,bottom]] of beds.entries()){
@@ -908,7 +914,7 @@ export function terrainMesh(layout){
       [144,344+delta,35],[163,339+delta,36],[182,342+delta,25],[197,337+delta,37],
       [217,345+delta,24],[226,364+delta,32],[236,388+delta,24],
       [reach-27,420+delta,39],[221,449+delta,29],[136,450+delta,31],[109,451+delta,38],
-      [488,98+delta*.5,36],[463,113+delta*.5,32],[451,132,27],
+      [488,near+13,36],[463,near+26,32],[451,132,27],
       [443,164,43],[443,194,30],[453,217,27],[471,235,41],
       [507,240,29],[538,228,28],[544,195,31],[546,134,37],
       [106,245+delta,18],[124,242+delta,24],[157,244+delta,26],
@@ -918,7 +924,8 @@ export function terrainMesh(layout){
       [108,364+delta,19],[91,404+delta,29],[204,352+delta,21],
       [170,449+delta,21],[224,381+delta,26],[450,175,27],
       [496,245+delta*.5,25],[524,102+delta*.5,31],
-      [reach-19,387+delta,35],[reach-43,355+delta,33],[reach-59,344+delta,29]
+      [reach-19,387+delta,35],[reach-43,355+delta,33],[reach-59,344+delta,29],
+      [526,near+13,30],[455,near+46,25]
     ];
     for(const [i,[col,row,size]] of fringe.entries()){
       const seed=i*17+side*7+end*13;

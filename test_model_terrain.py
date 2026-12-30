@@ -103,6 +103,37 @@ class TestModelMap(unittest.TestCase):
                 if result:
                     self.assertFalse(self.game.crosses_cliff((x,y),result))
 
+    def test_expanded_camps_and_stair_piers(self):
+        for scale in (80,100,125):
+            with self.subTest(scale=scale):
+                self.game.change_model({"scale":scale})
+                self.check_camp_access(self.game.chart)
+
+    def check_camp_access(self, c):
+        for right in (False, True):
+            def at(x, y):
+                return point(c, 1284-x if right else x, y)
+
+            # Walk straight through the former shelf, next to the retained pier.
+            self.assertTrue(c.nav.clear(at(350,218), at(350,272)))
+            self.assertFalse(c.nav.walk(*at(326,248)))
+            self.assertTrue(c.nav.clear(at(119,568), at(229,568)))
+            for old, new in ((518,546), (708,680)):
+                with self.subTest(right=right, wall=new):
+                    center = at(145,old)
+                    self.assertTrue(c.nav.clear(at(110,old), at(235,old)))
+                    self.assertTrue(c.nav.walk(*center))
+                    self.assertFalse(c.nav.walk(*at(202,new)))
+                    self.assertFalse(c.nav.walk(*at(84,(old+new)/2)))
+                    # The moved wall still blocks shots and movement. A monster
+                    # can reach the same spot by going around the open end.
+                    goal = at(145,608)
+                    self.assertFalse(server.clear_shot(self.room,center,goal))
+                    self.assertTrue(c.nav.sweep(center,goal))
+                    route = c.nav.route(center,goal,connected=True)
+                    self.assertTrue(route)
+                    self.assertLess(math.dist(route[-1],goal),80)
+
     def test_portals_and_routes(self):
         c = self.chart
         for i,((x,y),(nx,ny)) in enumerate(zip(c.runes,harbor.PORTAL_AXES)):
