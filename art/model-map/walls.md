@@ -2,12 +2,15 @@
 
 The four districts use the existing terrain renderer, depth buffer and local lights.
 The master rectangles in [model-wall-atlas.js](../../js/model-wall-atlas.js) are shared by the baker and the shader.
-Rebuild with `node tools/bake_model_map.cjs cooper haven lumen` and check with `node tools/test_model_map.mjs`.
+Rebuild with `node tools/bake_model_map.cjs cooper haven lumen orrery` and check with `node tools/test_model_map.mjs`.
 
 The art below was generated from the supplied in-game concepts. Widths and heights are in pixels.
 The runtime column gives the size of one region in a 4096 × 4096 WebP after the learned 2× pass on each 2048 × 2048 master.
-The L-shaped snow corner uses two adjoining regions from one painting.
-The cannon and treasure chest have no gameplay interaction.
+Each snow corner uses two adjoining regions from the same painting. The older
+[snow cap](snowcap.png) is archived. The folded stone walls keep their rope
+collars in place as the stair width changes. Above the southwest passage,
+only the connecting span fades as the local player approaches. The cannons,
+treasure chest and both wrecks are scenery and have no collision shapes.
 
 | Material | Original | Original dimensions | Source crop | Atlas | Runtime region |
 | --- | --- | --- | --- | --- | --- |
@@ -18,22 +21,76 @@ The cannon and treasure chest have no gameplay interaction.
 | tideRoot | [rootspine](rootspine.png) | 1254 × 1254 | 248 × 1232 | cooper | 496 × 2464 |
 | vineRoot | [rootspine](rootspine.png) | 1254 × 1254 | 248 × 1232 | cooper | 496 × 2464 |
 | rootWall | [rootwall](rootwall.png) | 1774 × 887 | 1774 × 754 | cooper | 1632 × 744 |
-| frostPanel | [snowcap](snowcap.png) | 887 × 1774 | 592 × 658 | haven | 1184 × 1316 |
-| frostReturn | [snowcap](snowcap.png) | 887 × 1774 | 246 × 1700 | haven | 520 × 2696 |
-| frostWest | [icepiers](icepiers.png) | 887 × 1774 | 340 × 1746 | haven | 652 × 2696 |
+| frostPanel | [ironcorner](ironcorner.png) | 1536 × 1024 | 496 × 374 | haven | 992 × 748 |
+| frostPort | [ironcorner](ironcorner.png) | 1536 × 1024 | 517 × 374 | haven | 1034 × 748 |
+| frostReturn | [ironcorner](ironcorner.png) | 1536 × 1024 | 139 × 924 | haven | 278 × 1848 |
+| frostBow | [ironcorner](ironcorner.png) | 1536 × 1024 | 124 × 924 | haven | 248 × 1848 |
+| frostWest | [icepiers](icepiers.png) | 887 × 1774 | 340 × 1746 | haven | 640 × 2472 |
 | frostEast | [icepiers](icepiers.png) | 887 × 1774 | 320 × 1746 | haven | 488 × 2464 |
 | gemPier | [gempiers](gempiers.png) | 887 × 1774 | 288 × 1634 | haven | 496 × 2464 |
 | gemGate | [gempiers](gempiers.png) | 887 × 1774 | 288 × 1634 | haven | 496 × 2464 |
-| frostGun | [icewall](icewall.png) | 1254 × 1254 | 1214 × 521 | haven | 1394 × 754 |
+| frostGun | [battery](battery.png) | 1536 × 1024 | 1150 × 468 | haven | 1394 × 754 |
 | frostChain | [icewall](icewall.png) | 1254 × 1254 | 1214 × 536 | haven | 1394 × 754 |
 | gemVault | [gemwall](gemwall.png) | 1254 × 1254 | 1172 × 570 | haven | 1594 × 744 |
 | gemWall | [gemwall](gemwall.png) | 1254 × 1254 | 1170 × 362 | haven | 1194 × 704 |
 | redBank | [emberspine](emberspine.png) | 1254 × 1254 | 316 × 1254 | lumen | 496 × 2464 |
-| redPier | [emberpiers](emberpiers.png) | 887 × 1774 | 282 × 1680 | lumen | 496 × 2464 |
-| redGate | [emberpiers](emberpiers.png) | 887 × 1774 | 282 × 1680 | lumen | 496 × 2464 |
-| emberWall | [emberwall](emberwall.png) | 1774 × 887 | 1738 × 790 | lumen | 3456 × 1528 |
+| redGate | [emberpiers](emberpiers.png) | 887 × 1774 | 282 × 1680 | lumen | 404 × 2464 |
+| redCorner | [maplecorner](maplecorner.png) | 1086 × 1448 | 816 × 1358 | lumen | 584 × 1226 |
+| redRun | [maplerun](maplerun.png) | 1024 × 1536 | 724 × 1398 | lumen | 584 × 1232 |
+| emberWall | [emberwall](emberwall.png) | 1774 × 887 | 1738 × 790 | lumen | 3112 × 1528 |
+| snowLedge | [headland](headland.png) | 1024 × 1536 | 914 × 680 | lumen | 920 × 688 |
+| bloomLedge | [headland](headland.png) | 1024 × 1536 | 982 × 806 | lumen | 920 × 780 |
+| anchorWreck | [anchorwreck](anchorwreck.png) | 1024 × 1536 | 838 × 1536 | orrery | 1484 × 2476 |
+| dragon | [dragon](dragon.png) | 1536 × 1024 | 1536 × 1024 | orrery | 2304 × 1536 |
+| mooring | [battery](battery.png) | 1536 × 1024 | 1302 × 470 | orrery | 1728 × 700 |
 
 ## Generation prompts
+
+### [maplerun.png](maplerun.png)
+
+```text
+From this game artwork, isolate and repaint ONLY the large L-shaped wall ON THE LOWER LEFT of the provided screenshot, from coordinates x=497..758 y=115..811. Include the long straight vertical stone wall with red leaves and hanging ring, seamlessly turning 90 degrees towards the RIGHT into the short horizontal wall at the bottom with one lamp. Tall portrait 1:2 canvas. This must look exactly like the L shape in my reference. Retain the exact high top-down angle. Strict orthographic no vanishing points, upright stroke is exactly vertical, horizontal foot is perfectly horizontal. The vertical stroke of the L should be just over 1/3 of the width of the whole L and the lower crossbar just under 1/4 the height of the whole L. A chunky barricade made from dark layered jagged slate basalt with pale bluish silver highlights and brilliant vermilion red maple leaves scattered on top. The tall vertical arm has a long flat straight row of blue-grey rectangular slate slabs with lighter top surfaces between narrow darker sides, slanted seams and brilliant red maple leaves, one rope coil tightly wrapped around it and a dangling brass ring a third of the way down. Bottom left joint wrapped in rope with one warm brass glowing lantern, little russet ferns along the foot of the wall. The top of the right-facing foot of the L should be straight and level made of stone with little red leaves. Straight vertical cut at right edge for attaching to a separate gatepost, NO gold gatepost in image. No floor, no HUD, no stairs, no gold pillar, no scenery, no extra objects, no ocean, no writing. Single L centered and whole with small transparent margins on all sides. Interior of L entirely transparent. Studio game sprite cutout, transparent alpha.
+```
+
+### [maplecorner.png](maplecorner.png)
+
+```text
+Make a single transparent game asset by meticulously isolating and repainting ONLY the L-shaped wall ON THE LOWER LEFT of the provided screenshot. Include the long vertical wall with red leaves and hanging ring, seamlessly turning 90 degrees towards the RIGHT into the short horizontal wall at the bottom with one lamp. Tall portrait 2:3 canvas. This must look exactly like the L shape spanning x=530..758 and y=315..810 of my reference. Retain the exact top-down angle. Strict orthographic no vanishing points, upright stroke is exactly vertical, horizontal foot is perfectly horizontal. The vertical stroke of the L should be just under 1/3 of the width of the whole L and the lower crossbar just under 1/3 the height of the whole L. A chunky barricade made from dark layered jagged slate basalt with pale bluish silver highlights and brilliant vermilion red maple leaves scattered on top. At the top tip dark standing rock with rope coil tightly wrapped around it and a dangling brass ring, lower-left joint wrapped in rope with one warm brass glowing lantern, little russet ferns along the foot of the wall. The top of the right-facing foot of the L should be straight and level made of stone with little red leaves. Straight vertical cut at right edge for attaching to a separate gatepost, NO gold gatepost in image. No floor, no HUD, no stairs, no gold pillar, no scenery, no extra objects, no ocean, no writing. Single L centered and whole with small transparent margins on all sides. Interior of L entirely transparent. Studio game sprite cutout, transparent alpha.
+```
+
+### [anchorwreck.png](anchorwreck.png)
+
+```text
+From my supplied game design, faithfully isolate and repaint only the western shore section with the little shipwreck, in a transparent game-ready sprite. A tall portrait 2:3 aspect ratio, fully isolated. Cropped section from X 30..340 and Y 170..780 in my source. Show ONLY the gently curving vertical strip of a line of dark chunky jagged slate basalt boulders rising from the sea, dark blue moonlit highlights and deep shadows, sparsely accented with a few clusters of brilliant red maple leaves, burgundy ferns. Like in the image: halfway down on the left you see the broken dark wooden prow of a pirate shipwreck facing LEFT caught between the rocks, a weathered bronze strip along rim with bolts, a big rusty anchor and chain draped over rock beside it on the left waterline, tiny splashing sea foam along LEFT lower edge of rocks. Make the ship fragments big and clear just as in source. Tall steep cliff vertical strip extends mostly vertically. Keep it simple, bold, crisp and readable. No water behind, the game's own ocean will go there. The whole shore and broken ship entirely visible within small transparent borders on all sides. Orthographic three quarter high top-down MOBA game camera in exactly the illustrated painterly style. No paving, no planked deck, no flooring, no labels, HUD, no characters or monsters, NO other objects around rocks. True transparent cutout.
+```
+
+### [battery.png](battery.png)
+
+```text
+Repaint two detail assets from this Dreadwake game art, directly matching the reference shapes, colours and polished painterly materials. Square transparent RGBA PNG sprite sheet of exactly TWO wide horizontal game art assets, stacked in TWO ROWS with generous transparent gutter. Both fully isolated, nothing touches any edge, no text, no numbers no interfaces, no scenery or ground.
+TOP 48%: Exactly recreate the lower horizontal wall from the bottom right corner of the source image, without the wheel or other clutter in front. Long straight horizontal dark navy blue riveted metal wall orthographic at same high game-camera angle. Twin cannon ports (both round brass cannons facing viewer set in two separate square bronze plates), a single glowing amber lantern centered above between, draped bronze chains, and same big round iron bollard at each end with three shining brass bands and riveted lid seen from above. Uneven small white snowdrift just along top brim. Sparse silvery ferns at base. Width to height ratio 2.4:1. Fully isolated, horizontal straight bottom edge.
+BOTTOM 46%: only the long flat jutting rocky ledge on right of the reference art, surrounded by transparency. Cold dark steel-blue fractured slate ledge with slight powdery snow patches and silver fern on left, one thick bronze chain draped along rock from left up to a golden mooring ring anchored on the flat surface on right, steep broken edges drop off to sea. A few faint white surf splashes hugging its bottom edge, no sea. Viewed from same high downward angle. Extends towards right. No UI, no lettering. Do not mix the 2 elements. Both centered in their own respective rows on true transparent alpha.
+```
+
+### [ironcorner.png](ironcorner.png)
+
+```text
+Repaint ONLY the pair of blue snowy L-shaped metal walls to either side of the TOP stairs of this Dreadwake game art, as TWO cutout sprites on transparent alpha, landscape format 3:2. Match screenshot exactly in proportions, appearance, direction and details. Crop to the area from x=324..1172 y=18..567. Exactly two separate L shaped wall assets. Upper left corner shaped like ┌ on left with horizontal top sloping nowhere, and upper right corner shaped like ┐ on right. Together make a tall rectangular three-sided frame open on the bottom with a vertical strip of transparency in the middle where stairs would be, NO STAIRS. All horizontals perfectly horizontal all verticals perfectly vertical like source, strict orthographic high top down RPG game camera. Upper left wall has one small round brass cannon port on a dark square plate under a bright orange lit lantern, chain in corner. Right wall has only a brass chain loop hanging on the riveted steel. As in the image the long blue dark navy steel wall caps on top and sides are mostly bare with small patches of broken powdery white snow here and there, gold brass trim and rivets. A glowing amber lantern on the lower face of each vertical side pier. Small frosty silver ferns near the bases. Cut away all ground except the walls, EXCLUDE any barrels, stairs, rocks, side extensions, characters, crystals, ground, UI, floor, words, numbers, water, shadows or background. Very sharp and highly polished handpainted fantasy art. Fit all the walls completely inside image with small transparent margins on all sides. Fully transparent negative space. No other objects.
+```
+
+### [dragon.png](dragon.png)
+
+```text
+Extract and repaint the wrecked ship prow AND the small group of rocky ledges just behind it from this Dreadwake game art, as ONE isolated transparent asset, landscape format 3:2, alpha background. Reproduce the screenshot's exact perspective, silhouette, colours and polished painterly shading of the central shipwreck. Close crop, filling the canvas, crisp. A wooden half-sunken dark plum broken hull emerges from a crevice in a small group of indigo black basalt cliff ledges on the LEFT, overhanging to the RIGHT over empty space. Large elegant burnished golden dragon figurehead with swept-back wings and fangs points outward to the RIGHT and slightly up, burgundy ripped pennant on ropes at left, a single glowing amber lantern on broken ribs at center-left reflects on wood, chain hangs into ocean, tiny luminous cyan sea anemones at waterline. Steep faceted rocks with lavender flowers and dark purple grasses just behind the wreck. Match the top-down gameplay view. The whole composition especially figurehead and rocks must fit completely inside frame with small transparent margins on ALL sides. Preserve a little white seafoam and splashes at interface of hull with water but leave all water pixels transparent so the game's animated water can show. No water backdrop or pool, no map, no UI, no lettering, no icons, no characters, no flooring, no frame. Only the shipwreck and its immediate rocks. True transparent cutout.
+```
+
+### [headland.png](headland.png)
+
+```text
+Create a tall 2:3 transparent PNG sprite sheet of TWO isolated compact rock formations. Repaint only the coastal cliff elements from these two game screens. Orthographic high top down Dreadwake game camera exactly matched. Beautiful inky navy cel shaded gouache fantasy MOBA environment art, sharp thin lit edges, bold simple planes in deep shadow, smooth brushstrokes on flat exposed surfaces. Two separate rows with air between, each object about 1.5 times as wide as tall. Every pixel outside the two rocks fully transparent, small transparent margins on all sides. No sky no visible ocean, just some flecks of white spray hugging the wet dark waterline at the bottom of each. Absolutely NO characters, game UI, ships, weapons, chains, text, backdrop or ground.
+TOP HALF: Only the jutting layered slanted stone slabs with patches of snow and tufts of silvery white fern seen just below the top right of the snowy game screenshot. Paint one compact steep coastal outcrop rising towards the right in three thick dark blue navy slate spurs dusted with a little bright snow and tiny icicles.
+BOTTOM HALF: Only the cliff edge with little purple flowers in the second game screenshot. Create a continuous line of angular indigo-purple rock ledges in diagonal top down perspective rising to the right, descending towards viewer. Dark violet tuft grass, small starry purple flowers on trailing violet vines, on deep indigo basalt with silver-violet highlights. No boat. Isolated pieces of a much larger shoreline.
+```
 
 ### [rootarch.png](rootarch.png)
 

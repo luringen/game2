@@ -176,7 +176,7 @@ export class ModelMap {
     this.drawMonsters=null;
     this.visible=this.regions.filter(r=>r.l<right&&r.r>x&&r.t<bottom&&r.d>y);
     const dpr=this.g.detail>0?1:.8;
-    const layer=this.renderer.render(Math.round(c.canvas.width*dpr),Math.round(c.canvas.height*dpr),x,y,w,h);
+    const layer=this.renderer.render(Math.round(c.canvas.width*dpr),Math.round(c.canvas.height*dpr),x,y,w,h,this.g.player);
     const {impacts,gl}=this.renderer,b=this.g.blood;
     if(impacts&&b?.level&&(b.marks.n||b.drops.n)){
       // The game's existing impact pass uses this mesh's depth buffer.

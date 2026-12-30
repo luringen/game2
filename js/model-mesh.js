@@ -2,7 +2,7 @@ import {makeBloodPass} from "./blood-pass.js";
 import {portalFrames,portalPass} from "./model-portal.js";
 import {link} from "./captain-pass.js";
 
-import {surface as mat,fragment as fs,maxLights,uploadMaterials} from "./model-materials.js";
+import {surface as mat,fragment as fs,maxLights,uploadMaterials,wreck} from "./model-materials.js";
 
 // Orthographic WebGL2 terrain. World Y increases south. Positive Z
 // projects north by the same amount before the existing camera pitch transform.
@@ -139,13 +139,37 @@ export function terrainMesh(layout){
         const w=k*(50+random()*49),flip=random()<.5?1:-1;
         const h=w*(.69+.29*random());
         const south=dy>410;
-        prop(x,y+(south?49:25)*k,-k*28,w*flip,h,random()<.58?mat.reef:mat.crag);
-        if(random()<.45)prop(x+nx*k*7,y+(south?29:9)*k,-k*4,w*.71*flip,w*.60,mat.fern);
-        if(south)prop(x,y+k*39,-k*5,-flip*w*.82,w*.77,random()<.45?mat.reef:mat.crag);
-        if(random()<.32)prop(x+nx*k*8,y+k*43,-k*9,w*.72,w*.48,mat.flowers);
+        // Draw the same random samples even where a landmark replaces
+        // the reef. All other stretches of coast keep their exact planting.
+        const rock=random()<.58?mat.reef:mat.crag,fern=random()<.45;
+        const crown=south&&(random()<.45?mat.reef:mat.crag),flower=random()<.32;
+        if(u>mid&&((dx>492&&dy>343)||(dx>555&&dy< -295&&dy> -386)))continue;
+        if(u>mid&&dx>454&&dy>498)continue;
+        if(u<mid&&dx>505&&dy>258&&dy<421)continue;
+        prop(x,y+(south?49:25)*k,-k*28,w*flip,h,rock);
+        if(fern)prop(x+nx*k*7,y+(south?29:9)*k,-k*4,w*.71*flip,w*.60,mat.fern);
+        if(crown)prop(x,y+k*39,-k*5,-flip*w*.82,w*.77,crown);
+        if(flower)prop(x+nx*k*8,y+k*43,-k*9,w*.72,w*.48,mat.flowers);
       }
       step-=length;
     }
+    // Project the waterline in chart space. Recess each foot into
+    // the cliff so the exposed rock stays behind the playable deck.
+    function strand(kind,x,y,width,height,sink){
+      prop(mid+x*k,mid+y*m.sy-sink*k,-sink*k,width*k,height*k,kind);
+    }
+    strand(mat.snowLedge,588,-300,125,106,0);
+    strand(mat.mooring,616,-261,142,62,0);
+    strand(mat.anchorWreck,-570,439,91,178,0);
+    strand(mat.bloomLedge,582,458,136,119,10);
+    strand(mat.dragon,wreck.x,wreck.y,wreck.width,wreck.height,13);
+    // Pitch the lowest ledge back into the water. Its foamy toe must
+    // sit behind the landing even when the deck height is adjusted.
+    const zDeck=-m.settings.lower*m.settings.scale/100;
+    const toe=mid+572*m.sy,land=mid+469*k,sea=mid+594*k;
+    const lip=zDeck+10*k,bed=zDeck-16*k;
+    face([sea,toe-100*k+lip,lip],[land,toe-100*k+lip,lip],
+         [land,toe+bed,bed],[sea,toe+bed,bed],mat.bloomLedge);
   }
   function terrace(ring,z,t){
     const xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]);
@@ -328,6 +352,13 @@ export function terrainMesh(layout){
       }
     }
   }
+  // Match the irregular painted foot with a narrow, feathered shadow.
+  function contact(a,b,base){
+    const centre=(a+b)*.5;
+    const foot=circle([0,0],1,20).map(([dx,dy])=>[centre+dx*(b-a)*.52,base+k*(dy*10-3),.2]);
+    for(let i=0;i<foot.length;i++)tri([centre,base-k*3,.2],foot[i],foot.at(i-1),0,[.61,0,0]);
+  }
+  let overhead;
   function dressWall(x,y,u,v){
     const column=Math.round(642-Math.abs(x-mid)/k),row=Math.round((y-mid)/m.sy+606.5);
     const north=y<mid,ice=x>mid&&north,violet=x>mid&&!north;
@@ -339,20 +370,13 @@ export function terrainMesh(layout){
     // elevations of the original barrier, including after F6 adjustments.
     function arch(kind,left,right,flip=false,start=0,end=1){
       const a=Math.min(x,u)-left*k,b=Math.max(x,u)+right*k;
-      const base=y+(ice&&row===194?2*k:thickness*.5);
+      const base=y+thickness*.5;
       const points=[[base-thickness,height,0],[base,height,thickness/(height+thickness)],[base,0,1]];
-      const cuts=[[0,flip?end:start]];
-      // Preserve round gun ports on the short stair panel.
-      if(kind===mat.frostGun&&row===194)cuts.push([.36,.448],[.685,.718]);
-      cuts.push([1,flip?start:end]);
+      const cuts=[[0,flip?end:start],[1,flip?start:end]];
       clad(kind,a,b,points,cuts);
-      // Match the irregular painted foot with a narrow, feathered shadow.
-      const centre=(a+b)*.5;
-      const foot=circle([0,0],1,20).map(([dx,dy])=>[centre+dx*(b-a)*.52,base+k*(dy*10-3),.2]);
-      for(let i=0;i<foot.length;i++)tri([centre,base-k*3,.2],foot[i],foot.at(i-1),0,[.61,0,0]);
+      contact(a,b,base);
       if(ice){
-        if(kind===mat.frostGun)lamps.push([a+(b-a)*(row===194?.52:.58),base,height*.68,1/(k*54)]);
-        if(row===194)prop(b-k*18,base+2*k,.5,k*21,k*16,mat.tuft);
+        if(kind===mat.frostGun)lamps.push([(a+b)/2,base,height*.68,1/(k*54)]);
         return;
       }
       if(violet){
@@ -413,49 +437,81 @@ export function terrainMesh(layout){
         lamps.push([x,top+(ridge-top)*lamp+k*7,k*8,1/(k*44)]);
       }
     }
-    // The snow flows across the mitre. Share the corner seam and
-    // fold the two painted faces down from the same world elevation.
+    // Each metal corner turns at the actual side wall. Map its snow
+    // and lantern separately so the two unequal runs keep round fittings.
     function snowCorner(){
-      const side=mid+(642-145)*k;
-      const a=u-k*3,b=side-11*k,c=side+11*k;
-      const front=y+k*4,rear=front-k*13,toe=chartY(288)+10*k;
-      clad(mat.frostPanel,a,b,[[rear,height,0],[front,height,.21],[front,0,1]]);
-      snowyPier(b,c,rear,toe,front);
-      occlusion([[a,front-8*k],[b,front-8*k],[b,front],[a,front]],0,12*k,.30);
+      const right=column===158;
+      const side=mid+(642-(right?145:326))*k;
+      const a=right?u-3*k:side+9*k,b=right?side-9*k:x+3*k;
+      const front=y+4*k,rear=front-10*k,toe=chartY(right?288:248)+(right?10:7)*k;
+      const panel=right?mat.frostPanel:mat.frostPort;
+      clad(panel,a,b,[[rear,height,0],[front,height,60/374],[front,0,1]]);
+      const edge=right?b:a-20*k;
+      const shaft=right?mat.frostReturn:mat.frostBow;
+      clad(shaft,edge,edge+20*k,[[rear,height,0],[front,height,60/924],
+        [toe,height,544/924],[toe,.66*height,.715],[toe,0,1]]);
+      contact(a,b,front);
+      lamps.push([edge+10*k,toe,height*.68,1/(k*48)]);
+      if(!right){
+        lamps.push([a+(b-a)*.48,front,height*.74,1/(k*57)]);
+        prop(side,front+(toe-front)*.55,height+.4,k*14,k*29,mat.pendant);
+      }
     }
-    function snowyPier(a,b,rear,toe,mitre){
-      const cover=mitre?[[rear,height,0],[mitre,height,.21*658/1700]]:[[rear,height,.09]];
-      clad(mat.frostReturn,a,b,[...cover,[toe,height,.56],
-        [toe,height*.87,.61],[toe,height*.52,.72],[toe,0,1]]);
-      prop(a,toe+k,.4,-20*k,14*k,mat.tuft);
-      prop(b,toe+k,.4,18*k,12*k,mat.tuft);
-      lamps.push([(a+b)/2,toe,height*.7,1/(k*55)]);
+    function mapleCorner(){
+      const left=column===145,sign=left?1:-1;
+      const kind=left?mat.redRun:mat.redCorner;
+      const foot=chartY(1026)+8*k;
+      const end=mid+(230-642-sign*(37*m.settings.width/100+5))*k;
+      const a=x-sign*13*k,b=x+sign*13*k;
+      // Split at the elbow to vary stair width without moving either
+      // rope collar. Only the return touches the narrow landing post.
+      const inner=left?.311:.405;
+      const top=left?.758:.677,rim=left?.811:.756;
+      const turn=foot-10*k;
+      // Include the cap projecting across the opening in the fade.
+      const overlap=left?Math.min(height*.68,34*k):0;
+      const back=y-thickness*.5+overlap;
+      const start=left?.33+(top-.33)*overlap/(turn-back+overlap):0;
+      clad(kind,a,b,[[back,height,start],[turn,wallHeight,top]],[[0,0],[1,inner]]);
+      clad(kind,a,end,[[turn,wallHeight,top],[foot,wallHeight,rim],[foot,0,1]],
+        [[0,0],[(b-a)/(end-a),inner],[1,1]]);
+      if(left){
+        // A lintel above the walkable cut. The renderer fades just this
+        // span near the local player, never the solid rock or the lamp.
+        overhead=()=>clad(kind,a,b,[[chartY(885),height,0],[back,height,start]],[[0,0],[1,inner]]);
+      }
+      const l=Math.min(a,end),r=Math.max(a,end);
+      contact(l,r,foot);
+      lamps.push([x-sign*2*k,foot,wallHeight*.37,1/(k*41)]);
     }
     if(violet){
       if(x===u)spine(column===332?mat.gemPier:mat.gemGate,column===84?41:35,column!==332);
-      else arch(row===876?mat.gemVault:mat.gemWall,15,15,row===708);
+      else arch(row===876?mat.gemVault:mat.gemWall,15,row===1102?10:15,row===708);
     }else if(returns){
       // Clad the 36-unit corner returns under the adjoining end posts.
       if(ice){
         const edge=row===248?10:12;
-        clad(mat.frostPanel,u-k,x-edge*k,[[y-6*k,height,0],[y+6*k,height,.21],[y+6*k,0,1]]);
+        const cap=row===248?wallHeight:height;
+        clad(mat.frostPanel,u-k,x-edge*k,[[y-6*k,cap,0],[y+6*k,cap,.16],[y+6*k,0,1]],
+          row===248?[[0,0],[1,.226]]:undefined);
+        if(row===248){
+          for(const [offset,w] of [[7,12],[19,14]])prop(u+offset*k,y+4*k,cap+.3,w*k,w*1.1*k,mat.barrel);
+        }
       }
       else if(north)arch(mat.lanternRoot,6,6,true,0,.48);
       else arch(mat.emberWall,6,5,true,0,.38);
     }else if(ice){
       if(x===u){
-        if(column===326)snowyPier(x-10*k,x+11*k,y-2*k,v+6*k);
-        else if(column===562)spine(mat.frostWest,41);
-        else if(column!==145)spine(mat.frostEast,36); // 145 shares the corner above
-      }else if(row===194){
-        if(column===158)snowCorner();
-        else arch(mat.frostGun,21,5);
-      }else arch(row===350&&column===84?mat.frostGun:mat.frostChain,14,14,row===518);
+        if(column===562)spine(mat.frostWest,41);
+        else if(column===84)spine(mat.frostEast,36);
+        // Both stair returns are already included in the folded corners.
+      }else if(row===194)snowCorner();
+      else arch(row===350&&column===84?mat.frostGun:mat.frostChain,14,14,row===518);
     }else if(!north){
       if(x===u){
         if(column===84)spine(mat.redBank,54);
-        else if(column===145)spine(mat.redPier,33);
-        else spine(mat.redGate,34,column===562);
+        else if(column===145||column===332)mapleCorner();
+        else spine(mat.redGate,34,true);
       }else arch(mat.emberWall,15,15,row===708||row===1102);
     }else if(x===u){
       if(column===84)spine(mat.bellRoot,36);
@@ -515,9 +571,24 @@ export function terrainMesh(layout){
     const end=x+(left?-1:1)*w*.40;
     const a=left?pier:end,b=left?end:pier;
     const foot=y+8*k,h=wallHeight;
+    if(left){
+      // Follow the exposed bevel down to the western end of the amethyst
+      // parapet. The inner end stops at the original stair cheek.
+      const west=mid+(642-366)*k,low=chartY(1102)+10.5*k;
+      const section=(x,y,z,dx,dy)=>[[x-dx*k,y-dy*k,z],[x,y,z],[x,y,0]];
+      const first=section(west+8*k,low,h*1.38,18,21);
+      const last=section(a+14*k,foot,h,18,12);
+      surface=mat.gemWall;
+      for(let band=0;band<2;band++){
+        const top=band?.20:0,base=band?1:.20;
+        tri(first[band],last[band],last[band+1],1,null,[[.83,top],[.14,top],[.14,base]]);
+        tri(first[band],last[band+1],first[band+1],1,null,[[.83,top],[.14,base],[.83,base]]);
+      }
+      lamps.push([west+19*k,low-32*k,8*k,1+1/(42*k)]);
+    }
     const l=left?.06:.85,r=left?.85:.06;
     clad(mat.gemWall,a,b,[[foot-10*k,h,0],[foot,h,.20],[foot,0,1]],[[0,l],[1,r]]);
-    occlusion([[a,foot-9*k],[b,foot-9*k],[b,foot],[a,foot]],0,9*k,.58);
+    contact(a,b,foot);
     lamps.push([(a+b)/2,foot,k*8,1+1/(k*36)]);
     surface=mat.floor;
   }
@@ -741,13 +812,15 @@ export function terrainMesh(layout){
   surface=mat.ring;
   for(const p of m.rings)torus(p,k*32,depth,k*4);
   for(const p of layout[3])torus(p,k*21,0,k*5,4);
+  const archStart=solid.length/8;
+  overhead?.();
   const buffer=new Float32Array(solid.length+shadow.length);
   buffer.set(solid);buffer.set(shadow,solid.length);
   const attributes=new Float32Array(buffer.length/8*3);
   attributes.set(materials);
   // Hide contacts belonging to small props along with them in grey mode.
   for(let i=firstGardenShadow;i<lastGardenShadow;i++)attributes[materials.length+i*3+2]=mat.outcrop;
-  return {buffer,count:solid.length/8,attributes,lamps};
+  return {buffer,count:solid.length/8,archStart,attributes,lamps};
 }
 
 export class ModelRenderer {
@@ -771,7 +844,7 @@ export class ModelRenderer {
     gl.bindBuffer(gl.ARRAY_BUFFER,this.appearance=gl.createBuffer());
     gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,3,gl.FLOAT,false,12,0);
     this.uniform={};
-    for(const id of ["painted","unit","chart","clock","lamps[0]","lightCount"])this.uniform[id]=gl.getUniformLocation(program,id);
+    for(const id of ["painted","unit","chart","clock","archOpacity","lamps[0]","lightCount"])this.uniform[id]=gl.getUniformLocation(program,id);
     this.controller?.abort();
     const ctrl=this.controller=new AbortController();
     this.ready=this.loaded=false;
@@ -792,7 +865,8 @@ export class ModelRenderer {
   }
   upload(layout){
     this.layout=layout;
-    const {buffer,count,attributes,lamps}=terrainMesh(layout),gl=this.gl;
+    const {buffer,count,archStart,attributes,lamps}=terrainMesh(layout),gl=this.gl;
+    this.archStart=archStart;
     this.lamps=lamps;this.gates=portalFrames(layout);
     gl.uniform2f(this.uniform.chart,layout[2]/2,layout[7].model.sy);
     gl.uniform1f(this.uniform.unit,layout[7].model.k);
@@ -803,7 +877,7 @@ export class ModelRenderer {
     this.solid=count;this.shadows=buffer.length/8-count;
     this.last=null;
   }
-  render(width,height,x,y,w,h){
+  render(width,height,x,y,w,h,viewer){
     const c=this.canvas,gl=this.gl;
     if(c.width!==width||c.height!==height){
       c.width=width;c.height=height;gl.viewport(0,0,width,height);this.last=null;
@@ -828,10 +902,20 @@ export class ModelRenderer {
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform4f(this.view,x,y,2/w,-2/h);
-    gl.drawArrays(gl.TRIANGLES,0,this.solid);
+    gl.uniform1f(this.uniform.archOpacity,1);
+    gl.drawArrays(gl.TRIANGLES,0,this.archStart);
     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     gl.enable(gl.BLEND);gl.depthMask(false);
     gl.drawArrays(gl.TRIANGLES,this.solid,this.shadows);
+    if(painted&&this.archStart<this.solid){
+      const {k,sy}=this.layout[7].model,mid=this.layout[2]/2;
+      const dx=viewer?(viewer.x-mid)/k+497:Infinity;
+      const dy=viewer?(viewer.y-mid)/sy-312:Infinity;
+      const distance=Math.hypot(dx,Math.max(0,Math.abs(dy)-36));
+      const t=Math.max(0,Math.min(1,(distance-22)/44));
+      gl.uniform1f(this.uniform.archOpacity,.08+.92*t*t*(3-2*t));
+      gl.drawArrays(gl.TRIANGLES,this.archStart,this.solid-this.archStart);
+    }
     gl.depthMask(true);gl.disable(gl.BLEND);
     if(painted){
       this.portals.draw(this.gates,this.layout[7].model.settings.scale,x,y,w,h,tick/40);

@@ -9,11 +9,15 @@ export const surface={
   pendant:32,frieze:33,scroll:34,garland:36,helm:38,shelf:39,smuggler:40,
   palm:41,thicket:42,chain:43,ensign:44,emberFern:45,
   anchorRoot:46,lanternRoot:47,archRoot:48,bellRoot:49,tideRoot:50,vineRoot:51,
-  rootWall:52,redBank:53,redPier:54,redGate:55,emberWall:56,
+  rootWall:52,redBank:53,redCorner:54,redGate:55,emberWall:56,
   frostGun:57,frostChain:58,frostWest:59,frostEast:60,frostPanel:61,frostReturn:62,
-  gemPier:63,gemGate:64,gemVault:65,gemWall:66
+  frostBow:63,frostPort:64,gemPier:65,gemGate:66,gemVault:67,gemWall:68,
+  snowLedge:69,bloomLedge:70,dragon:71,mooring:72,anchorWreck:73,redRun:74
 };
-const cells=Object.entries({...walls.cooper,...walls.lumen,...walls.haven});
+// Survey offsets of the wreck's waterline. Both the rock and the
+// broken reflection below its lantern scale with the map.
+export const wreck={x:538,y:506,width:146,height:96};
+const cells=Object.entries(Object.assign({},...Object.values(walls)));
 const wallRects=cells.map(([name,[,,box]])=>
   `if(kind==${surface[name]})box=vec4(${box});`).join("\n      ");
 export const maxLights=112;
@@ -29,6 +33,7 @@ uniform sampler2D parquet,admiralty,lumen,cooper,biomes,routes,basalt,reefs,ocea
 uniform sampler2D slate,reliefMap,leaves,orrery,crest,haven;
 uniform vec2 chart;
 uniform float clock;
+uniform float archOpacity;
 uniform float unit;
 uniform int lightCount;
 uniform vec4 lamps[${maxLights}]; // XYZ, inverse radius (negative for cyan, +1 for violet)
@@ -124,6 +129,9 @@ vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone){
            mix(vec3(1.14,.90,.76),vec3(.81,.8,1.62),zone.x),zone.y);
   color=mix(color,oak*1.23,deck);
   color=mix(color,trim*(.66+4.*slab.g),lineAt(hall+1.75,.17,aa)*.73);
+  // Cold reflected light from the snow on the northeastern gallery.
+  float frost=smoothstep(220.,355.,loc.x)*smoothstep(128.,292.,-loc.y);
+  color*=mix(vec3(1.),mix(vec3(.26,1.03,1.52),vec3(.36,.68,1.),deck),frost);
   stone=vec4(normal*2.15,max(.295,rough-.09+.046*grit),1.-deck);
   return color;
 }
@@ -240,8 +248,9 @@ void main(){
   bool reef=kind>=${surface.reef}&&kind<=${surface.flowers};
   bool sea=kind==${surface.ocean}||kind==${surface.surf};
   bool root=kind>=${surface.anchorRoot}&&kind<=${surface.rootWall};
-  bool autumnWall=kind>=${surface.redBank}&&kind<=${surface.emberWall};
-  bool iceWall=kind>=${surface.frostGun}&&kind<=${surface.frostReturn};
+  bool autumnWall=(kind>=${surface.redBank}&&kind<=${surface.emberWall})||kind==${surface.redRun};
+  bool iceWall=kind>=${surface.frostGun}&&kind<=${surface.frostPort};
+  bool strand=kind>=${surface.snowLedge}&&kind<=${surface.anchorWreck};
   bool gem=kind>=${surface.gemPier}&&kind<=${surface.gemWall};
   vec4 texel=vec4(1.);
   if(painted){
@@ -265,6 +274,7 @@ void main(){
         coverage=max(coverage,scatter*(.51+cracks*.49)*(1.-smoothstep(.8,.99,radius)));
         soil*=.9+.3*noise2(loc*.035);
         if(cell.x+cell.y==0.)soil*=vec3(.47,.67,.67);
+        if(cell.x>cell.y)soil*=vec3(.63,1.35,1.75);
         // Keep the darker earth and scattered gold leaves legible
         // inside the crystal beds. Reserve red loam for the outer camps.
         if(cell.y>cell.x){
@@ -288,7 +298,7 @@ void main(){
       texel=kind==${surface.prism}?textureGrad(lumen,p*scale,dx*scale,dy*scale):
                                       textureGrad(cooper,p*scale,dx*scale,dy*scale);
     }
-    else if(root||autumnWall||iceWall||gem){
+    else if(root||autumnWall||iceWall||gem||strand){
       vec4 box=vec4(0.);
       ${wallRects}
       box/=2048.;
@@ -298,10 +308,11 @@ void main(){
         box.y+=box.w*.48;
         box.w*=.52;
       }
-      if(root||autumnWall)q.x+=.003*sin(clock*1.72+loc.x*.071)*(1.-smoothstep(.0,.32,q.y));
+      if(root||kind==${surface.redGate}||kind==${surface.redBank}||kind==${surface.emberWall})q.x+=.003*sin(clock*1.72+loc.x*.071)*(1.-smoothstep(.0,.32,q.y));
       vec2 cell=box.xy+box.zw*clamp(q,.005,.995);
       if(iceWall||gem)texel=textureGrad(haven,cell,su*box.zw,sv*box.zw);
       else if(root)texel=textureGrad(cooper,cell,su*box.zw,sv*box.zw);
+      else if(strand&&kind>=${surface.dragon})texel=textureGrad(orrery,cell,su*box.zw,sv*box.zw);
       else texel=textureGrad(lumen,cell,su*box.zw,sv*box.zw);
     }
     else if(kind==${surface.outcrop})texel=textureGrad(slate,p,dx,dy);
@@ -336,6 +347,7 @@ void main(){
       vec4 box=kind==${surface.globe}?vec4(.119,0.,.333,.594):
                kind==${surface.pendant}?vec4(.631,.01,.208,.56):
                kind==${surface.frieze}?vec4(.016,.599,.968,.163):vec4(.016,.806,.968,.151);
+      box*=1254./2048.;
       texel=textureGrad(orrery,box.xy+box.zw*uv,su*box.zw,sv*box.zw);
     }
     else if(kind==${surface.garland}||kind==${surface.helm}){
@@ -362,6 +374,18 @@ void main(){
       vec3 swell=textureGrad(ocean,q+velocity,du/203.,dv/203.).rgb;
       vec3 breakwater=textureGrad(ocean,q*1.63-velocity*.86,du/124.,dv/124.).rgb;
       texel.rgb=swell*.83+breakwater*.39;
+      // The sea plane lies below the cliffs. Project to the same chart
+      // coordinates as the hull and break the light along moving crests.
+      vec2 wake=loc-vec2(${wreck.x}.,${wreck.y}.);
+      wake.y-=world.z/chart.y;
+      if(abs(wake.x)<80.&&abs(wake.y)<60.){
+        float wave=swell.g+breakwater.g;
+        float foam=abs(wake.y+.19*wake.x+9.+4.*sin(wake.x*.15+clock*.82));
+        float surge=max(0.,1.-foam/11.)*(1.-smoothstep(27.,48.,abs(wake.x)));
+        texel.rgb+=vec3(.38,.82,1.)*surge*wave*4.8;
+        vec2 ray=vec2(wake.x-10.-wake.y*.66+sin(wake.y*.6+clock)*3.,wake.y-7.)/vec2(11.,33.);
+        texel.rgb+=vec3(1.,.395,.064)*max(0.,1.-dot(ray,ray))*max(0.,wave*18.-.22);
+      }
       if(kind==${surface.surf}){
         float foam=(1.-smoothstep(.17,.95,uv.y))*(.66+.34*sin(uv.y*17.+clock*1.4+q.x*22.));
         texel.rgb+=foam*vec3(.23,.94,.87)*(.007+4.25*breakwater.g);
@@ -407,6 +431,16 @@ void main(){
       }
       float core=max(0.,1.-length(pin*vec2(16.,6.)));
       rgb=wood*vec3(.96,.91,.86)+vec3(1.,.51,.083)*core*core*(.84+.07*sin(clock*4.2+loc.x));
+    }
+    else if(strand){
+      rgb=wood*vec3(.86,.91,1.);
+      if(kind==${surface.dragon}){
+        float glass=1.-smoothstep(.021,.11,length((uv-vec2(.407,.57))*vec2(1.25,.78)));
+        float fire=1.+.08*sin(clock*4.1+sin(clock*6.6));
+        rgb+=glass*vec3(.4,.13,.024)*fire;
+        float coral=smoothstep(.15,.55,wood.b-wood.r)*smoothstep(.09,.31,wood.g);
+        rgb+=coral*vec3(.004,.19,.28)*(.84+.16*sin(clock*2.+uv.x*21.));
+      }
     }
     else if(gem){
       // Bright mineral seams breathe slowly. Preserve the bronze chain and coins.
@@ -471,6 +505,7 @@ void main(){
       rgb=wood*(.39+light.x*1.03);
     }
   }
+  if(kind==${surface.redRun})opacity*=archOpacity;
   color=vec4(display(rgb),opacity);
 }`;
 
@@ -507,7 +542,7 @@ export async function uploadMaterials(gl,program,signal){
     const files=await Promise.all(assets.map(async name=>{
       const file=name==="routes"?"routes.png":name==="reliefMap"?"relief.webp":name+".webp";
       const url=new URL("../img/model-map/"+file,import.meta.url);
-      if(walls[name])url.search="?walls=1";
+      if(walls[name])url.search=name==="cooper"?"?walls=1":"?walls=2";
       const response=await fetch(url,{signal});
       if(!response.ok)throw Error("Missing "+name);
       return response.blob();

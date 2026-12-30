@@ -44,9 +44,14 @@ for(const name of assets){
   assert.equal(file.readUIntLE(27,3)+1,4096,name+" height");
   assert.equal(!!(file[20]&16),["lumen","cooper","reefs","biomes","leaves","orrery","crest","haven"].includes(name),name+" alpha");
 }
-// The baker and shader must agree on every crop, including the two
-// adjoining patches of the snow-covered wall. Leave space for mip filtering.
+// The baker and shader must agree on every crop, including the folded
+// snow and maple corners. Leave space for mip filtering.
+assert.equal(new Set(Object.values(surface)).size,Object.keys(surface).length);
 const districts=new Map();
+const coastal=new Map([
+  [surface.anchorWreck,2],[surface.dragon,3],[surface.bloomLedge,3],
+  [surface.mooring,1],[surface.snowLedge,1]
+]);
 for(const [atlas,cells] of Object.entries(walls)){
   assert(assets.includes(atlas));
   const retained=atlas==="haven"?627:0;
@@ -61,6 +66,7 @@ for(const [atlas,cells] of Object.entries(walls)){
     }
     occupied.push(rect);
     assert(Number.isInteger(surface[name])&&!districts.has(surface[name]),name);
+    if(coastal.has(surface[name]))continue;
     districts.set(surface[name],atlas==="cooper"?0:atlas==="lumen"?2:art.startsWith("gem")?3:1);
   }
 }
@@ -89,7 +95,7 @@ for(const layout of layouts){
   assert.equal(world.collision.length,1);
   assert(!("ship" in world));
   const field=new CampaignField(world.collision[0]);
-  const {buffer,count,attributes,lamps}=terrainMesh(layout);
+  const {buffer,count,archStart,attributes,lamps}=terrainMesh(layout);
   assert.equal(attributes.length,buffer.length/8*3);
   assert(attributes.every(Number.isFinite));
   const areas=new Set();
@@ -118,12 +124,29 @@ for(const layout of layouts){
   const peaks=new Map(),{settings,k,sy}=world.model;
   for(let i=0;i<count;i++){
     const [x,y,z]=buffer.subarray(i*8,i*8+3),kind=attributes[3*i+2];
+    if(coastal.has(kind)){
+      assert.equal((x>mid?1:0)+(y>mid?2:0),coastal.get(kind),"coast quadrant");
+      // Even at maximum stair width neither wreck may overlap a stair.
+      if(kind===surface.dragon||kind===surface.anchorWreck){
+        assert(Math.abs(x-mid)/k>412+37*settings.width/100,"clear stair approach");
+      }
+      continue;
+    }
     if(!districts.has(kind))continue;
     assert.equal((x>mid?1:0)+(y>mid?2:0),districts.get(kind));
     peaks.set(kind,Math.max(peaks.get(kind)??0,z));
     const col=642-Math.abs(x-mid)/k,row=(y-mid)/sy+606.5;
     if(Math.abs(row-194)<20)assert(Math.abs(col-227)>=20*settings.width/100-1.1);
     if(Math.abs(row-1026)<18)assert(Math.abs(col-230)>=37*settings.width/100-.01);
+  }
+  // The new canopy joins the southwest walls but never seals the route.
+  assert.equal(count-archStart,6);
+  for(let i=archStart;i<count;i++){
+    assert.equal(attributes[i*3+2],surface.redRun);
+    assert(buffer[i*8+2]>0);
+  }
+  for(const x of [115,135,145,155,175]){
+    assert(field.walk(mid+(x-642)*k,mid+(921-606.5)*sy),"southwest passage");
   }
   for(const id of districts.keys()){
     assert(Math.abs(peaks.get(id)-settings.wall*settings.scale/100*1.38)<.01,"wall height "+id);
