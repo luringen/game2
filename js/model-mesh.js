@@ -406,7 +406,10 @@ export function terrainMesh(layout){
   });
   const chartY=row=>mid+(row-606.5)*m.sy;
   const wallHeight=m.settings.wall*m.settings.scale/100;
-  const campSides=m.rails.filter(([x,,u])=>x===u&&Math.abs(Math.abs(x-mid)/k-558)<.01);
+  const campSides=m.sideCamps.map(c=>m.rails[c.outer]);
+  const campEnds=new Set(m.sideCamps.map(c=>c.lower));
+  const dividerLights=new Set(m.sideCamps.map(c=>c.divider));
+  const plainSides=new Set(m.sideCamps.flatMap(c=>[c.upperTip,c.divider+1]));
   const piers=new Map(m.posts.map(p=>[[p[0],p[1],p[4]].join(),p[2]]));
   // Cut the long panel at a pier's inner face. On oblique faces the
   // hidden end stops inside the shaft so both arrises meet the pier.
@@ -443,6 +446,15 @@ export function terrainMesh(layout){
       course(z+h*.13,top-4*k,w*.90,mat.pitStone,1.15);
       course(top-4*k,top,w,mat.pitSilver,1.06);
       if(court&&y===v&&j===0)lamps.push([(left[0]+right[0])/2,y+w/2,z+20*k,1/(k*48)]);
+    }
+    if(campEnds.has(i)){
+      // Finish the exposed end with a narrow stone jamb and bronze collars.
+      const dir=Math.sign(u-x);
+      const jamb=rect(u-dir*5*k,v,u,v,w+.48*k);
+      block(jamb,z,h,.5*k,1.14,mat.pitStone,false);
+      for(const row of [z+2*k,top-5*k,top-k]){
+        block(rect(u-dir*5.5*k,v,u,v,w+k),row,1.6*k,.4*k,1.06,mat.gilt,false);
+      }
     }
     if(!court&&y===v&&Math.abs(u-x)>62*k){
       const x0=(x+u)/2;
@@ -577,12 +589,16 @@ export function terrainMesh(layout){
           block(chamfer(x,y,w+k,k*1.8),z0,k*1.6,k*.5,1.12,mat.gilt,false);
       }
       if(lit){
-        const scale=gate?69:court?51:54;
+        const entrance=plainSides.has(i)||dividerLights.has(i);
+        const scale=gate?69:court?51:entrance?36:54;
         lamps.push([x,y+w*.55,z+Math.min(k*21,h*.46),1/(k*scale)]);
       }
       // Inward sconces light the floor even when the post faces east.
       const offset=Math.sign(mid-x);
-      if(!court&&(w<k*19||d>430||d<97)){
+      if(dividerLights.has(i)){
+        // One high sconce on the road face leaves both approaches clear.
+        prop(x+offset*w*.685,y+w*.35,h*.51,-offset*13*k,22*k,mat.sconce);
+      }else if(!court&&!plainSides.has(i)&&(w<k*19||d>430||d<97)){
         const side=offset*w*.59;
         prop(x+side,y+w*.51,Math.max(z+2*k,2*k),-offset*13*k,22*k,mat.sconce);
       }
@@ -704,6 +720,7 @@ export function terrainMesh(layout){
         const theta=t+.27*Math.sin(seed+t);
         const u=cx+side*a*.76*Math.cos(theta),v=cy+end*b*.76*Math.sin(theta);
         if(index===1&&(i!==1||Math.abs(u-mid)<298*k))continue;
+        if(index===3&&Math.abs(u-mid)<477*k)continue;
         const r=k*(i===0?6.4:4.7+1.4*Math.sin(seed+i));
         ledge(u,v,r,side*end*(theta+1.57),seed+i);
         if(!i){
@@ -719,24 +736,25 @@ export function terrainMesh(layout){
     // Low grass follows the open side of each camp. Leave the middle
     // clear. Stagger each clump and alternate its silhouette and size.
     const delta=north?0:22;
+    const divider=(near+far)/2;
     const fringe=[
       [97,444+delta,32],[86,422+delta,26],[88,393+delta,36],
       [96,370+delta,29],[109,358+delta,26],[123,351+delta,42],
       [144,344+delta,35],[163,339+delta,36],[182,342+delta,25],[197,337+delta,37],
       [217,345+delta,24],[226,364+delta,32],[236,388+delta,24],
       [reach-27,420+delta,39],[221,449+delta,29],[136,450+delta,31],[109,451+delta,38],
-      [488,near+13,36],[463,near+26,32],[451,132,27],
-      [443,164,43],[443,194,30],[453,217,27],[471,235,41],
+      [488,near+13,36],[511,near+26,32],[532,132,27],
+      [443,divider+end*5,21],[443,divider+end*24,18],[520,217,27],[479,235,41],
       [507,240,29],[538,228,28],[544,195,31],[546,134,37],
       [106,245+delta,18],[124,242+delta,24],[157,244+delta,26],
       [330,98,26],[352,149,25],[355,164,22],
       [326,126,21],[358,56,24],[312,103,23],[339,44+delta*.5,22],
       [349,52+delta*.5,24],[352,119,27],[362,155+delta*.5,32],
       [108,364+delta,19],[91,404+delta,29],[204,352+delta,21],
-      [170,449+delta,21],[224,381+delta,26],[450,175,27],
+      [170,449+delta,21],[224,381+delta,26],[550,175,27],
       [496,245+delta*.5,25],[524,102+delta*.5,31],
       [reach-19,387+delta,35],[reach-43,355+delta,33],[reach-59,344+delta,29],
-      [526,near+13,30],[455,near+46,25]
+      [526,near+13,30],[540,near+46,25]
     ];
     for(const [i,[col,row,size]] of fringe.entries()){
       const seed=i*17+side*7+end*13;
@@ -826,7 +844,7 @@ export function terrainMesh(layout){
     }
     for(const [x,y,w,kind] of [[224,400,40,mat.fern],[199,397,27,mat.flowers],
         [109,395,37,mat.flowers],[462,243,38,mat.fern],[491,243,41,mat.flowers],
-        [466,117,43,mat.fern],[451,119,23,mat.flowers],[132,246,30,mat.flowers],
+        [503,117,43,mat.fern],[486,119,23,mat.flowers],[132,246,30,mat.flowers],
         [166,246,22,mat.tuft],[103,245,21,mat.tuft],[231,400,29,mat.tuft]]){
       if((west||north)&&y<260)continue;
       const offset=end===1&&y===246?22:0;

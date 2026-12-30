@@ -175,6 +175,18 @@ for(const layout of layouts){
   for(const sign of [-1,1]){
     const at=(x,y)=>[mid+sign*(642-x)*k,mid+(y-606.5)*sy];
     assert(field.walk(...at(350,248)),"stair shelf still blocks movement");
+    for(const top of [350,680]){
+      for(const row of [16,61,71,86,96,106,121,135,183]){
+        const a=at(145,top+row),b=at(241,top+row);
+        for(const [p,q] of [[a,b],[b,a]]){
+          const to=field.slide(...p,q[0]-p[0],0);
+          const clear=Math.hypot(to[0]-q[0],to[1]-q[1])<.001;
+          assert.equal(clear,row<86||row>106,"side camp entrance at "+[sign,top,row]);
+        }
+      }
+      assert(field.walk(...at(202,top+196)),"retired end post still blocking");
+      assert(!field.walk(...at(193,top+196)),"missing bronze end cap collision");
+    }
     for(const [old,wall] of [[518,546],[708,680]]){
       assert(field.walk(...at(145,old)),"former camp wall still blocks movement");
       assert(!field.walk(...at(145,wall)),"missing wall near side portal");

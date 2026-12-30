@@ -286,6 +286,25 @@ class TestModelMap(unittest.TestCase):
                 if result:
                     self.assertFalse(self.game.crosses_cliff((x,y),result))
 
+    def test_side_camp_passages(self):
+        # Walk through the portions formerly occupied by the long divider.
+        # Include the two end posts of the old wall and the new flush end.
+        seq = 0
+        for sign in (-1,1):
+            for top in (350,680):
+                for row in (top+61,top+135):
+                    def spot(t):
+                        return point(self.chart,642+sign*(642-(145+96*t)),row)
+                    with self.subTest(sign=sign,row=row):
+                        self.game.move(self.actor,spot(0))
+                        self.actor.update(last_state=self.now,travel=0)
+                        for i in [*range(1,31),*range(29,-1,-1)]:
+                            seq += 1
+                            goal = spot(i/30)
+                            self.send(goal,seq)
+                            self.assertLess(math.dist(server.position(self.actor),goal),.001)
+                        self.assertTrue(server.clear_shot(self.room,spot(0),spot(1)))
+
     def test_expanded_camps_and_stair_piers(self):
         for scale in (80,100,125):
             with self.subTest(scale=scale):
@@ -301,12 +320,25 @@ class TestModelMap(unittest.TestCase):
             self.assertTrue(c.nav.clear(at(350,218), at(350,272)))
             self.assertFalse(c.nav.walk(*at(326,248)))
             self.assertTrue(c.nav.clear(at(119,568), at(229,568)))
+            for top in (350,680):
+                # Full player radius at all map scales, including the edges
+                # of the widened openings and both halves of the short pier.
+                for dy in (*range(16,72),*range(121,184)):
+                    a, b = at(145,top+dy), at(241,top+dy)
+                    self.assertTrue(c.nav.clear(a,b) and c.nav.clear(b,a),dy)
+                for dy in range(77,116):
+                    a, b = at(145,top+dy), at(241,top+dy)
+                    self.assertFalse(c.nav.clear(a,b),dy)
+                    self.assertFalse(server.clear_shot(self.room,a,b),dy)
+                self.assertTrue(c.nav.walk(*at(202,top+196)))
+                self.assertFalse(c.nav.walk(*at(193,top+196)))
             for old, new in ((518,546), (708,680)):
                 with self.subTest(right=right, wall=new):
                     center = at(145,old)
                     self.assertTrue(c.nav.clear(at(110,old), at(235,old)))
                     self.assertTrue(c.nav.walk(*center))
-                    self.assertFalse(c.nav.walk(*at(202,new)))
+                    self.assertFalse(c.nav.walk(*at(190,new)))
+                    self.assertEqual(c.nav.walk(*at(202,new)),new == 546)
                     self.assertFalse(c.nav.walk(*at(84,(old+new)/2)))
                     # The moved wall still blocks shots and movement. A monster
                     # can reach the same spot by going around the open end.

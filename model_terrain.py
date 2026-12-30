@@ -69,7 +69,7 @@ def build(size, span, values, respawn):
                 (28, 736), (37, 790), (26, 851), (48, 901), (83, 913),
                 (96, 948), (87, 984), (108, 1024), (143, 1047)]
     solids, surfaces, rails, posts, spires, rings = [], [], [], [], [], []
-    floors, curves, stair_ids = [], [], []
+    floors, curves, stair_ids, side_camps = [], [], [], []
     def block(points, z=0):
         floors.append(z)
         solids.append(["cliff", *(v for p in points for v in p)])
@@ -181,9 +181,17 @@ def build(size, span, values, respawn):
         curtain([(389,1046),(389,1078),(515,1078),(515,1046)])
         for y, tip in ((350,376),(878,852)):
             curtain([(475,tip),(475,y),(541,y)], {0:16,1:20,2:20})
+        # The four coastal camps share one street frontage. Keep the upper
+        # lantern, finish the lower arm flush and leave a short double pier
+        # between the two entrances. Use these same footprints for navigation.
         for start, end in ((350,546),(680,876)):
-            curtain([(202,start),(84,start),(84,end),(202,end)])
-            curtain([(202,start+61),(202,end-61)])
+            upper_tip = len(posts)
+            curtain([(202,start),(84,start),(84,end)])
+            side_camps.append(dict(outer=len(rails)-1, lower=len(rails),
+                                   upperTip=upper_tip, divider=len(posts)))
+            rail(point(84,end),point(194,end),16,wall*1.12)
+            center = (start+end)/2 - 2
+            curtain([(199.5,center-10),(199.5,center+10)], {0:20,1:20})
         for x,y in ((294,304),(287,525),(288,708),(290,916)):
             outline = polygon([point(x,y-15),point(x+21,y),point(x,y+17),point(x-21,y)])
             if right:
@@ -259,7 +267,7 @@ def build(size, span, values, respawn):
                           aggro=255, leash=480, reset=600, respawn=respawn, loot=["xp","coins"]))
     model = dict(controls=CONTROLS, settings=cfg, planes=surfaces, rails=rails, posts=posts,
                  floors=floors, arena=court, stairs=stair_ids, sy=sy, curves=curves,
-                 spires=spires, rings=rings, k=k)
+                 sideCamps=side_camps, spires=spires, rings=rings, k=k)
     return SimpleNamespace(name="model", size=size, rim=rim, nav=nav, gate_nav=nav, model=model,
                            walls=[], ports=ports, center=(size/2,size/2), runes=runes, camps=camps if cfg["monsters"] else [],
                            bases=[dict(chest=p,court=p,color=("#10f9df","#ff6250","#cf83ff","#ffb728")[i],name=f"Base {i+1}") for i,p in enumerate(ports)],
