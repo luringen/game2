@@ -5,11 +5,33 @@ Two flat stair approaches serve the central arena. The four outer
 staircases retain their slopes. The client subdivides the walls into
 courses and maps individual stones onto the resulting faces.
 
-The basalt kit is the supplied `01-Murdelar.png`, preserved as
-`basalt-wall.png`. The placement studies 02–05 are visual references.
-Run `node tools/bake_model_map.cjs haven` to rebuild this atlas alone.
-The 13 kit regions share a 2048 × 2048 master with the marble, vegetation
-and garland. The final dimensions below include the learned 2× pass.
+The supplied 1536 × 1024 study `basalt-wall.png` and placement studies
+02–05 guide the design. The wall shader samples no crops of those images.
+For the lighter kit run `node tools/bake_model_basalt.cjs` with Node 22.2+
+and Playwright Core with Chrome. The baker draws the courses, reliefs, iron,
+jewels, leaves, frost and stair light directly on 4096 × 4096 planes. The
+two original ImageGen paintings `cleft-basalt.png` and `silver-slate.png`
+are each 1254 × 1254. Their overlapping brush impressions use one source
+pixel per texel. The shader adds broader facets from the same fields.
+
+Each row below occupies a full 4096 × 4096 RGBA8 layer of the route array.
+Layer zero remains the lane field. The order follows `wallLayers` in
+[the shader](../../js/model-materials.js). Decode the PNGs with straight
+alpha and no colour conversion to preserve the independent channels.
+
+| Runtime PNG | R | G | B | A |
+| --- | --- | --- | --- | --- |
+| basalt-blocks | Ashlar | Plinth | Plain pier | Coping edge |
+| basalt-crowns | Rail top | Pier top | Step | Icicle |
+| basalt-carving | Frieze | Pier relief | Leaves | Frost |
+| basalt-mineral | Cleft basalt | Silver slate | Iron setting | Jewel facets |
+| basalt-lantern | Red | Green | Blue | Coverage |
+
+All four decorated pier faces combine the same full-size relief, stone,
+iron and gem fields with region-specific light and tint. The tops combine
+the cap, stone and leaf or frost fields. Only the eight lights at the
+base steps use the new lantern. Deck fittings keep their original art.
+The shader decodes the final pigment into linear light before shading.
 
 The five original ImageGen paintings in this folder are 1254 × 1254 pixels. The shipped 4096 × 4096 WebP images use the learned filters in `tools/bake_campaign_sr.cjs`. The two passes for `causeway.png` produce a lossless 2508 × 2508 intermediate and then `slate.webp`. Atlas sheets start at 2048 × 2048 with gutters and use one 2× pass. The table gives pixel sizes before packing and in the finished texture. [The atlas definition](../../js/model-wall-atlas.js) contains the crop origins, masks and destinations.
 
@@ -44,19 +66,6 @@ The baker derives `relief.webp` from the 4K slate. The linear channels store nor
 | cooper | flatBank | greenbank.png | 1254 × 1254 | 624 × 382 | 768 × 470 |
 | cooper | lilyBank | greenbank.png | 1254 × 1254 | 698 × 530 | 768 × 584 |
 | cooper | geode | geode.png | 1122 × 1402 | 1122 × 1402 | 730 × 912 |
-| haven | pitStone | basalt-wall.png | 1536 × 1024 | 67 × 103 | 328 × 456 |
-| haven | ashlar | basalt-wall.png | 1536 × 1024 | 151 × 43 | 604 × 172 |
-| haven | pitRail | basalt-wall.png | 1536 × 1024 | 217 × 37 | 1302 × 222 |
-| haven | pitCap | basalt-wall.png | 1536 × 1024 | 90 × 34 | 522 × 252 |
-| haven | copingLip | basalt-wall.png | 1536 × 1024 | 167 × 22 | 1002 × 132 |
-| haven | swell | basalt-wall.png | 1536 × 1024 | 516 × 76 | 1176 × 174 |
-| haven | tidePost | basalt-wall.png | 1536 × 1024 | 122 × 246 | 388 × 780 |
-| haven | emberPost | basalt-wall.png | 1536 × 1024 | 122 × 246 | 388 × 780 |
-| haven | violetPost | basalt-wall.png | 1536 × 1024 | 122 × 246 | 388 × 780 |
-| haven | icePost | basalt-wall.png | 1536 × 1024 | 122 × 246 | 364 × 734 |
-| haven | emberCap | basalt-wall.png | 1536 × 1024 | 72 × 42 | 556 × 188 |
-| haven | violetCap | basalt-wall.png | 1536 × 1024 | 72 × 43 | 556 × 188 |
-| haven | iceCap | basalt-wall.png | 1536 × 1024 | 116 × 38 | 580 × 190 |
 | haven | arena | marble.png | 1254 × 1254 | 1254 × 1254 | 1740 × 1740 |
 | haven | elder | starbloom.png | 1254 × 1254 | 610 × 374 | 1220 × 748 |
 | haven | aster | starbloom.png | 1254 × 1254 | 613 × 343 | 1226 × 686 |

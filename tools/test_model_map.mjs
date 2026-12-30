@@ -5,7 +5,7 @@ import {CampaignField,inside} from "../js/harbor-collision.js";
 import {elevation,unproject} from "../js/model-map.js";
 import {terrainMesh} from "../js/model-mesh.js";
 import {readFileSync} from "node:fs";
-import {surface,assets,portalAssets,maxLights} from "../js/model-materials.js";
+import {surface,assets,portalAssets,maxLights,wallLayers} from "../js/model-materials.js";
 import {walls,retained} from "../js/model-wall-atlas.js";
 import {routes,spline} from "./model_routes.cjs";
 import {portalFrames,portalLayers,gatePart} from "../js/model-portal.js";
@@ -29,14 +29,17 @@ for(const first of [0,255]){
   for(const mip of levels.slice(1))assert.deepEqual(endpoints(mip.start),[128,128]);
 }
 
-for(const name of [...assets,...portalAssets]){
-  const filename=name==="routes"?"routes.png":name==="reliefMap"?"relief.webp":name+".webp";
+assert.deepEqual(wallLayers,["blocks","crowns","carving","mineral","lantern"]);
+for(const name of [...assets,...portalAssets,...wallLayers]){
+  const filename=wallLayers.includes(name)?"basalt-"+name+".png":
+    name==="routes"?"routes.png":name==="reliefMap"?"relief.webp":name+".webp";
   const file=readFileSync(new URL("../img/model-map/"+filename,import.meta.url));
-  if(name==="routes"){
+  if(filename.endsWith(".png")){
     assert.equal(file.toString("ascii",1,4),"PNG");
-    assert.equal(file.readUInt32BE(16),4096);
-    assert.equal(file.readUInt32BE(20),4096);
-    assert.equal(file[25],6,"RGBA lane field");
+    assert.equal(file.readUInt32BE(16),4096,filename);
+    assert.equal(file.readUInt32BE(20),4096,filename);
+    assert.equal(file[24],8,"8-bit samples in "+filename);
+    assert.equal(file[25],6,"Four independent RGBA channels in "+filename);
     continue;
   }
   assert.equal(file.toString("ascii",8,16),"WEBPVP8X");
@@ -212,7 +215,7 @@ for(const layout of layouts){
     if(kind===surface.violetPost)assert(x>mid&&y>mid);
     if(kind===surface.icePost)assert(x>mid&&y<mid);
     if(kind===surface.grey)supports.push([x,y,z]);
-    if(kind===surface.sconce)sconces.push([x,y]);
+    if(kind===surface.stairLamp)sconces.push([x,y]);
     if(kind===surface.chimney){
       // Check the silhouette in the same overhead projection as the inlay.
       const col=Math.abs(x-mid)/k,row=Math.abs(y-z-mid)/sy;

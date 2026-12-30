@@ -466,7 +466,7 @@ export function terrainMesh(layout){
         pt[0]=along;
       }
     }
-    const cap=kind===mat.copingLip,base=kind===mat.pitStone;
+    const cap=kind===mat.copingLip,base=kind===mat.plinth;
     for(let j=0;j<n+shift;j++){
       const t0=Math.max(0,(j-shift)/n),t1=Math.min(1,(j+1-shift)/n);
       const left=mix(a,b,t0),right=mix(a,b,t1);
@@ -496,7 +496,7 @@ export function terrainMesh(layout){
   }
   function wall(a,b,w,z,top,wave=false,reverse=false){
     const h=top-z,foot=z+h*.14,split=z+h*.49,lip=z+h*.84;
-    course(a,b,w,z,foot,mat.pitStone,32);
+    course(a,b,w,z,foot,mat.plinth,32);
     course(a,b,w*.92,foot,split,mat.ashlar,29,true);
     course(a,b,w*.92,split,lip,wave?mat.swell:mat.ashlar,wave?96:29,false,reverse);
     course(a,b,w,lip,top,mat.copingLip,34);
@@ -513,7 +513,7 @@ export function terrainMesh(layout){
         face(hi[j],hi[i],lo[i],lo[j],i===5?front:style,tone,reverse);
       }
     }
-    band(foot,base,mat.pitStone,.65);
+    band(foot,base,mat.plinth,.65);
     band(base,lower,mat.pitStone,1.12);
     band(lower,neck,mat.pitStone,.96,relief);
     band(neck,rim,mat.pitStone,.55);
@@ -602,7 +602,7 @@ export function terrainMesh(layout){
     pier(x,y,w,z,h,carved?tint:mat.pitStone,reverse,north&&east&&d>440);
     if(jamb){
       const inward=Math.sign(jamb[0]-x),u=x+inward*w*.59,v=y+w*.51;
-      prop(u,v,2*k,-inward*12*k,20*k,mat.sconce);
+      prop(u,v,2*k,-inward*12*k,20*k,mat.stairLamp);
       lamps.push([u,v+2*k,10*k,1/(48*k)]);
     }
   }

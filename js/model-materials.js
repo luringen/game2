@@ -21,7 +21,7 @@ export const surface={
   lava:121,basaltVein:122,iceTeeth:123,snowberry:124,maple:125,chimney:126,smoke:127,flame:128,sconce:129,
   emberBank:130,tidalGarden:131,emberShelf:132,quartzShelf:133,southGarden:134,
   tidePost:135,emberPost:136,violetPost:137,icePost:138,icicle:139,
-  emberCap:140,violetCap:141,iceCap:142
+  emberCap:140,violetCap:141,iceCap:142,plinth:143,stairLamp:144
 };
 // Survey offsets of the wreck's waterline. Both the rock and the
 // broken reflection below its lantern scale with the map.
@@ -41,7 +41,8 @@ in vec2 uv;
 flat in int kind;
 out vec4 color;
 uniform bool painted,coastMask;
-uniform sampler2D parquet,admiralty,lumen,cooper,biomes,routes,basalt,reefs,ocean,salon;
+uniform sampler2D parquet,admiralty,lumen,cooper,biomes,basalt,reefs,ocean,salon;
+uniform highp sampler2DArray routes;
 uniform sampler2D slate,reliefMap,leaves,orrery,crest,haven;
 uniform vec2 chart;
 uniform float clock,claim;
@@ -94,7 +95,7 @@ vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone,out float shoulde
   float aa=clamp(.62*max(length(dx),length(dy)),.075,1.35);
   vec2 a=abs(loc);
   vec2 zone=smoothstep(vec2(-85.),vec2(85.),loc);
-  vec4 plan=textureGrad(routes,loc/1280.+.5,dx/1280.,dy/1280.);
+  vec4 plan=textureGrad(routes,vec3(loc/1280.+.5,0.),dx/1280.,dy/1280.);
   float edge=(.5-plan.a)*32.;
   // A slow bend in the vein direction breaks up the repeat. Use the same
   // Jacobian for mip selection and the transformation of tangent slopes.
@@ -315,6 +316,89 @@ vec3 floorLight(vec3 wood,float relief,vec4 stone){
   }
   return (diffuse*clamp(1.+relief*4.,.75,1.27)+spec)*light.x*1.38;
 }
+// The road field and wall fields are linear RGBA8 data. Channel packing
+// keeps each drawing at full 4096 resolution using a single array sampler.
+// See tools/bake_model_basalt.cjs for the artwork and channel order.
+vec4 wallField(float layer,vec2 p,vec2 dx,vec2 dy){
+  return textureGrad(routes,vec3(p,layer),dx*.71,dy*.71);
+}
+vec3 wallPigment(vec2 p,vec2 dx,vec2 dy,vec2 loc,out vec3 glow){
+  glow=vec3(0.);
+  vec4 block=wallField(1.,p,dx,dy);
+  vec4 top=wallField(2.,p,dx,dy);
+  vec4 cut=wallField(3.,p,dx,dy);
+  vec4 mineral=wallField(4.,p,dx,dy);
+  bool jewel=kind>=${surface.tidePost}&&kind<=${surface.icePost};
+  bool leaf=kind==${surface.emberCap}||kind==${surface.violetCap};
+  bool cap=kind==${surface.pitCap}||leaf||kind==${surface.iceCap};
+  bool rail=kind==${surface.pitRail};
+  bool frost=loc.x>0.&&loc.y<0.&&(abs(loc.x)>241.||abs(loc.y)>225.);
+  float value=block.b;
+  if(kind==${surface.ashlar})value=block.r;
+  else if(kind==${surface.plinth})value=block.g;
+  else if(kind==${surface.copingLip})value=block.a;
+  else if(rail)value=top.r;
+  else if(cap)value=top.g;
+  else if(kind==${surface.pitTread})value=top.b;
+  else if(kind==${surface.icicle})value=top.a;
+  else if(kind==${surface.swell})value=cut.r;
+  else if(jewel)value=cut.g;
+  // Vary the cleavage independently of the carving. A second octave of
+  // broad facets keeps the brushwork visible at the normal game zoom.
+  vec2 seed=vec2(.13,.21)*float(kind);
+  vec2 drift=.077*vec2(sin(seed.x),cos(seed.y));
+  // Offset the veins in world space so adjacent stones have distinct faces.
+  vec2 span=cap?vec2(.14):rail?vec2(.207,.135):
+            jewel?vec2(.116,.206):vec2(.25,.099);
+  vec2 sampleAt=.5+(p-.5)*span+drift+loc*.00045;
+  vec2 planes=wallField(4.,sampleAt,dx*span,dy*span).rg;
+  vec2 flecks=(mineral.rg-vec2(.268,.649))*.33+(planes-vec2(.268,.649))*.91;
+  value+=dot(flecks,cap||rail?vec2(.32,.68):vec2(.51,.21));
+  vec3 pigment=vec3(.785,1.,1.24)*value+vec3(.006,.01,.025);
+  if(cap||rail){
+    // Tops of the piers stop at the edge of the bevel (92.1% of the foot).
+    vec2 q=cap?(p-.5)/.921+.5:p;
+    vec2 nearEdge=min(q,1.-q);
+    float edge=min(nearEdge.x,nearEdge.y);
+    float corner=min(nearEdge.x+nearEdge.y-.074,edge);
+    float chip=smoothstep(.04,.21,planes.r-.235);
+    float rim=.019+.057*chip+.28*abs(flecks.y);
+    float bevel=1.-smoothstep(.0,rim,corner);
+    pigment*=.885;
+    pigment+=vec3(.205,.198,.183)*bevel;
+    pigment+=vec3(.091)*(1.-smoothstep(.0,.011,abs(corner-rim*.65)));
+  }
+  if(leaf){
+    float shadow=wallField(3.,p-vec2(.008,.028),dx,dy).b;
+    pigment*=1.-.49*shadow;
+    vec3 dye=kind==${surface.emberCap}?vec3(1.,.317,.19):vec3(.79,.42,1.);
+    pigment=mix(pigment,dye*(.37+cut.b*.71),smoothstep(.04,.41,cut.b));
+  }
+  if(frost&&(cap||rail||kind==${surface.copingLip})){
+    float snow=cap?wallField(3.,(p-.5)/.921+.5,dx/.921,dy/.921).a:cut.a;
+    float coat=snow*smoothstep(-.19,.18,noise2(loc*.09)+flecks.y);
+    if(kind==${surface.iceCap})coat=max(coat,snow*.89);
+    pigment=mix(pigment,vec3(.82,.92,1.),coat);
+  }
+  if(kind==${surface.icicle})pigment=vec3(.73,.92,1.)*value;
+  if(jewel){
+    vec3 hue=kind==${surface.emberPost}?vec3(1.,.065,.017):
+             kind==${surface.violetPost}?vec3(.55,.055,1.):
+             kind==${surface.icePost}?vec3(.066,.52,1.):vec3(.002,.87,.79);
+    // Separate iron and gem channels preserve both the tiny studs and
+    // the facets at each mip, including on the reflected jamb.
+    vec2 d=(p-vec2(.5,.211))*vec2(4.14,4.92);
+    float iron=1.-smoothstep(.965,1.055,abs(d.x)+abs(d.y));
+    pigment=mix(pigment,vec3(.91,.97,1.)*(mineral.b+.047),iron);
+    float facet=mineral.a;
+    float gem=smoothstep(.05,.24,facet);
+    pigment=mix(pigment,sqrt(hue)*(.14+facet*.97),gem);
+    pigment+=vec3(.5)*smoothstep(.76,.985,facet);
+    glow=hue*(.93+.07*sin(clock*1.46+loc.x*.051))*(.36*facet*facet+.025*exp(-dot(d,d)*.58));
+  }
+  // The field stores artist values. Decode once before lighting.
+  return pow(clamp(pigment,0.,1.),vec3(2.2));
+}
 void main(){
   // Compute derivatives before discard and divergent material branches.
   // Some D3D11 drivers cannot compile implicit LOD after early returns.
@@ -343,11 +427,11 @@ void main(){
   bool shore=kind>=${surface.mapleRim}&&kind<=${surface.iceShoal};
   bool carved=kind>=${surface.tidePost}&&kind<=${surface.icePost};
   bool crown=kind>=${surface.emberCap}&&kind<=${surface.iceCap};
-  bool masonry=(kind>=${surface.ashlar}&&kind<=${surface.pitTread})||carved||crown||kind==${surface.icicle};
+  bool masonry=(kind>=${surface.ashlar}&&kind<=${surface.pitTread})||kind==${surface.plinth}||carved||crown||kind==${surface.icicle};
   bool bloom=kind>=${surface.elder}&&kind<=${surface.bluefern};
   bool harbor=kind==${surface.quayCliff};
   bool sea=kind==${surface.ocean}||kind==${surface.surf};
-  bool detail=kind>=${surface.lava}&&kind<=${surface.southGarden};
+  bool detail=kind==${surface.stairLamp}||(kind>=${surface.lava}&&kind<=${surface.southGarden});
   bool bank=kind==${surface.spring}||(kind>=${surface.fernBank}&&kind<=${surface.geode});
   bool strand=(kind>=${surface.snowLedge}&&kind<=${surface.anchorWreck})||bank;
   bool purplePlants=kind>=${surface.wisp}&&kind<=${surface.bud};
@@ -434,30 +518,11 @@ void main(){
       texel=textureGrad(cooper,p*scale,dx*scale,dy*scale);
     }
     else if(masonry){
-      // A single colour atlas for the whole wall batch. Derivatives follow
-      // the slant of the painted top face in the original sample.
-      vec4 box=panelBox();
-      vec2 t=uv;
-      if(kind==${surface.pitRail}||kind==${surface.pitTread}){
-        box=vec4(${walls.haven.pitRail[2]})/2048.;
-        mat2 shear=mat2(.76,0.,-.154,.82);
-        t=vec2(.191,.09)+shear*t;su=shear*su;sv=shear*sv;
-      }
-      // Only the outside edges carry actual icicles. Omit the painted
-      // tips from the shaft so they never hang into a stair opening.
-      if(kind==${surface.icePost}&&t.y<.164&&t.x>.72)t.x=1.-t.x;
-      bool leaf=kind==${surface.emberCap}||kind==${surface.violetCap};
-      vec4 capBox=vec4(${walls.haven.pitCap[2]})/2048.;
-      vec4 region=(leaf||kind==${surface.icicle})?capBox:box;
-      texel=textureGrad(haven,region.xy+region.zw*clamp(t,.012,.988),su*region.zw,sv*region.zw);
-      if(leaf){
-        // Pick up just the small fallen leaf from the matching crown.
-        vec2 st=(t-vec2(.55,.38))*vec2(2.36,3.8)+.5;
-        vec3 mark=textureGrad(haven,box.xy+box.zw*clamp(st,.01,.99),
-                              su*box.zw*vec2(2.36,3.8),sv*box.zw*vec2(2.36,3.8)).rgb;
-        float ink=kind==${surface.emberCap}?mark.r-mark.b:mark.r-mark.g;
-        texel.rgb=mix(texel.rgb,mark*1.52,smoothstep(.008,.045,ink));
-      }
+      texel=vec4(wallPigment(uv,su,sv,loc,emission),1.);
+    }
+    else if(kind==${surface.stairLamp}){
+      texel=wallField(5.,uv,su,sv);
+      texel.rgb=pow(texel.rgb,vec3(2.2));
     }
     else if(detail){
       vec4 box=panelBox();
@@ -602,13 +667,12 @@ void main(){
       if(kind==${surface.smoke}){
         opacity=texel.a*.59*smoothstep(0.,.39,uv.y)*(.9+.1*sin(clock*1.6+loc.x));
         if(abs(loc.x)<210.)rgb=rgb*1.6+vec3(.29,.32,.38);
+      }else if(kind==${surface.stairLamp}){
+        float wick=smoothstep(.57,.98,wood.r);
+        rgb=wood*(1.+wick*(.65+.08*sin(clock*4.9+loc.x)));
       }else if(kind==${surface.sconce}||kind==${surface.flame}){
         float wick=smoothstep(.15,.55,wood.g);
         rgb=wood*(1.07+wick*2.7+.10*sin(clock*4.9+loc.x));
-        if(kind==${surface.sconce}&&abs(loc.y)<465.){
-          // Blackened iron around the small amber panes at the stair foot.
-          rgb=mix(vec3(.015,.021,.032)+wood.g*.17,rgb,smoothstep(.135,.37,wood.g));
-        }
       }else if(kind==${surface.emberBank}||kind==${surface.emberShelf}){
         // Only the hot cores of the cracks flicker. Keep the red foliage matte.
         float molten=smoothstep(.35,.8,wood.r)*smoothstep(.06,.27,wood.g);
@@ -619,68 +683,23 @@ void main(){
     }
     else if(bloom)rgb=wood*vec3(.58,.68,.77)*(1.-uv.y*.37);
     else if(masonry){
-      bool court=max(abs(loc.x)/241.,abs(loc.y)/225.)<1.;
-      bool frost=!court&&loc.x>0.&&loc.y<0.;
-      bool cap=kind==${surface.pitRail}||kind==${surface.pitCap}||crown;
-      float edge=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
       vec3 rock=wood;
       if(kind==${surface.pitTread}){
-        // Keep both centre treads flat. A pale arris and shadow below
-        // suggest the rise. The four outer runs have physical risers.
         float t=uv.y;
-        rock=wood*vec3(.62,.54,.49)*mix(.61,1.28,1.-abs(uv.x*2.-1.));
-        if(court){
+        rock*=mix(.53,1.17,1.-abs(uv.x*2.-1.));
+        if(abs(loc.x)<241.&&abs(loc.y)<225.){
+          // The centre stairs remain flat at exactly the old height.
           rock*=mix(.68,1.06,smoothstep(.02,.58,t));
           rock*=1.-.72*smoothstep(.62,.69,t);
           rock+=vec3(.22,.24,.25)*rimLine(t-.62,.033,.036);
         }else rock+=vec3(.11,.125,.14)*smoothstep(.85,.96,t);
-      }else if(kind==${surface.icicle}){
-        rock=vec3(.25,.5,.75)*(1.26-.55*uv.x+.6*grain);
-      }else if(cap||kind==${surface.copingLip}){
-        float chips=noise2(loc*.62)+.45*noise2(loc*1.93);
-        float rim=1.-smoothstep(.004,.048+.024*chips,edge);
-        // Cool skylight on horizontal planes, dark reveal below each lip.
-        rock*=cap?vec3(.54,.61,.62):vec3(.88,.96,1.);
-        if(cap){
-          vec3 split=textureGrad(slate,loc/67.,du/67.,dv/67.).rgb;
-          rock*=.71+.95*split.g+.38*chips;
-          rock*=.76+.24*smoothstep(.01,.27,uv.y);
-          // The contact edge sits in shadow. Small interruptions in the
-          // grazing highlight keep the silhouette of the coping straight.
-          float nick=smoothstep(.26,.55,chips);
-          rock+=vec3(.13,.16,.19)*(1.-smoothstep(.006,.026+.07*nick,edge))*(.45+nick);
-          rock*=1.-.27*nick*(1.-smoothstep(.043,.16,edge));
-        }
-        rock+=vec3(.121,.15,.168)*rim*(.68+chips);
-        if(frost){
-          float bank=noise2(loc*.087)+.35*chips;
-          float snow=smoothstep(-.17,.23,bank);
-          float d=cap?edge:uv.y;
-          snow*=1.-smoothstep(.015,.145+.096*chips,d);
-          rock=mix(rock,vec3(.62,.79,.96),.79*snow);
-        }
-      }else if(kind==${surface.ashlar}){
-        // Fine chamfer highlights above the recessed mortar.
-        float gap=min(min(uv.x,1.-uv.x)*2.7,min(uv.y,1.-uv.y));
-        rock*=.22+.92*smoothstep(.012,.061,gap);
-        rock+=vec3(.017,.021,.029)*rimLine(uv.y-.049,.009,.025);
-      }else if(kind==${surface.swell})rock*=.9+.2*grain;
-      else if(kind==${surface.pitStone})rock*=.77+.22*smoothstep(.02,.23,uv.y);
-      if(carved){
-        vec2 d=(uv-vec2(.5,.205))*vec2(4.44,6.45);
-        float gem=1.-smoothstep(.86,1.04,abs(d.x)+abs(d.y));
-        vec3 hue=kind==${surface.emberPost}?vec3(1.,.092,.014):
-                 kind==${surface.violetPost}?vec3(.55,.048,1.):
-                 kind==${surface.icePost}?vec3(.069,.52,1.):vec3(.004,.86,.73);
-        float pulse=.93+.07*sin(clock*1.46+loc.x*.051);
-        emission=hue*pulse*(gem*(.22+.63*grain)+.061*exp(-dot(d,d)*.56));
       }
       vec3 data=textureGrad(reliefMap,(world.xy+vec2(.31,-1.)*world.z)/(unit*129.),du/129.,dv/129.).rgb;
       vec3 n=normalize(planeNormal+vec3(data.xy-.5,0.)*.35);
       if(n.y+n.z<0.)n=-n;
       float rough=clamp(.8+.19*(data.z-.6),.71,.89);
       float glint=reflection(n,normalize(vec3(-.25,-.61,.95)),rough);
-      rgb=rock*(.72+.41*light.x)*clamp(1.+relief*2.35,.8,1.16)+vec3(.19)*glint+emission;
+      rgb=rock*(.91+.26*light.x)*clamp(1.+relief*2.7,.78,1.21)+vec3(.19)*glint+emission;
     }
     else if(harbor){
       rgb=wood*vec3(.68,.74,.72);
@@ -806,6 +825,7 @@ export const assets=["parquet","admiralty","lumen","cooper","routes","biomes","b
 // The gate pass has its own three samplers. Reserve separate combined units
 // so it never needs to rebind the terrain's sixteen fragment textures.
 export const portalAssets=["tidalArch","tidalSill","tidalLamp"];
+export const wallLayers=["blocks","crowns","carving","mineral","lantern"];
 const cutouts=new Set(["lumen","cooper","reefs","biomes","leaves","orrery","crest","haven",...portalAssets]);
 const repeated=new Set(["parquet","reliefMap","slate","basalt","ocean"]);
 async function encode(worker,bitmap,signal,cutout){
@@ -821,6 +841,9 @@ async function encode(worker,bitmap,signal,cutout){
   }finally{signal.removeEventListener("abort",abort)}
 }
 export async function uploadMaterials(gl,program,signal){
+  // Bind the array sampler before the first untextured frame. A sampler2D
+  // and a sampler2DArray cannot share the default texture unit.
+  gl.uniform1i(gl.getUniformLocation(program,"routes"),assets.indexOf("routes"));
   if(gl.getParameter(gl.MAX_TEXTURE_SIZE)<4096)throw Error("4K textures unavailable");
   const bptc=gl.getExtension("EXT_texture_compression_bptc");
   const af=gl.getExtension("EXT_texture_filter_anisotropic");
@@ -832,11 +855,12 @@ export async function uploadMaterials(gl,program,signal){
   }
   signal.onabort=()=>worker?.terminate();
   try{
-    const versions={cooper:6,biomes:4,routes:7,crest:2,orrery:4,haven:7,lumen:6,slate:3,reliefMap:3,leaves:4,reefs:4};
+    const versions={cooper:6,biomes:4,routes:7,crest:2,orrery:4,haven:8,lumen:6,slate:3,reliefMap:3,leaves:4,reefs:4};
     // Fetch compressed bytes together, decode only one bitmap at a time.
     const names=[...assets,...portalAssets];
-    const files=await Promise.all(names.map(async name=>{
-      const file=name==="routes"?"routes.png":name==="reliefMap"?"relief.webp":name+".webp";
+    const files=await Promise.all([...names,...wallLayers].map(async name=>{
+      const file=wallLayers.includes(name)?"basalt-"+name+".png":
+        name==="routes"?"routes.png":name==="reliefMap"?"relief.webp":name+".webp";
       const url=new URL("../img/model-map/"+file,import.meta.url);
       if(versions[name])url.search="?walls="+versions[name];
       const response=await fetch(url,{signal});
@@ -865,8 +889,25 @@ export async function uploadMaterials(gl,program,signal){
       }
       if(signal.aborted){bitmap.close();return}
       gl.activeTexture(gl.TEXTURE0+i);
-      gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
-      if(packed){
+      const target=name==="routes"?gl.TEXTURE_2D_ARRAY:gl.TEXTURE_2D;
+      gl.bindTexture(target,gl.createTexture());
+      if(name==="routes"){
+        // Upload the PNG data without sRGB conversion, premultiplication,
+        // colour compression or a reduction in source resolution.
+        gl.texStorage3D(target,13,gl.RGBA8,size,size,1+wallLayers.length);
+        for(let layer=0;layer<=wallLayers.length;layer++){
+          if(layer>0)bitmap=await createImageBitmap(files[names.length+layer-1],
+            {premultiplyAlpha:"none",colorSpaceConversion:"none"});
+          if(signal.aborted){bitmap.close();return}
+          if(bitmap.width!==size||bitmap.height!==size){
+            bitmap.close();throw Error("Expected 4K wall field "+layer);
+          }
+          gl.activeTexture(gl.TEXTURE0+i);
+          gl.texSubImage3D(target,0,0,0,layer,size,size,1,gl.RGBA,gl.UNSIGNED_BYTE,bitmap);
+          bitmap.close();
+        }
+        gl.generateMipmap(target);
+      }else if(packed){
         for(const [j,{d,start,stride}] of packed.levels.entries()){
           gl.compressedTexImage2D(gl.TEXTURE_2D,j,bptc.COMPRESSED_SRGB_ALPHA_BPTC_UNORM_EXT,d,d,0,
             packed.data.subarray(start,start+stride));
@@ -876,11 +917,11 @@ export async function uploadMaterials(gl,program,signal){
         gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,bitmap);
         gl.generateMipmap(gl.TEXTURE_2D);
       }
-      bitmap.close();
+      if(name!=="routes")bitmap.close();
       for(const wrap of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])
-        gl.texParameteri(gl.TEXTURE_2D,wrap,repeated.has(name)?gl.REPEAT:gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-      if(af)gl.texParameterf(gl.TEXTURE_2D,af.TEXTURE_MAX_ANISOTROPY_EXT,anisotropy);
+        gl.texParameteri(target,wrap,repeated.has(name)?gl.REPEAT:gl.CLAMP_TO_EDGE);
+      gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      if(af)gl.texParameterf(target,af.TEXTURE_MAX_ANISOTROPY_EXT,anisotropy);
       if(i<assets.length)gl.uniform1i(gl.getUniformLocation(program,name),i);
       gl.activeTexture(gl.TEXTURE0);
       if(gl.getError()!==gl.NO_ERROR)throw Error("GPU upload failed for "+name);

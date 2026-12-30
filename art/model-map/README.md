@@ -9,6 +9,11 @@ colour images in `img/model-map` use learned super-resolution to reach
 Model Map draws the hand-painted gates in a separate pass and shares
 the animated water shader with the lobby. The lobby keeps its own mesh.
 
+For the basalt kit, run `node tools/bake_model_basalt.cjs` from the root.
+The [channel table](meridian.md) lists the native 4096 × 4096 drawings
+and the 1254 × 1254 brush sources. No super-resolution pass is applied
+to the new wall materials.
+
 Run `node tools/bake_model_map.cjs` from the repository root with
 `playwright-core` and Chrome available. Pass one or more asset names to
 rebuild only those outputs. The bake matches opposite edges on repeating
@@ -64,7 +69,10 @@ Paths end at a stair, a portal or another lane. Both data maps use linear RGBA8 
 | leaves | 1254 × 1254 | 4096 × 4096 | Ivy, flowers, planter, rope and amethyst foliage |
 | orrery | 1254 × 1254 | 4096 × 4096 | Globe, pendant lantern, both wrecks and mooring |
 | crest + smuggler + portal + Emerald_Palms + sedge | 1448 × 1086 + 1983 × 793 + three 1254 × 1254 | 4096 × 4096 | Pirate insignia, pennant fence, portal fittings, palms and meadow grass |
-| haven | 627 × 485 + 1536 × 1024 basalt kit | 4096 × 4096 | Lantern ropes, foliage, marble, anchors, basalt courses, wave reliefs and crystal posts |
+| haven | 627 × 485 + painted cells | 4096 × 4096 | Lantern ropes, foliage, marble and anchors |
+| basalt-blocks, basalt-crowns, basalt-carving | 4096 × 4096 per channel | 4096 × 4096 each | Courses, piers, coping, steps, scrolls and weathering |
+| basalt-mineral | 2 × 1254 × 1254 brushes and 4096 × 4096 drawings | 4096 × 4096 | Native-scale stone, fasteners and crystals |
+| basalt-lantern | 4096 × 4096 | 4096 × 4096 | Black iron lantern with amber glass at the base steps |
 | basalt | 1148 × 1064 | 4096 × 4096 | Exposed cliffs |
 | salon | 1254 × 1254 | 4096 × 4096 | Terrace rugs |
 | reefs | two 627 × 627 | 4096 × 4096 | Coastal shelves, ferns and wildflowers |
@@ -93,9 +101,11 @@ for the display. World textures have 13 mip levels and portal textures
 have 12. Both support up to 8× anisotropy.
 A worker compresses colour and cutout alpha to BC7 on compatible devices.
 It prioritises coverage along cutout edges and alpha-weights the mip colours.
-The fallback uses SRGB8_ALPHA8. The 19 textures total approximately
-41.9 MiB on the wire and 485 MiB of GPU memory with BC7, including mipmaps.
-The uncompressed GPU fallback needs about 1429 MiB. The F6 panel
+The fallback uses SRGB8_ALPHA8. The 24 files total about 83.5 MiB.
+The five basalt layers account for 42.0 MiB of those files and 426.7 MiB
+of GPU memory with all 13 mip levels. They bypass BC7 at every quality
+setting. Including the other map textures this takes approximately 912 MiB
+with BC7 support or 1856 MiB without it, excluding framebuffers. The F6 panel
 can switch to grey geometry. No surface affects the physics or map data.
 
 ### Lighting and comparison view
