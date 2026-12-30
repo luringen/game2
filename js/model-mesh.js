@@ -315,6 +315,10 @@ export function terrainMesh(layout){
       for(const sign of [-1,1]){
         const cx=mid+sign*(outer+span)*.5*k;
         prop(cx,front,base,sign*(outer-span-9)*k,high,mat.scroll);
+        if(y<mid){
+          prop(cx+sign*7*k,front+1,base+high-k*23,sign*34*k,26*k,mat.ivy);
+          prop(mid+sign*(outer-11)*k,front+1,base+high-k*22,-sign*13*k,25*k,mat.rope);
+        }
       }
       for(const a of [-1,0,1])lamps.push([mid+span*a*1.35*k,front,base,-1/(k*38)]);
     }
@@ -380,16 +384,51 @@ export function terrainMesh(layout){
     prop(center[0]-side*k*23,center[1]+k*16,.4,k*29,k*24,mat.flowers);
     lamps.push([...center,k*14,-1/(k*68)]);
   }
+  const firstGardenShadow=shadow.length/8;
+  // Exposed edges of buried slate. A sloped shoulder and a chipped,
+  // bevelled crown interrupt the soft ground cover without enclosing it.
+  function ledge(x,y,r,angle,seed){
+    const c=Math.cos(angle),s=Math.sin(angle);
+    const rim=[],crown=[],toe=[];
+    const h=r*(.26+.12*Math.sin(seed));
+    for(let i=0;i<10;i++){
+      const a=i*Math.PI/5,span=r*(1+.11*Math.cos(3*a+seed)+.08*Math.sin(4*a-seed));
+      const u=span*Math.cos(a),v=span*.68*Math.sin(a);
+      const point=(scale,z)=>[x+scale*(c*u-s*v),y+scale*(s*u+c*v),z];
+      toe.push(point(1,.08));
+      rim.push(point(.84,h*(.58+.14*Math.sin(seed+a*2))));
+      crown.push(point(.67+.08*Math.sin(seed+a),h*(1.+.13*Math.cos(a))));
+    }
+    const was=surface;
+    surface=mat.outcrop;
+    belt(toe,rim,.35,.76);belt(rim,crown,.71,1.3);
+    for(let i=0;i<crown.length;i++)tri(crown[i],crown[(i+1)%crown.length],[x,y,h*1.14],1.22);
+    surface=was;
+    occlusion(toe,.08,r*.69,.66);
+  }
   // Low clumps at the bases of walls leave the lanes and entrances open.
   for(const side of [-1,1])for(const end of [-1,1]){
     const pos=(x,y)=>[mid+side*x*k,mid+end*y*m.sy];
-    // Keep each painted bed on the main horizontal plane. Use different
-    // proportions at the alcoves and piers, with the rim tucked under walls.
-    for(const [x,y,w,h] of [[350,303,137,132],[354,end<0?83:101,125,124],
-        [166,end<0?406:429,165,118],[493,178,132,161]]){
+    const beds=[[350,303,139,136],[354,end<0?83:101,125,124],
+                [166,end<0?406:429,165,118],[493,178,132,161]];
+    for(const [index,[x,y,w,h]] of beds.entries()){
       const [cx,cy]=pos(x,y),a=w*k/2,b=h*m.sy/2,z=.064;
-      const kind=side<0&&end<0&&(x===350||x===493)?mat.garden:mat.bed;
-      face([cx-a,cy-b,z],[cx+a,cy-b,z],[cx+a,cy+b,z],[cx-a,cy+b,z],kind);
+      face([cx-a,cy-b,z],[cx+a,cy-b,z],[cx+a,cy+b,z],[cx-a,cy+b,z],mat.bed);
+      const seed=x+side*7+end*17;
+      for(const [i,t] of [2.26,2.52,4.14,5.55].entries()){
+        const theta=t+.27*Math.sin(seed+t);
+        const u=cx+side*a*.76*Math.cos(theta),v=cy+end*b*.76*Math.sin(theta);
+        const r=k*(i===0?8.3:5.2+1.8*Math.sin(seed+i));
+        ledge(u,v,r,side*end*(theta+1.57),seed+i);
+        if(!i){
+          ledge(u-side*r*.96,v+end*r*.75,r*.46,theta+.35,seed+7);
+          prop(u+side*r*.93,v+end*r*.4,.26,side*r*2.4,r*1.82,mat.fern);
+        }
+        if(i===1||i===3){
+          const width=k*(24+5*Math.sin(seed+i));
+          prop(u+side*4*k,v+3*k,.35,width*side,width*.76,index===0&&i===3?mat.flowers:mat.tuft);
+        }
+      }
     }
     // Local details sit on the wall returns, outside the entrance paths.
     const [postX,postY]=pos(558,end<0?177:173);
@@ -427,10 +466,40 @@ export function terrainMesh(layout){
     }
     for(const [x,y,w,kind] of [[224,400,40,mat.fern],[199,397,27,mat.flowers],
         [109,395,37,mat.flowers],[462,243,38,mat.fern],[491,243,41,mat.flowers],
-        [466,117,43,mat.fern],[451,119,23,mat.flowers],[132,246,30,mat.flowers]]){
+        [466,117,43,mat.fern],[451,119,23,mat.flowers],[132,246,30,mat.flowers],
+        [166,246,22,mat.tuft],[103,245,21,mat.tuft],[231,400,29,mat.tuft]]){
       const offset=end===1&&y===246?22:0;
       prop(layout[2]/2+x*k*side,layout[2]/2+(y+offset)*end*m.sy,.6,w*k*side,w*k*.71,kind);
     }
+  }
+  // Anchored to visible masonry and the crystal footprints. Narrow plant
+  // silhouettes and small contact shadows keep the paving readable.
+  for(const [x,y,w,kind] of [[532,324,64,mat.palm],[477,105,66,mat.palm],
+      [368,313,39,mat.thicket],[212,425,57,mat.palm],[158,262,32,mat.thicket],
+      [318,371,39,mat.thicket],[373,93,39,mat.thicket],[494,149,40,mat.thicket],
+      [392,260,32,mat.thicket]]){
+    const u=mid-x*k,v=mid-y*m.sy;
+    prop(u,v,.41,k*w,k*w,kind);
+    const root=[u-k*w*.21,v-k*4];
+    occlusion(circle(root,w*k*.009,12),.09,k*w*.31,.81);
+    if(kind===mat.palm){
+      prop(root[0]+k*5,v+k*2,.24,k*24,k*19,mat.thicket);
+      const shoot=u+k*w*.21;
+      prop(shoot,v+k*3,.31,k*16,k*14,mat.emberFern);
+      lamps.push([shoot,v+k*2,k*3,-1/(k*17)]);
+    }
+  }
+  const lastGardenShadow=shadow.length/8;
+  // Existing portal shelves carry their chains on the front edge.
+  for(const [x,y,u,v,w,h,z] of m.rails){
+    if(z!==0||Math.abs(x-mid)>100*k)continue;
+    if(x===u&&Math.abs(Math.abs(x-mid)/k-80)<.01){
+      const a=x-k*9,b=x+k*9,start=y+14*k,end=Math.min(v-14*k,start+k*31);
+      face([a,start,h+.32],[b,start,h+.32],[b,end,h+.32],[a,end,h+.32],mat.ensign);
+    }
+    if(y!==v||Math.abs(Math.abs(u-x)/k-36)>.01)continue;
+    const lip=y+w*.5+.7;
+    prop((x+u)*.5,lip,h*.19,k*26,h*.71,mat.chain);
   }
   // Festoon ropes span each raised parapet at the back of the deck.
   for(const [x,y,u,v,,h,z] of m.rails){
@@ -471,6 +540,8 @@ export function terrainMesh(layout){
   buffer.set(solid);buffer.set(shadow,solid.length);
   const attributes=new Float32Array(buffer.length/8*3);
   attributes.set(materials);
+  // Hide contacts belonging to small props along with them in grey mode.
+  for(let i=firstGardenShadow;i<lastGardenShadow;i++)attributes[materials.length+i*3+2]=mat.outcrop;
   return {buffer,count:solid.length/8,attributes,lamps};
 }
 

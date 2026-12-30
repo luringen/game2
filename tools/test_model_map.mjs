@@ -6,6 +6,7 @@ import {elevation,unproject} from "../js/model-map.js";
 import {terrainMesh} from "../js/model-mesh.js";
 import {readFileSync} from "node:fs";
 import {surface,assets,maxLights} from "../js/model-materials.js";
+import {routes,spline} from "./model_routes.cjs";
 import {portalFrames} from "../js/model-portal.js";
 import {buildQuay} from "../js/quay-geometry.js";
 import {compressColor} from "../js/coast-bc7.js";
@@ -28,12 +29,27 @@ for(const first of [0,255]){
 }
 
 for(const name of assets){
-  const file=readFileSync(new URL("../img/model-map/"+name+".webp",import.meta.url));
+  const filename=name==="routes"?"routes.png":name==="reliefMap"?"relief.webp":name+".webp";
+  const file=readFileSync(new URL("../img/model-map/"+filename,import.meta.url));
+  if(name==="routes"){
+    assert.equal(file.toString("ascii",1,4),"PNG");
+    assert.equal(file.readUInt32BE(16),4096);
+    assert.equal(file.readUInt32BE(20),4096);
+    assert.equal(file[25],6,"RGBA lane field");
+    continue;
+  }
   assert.equal(file.toString("ascii",8,16),"WEBPVP8X");
   assert.equal(file.readUIntLE(24,3)+1,4096,name+" width");
   assert.equal(file.readUIntLE(27,3)+1,4096,name+" height");
-  assert.equal(!!(file[20]&16),["lumen","cooper","reefs","garden","biomes","leaves","orrery","crest","haven"].includes(name),name+" alpha");
+  assert.equal(!!(file[20]&16),["lumen","cooper","reefs","biomes","leaves","orrery","crest","haven"].includes(name),name+" alpha");
 }
+const network=routes().flatMap(([width,points])=>{
+  const line=spline(points);
+  assert.deepEqual(line[0],points[0]);
+  assert.deepEqual(line.at(-1),points.at(-1));
+  assert(line.every(p=>p.every(c=>Math.abs(c)+width*1.22+25<640)));
+  return line;
+});
 const gate=buildQuay(false,{kind:"portal"});
 assert(gate.vertices.every(Number.isFinite));
 assert(gate.indices.length>0&&gate.indices.every(i=>i<gate.vertices.length/13));
@@ -56,14 +72,26 @@ for(const layout of layouts){
   assert.equal(attributes.length,buffer.length/8*3);
   assert(attributes.every(Number.isFinite));
   const areas=new Set();
-  for(let i=0;i<count;i+=6){
-    if([surface.bed,surface.garden].includes(attributes[3*i+2])){
+  let beds=0,stones=0;
+  // Some caps are fans with an odd number of triangles.
+  for(let i=0;i<count;i+=3){
+    const type=attributes[3*i+2];
+    if(type!==surface.bed&&type!==surface.outcrop)continue;
+    if(type===surface.bed){
       const x=buffer[8*i],y=buffer[8*i+1];
       areas.add((x>layout[2]/2?1:0)+(y>layout[2]/2?2:0));
-      for(let j=i;j<i+6;j++)assert.equal(elevation(planes,buffer[j*8],buffer[j*8+1]),0);
-    }
+      beds++;
+    }else stones++;
+    for(let j=i;j<i+3;j++)assert.equal(elevation(planes,buffer[j*8],buffer[j*8+1]),0);
   }
   assert.equal(areas.size,4);
+  assert.equal(beds,16*2);
+  assert(stones>0);
+  const mid=layout[2]/2;
+  for(const [x,y] of [...layout[3],...world.runes]){
+    const u=(x-mid)/world.model.k,v=(y-mid)/world.model.sy;
+    assert(network.some(([a,b])=>Math.hypot(u-a,v-b)<12),"missing portal or spawn path");
+  }
   const types=new Set();
   for(let i=2;i<count*3;i+=3)types.add(attributes[i]);
   for(const [name,id] of Object.entries(surface))assert(types.has(id),name+" missing from terrain");

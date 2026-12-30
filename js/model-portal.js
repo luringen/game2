@@ -2,6 +2,7 @@ import {buildQuay} from "./quay-geometry.js";
 import {surfaceNoise,portalTide,portalRunes} from "./lounge-shaders.js";
 import {link} from "./captain-pass.js";
 import {HUB_MAPS} from "./map.js";
+import {assets} from "./model-materials.js";
 
 const vertex=`#version 300 es
 layout(location=0) in vec3 position;
@@ -36,7 +37,7 @@ in vec3 pos,n,base;
 in vec2 uv;
 flat in int kind;
 uniform float time;
-uniform sampler2D finishMap;
+uniform sampler2D finishMap,goldwork,paving;
 out vec4 color;
 float noise(vec2 p){
   vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);
@@ -49,25 +50,46 @@ void main(){
   vec3 light;
   vec2 grainUV=vec2(pos.x+pos.y*.34,pos.z-pos.y*.54)*.003;
   float grain=texture(finishMap,fract(grainUV)*vec2(.47,.37)+vec2(.2,.52)).r;
-  if(kind==14){
+  vec3 stone=texture(paving,(pos.xy+pos.z*.6)/259.).rgb;
+  if(kind==30){
+    vec4 mark=texture(goldwork,uv);
+    if(mark.a<.42)discard;
+    light=mark.rgb*(.82+.14*sin(pos.z*.098+time*.9));
+  }else if(kind==14){
     if(uv.y<.5&&length((uv-.5)*vec2(2.07,2.08))>1.015)discard;
-    light=deepTide(time)*(1.12+.05*sin(2.*time));
+    light=deepTide(time)*(1.15+.05*sin(2.*time));
+    vec2 foot=(uv-vec2(.5,.948))*vec2(4.2,15.);
+    light+=vec3(.22,1.,.93)*exp(-dot(foot,foot))*(.68+.21*sin(time*2.7));
     vec2 dust=uv*vec2(9.,10.)+vec2(.22*sin(time+uv.y*13.),time*.52);
     light+=vec3(.22,.74,.83)*step(.81,noise(floor(dust)))*(1.-smoothstep(.01,.12,length(fract(dust)-.5)));
   }else{
     vec3 normal=normalize(n);
     float k=abs(dot(normal,normalize(vec3(-.44,.77,.94))));
     float shine=pow(abs(dot(normal,normalize(vec3(.4,.8,1.)))),15.);
+    float x=abs(pos.x-2300.);
+    float gold=lace(pos.xz*.095)*.38+lace(pos.xz*.47)*.14;
     light=pow(base,vec3(2.25))*(.21+.53*k)*(.78+min(2.,grain*16.));
     if(kind==1){
-      float reflection=.68+.34*sin(pos.x*.069+pos.z*.044);
-      light=light*reflection+vec3(1.,.76,.48)*(.32*shine+.042*pow(k,6.));
-      light+=vec3(.001,.036,.034)*(1.-smoothstep(74.,94.,abs(pos.x-2300.)));
+      float reflection=.47+.28*sin(pos.x*.069+pos.z*.044)+gold*.52;
+      light=light*reflection+vec3(1.,.68,.37)*(.54*shine+.082*pow(k,6.));
+      light+=vec3(.001,.036,.034)*(1.-smoothstep(74.,94.,x));
+    }else if(pos.z<=30.3&&kind==0){
+      // Three existing treads, dressed in the courtyard flagstones. The
+      // risers stay dark and the wet leading edges catch broken highlights.
+      float level=clamp(floor((pos.z+.2)/10.)-1.,0.,2.);
+      float lip=abs(pos.y-(371.5-level*13.5));
+      float joint=abs(fract((pos.x-2300.)/56.+level*.46)-.5);
+      light=stone*vec3(1.32,1.18,1.)*(.18+.82*abs(n.z));
+      light*=.58+.42*smoothstep(.001,.028,joint);
+      light+=vec3(.06,.099,.108)*exp(-lip*.54)*(.44+.9*gold);
+      light+=vec3(.22,.094,.018)*exp(-abs(x-87.)*.079)*(.28+gold);
     }else light*=vec3(.8,.88,.95);
     vec2 q=vec2((pos.x-2300.)/103.,(pos.y-307.)/76.);
     float spill=max(0.,1.-dot(q,q));
-    light+=vec3(.003,.32,.35)*(.85+grain*5.)*spill*spill*(.8+.06*sin(time*1.7))*(1.-smoothstep(27.,81.,pos.z));
-    if(kind==1&&abs(pos.y-321.)<.02&&abs(pos.x-2300.)<101.&&pos.z>=118.)light+=archScript();
+    float pool=.73+.14*sin(time*1.7)+.25*lace(pos.xy*.19-time*.22);
+    light+=vec3(.003,.32,.35)*(.73+grain*5.)*spill*spill*pool*(1.-smoothstep(27.,81.,pos.z))*(.23+.77*abs(n.z));
+    if(pos.z<31.)light+=vec3(.012,.47,.42)*exp(-x*.075)*pool*(.35+stone.g*11.)*(.26+.74*abs(n.z));
+    if(kind==1&&abs(pos.y-321.)<.02&&x<101.&&pos.z>=118.)light+=archScript();
   }
   color=vec4(mix(12.92*light,1.055*pow(light,vec3(1./2.4))-.055,step(vec3(.0031308),light)),1.);
 }`;
@@ -84,6 +106,7 @@ export function portalPass(gl){
   const loc=id=>gl.getUniformLocation(program,id);
   const gates=loc("gates[0]"),view=loc("view"),scale=loc("scale"),clock=loc("time");
   const vbo=gl.createBuffer(),ibo=gl.createBuffer(),finish=loc("finishMap");
+  const carvings=loc("goldwork"),paving=loc("paving");
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
@@ -97,7 +120,9 @@ export function portalPass(gl){
       const visible=frames.filter(([u,v])=>u>=x-r&&v>=y-r&&u<x+w+r&&v<y+h+r);
       if(!visible.length)return;
       gl.useProgram(program);gl.bindVertexArray(vao);
-      gl.uniform1i(finish,1);
+      gl.uniform1i(finish,assets.indexOf("admiralty"));
+      gl.uniform1i(carvings,assets.indexOf("crest"));
+      gl.uniform1i(paving,assets.indexOf("slate"));
       gl.uniform4fv(gates,visible.flat());gl.uniform4f(view,x,y,2/w,-2/h);
       gl.uniform1f(scale,size);gl.uniform1f(clock,t);
       gl.drawElementsInstanced(gl.TRIANGLES,indices.length,gl.UNSIGNED_INT,0,visible.length);

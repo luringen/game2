@@ -3,8 +3,9 @@ export const surface={
   floor:0,plain:1,emblem:2,lamp:3,cap:4,brass:5,terrace:6,
   prism:7,barrel:8,rail:9,tread:10,skirt:11,post:12,ring:13,grey:14,arena:15,
   reef:16,crag:17,fern:18,flowers:19,ocean:20,surf:21,amethyst:22,tideLamp:23,
-  garden:24,bed:25,ivy:26,tuft:27,planter:28,rope:29,badge:30,globe:31,
-  pendant:32,frieze:33,scroll:34,desk:35,garland:36,queen:37,helm:38,shelf:39,smuggler:40
+  outcrop:24,bed:25,ivy:26,tuft:27,planter:28,rope:29,badge:30,globe:31,
+  pendant:32,frieze:33,scroll:34,desk:35,garland:36,queen:37,helm:38,shelf:39,smuggler:40,
+  palm:41,thicket:42,chain:43,ensign:44,emberFern:45
 };
 export const maxLights=112;
 export const fragment=`#version 300 es
@@ -15,8 +16,8 @@ in vec2 uv;
 flat in int kind;
 out vec4 color;
 uniform bool painted;
-uniform sampler2D parquet,admiralty,lumen,cooper,biomes,marble,basalt,reefs,ocean,salon;
-uniform sampler2D slate,garden,leaves,orrery,crest,haven;
+uniform sampler2D parquet,admiralty,lumen,cooper,biomes,routes,basalt,reefs,ocean,salon;
+uniform sampler2D slate,reliefMap,leaves,orrery,crest,haven;
 uniform vec2 chart;
 uniform float clock;
 uniform float unit;
@@ -37,61 +38,113 @@ float lineAt(float d,float w,float aa){
   return 1.-smoothstep(w,w+aa,abs(d));
 }
 
-vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak){
+// The RG phase runs along a Catmull-Rom spline. Its length controls
+// reversion to the unbroken ground near junctions. B crosses the road,
+// A measures signed distance from the smoothly joined shoulders.
+float noise2(vec2 p){
+  vec2 i=floor(p),f=fract(p);
+  f=f*f*(3.-2.*f);
+  vec4 h=fract((i.x+vec4(0,1,0,1))*.1031+(i.y+vec4(0,0,1,1))*.1573);
+  h*=h+33.33;
+  h=fract(h*(h+7.13));
+  return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y)-.5;
+}
+vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone){
   vec2 a=abs(loc);
+  vec2 zone=smoothstep(vec2(-115.),vec2(115.),loc);
+  vec4 plan=textureGrad(routes,loc/1280.+.5,dx/1280.,dy/1280.);
+  vec2 phase=(plan.rg*255.-128.)/127.;
+  float lateral=(plan.b*255.-128.)*.5;
+  float edge=(.5-plan.a)*64.;
+  float grit=noise2(loc*.47),wash=noise2(loc*.084);
+  float weather=wash*2.7+grit*.84+noise2(loc*.029)*4.;
+  float width=1.-smoothstep(-9.,8.,edge+weather*1.65);
+  float worn=1.-smoothstep(-21.,-2.,edge+weather);
+
+  // The gradients come from the phase vector instead of the discontinuous
+  // wrapped angle. This also supplies a local tangent frame for the normal.
+  vec2 phaseAxis=vec2(-phase.y,phase.x)*.159155/max(.08,dot(phase,phase));
+  vec2 ux=vec2(dot(phaseAxis,dFdx(phase)),dFdx(lateral)/108.);
+  vec2 uy=vec2(dot(phaseAxis,dFdy(phase)),dFdy(lateral)/108.);
+  vec2 tangent=vec2(ux.x,-uy.x);
+  float strength=length(phase);
+  float flow=width*smoothstep(.04,.9,strength)*(1.-smoothstep(1.7,3.8,
+    max(length(ux),length(uy))*128./max(length(dx),length(dy))));
+  vec2 road=vec2(atan(phase.y,phase.x+.00001)*.159155,lateral/108.);
+  road+=.038*sin(loc*.043+sin(loc.yx*.016));
+  vec3 face=textureGrad(slate,road,ux,uy).rgb;
+  vec3 faceData=textureGrad(reliefMap,road,ux,uy).rgb;
+
+  // Skew and warp only the world coordinates. The cracks stay still as
+  // the camera crosses a district or the game scales the terrain.
+  mat2 bond=mat2(.00763,.00155,-.00126,.00848);
+  vec2 st=bond*loc+.055*sin(loc.yx*.039+sin(loc*.019));
+  vec3 slab=textureGrad(slate,st,bond*dx,bond*dy).rgb;
+  vec3 slabData=textureGrad(reliefMap,st,bond*dx,bond*dy).rgb;
+  float flake=textureGrad(slate,loc/38.,dx/38.,dy/38.).g;
+  vec2 axis=tangent/max(.000001,length(tangent));
+  vec2 normal=mix(slabData.rg-.5,mat2(axis,-axis.y,axis.x)*(faceData.rg-.5),flow);
+  float rough=clamp(mix(slabData.b,faceData.b,flow)+.085*(1.-width)+.08*wash,.31,.89);
+  float facet=clamp(.96+3.1*(flake-.043)+dot(normal,vec2(-1.,-1.3))+.072*grit,.65,1.39);
+  vec3 rock=mix(slab,face,flow)*facet*(1.+.18*noise2(loc*.011));
+  vec3 tint=mix(mix(vec3(1.31,1.57,1.29),vec3(1.7,2.11,2.2),zone.x),
+                mix(vec3(1.9,1.18,.88),vec3(1.76,.99,1.44),zone.x),zone.y);
+  vec3 color=rock*(1.+.49*worn)*mix(tint,vec3(2.42,2.38,1.87),.50*width+.41*worn);
+  // Fine deposits grow in lower joints. Traffic clears the lane centre.
+  vec3 deposit=mix(mix(vec3(.109,.119,.024),vec3(.24,.32,.38),zone.x),
+                   mix(vec3(.179,.059,.013),vec3(.112,.034,.18),zone.x),zone.y);
+  float cracks=1.-smoothstep(.013,.029,rock.g);
+  float flecks=smoothstep(.03,.46,grit+.78*wash+noise2(loc*.021)-.1);
+  float moss=(1.-zone.x)*(1.-zone.y)*(1.-width);
+  color=mix(color,deposit,.7*cracks*flecks*(1.-width*.85));
+  color*=mix(vec3(1.),vec3(.92,1.08,.67),moss);
+  color*=mix(.65,1.04,smoothstep(.011,.046,rock.g));
+  // Narrow, chipped reveal. The two sides join into one outline at forks.
   float aa=clamp(max(length(dx),length(dy))*.78,.10,2.);
-  // Offset each cut of honed marble independently of the floor plan.
-  vec2 tile=loc/vec2(56.,50.);
-  vec2 block=floor(tile);
-  float hash=fract(dot(fract(block*vec2(.75488,.56984)),vec2(6.09,9.12)));
-  vec2 stoneUV=loc/127.+vec2(hash,hash*.67);
-  vec3 stone=textureGrad(marble,stoneUV,dx/127.,dy/127.).rgb;
-  vec2 seam=(.5-abs(fract(tile)-.5))*vec2(56.,50.);
-  float gap=min(seam.x,seam.y);
-  float inlay=max(0.,1.-gap/(aa+.16));
-  stone*=1.10+.35*hash-.48*inlay;
-  stone+=vec3(.039,.042,.058)*lineAt(gap-.33,.045,aa*.57);
-  // Fine, concentric metal arcs around the four thresholds and crystal beds.
-  float side=max(a.x-519.,min(a.x-452.,a.y-392.));
-  float hall=max(side,min(a.y-423.,a.x-262.));
-  float mark=length(a-vec2(412.,368.))-63.;
-  // The gold at the centre thresholds follows the mouths of the arches.
-  float arch=min(length(a-vec2(0.,418.))-67.,length(a-vec2(444.,1.5))-65.);
-  vec2 pier=a-vec2(134.,loc.y<0.?256.5:271.5);
-  float sweep=abs(length(pier)-52.);
-  // Leave the central lanes clear, with short sweeps at the pier corners.
-  float infield=sweep+max(0.,abs(pier.x)-38.)+max(0.,pier.y);
-  mark=min(min(abs(mark),abs(arch)),infield);
-  float inset=min(abs(hall+1.6),abs(hall+4.2));
-  float gilding=max(lineAt(inset,.17,aa),lineAt(min(mark,abs(mark-2.)+.07),.13,aa*.8));
-  // Deliver one continuous floor across the four districts. Keep the
-  // brighter glacial slabs and the rougher quay stones out of the arena.
-  vec2 zone=smoothstep(vec2(-106.),vec2(106.),loc);
-  float winter=zone.x*(1.-zone.y);
-  vec3 slab=textureGrad(slate,loc/172.,dx/172.,dy/172.).rgb;
-  vec3 flint=slab*vec3(.82,.71,.64);
-  vec3 frost=stone*vec3(2.5,2.05,1.45)+slab*.32+vec3(.026,.035,.043);
-  vec3 clay=slab*vec3(1.09,.57,.45)+vec3(.015,.002,.001);
-  vec3 dusk=slab*vec3(1.31,.58,.90)+vec3(.009,.001,.012);
-  vec3 pavement=mix(mix(flint,frost,zone.x),mix(clay,dusk,zone.x),zone.y);
-  float inner=smoothstep(0.,56.,max(a.x-231.,a.y-152.));
-  stone=mix(stone,pavement,inner);
+  float groove=edge+.32*weather;
+  color*=1.-.38*lineAt(groove,.22,aa+.38)-.08*lineAt(groove,.5,2.);
+  vec3 trim=mix(vec3(.39,.192,.076),vec3(.39,.43,.50),zone.x*(1.-zone.y*.45));
+  float wear=smoothstep(.012,.065,rock.g+grit*.025+wash*.046);
+  color=mix(color,trim,lineAt(groove+1.1,.15,aa)*wear*.77);
+  color+=vec3(.028,.023,.013)*lineAt(groove+2.,.09,aa+.23)*wear;
+
+  // Timber remains on the seaward galleries, outside the footpaths.
+  float hall=max(a.x-525.,min(a.y-429.,a.x-300.));
+  float deck=smoothstep(-aa,aa,hall);
   oak*=mix(mix(vec3(1.),vec3(.85,1.13,1.45),zone.x),
            mix(vec3(1.14,.90,.76),vec3(.81,.8,1.62),zone.x),zone.y);
-  vec3 path=mix(stone,oak*1.23,smoothstep(-aa,aa,hall));
-  vec3 trim=mix(vec3(.48,.235,.054),vec3(.44,.49,.59),winter+zone.x*zone.y*.62);
-  return mix(path,trim*(.91+.25*hash),gilding*.91);
+  color=mix(color,oak*1.23,deck);
+  color=mix(color,trim*(.66+4.*slab.g),lineAt(hall+1.75,.17,aa)*.73);
+  stone=vec4(normal*2.15,max(.295,rough-.09+.046*grit),1.-deck);
+  return color;
 }
-vec3 pitFloor(vec2 local,vec2 dx,vec2 dy){
-  vec3 stone=textureGrad(basalt,local/190.,dx/190.,dy/190.).rgb*vec3(1.42,1.03,1.48);
-  vec2 p=abs(local-vec2(0.,6.5));
+vec3 pitFloor(vec2 local,vec2 dx,vec2 dy,out vec4 stone){
+  vec2 flow=local/131.+.052*sin(local.yx*.039+sin(local*.019));
+  vec3 slab=textureGrad(slate,flow,dx/131.,dy/131.).rgb;
+  vec3 data=textureGrad(reliefMap,flow,dx/131.,dy/131.).rgb;
+  stone=vec4((data.rg-.5)*1.5,data.b,.77);
+  vec3 color=slab*vec3(1.13,1.36,1.35);
+  vec2 xy=local-vec2(0.,6.5),p=abs(xy);
   float r=length(p),aa=clamp(length(dx)*.8,.12,2.);
   float angle=atan(p.y,p.x+.0001);
-  float arrow=abs(min(p.y,p.x)+max(p.y,p.x)*.18-20.);
-  float ring=min(abs(r-89.),abs(r-94.));
+  float ring=min(min(abs(r-89.),abs(r-94.)),abs(r-102.));
   float tick=step(89.,r)*step(r,94.)*lineAt(90.*sin(angle*32.)/32.,.14,aa);
-  float mask=max(tick,max(lineAt(ring,.36,aa),lineAt(arrow,.33,aa)*smoothstep(24.,36.,r)));
-  return mix(stone,vec3(.30,.158,.046),mask*.76);
+  // Four long and four short compass points. Alternate the burnished
+  // faces and the darker side of the engraved brass.
+  float arrow=min(p.y,p.x)+max(p.y,p.x)*.18-20.;
+  vec2 q=abs(vec2(p.x-p.y,p.x+p.y))*.707107;
+  float needle=q.x+q.y*.16-11.;
+  float metal=max(tick,lineAt(ring,.36,aa));
+  float halfSide=step(0.,xy.x*xy.y);
+  float flank=mix(1.-halfSide,halfSide,step(p.x,p.y));
+  metal=mix(metal,mix(.16,.42,halfSide),1.-smoothstep(-aa,aa,needle));
+  metal=max(metal,lineAt(needle,.25,aa));
+  metal=mix(metal,mix(.22,.74,flank),1.-smoothstep(-aa,aa,arrow));
+  metal=max(metal,lineAt(arrow,.42,aa));
+  float notch=abs(max(p.x,p.y)-110.)+1.6*min(p.x,p.y);
+  metal=max(metal,1.-smoothstep(3.,3.+aa,notch));
+  vec3 brass=vec3(.47,.217,.071)*(.55+6.*slab.g);
+  return mix(color,brass,metal*.87);
 }
 vec3 terraceFloor(vec3 oak,vec2 dx,vec2 dy){
   vec2 q=abs(uv-.5);
@@ -100,20 +153,54 @@ vec3 terraceFloor(vec3 oak,vec2 dx,vec2 dy){
   float hem=lineAt(d-.478,.005,.006)+.56*lineAt(d-.45,.002,.006);
   return mix(oak*1.58,mix(cloth*1.6,vec3(.47,.21,.036),hem),1.-smoothstep(.48,.49,d));
 }
-vec3 floorLight(vec3 wood,float relief){
+// Direct Cook-Torrance lighting for dielectric stone. The fixed view
+// matches the terrain projection; all BRDF inputs and outputs are linear.
+float reflection(vec3 n,vec3 l,float rough){
+  const vec3 v=vec3(0.,.707107,.707107);
+  vec3 h=normalize(l+v);
+  float nv=max(.01,dot(n,v)),nl=max(0.,dot(n,l)),nh=max(0.,dot(n,h));
+  float a2=rough*rough*rough*rough;
+  float t=nh*nh*(a2-1.)+1.;
+  float D=a2/(3.141593*t*t);
+  float k=(rough+1.)*(rough+1.)*.125;
+  float visibility=nl/(4.*mix(nv,1.,k)*mix(nl,1.,k));
+  float F=.04+.96*pow(max(0.,1.-dot(v,h)),5.);
+  return D*visibility*F;
+}
+vec3 floorLight(vec3 wood,float relief,vec4 stone){
+  vec3 n=normalize(vec3(stone.xy,1.));
   float grain=dot(wood,vec3(.30,.58,.12));
   vec3 diffuse=wood*vec3(.59,.71,.88)+vec3(.004,.008,.015);
+  // Local canopy shade falls off before the two shared roads. Apply
+  // it to indirect light only, leaving the lanterns and crystals legible.
+  vec2 nw=smoothstep(vec2(0.,18.),vec2(229.,189.),(chart.x-world.xy)/vec2(unit,chart.y));
+  float shade=nw.x*nw.y;
+  float dapple=noise2(world.xy/(unit*52.))*.17+noise2(world.xy/(unit*21.))*.085;
+  diffuse*=mix(vec3(1.),vec3(.28,.337,.255)+dapple,shade);
   vec3 spec=vec3(0);
   for(int i=0;i<lightCount;i++){
     vec4 source=lamps[i];
     bool violet=source.w>1.;
     vec3 d=(world-source.xyz)*(violet?source.w-1.:abs(source.w));
+    if(dot(d.xy,d.xy)>1.55)continue;
     float fall=max(0.,1.-dot(d,d));
-    vec3 hue=violet?vec3(.34,.125,.76):source.w<0.?vec3(.015,.84,.86):vec3(1.,.405,.074);
-    diffuse+=hue*fall*fall*(min(wood,vec3(.19))*2.4+vec3(.038));
-    d.y-=.26;
-    float band=max(0.,1.-dot(d.xy*d.xy,vec2(16.,4.)))*max(0.,1.-d.z*d.z);
-    spec+=hue*band*band*(.078+grain*.36+relief*1.6);
+    vec3 hue=violet?vec3(.42,.112,.88):source.w<0.?vec3(.015,.84,.86):vec3(1.,.405+.057*shade,.074);
+    if(kind==${surface.floor}||kind==${surface.bed}||kind==${surface.arena}){
+      vec2 lamp=(source.xy-chart.x)/vec2(unit,chart.y);
+      bool warm=source.w>0.&&!violet;
+      float power=warm?1.+.046*sin(clock*3.7+lamp.y*.12+sin(clock*4.9+lamp.x)):.97;
+      vec3 l=normalize(vec3(-d.xy,max(.22,-d.z)));
+      float gleam=reflection(n,l,stone.z);
+      // Leaf shade absorbs the outer penumbra in the western grove.
+      float rim=fall*power*(.6+.4*fall)*mix(1.,fall*(warm?1.24:.96),shade);
+      diffuse+=hue*rim*(min(wood,vec3(.19))*(1.+1.2*max(dot(l,n),0.))+vec3(.032));
+      spec+=hue*rim*mix(.017,min(.82,gleam*10.1),stone.w)*(warm?1.:.52);
+    }else{
+      diffuse+=hue*fall*fall*(min(wood,vec3(.19))*2.4+vec3(.038));
+      d.y-=.26;
+      float band=max(0.,1.-dot(d.xy*d.xy,vec2(16.,4.)))*max(0.,1.-d.z*d.z);
+      spec+=hue*band*band*(.078+grain*.36+relief*1.6);
+    }
   }
   return (diffuse*clamp(1.+relief*4.,.75,1.27)+spec)*light.x*1.38;
 }
@@ -121,7 +208,10 @@ void main(){
   // Compute derivatives before discard and divergent material branches.
   // Some D3D11 drivers cannot compile implicit LOD after early returns.
   vec2 p=uv;
-  if(kind==${surface.floor}||kind==${surface.terrace})p=world.xy/(unit*157.);
+  bool paving=kind==${surface.floor}||kind==${surface.bed};
+  vec4 stone=vec4(0.);
+  if(paving||kind==${surface.terrace})p=world.xy/(unit*157.);
+  else if(kind==${surface.outcrop})p=world.xy/(unit*39.);
   else if(kind==${surface.skirt})p=vec2((world.x+world.y)*.0015,world.z*.0025);
   else if(kind==${surface.cap})p=mix(vec2(.016,.017),vec2(.134,.116),uv);
   else if(kind==${surface.lamp}||kind==${surface.amethyst}||kind==${surface.tideLamp})p=mix(vec2(.011,.022),vec2(.141,.489),uv);
@@ -141,28 +231,63 @@ void main(){
   bool sea=kind==${surface.ocean}||kind==${surface.surf};
   vec4 texel=vec4(1.);
   if(painted){
-    if(kind==${surface.floor}||kind==${surface.terrace}){
+    if(paving||kind==${surface.terrace}){
       vec3 oak=textureGrad(parquet,p,dx,dy).rgb;
-      texel.rgb=kind==${surface.floor}?layFloor(loc,du,dv,oak):terraceFloor(oak,su,sv);
+      texel.rgb=paving?layFloor(loc,du,dv,oak,stone):terraceFloor(oak,su,sv);
+      if(kind==${surface.bed}){
+        // Taper into the same shaded paving under the foliage. Domain
+        // offsets are fixed to the map, so individual beds fray differently.
+        vec2 cell=step(vec2(0.),loc);
+        vec2 q=uv-.5;
+        vec2 jitter=vec2(noise2(loc*.068),noise2(loc.yx*.067+7.));
+        vec2 sampleUV=clamp(uv+.052*jitter,.007,.993);
+        vec4 patchColor=textureGrad(biomes,(cell+sampleUV)*.5,su*.5,sv*.5);
+        float radius=length(q*2.);
+        float fringe=noise2(loc*.24)*.19+jitter.x*.24+.21*noise2(loc*.031);
+        float coverage=smoothstep(.03,.93,patchColor.a)*(1.-smoothstep(.64,1.04,radius+fringe));
+        vec3 soil=patchColor.rgb*mix(vec3(.81,1.01,.68),vec3(.87,.64,.78),cell.y);
+        float cracks=1.-smoothstep(.017,.041,texel.g);
+        float scatter=smoothstep(.52,.92,radius)*smoothstep(.12,.48,jitter.y+noise2(loc*.62));
+        coverage=max(coverage,scatter*(.51+cracks*.49)*(1.-smoothstep(.8,.99,radius)));
+        soil*=.9+.3*noise2(loc*.035);
+        if(cell.x+cell.y==0.)soil*=vec3(.47,.67,.67);
+        float shade=1.-.33*exp(-abs(radius+.42*fringe-.79)*14.);
+        coverage*=1.-smoothstep(.46,.498,max(abs(q.x),abs(q.y)));
+        texel.rgb=mix(texel.rgb,soil,coverage)*shade;
+        stone.w*=1.-coverage;
+      }
       if(kind==${surface.terrace}&&loc.x>0.){
         vec3 cloth=texel.rgb;
         float fabric=smoothstep(.008,.066,cloth.r-cloth.g*2.5)*(1.-smoothstep(.42,.46,max(abs(uv.x-.5),abs(uv.y-.5))));
         texel.rgb=mix(cloth,(loc.y<0.?vec3(.09,.32,.49):vec3(.33,.1,.51))*cloth.r,fabric);
       }
-    }else if(kind==${surface.arena})texel.rgb=pitFloor(loc,du,dv);
+    }else if(kind==${surface.arena})texel.rgb=pitFloor(loc,du,dv,stone);
     else if(kind==${surface.skirt})texel=textureGrad(basalt,p,dx,dy);
     else if(kind==${surface.prism})texel=textureGrad(lumen,p,dx,dy);
     else if(kind==${surface.barrel})texel=textureGrad(cooper,p,dx,dy);
-    else if(kind==${surface.garden})texel=textureGrad(garden,uv,su,sv);
-    else if(kind==${surface.bed}){
-      vec2 cell=step(vec2(0.),loc);
-      texel=textureGrad(biomes,(cell+uv)*.5,su*.5,sv*.5);
-    }
+    else if(kind==${surface.outcrop})texel=textureGrad(slate,p,dx,dy);
     else if(kind>=${surface.ivy}&&kind<=${surface.rope}){
       int slot=kind-${surface.ivy};
       vec2 q=uv;
       if(slot<2)q.x+=.006*sin(clock*1.53+world.x/unit*.031)*(slot==0?q.y:1.-q.y);
       texel=textureGrad(leaves,(vec2(slot%2,slot/2)+clamp(q,.005,.995))*.5,su*.5,sv*.5);
+    }
+    else if(kind==${surface.emberFern}){
+      vec2 q=uv;
+      q.x+=.006*sin(clock*1.72+world.x/unit*.035)*(1.-q.y);
+      texel=textureGrad(reefs,(clamp(q,.009,.99)+vec2(0,1))*.5,su*.5,sv*.5);
+    }
+    else if(kind>=${surface.palm}){
+      vec2 q=uv;
+      if(kind<=${surface.thicket}||kind==${surface.ensign}){
+        float weight=kind==${surface.ensign}?q.y:1.-q.y;
+        q.x+=.008*weight*sin(clock*1.3+loc.x*.036);
+      }
+      vec4 box=kind==${surface.palm}?vec4(1764,32,268,268):
+               kind==${surface.thicket}?vec4(1764,600,268,268):
+               kind==${surface.chain}?vec4(37,659,225,140):vec4(52,327,191,250);
+      box/=2048.;
+      texel=textureGrad(crest,box.xy+box.zw*clamp(q,.005,.995),su*box.zw,sv*box.zw);
     }
     else if(kind==${surface.badge}||kind==${surface.smuggler}){
       vec4 box=(kind==${surface.badge}?vec4(300.,32.,1448.,1086.):vec4(32.,1200.,1983.,793.))/2048.;
@@ -207,7 +332,7 @@ void main(){
   float relief=clamp(dFdx(grain)-dFdy(grain),-.065,.065);
   vec3 rgb=vec3(light.x);
   float opacity=light.y;
-  bool cutout=kind>=${surface.garden}||reef||sea||kind==${surface.prism}||kind==${surface.barrel};
+  bool cutout=kind>=${surface.outcrop}||reef||sea||kind==${surface.prism}||kind==${surface.barrel};
   if((!painted&&cutout)||(painted&&(kind==${surface.grey}||texel.a<(kind==${surface.garland}?.59:kind>=${surface.desk}&&kind<=${surface.helm}?.92:.45))))discard;
 
   if(painted){
@@ -215,9 +340,11 @@ void main(){
     vec2 zone=smoothstep(vec2(-90.),vec2(90.),loc);
     if(light.y<1.){
       rgb=vec3(0);opacity=min(.87,light.y*1.25);
-    }else if(kind==${surface.floor}||kind==${surface.arena}||kind==${surface.terrace})rgb=floorLight(wood,relief);
-    else if(kind==${surface.garden}||kind==${surface.bed}){
-      rgb=floorLight(wood,relief)*mix(vec3(1.05,1.14,.91),vec3(.89,.79,.84),zone.y);
+    }else if(paving||kind==${surface.arena}||kind==${surface.terrace})rgb=floorLight(wood,relief,stone);
+    else if(kind==${surface.outcrop}){
+      vec3 cold=mix(vec3(1.2,1.15,.88),vec3(3.2,3.8,4.6),zone.x);
+      vec3 dark=mix(vec3(1.32,.93,.8),vec3(1.52,1.08,1.84),zone.x);
+      rgb=floorLight(wood*mix(cold,dark,zone.y),relief,stone);
     }
     else if(sea)rgb=wood;
     else if(kind==${surface.frieze}||kind==${surface.scroll}){
@@ -228,7 +355,7 @@ void main(){
       vec3 frost=g*vec3(1.35,1.98,2.58)+wood*.15;
       vec3 autumn=g*vec3(1.11,.16,.17)+wood*.11;
       vec3 night=g*vec3(.53,.36,1.24)+vec3(.07,.01,.3)*wood.r;
-      rgb=mix(mix(wood,frost,zone.x),mix(autumn,night,zone.x),zone.y)*(.63+.45*(1.-uv.y));
+      rgb=mix(mix(wood*vec3(.63,.77,.71),frost,zone.x),mix(autumn,night,zone.x),zone.y)*(.63+.45*(1.-uv.y));
     }
     else if(kind==${surface.shelf})rgb=min(uv.y,1.-uv.y)<.13?alloy*.73:wood*.9;
     else if(kind==${surface.smuggler}||kind==${surface.garland}){
@@ -240,6 +367,14 @@ void main(){
       }
       float core=max(0.,1.-length(pin*vec2(16.,6.)));
       rgb=wood*vec3(.96,.91,.86)+vec3(1.,.51,.083)*core*core*(.84+.07*sin(clock*4.2+loc.x));
+    }
+    else if(kind==${surface.palm}||kind==${surface.thicket}){
+      float glow=exp(-length((uv-vec2(.55,.78))*vec2(9.,10.)));
+      rgb=wood*vec3(.48,.65,.51)*(1.03-.77*uv.y)+vec3(.002,.104,.083)*glow;
+    }
+    else if(kind==${surface.emberFern}){
+      float glow=.9+.1*sin(clock*2.+loc.x*.051);
+      rgb=wood*.087+vec3(.002,1.14,.91)*glow*smoothstep(.017,.32,wood.g)*(1.-.7*uv.y);
     }
     else if(kind>=${surface.planter})rgb=wood*vec3(.87,.86,.92);
     else if(reef){
@@ -256,7 +391,7 @@ void main(){
       float lamp=smoothstep(.22,.67,wood.r)*(1.-smoothstep(.095,.31,abs(uv.y-.52)));
       lamp*=.94+.06*sin(clock*3.35+loc.x*.18+sin(clock*2.67+loc.y*.21));
       rgb*=1.+lamp*.054*sin(clock*3.7+loc.y*.12+sin(clock*4.9+loc.x));
-      if(kind==${surface.amethyst})rgb=mix(rgb,vec3(.59,.22,1.)*wood.r+vec3(.17,.13,.06)*wood.g,lamp);
+      if(kind==${surface.amethyst})rgb=mix(rgb,vec3(.58,.135,1.4)*wood.r+vec3(.41,.19,.38)*wood.g,lamp);
       if(kind==${surface.tideLamp})rgb=mix(rgb,vec3(.025,.94,.98)*wood.r+vec3(.28,.11,.08)*wood.g,lamp);
     }
     else if(kind==${surface.emblem})rgb=wood*(.48+.55*light.x);
@@ -275,10 +410,10 @@ void main(){
 }`;
 
 // Keep full 4K mip level zero on every preset. Preserve cutout alpha.
-export const assets=["parquet","admiralty","lumen","cooper","marble","biomes","basalt","salon","reefs","ocean",
-  "slate","garden","leaves","orrery","crest","haven"];
-const cutouts=new Set(["lumen","cooper","reefs","garden","biomes","leaves","orrery","crest","haven"]);
-const repeated=new Set(["parquet","marble","slate","basalt","ocean"]);
+export const assets=["parquet","admiralty","lumen","cooper","routes","biomes","basalt","salon","reefs","ocean",
+  "slate","reliefMap","leaves","orrery","crest","haven"];
+const cutouts=new Set(["lumen","cooper","reefs","biomes","leaves","orrery","crest","haven"]);
+const repeated=new Set(["parquet","reliefMap","slate","basalt","ocean"]);
 async function encode(worker,bitmap,signal,cutout){
   let abort;
   try{
@@ -305,19 +440,23 @@ export async function uploadMaterials(gl,program,signal){
   try{
     // Fetch compressed bytes together, decode only one 4K bitmap at a time.
     const files=await Promise.all(assets.map(async name=>{
-      const response=await fetch(new URL("../img/model-map/"+name+".webp",import.meta.url),{signal});
+      const file=name==="routes"?"routes.png":name==="reliefMap"?"relief.webp":name+".webp";
+      const response=await fetch(new URL("../img/model-map/"+file,import.meta.url),{signal});
       if(!response.ok)throw Error("Missing "+name);
       return response.blob();
     }));
     for(const [i,name] of assets.entries()){
       const blob=files[i];
-      let bitmap=await createImageBitmap(blob,{premultiplyAlpha:"none"});
+      // Phase, distance, normals and roughness must bypass sRGB conversion,
+      // premultiplication and the luminance-optimised colour compressor.
+      const linear=name==="routes"||name==="reliefMap";
+      let bitmap=await createImageBitmap(blob,{premultiplyAlpha:"none",colorSpaceConversion:linear?"none":"default"});
       if(bitmap.width!==4096||bitmap.height!==4096){
         bitmap.close();throw Error("Expected 4096 x 4096 for "+name);
       }
       let packed;
       if(signal.aborted){bitmap.close();return}
-      if(worker){
+      if(worker&&!linear){
         try{packed=await encode(worker,bitmap,signal,cutouts.has(name))}
         catch{
           worker.terminate();worker=null;bitmap.close();
@@ -334,7 +473,7 @@ export async function uploadMaterials(gl,program,signal){
             packed.data.subarray(start,start+stride));
         }
       }else{
-        gl.texStorage2D(gl.TEXTURE_2D,13,gl.SRGB8_ALPHA8,4096,4096);
+        gl.texStorage2D(gl.TEXTURE_2D,13,linear?gl.RGBA8:gl.SRGB8_ALPHA8,4096,4096);
         gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,bitmap);
         gl.generateMipmap(gl.TEXTURE_2D);
       }

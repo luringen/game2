@@ -144,7 +144,19 @@ export function furnishLounge(mesh,rise,kind){
     for(const [radius,y,c] of [[36,328,brass],[33,331,gold],[31,334,iron]]){
       tube([px,320,227],[px,y,227],radius,radius,c,metal,36);
     }
-    anchor(px,339,227,25);
+    if(kind==="portal"){
+      // Model Map has its own ornamental wings. Keep them on the same
+      // hinged frame as the tide so both faces turn with each instance.
+      const crest=30;
+      face(px,339,199,57,56,crest,[16,884,268,268]);
+      for(const s of sides){
+        const x=px+123*s;
+        block(x,292,25,42,19,97,ebony,wood,0,3);
+        for(const z of [25,118])block(x,293,z,45,24,5,brass,metal,0,1.3);
+        for(const u of [-19,19])line([x+u,302,28],[x+u,302,119],1.2,gold);
+        face(x,304,33,-s*44,80,crest,[91,49,133,242]);
+      }
+    }else anchor(px,339,227,25);
     if(refit){
       // A recessed iron band receives the luminous engravings in shipFragment.
       arch(px,321,118,78,82,17,5,iron,metal,19);
