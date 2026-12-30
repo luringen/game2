@@ -5,7 +5,7 @@ export const campaign = {
   "maelstrom": {"maxLevel":15,"speedLevel":6,"speed":1.05},
   "damagePerLevel": 0.009,
   "packRespawn":60,
-  "healingPotion":{"dropOdds":13,"hp":50,"lifetime":60},
+  "healingPotion":{"dropOdds":13,"hp":50,"lifetime":5},
   "recovery":{"combat":4,"pvpScale":0.2,"window":2,"budget":0.22,"pvpBudget":0.04},
   "economy":{"lost":0.45,"away":1.2,"huntXP":100,"comeback":0.11,"cap":0.44,"repeat":35},
   "spawnShield":1.6,

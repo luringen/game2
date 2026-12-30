@@ -626,11 +626,27 @@ class TestModelMap(unittest.TestCase):
         self.game.add_player(other)
         self.room["players"][other["id"]]=other
         self.game.move(other,server.position(p))
-        sim.coins.append(dict(x=p["x"],y=p["y"],at=self.now,potion=True,expires=self.now+60))
+        sim.coins.append(dict(x=p["x"],y=p["y"],at=self.now,potion=True,expires=self.now+5))
         sim.tick(.05,self.now)
         sim.tick(.05,self.now+.05)
         self.assertEqual(sum(player["potion"] for player in (p,other)),1)
         self.assertFalse(any(c.get("potion") for c in sim.coins))
+
+    def test_only_ground_potions_expire_after_five_seconds(self):
+        g,p,sim=self.game,self.actor,self.room["battle"]
+        first,second=sim.units[:2]
+        with patch.object(harbor,"random",return_value=0):
+            g.reward(p,first,self.now)
+            g.reward(p,second,self.now)
+        g.move(p,server.position(first))
+        with patch.object(sim,"npcs"):
+            sim.tick(.05,self.now)
+            self.assertTrue(p["potion"])
+            sim.tick(.05,self.now+4.99)
+            self.assertEqual(len([s for s in sim.snapshot()["coins"] if s[2]==3]),1)
+            sim.tick(.01,self.now+5)
+        self.assertFalse(any(c.get("potion") for c in sim.coins))
+        self.assertTrue(g.ship(p,self.now+5)["potion"])
 
     def test_monster_potion_is_stored_once_and_consumed_manually(self):
         g,p,sim=self.game,self.actor,self.room["battle"]
