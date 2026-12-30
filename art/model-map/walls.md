@@ -8,9 +8,17 @@ The art below was generated from the supplied in-game concepts. Widths and heigh
 The runtime column gives the size of one region in a 4096 × 4096 WebP after the learned 2× pass on each 2048 × 2048 master.
 Each snow corner uses two adjoining regions from the same painting. The older
 [snow cap](snowcap.png) is archived. The folded stone walls keep their rope
-collars in place as the stair width changes. Above the southwest passage,
-only the connecting span fades as the local player approaches. The cannons,
-treasure chest and both wrecks are scenery and have no collision shapes.
+collars in place as the stair width changes. The snowy span at the northeast
+battery and the maple span in the southwest fade independently as the local
+player approaches each passage. The cannons, treasure chest and both wrecks
+are scenery and have no collision shapes.
+
+The amethyst walls use [shared mitres](../../js/model-amethyst.js). Their
+upper vertices all lie at the front wall height of 1.38 times the scaled F6
+wall setting. Each side is offset by 10.5 chart units in world XY. The
+stair width moves the ends beside the gateposts. The walls share the same
+geometry in grey and textured views. The small hovering crystal uses the
+existing gemPier painting separately from the solid stone.
 
 | Material | Original | Original dimensions | Source crop | Atlas | Runtime region |
 | --- | --- | --- | --- | --- | --- |

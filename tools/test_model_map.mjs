@@ -139,14 +139,66 @@ for(const layout of layouts){
     if(Math.abs(row-194)<20)assert(Math.abs(col-227)>=20*settings.width/100-1.1);
     if(Math.abs(row-1026)<18)assert(Math.abs(col-230)>=37*settings.width/100-.01);
   }
-  // The new canopy joins the southwest walls but never seals the route.
-  assert.equal(count-archStart,6);
-  for(let i=archStart;i<count;i++){
-    assert.equal(attributes[i*3+2],surface.redRun);
-    assert(buffer[i*8+2]>0);
+  // Check the actual GPU positions. Closed solids share every edge
+  // twice in opposite directions, including at the three-way mitre.
+  const capZ=Math.fround(settings.wall*settings.scale/100*1.38);
+  const edges=new Map(),vertices=new Set(),sides=[];
+  let faces=0,diagonal=false,front=false,cheek=false;
+  for(let i=0;i<count;i+=3){
+    const type=attributes[3*i+2];
+    if(type<surface.gemPier||type>surface.gemWall)continue;
+    const points=[i,i+1,i+2].map(j=>Array.from(buffer.subarray(j*8,j*8+3)));
+    faces++;
+    for(const [j,p] of points.entries()){
+      const q=points[(j+1)%3];
+      assert(p[2]===0||p[2]===capZ,"amethyst wall has a sloped or stepped cap");
+      vertices.add(p.join());
+      const key=p+"|"+q;
+      assert(!edges.has(key),"duplicate face edge");
+      edges.set(key,[p,q]);
+    }
+    if(points.every(p=>p[2]===capZ)){
+      assert.equal(buffer[i*8+5],1,"inverted top");
+      for(const [x,y] of points){
+        const row=(y-mid)/sy+606.5;
+        if(row>1090)front=true;
+        if(Math.abs(row-1026)<16&&Math.abs((x-mid)/k-412)<68)cheek=true;
+      }
+    }
+    if(points.some(p=>p[2]!==points[0][2])){
+      assert(buffer[i*8+5]===0,"non-vertical face");
+      const rim=points.filter(p=>p[2]===capZ);
+      if(rim.length===2)sides.push(rim);
+      if(Math.abs(buffer[i*8+3])>.1&&Math.abs(buffer[i*8+4])>.1)diagonal=true;
+    }
   }
-  for(const x of [115,135,145,155,175]){
-    assert(field.walk(mid+(x-642)*k,mid+(921-606.5)*sy),"southwest passage");
+  assert(front&&diagonal&&cheek);
+  // Measure perpendicular to the actual edge, including the diagonal.
+  // A free end is one thickness long. Every other edge must have a
+  // parallel opposing face at exactly that distance along its length.
+  const width=21*k,nearWidth=d=>Math.abs(Math.abs(d)-width)<.002;
+  for(const [[x,y],[u,v]] of sides){
+    const len=Math.hypot(u-x,v-y);
+    if(nearWidth(len))continue;
+    const dx=(u-x)/len,dy=(v-y)/len;
+    const across=([a,b])=>(b-y)*dx-(a-x)*dy;
+    const along=([a,b])=>(a-x)*dx+(b-y)*dy;
+    assert(sides.some(([a,b])=>nearWidth(across(a))&&nearWidth(across(b))&&
+      across(a)*across(b)>0&&Math.min(len,along(a))>Math.max(0,along(b))+.01),
+      "inconsistent wall width");
+  }
+  for(const [p,q] of edges.values())assert(edges.has(q+"|"+p),"open mitre or exposed edge");
+  assert.equal(vertices.size-edges.size/2+faces,8,"four closed amethyst walls");
+  // Only the two overhanging spans fade at their respective passages.
+  assert.equal(count-archStart,12);
+  for(let i=archStart;i<count;i++){
+    assert.equal(attributes[i*3+2],i<archStart+6?surface.redRun:surface.frostReturn);
+    assert.equal(buffer[i*8+2],capZ);
+  }
+  for(const [column,row] of [[145,921],[1139,317]]){
+    for(let offset=-30;offset<=30;offset+=5){
+      assert(field.walk(mid+(column+offset-642)*k,mid+(row-606.5)*sy),"open passage");
+    }
   }
   for(const id of districts.keys()){
     assert(Math.abs(peaks.get(id)-settings.wall*settings.scale/100*1.38)<.01,"wall height "+id);

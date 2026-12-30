@@ -12,7 +12,7 @@ export const surface={
   rootWall:52,redBank:53,redCorner:54,redGate:55,emberWall:56,
   frostGun:57,frostChain:58,frostWest:59,frostEast:60,frostPanel:61,frostReturn:62,
   frostBow:63,frostPort:64,gemPier:65,gemGate:66,gemVault:67,gemWall:68,
-  snowLedge:69,bloomLedge:70,dragon:71,mooring:72,anchorWreck:73,redRun:74
+  snowLedge:69,bloomLedge:70,dragon:71,mooring:72,anchorWreck:73,redRun:74,shard:75
 };
 // Survey offsets of the wreck's waterline. Both the rock and the
 // broken reflection below its lantern scale with the map.
@@ -33,7 +33,7 @@ uniform sampler2D parquet,admiralty,lumen,cooper,biomes,routes,basalt,reefs,ocea
 uniform sampler2D slate,reliefMap,leaves,orrery,crest,haven;
 uniform vec2 chart;
 uniform float clock;
-uniform float archOpacity;
+uniform vec2 archOpacity;
 uniform float unit;
 uniform int lightCount;
 uniform vec4 lamps[${maxLights}]; // XYZ, inverse radius (negative for cyan, +1 for violet)
@@ -298,6 +298,12 @@ void main(){
       texel=kind==${surface.prism}?textureGrad(lumen,p*scale,dx*scale,dy*scale):
                                       textureGrad(cooper,p*scale,dx*scale,dy*scale);
     }
+    else if(kind==${surface.shard}){
+      // Detached crystal directly above the end of the amethyst pier.
+      vec4 box=vec4(${walls.haven.gemPier[2]})/2048.;
+      vec2 size=box.zw*vec2(.34,.069);
+      texel=textureGrad(haven,box.xy+box.zw*vec2(.395,0.)+size*uv,su*size,sv*size);
+    }
     else if(root||autumnWall||iceWall||gem||strand){
       vec4 box=vec4(0.);
       ${wallRects}
@@ -314,6 +320,15 @@ void main(){
       else if(root)texel=textureGrad(cooper,cell,su*box.zw,sv*box.zw);
       else if(strand&&kind>=${surface.dragon})texel=textureGrad(orrery,cell,su*box.zw,sv*box.zw);
       else texel=textureGrad(lumen,cell,su*box.zw,sv*box.zw);
+      // The old cutouts have transparent edges. Keep the masonry solid
+      // beneath their chains, flowers and treasure instead of punching holes.
+      if(gem&&texel.a<1.){
+        vec4 stoneBox=vec4(${walls.haven.gemWall[2]})/2048.;
+        vec2 tile=stoneBox.zw*vec2(.12,.38);
+        vec2 origin=stoneBox.xy+stoneBox.zw*vec2(.23,.29);
+        vec3 base=textureGrad(haven,origin+tile*uv,su*tile,sv*tile).rgb;
+        texel=vec4(mix(base,texel.rgb,texel.a),1.);
+      }
     }
     else if(kind==${surface.outcrop})texel=textureGrad(slate,p,dx,dy);
     else if(kind>=${surface.ivy}&&kind<=${surface.rope}){
@@ -397,7 +412,7 @@ void main(){
   vec3 rgb=vec3(light.x);
   float opacity=light.y;
   bool cutout=kind>=${surface.outcrop}||reef||sea||kind==${surface.prism}||kind==${surface.barrel};
-  if((!painted&&cutout)||(painted&&(kind==${surface.grey}||texel.a<(kind==${surface.garland}?.59:kind==${surface.helm}?.92:.45))))discard;
+  if((!painted&&cutout&&!gem)||(painted&&(kind==${surface.grey}||texel.a<(kind==${surface.garland}?.59:kind==${surface.helm}?.92:.45))))discard;
 
   if(painted){
     vec3 wood=texel.rgb,alloy=metal(wood);
@@ -442,7 +457,7 @@ void main(){
         rgb+=coral*vec3(.004,.19,.28)*(.84+.16*sin(clock*2.+uv.x*21.));
       }
     }
-    else if(gem){
+    else if(gem||kind==${surface.shard}){
       // Bright mineral seams breathe slowly. Preserve the bronze chain and coins.
       float violet=smoothstep(.04,.3,wood.b-wood.g)*smoothstep(.17,.61,wood.r);
       float pulse=.93+.07*sin(clock*1.85+loc.x*.051);
@@ -505,7 +520,8 @@ void main(){
       rgb=wood*(.39+light.x*1.03);
     }
   }
-  if(kind==${surface.redRun})opacity*=archOpacity;
+  if(kind==${surface.redRun})opacity*=archOpacity.x;
+  if(kind==${surface.frostReturn})opacity*=archOpacity.y;
   color=vec4(display(rgb),opacity);
 }`;
 

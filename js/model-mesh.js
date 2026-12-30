@@ -1,6 +1,7 @@
 import {makeBloodPass} from "./blood-pass.js";
 import {portalFrames,portalPass} from "./model-portal.js";
 import {link} from "./captain-pass.js";
+import {miterWalls} from "./model-amethyst.js";
 
 import {surface as mat,fragment as fs,maxLights,uploadMaterials,wreck} from "./model-materials.js";
 
@@ -336,6 +337,9 @@ export function terrainMesh(layout){
     !(x>mid&&x<mid+100*k&&y>mid); // The timber shelf at the south portal
   const chartY=row=>mid+(row-606.5)*m.sy;
   const wallHeight=m.settings.wall*m.settings.scale/100;
+  const WALL_HEIGHT=wallHeight*1.38,WALL_THICKNESS=21*k;
+  const violetWall=(x,y,z)=>x>mid&&y>mid&&districtWall(x,y,z);
+  const violetRails=[];
   const posts=new Map(m.posts.map(p=>[[p[0],p[1]].join(),p]));
   // Each row in a profile gives world Y, elevation and UV along
   // a folded fascia. Optional cross cuts preserve inset proportions.
@@ -358,12 +362,12 @@ export function terrainMesh(layout){
     const foot=circle([0,0],1,20).map(([dx,dy])=>[centre+dx*(b-a)*.52,base+k*(dy*10-3),.2]);
     for(let i=0;i<foot.length;i++)tri([centre,base-k*3,.2],foot[i],foot.at(i-1),0,[.61,0,0]);
   }
-  let overhead;
+  let mapleSpan,snowSpan;
   function dressWall(x,y,u,v){
     const column=Math.round(642-Math.abs(x-mid)/k),row=Math.round((y-mid)/m.sy+606.5);
-    const north=y<mid,ice=x>mid&&north,violet=x>mid&&!north;
+    const north=y<mid,ice=x>mid&&north;
     const post=posts.get([x,y].join())||posts.get([u,v].join());
-    const height=wallHeight*1.38;
+    const height=WALL_HEIGHT;
     const returns=y===v&&Math.abs(Math.abs(u-x)/k-36)<.01;
     const thickness=returns?k*13:post?.[2]??k*20;
     // Keep the post cap, front face and ground contact at the exact
@@ -379,10 +383,6 @@ export function terrainMesh(layout){
         if(kind===mat.frostGun)lamps.push([(a+b)/2,base,height*.68,1/(k*54)]);
         return;
       }
-      if(violet){
-        lamps.push([a+(b-a)*.35,base,k*11,1+1/(k*48)]);
-        return;
-      }
       if(returns)return;
       if(kind===mat.emberWall||kind===mat.rootWall){
         for(const lx of [x,u])lamps.push([lx,base,height*.35,1/(k*56)]);
@@ -394,13 +394,12 @@ export function terrainMesh(layout){
     // A pitched ridge above the north/south footprint. Its sides roll
     // down to the ground so the bark and fern overhangs have real depth.
     function spine(kind,width,flip=false){
-      const shoulder=violet&&column!==84;
-      const top=y-height-thickness*.5-(shoulder?10*k:0);
-      const base=shoulder?chartY(1026)+8*k:v+thickness*.5;
+      const top=y-height-thickness*.5;
+      const base=v+thickness*.5;
       const ridge=kind===mat.redBank?base-height*.87:kind===mat.bellRoot?base-height*.99:base;
       const cx=x;
       const strip=(t,f)=>[0,.5,1].map(s=>{
-        const z=height*f*(s===.5 ? 1 : (ice||shoulder) ? .985 : .78);
+        const z=height*f*(s===.5 ? 1 : ice ? .985 : .78);
         return [cx+(s-.5)*width*k,top+(ridge-top)*t+z,z];
       });
       const f=height/(ridge-top);
@@ -408,8 +407,8 @@ export function terrainMesh(layout){
       // again at the actual front edge so the pier covers its return.
       const bands=ice&&column!==84
         ?[[0,0],[.224,.143],[.389,.40],[.551,.49],[.714,.80],[1,1]]
-        :shoulder?[[0,0],[.56,.45],[.686,.76],[1,1]]:[[0,0],[1,1]];
-      const lip=1-(ice||shoulder?f:Math.min(.48,f));
+        :[[0,0],[1,1]];
+      const lip=1-(ice?f:Math.min(.48,f));
       const cut=bands.findIndex(([t])=>t>=lip);
       if(cut>0){
         const [p,j]=bands[cut-1],[q,l]=bands[cut];
@@ -431,8 +430,7 @@ export function terrainMesh(layout){
         if(column!==84)prop(cx+7*k,base+k,.3,k*25,k*16,mat.tuft);
       }
       if(kind===mat.tideRoot)lamps.push([x,top+(ridge-top)*.71,k*8,1/(k*39)]);
-      if(violet)lamps.push([cx,base,k*14,1+1/(k*46)]);
-      else if(!north){
+      if(!north){
         const lamp=kind===mat.redBank?.80:.85;
         lamps.push([x,top+(ridge-top)*lamp+k*7,k*8,1/(k*44)]);
       }
@@ -447,12 +445,21 @@ export function terrainMesh(layout){
       const panel=right?mat.frostPanel:mat.frostPort;
       clad(panel,a,b,[[rear,height,0],[front,height,60/374],[front,0,1]]);
       const edge=right?b:a-20*k;
-      const shaft=right?mat.frostReturn:mat.frostBow;
-      clad(shaft,edge,edge+20*k,[[rear,height,0],[front,height,60/924],
-        [toe,height,544/924],[toe,.66*height,.715],[toe,0,1]]);
       contact(a,b,front);
-      lamps.push([edge+10*k,toe,height*.68,1/(k*48)]);
-      if(!right){
+      if(right){
+        // Continue the snowy coping to the battery. The riveted lantern
+        // panel sits between two lengths of the same painted snow strip.
+        const lamp=toe-9*k;
+        clad(mat.frostReturn,edge,edge+20*k,[[rear,height,0],[front,height,60/924],
+          [lamp-11*k,height,526/924]]);
+        clad(mat.frostReturn,edge,edge+20*k,[[lamp-11*k,height,587/924],[toe,height,720/924]]);
+        snowSpan=()=>clad(mat.frostReturn,edge,edge+20*k,
+          [[toe,height,518/924],[chartY(350),height,188/924]]);
+        lamps.push([edge+10*k,lamp,height,1/(k*48)]);
+      }else{
+        clad(mat.frostBow,edge,edge+20*k,[[rear,height,0],[front,height,60/924],
+          [toe,height,544/924],[toe,.66*height,.715],[toe,0,1]]);
+        lamps.push([edge+10*k,toe,height*.68,1/(k*48)]);
         lamps.push([a+(b-a)*.48,front,height*.74,1/(k*57)]);
         prop(side,front+(toe-front)*.55,height+.4,k*14,k*29,mat.pendant);
       }
@@ -478,16 +485,13 @@ export function terrainMesh(layout){
       if(left){
         // A lintel above the walkable cut. The renderer fades just this
         // span near the local player, never the solid rock or the lamp.
-        overhead=()=>clad(kind,a,b,[[chartY(885),height,0],[back,height,start]],[[0,0],[1,inner]]);
+        mapleSpan=()=>clad(kind,a,b,[[chartY(885),height,0],[back,height,start]],[[0,0],[1,inner]]);
       }
       const l=Math.min(a,end),r=Math.max(a,end);
       contact(l,r,foot);
       lamps.push([x-sign*2*k,foot,wallHeight*.37,1/(k*41)]);
     }
-    if(violet){
-      if(x===u)spine(column===332?mat.gemPier:mat.gemGate,column===84?41:35,column!==332);
-      else arch(row===876?mat.gemVault:mat.gemWall,15,row===1102?10:15,row===708);
-    }else if(returns){
+    if(returns){
       // Clad the 36-unit corner returns under the adjoining end posts.
       if(ice){
         const edge=row===248?10:12;
@@ -529,6 +533,10 @@ export function terrainMesh(layout){
     const shape=shapes[i];
     const h=z===0?Math.max(wallHeight,originalHeight):originalHeight;
     const shelf=y===v&&Math.abs(Math.abs(u-x)/k-36)<.01;
+    if(violetWall(x,y,z)){
+      violetRails.push(m.rails[i]);
+      continue;
+    }
     if(districtWall(x,y,z)){
       block(shape,z,h,k*.81,.96,mat.grey);
       dressWall(x,y,u,v);
@@ -562,36 +570,84 @@ export function terrainMesh(layout){
     }
     if(z===depth)occlusion(shape,0,k*14,.45);
   }
-  // Face the existing cliff shoulders up to the two landing posts.
-  // The posts track the F6 stair width. Keep the opening between them clear.
-  for(const [x,y,w,,z] of m.posts){
-    if(z!==0||x<mid||Math.abs(y-chartY(1026))>.01)continue;
-    const left=x<mid+412*k;
-    const pier=mid+(642-(left?332:145))*k;
-    const end=x+(left?-1:1)*w*.40;
-    const a=left?pier:end,b=left?end:pier;
-    const foot=y+8*k,h=wallHeight;
-    if(left){
-      // Follow the exposed bevel down to the western end of the amethyst
-      // parapet. The inner end stops at the original stair cheek.
-      const west=mid+(642-366)*k,low=chartY(1102)+10.5*k;
-      const section=(x,y,z,dx,dy)=>[[x-dx*k,y-dy*k,z],[x,y,z],[x,y,0]];
-      const first=section(west+8*k,low,h*1.38,18,21);
-      const last=section(a+14*k,foot,h,18,12);
-      surface=mat.gemWall;
-      for(let band=0;band<2;band++){
-        const top=band?.20:0,base=band?1:.20;
-        tri(first[band],last[band],last[band+1],1,null,[[.83,top],[.14,top],[.14,base]]);
-        tri(first[band],last[band+1],first[band+1],1,null,[[.83,top],[.14,base],[.83,base]]);
-      }
-      lamps.push([west+19*k,low-32*k,8*k,1+1/(42*k)]);
+  // Build one solid per connected amethyst run. XY comes from the
+  // surveyed barriers and stair posts. The cap never depends on camera pitch.
+  function amethystWalls(){
+    const runs=[],half=WALL_THICKNESS/2;
+    const run=(a,b,kind=mat.gemWall,flip=false)=>runs.push({a,b,kind,flip});
+    const cheeks=m.posts.filter(([x,y,,,z])=>violetWall(x,y,z)&&Math.abs(y-chartY(1026))<.01);
+    let bend;
+    for(const [x,y,u,v] of violetRails){
+      const row=Math.round((y-mid)/m.sy+606.5);
+      if(row===1102){
+        bend=[x,y];
+        run([u-half,y],bend);
+      }else if(row===963||row===986){
+        const left=row===986;
+        const [px,py,w]=cheeks.find(([cx])=>(cx<mid+412*k)===left);
+        const junction=[x,py],end=[px+(left?-1:1)*w/2,py];
+        run([x,y-half],junction,left?mat.gemPier:mat.gemGate,!left);
+        if(left)run(junction,end);
+        else run(end,junction,mat.gemWall,true);
+      }else if(x===u)run([x,y],[u,v],mat.gemGate,true);
+      else run([u-half,y],[x+(row===878?half:0),y],row===876?mat.gemVault:mat.gemWall,row===708);
     }
-    const l=left?.06:.85,r=left?.85:.06;
-    clad(mat.gemWall,a,b,[[foot-10*k,h,0],[foot,h,.20],[foot,0,1]],[[0,l],[1,r]]);
-    contact(a,b,foot);
-    lamps.push([(a+b)/2,foot,k*8,1+1/(k*36)]);
+    const shoulder=runs.find(s=>s.kind===mat.gemPier).b;
+    run(bend,shoulder,mat.gemWall,true);
+
+    const {strips,junctions}=miterWalls(runs,WALL_THICKNESS,WALL_HEIGHT);
+    function panel(kind,vertices,uv){
+      surface=kind;
+      for(let j=2;j<vertices.length;j++){
+        tri(vertices[0],vertices[j-1],vertices[j],1,null,[uv[0],uv[j-1],uv[j]]);
+      }
+    }
+    function side(a,b,kind=mat.gemWall,l=.27,r=.49){
+      const v=kind===mat.gemVault?.26:.205;
+      panel(kind,[a.base,b.base,b.top,a.top],[[l,.943],[r,.943],[r,v],[l,v]]);
+    }
+    const stone=[[.07,.055],[.91,.055],[.91,.204],[.07,.204]];
+    // One planar mapping over the stair return and the triangular
+    // junction prevents compressed stripes at the three-way joint.
+    const crown=([x,y])=>[.22+(x-shoulder[0])/(155*k),.113+.128*(y-shoulder[1])/WALL_THICKNESS];
+    for(const {a:origin,start,end,kind,flip} of strips){
+      const corners=[start.right,end.left,end.right,start.left];
+      const [a,b,c,d]=corners;
+      const pier=kind===mat.gemPier||kind===mat.gemGate;
+      // The rope and leaves run along the two narrow arms. Only their
+      // texture orientation changes, never the positions of the cap.
+      if(pier){
+        const [l,r]=flip?[.88,.12]:[.12,.88];
+        panel(kind,corners.map(p=>p.top),[[r,.086],[r,.782],[l,.782],[l,.086]]);
+        if(start.closed){
+          const [sx,sy]=mix(a.top,d.top,.5);
+          prop(sx,sy+half*.55,WALL_HEIGHT+7*k,10*k,11*k,mat.shard);
+        }
+      }else if(origin===shoulder){
+        panel(mat.gemWall,corners.map(p=>p.top),corners.map(p=>crown(p.top)));
+      }else{
+        // Keep the crystal grain at the same density on the short returns.
+        const scale=Math.min(.43,Math.hypot(b.top[0]-a.top[0],b.top[1]-a.top[1])/(310*k));
+        const l=.5-scale,r=.5+scale;
+        panel(mat.gemWall,corners.map(p=>p.top),[[l,.049],[r,.049],[r,.177],[l,.177]]);
+      }
+      panel(mat.gemWall,corners.map(p=>p.base).reverse(),stone);
+      side(a,b);
+      if(end.closed)side(b,c);
+      const l=pier?.24:.036,r=pier?.53:.964;
+      side(c,d,pier?mat.gemWall:kind,flip?l:r,flip?r:l);
+      if(start.closed)side(d,a);
+      occlusion(corners.map(p=>p.base),0,k*11,.38);
+      const [lx,ly]=pier?mix(b.top,c.top,.5):mix(d.top,c.top,.35);
+      lamps.push([lx,ly,k*(pier?14:11),1+1/(k*(pier?46:48))]);
+    }
+    for(const points of junctions){
+      panel(mat.gemWall,points.map(p=>p.top),points.map(p=>crown(p.top)));
+      panel(mat.gemWall,points.map(p=>p.base).reverse(),stone);
+    }
     surface=mat.floor;
   }
+  amethystWalls();
   for(const [arc,w,originalHeight] of m.curves){
     const h=Math.max(wallHeight,originalHeight);
     const edge=(i,u,z)=>{
@@ -619,7 +675,9 @@ export function terrainMesh(layout){
     }
   }
   for(const [x,y,w,originalHeight,z] of m.posts){
-    const h=z===0?Math.max(wallHeight,originalHeight):originalHeight;
+    const violet=violetWall(x,y,z);
+    if(violet&&w>=16*k)continue; // Already joined into the stone mesh.
+    const h=violet?WALL_HEIGHT:z===0?Math.max(wallHeight,originalHeight):originalHeight;
     if(districtWall(x,y,z)&&(y<mid||w>=16*k)){
       block(chamfer(x,y,w,w*.1),z,h,k*1.35,1.04,mat.grey);
       continue;
@@ -813,7 +871,8 @@ export function terrainMesh(layout){
   for(const p of m.rings)torus(p,k*32,depth,k*4);
   for(const p of layout[3])torus(p,k*21,0,k*5,4);
   const archStart=solid.length/8;
-  overhead?.();
+  mapleSpan();
+  snowSpan();
   const buffer=new Float32Array(solid.length+shadow.length);
   buffer.set(solid);buffer.set(shadow,solid.length);
   const attributes=new Float32Array(buffer.length/8*3);
@@ -902,18 +961,23 @@ export class ModelRenderer {
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform4f(this.view,x,y,2/w,-2/h);
-    gl.uniform1f(this.uniform.archOpacity,1);
+    gl.uniform2f(this.uniform.archOpacity,1,1);
     gl.drawArrays(gl.TRIANGLES,0,this.archStart);
     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     gl.enable(gl.BLEND);gl.depthMask(false);
     gl.drawArrays(gl.TRIANGLES,this.solid,this.shadows);
     if(painted&&this.archStart<this.solid){
       const {k,sy}=this.layout[7].model,mid=this.layout[2]/2;
-      const dx=viewer?(viewer.x-mid)/k+497:Infinity;
-      const dy=viewer?(viewer.y-mid)/sy-312:Infinity;
-      const distance=Math.hypot(dx,Math.max(0,Math.abs(dy)-36));
-      const t=Math.max(0,Math.min(1,(distance-22)/44));
-      gl.uniform1f(this.uniform.archOpacity,.08+.92*t*t*(3-2*t));
+      // Fade only the span above the occupied passage, including on
+      // overview renders where both corners can be in the same draw.
+      const opacity=(column,from,to)=>{
+        if(!viewer)return 1;
+        const dx=(viewer.x-mid)/k+642-column,py=(viewer.y-mid)/sy+606.5;
+        const distance=Math.hypot(dx,Math.max(0,from-py,py-to));
+        const t=Math.max(0,Math.min(1,(distance-22)/44));
+        return .08+.92*t*t*(3-2*t);
+      };
+      gl.uniform2f(this.uniform.archOpacity,opacity(145,882.5,954.5),opacity(1139,298,342));
       gl.drawArrays(gl.TRIANGLES,this.archStart,this.solid-this.archStart);
     }
     gl.depthMask(true);gl.disable(gl.BLEND);
