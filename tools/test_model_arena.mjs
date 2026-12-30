@@ -47,9 +47,12 @@ def trial(i):
         s=((x-cx)*dy-(y-cy)*dx)/den
         if d>0 and 0<=s<=1:break
     else:raise AssertionError(i)
-    a=at(d-24*m["k"])
+    # The visible coping extends north of the base on both staircases:
+    # inside the south perimeter and outside the north perimeter.
+    height=m["arena"]["wingHeight"]
+    a=at(d-24*m["k"]-height)
     b=at(d+23*m["k"])
-    for extra in range(24,93):
+    for extra in range(24,93+math.ceil(height*1.5/m["k"])):
         if nav.walk(*b):break
         b=at(d+extra*m["k"])
     assert nav.walk(*a) and nav.walk(*b),i

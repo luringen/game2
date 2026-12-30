@@ -605,7 +605,7 @@ export function terrainMesh(layout){
     const front=Math.max(inner,landing),back=Math.min(inner,landing);
     const l=Math.min(edge,outside),r=Math.max(edge,outside);
     const cut=back+(front-back)*.45,cy=(cut+back)/2;
-    const sill=wallHeight*.68,lip=wallHeight*1.07,top=wallHeight*1.23;
+    const sill=wallHeight*.68,lip=wallHeight*1.07,top=m.arena.wingHeight??wallHeight*1.23;
     const a=[l,cy],b=[r,cy];
     obstacle(rect(...a,...b,cut-back),-k,top+k);
     course(a,b,cut-back,-k,sill,mat.ashlar,31);

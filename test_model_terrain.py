@@ -120,6 +120,27 @@ class TestModelMap(unittest.TestCase):
             self.assertAlmostEqual(distance(row),normal*.85)
 
 
+    def test_arena_wings_block_the_visible_masonry(self):
+        c = self.chart
+        arena = c.model["arena"]
+        self.assertEqual(len(arena["wings"]), 4)
+        for edge, outside, inner, landing in arena["wings"]:
+            x = (edge+outside)/2
+            back = min(inner, landing)
+            top = back - arena["wingHeight"]
+            with self.subTest(x=x, y=back):
+                # Entering sideways from the path used to put the player
+                # under the brazier, just behind the base of the wall.
+                target = x, back-24
+                self.assertFalse(c.nav.walk(*target))
+                for start in ((c.center[0], target[1]), (x, top-c.nav.radius-1)):
+                    self.assertTrue(c.nav.walk(*start))
+                    self.assertFalse(c.nav.clear(start, target))
+                    stop = c.nav.slide(start, target)
+                    self.assertTrue(c.nav.walk(*stop))
+                    gap = top-stop[1] if start[0] == x else abs(edge-stop[0])
+                    self.assertAlmostEqual(gap, c.nav.radius, delta=.01)
+
     def test_both_side_walls(self):
         c = self.chart
         battle = self.room["battle"]
@@ -285,7 +306,7 @@ class TestModelMap(unittest.TestCase):
     def test_walls_stop_motion_blink_and_shots(self):
         c = self.chart
         for start,end in [((506,320),(506,384)),((280,116),(280,164)),
-                          ((552,410),(552,505)),((732,820),(732,720)),((460,685),(408,763))]:
+                          ((552,375),(552,505)),((732,820),(732,720)),((460,685),(408,763))]:
             x,y = point(c,*start)
             u,v = point(c,*end)
             with self.subTest(start=start):

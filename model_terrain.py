@@ -223,7 +223,8 @@ def build(size, span, values, respawn):
     north, south = -116, 131
     side_x, corner_x = 217, 141
     gate_x = 119
-    court = dict(stepSpeed=.85, rail=len(rails), post=len(posts), entries={}, wings=[])
+    court = dict(stepSpeed=.85, rail=len(rails), post=len(posts), entries={}, wings=[],
+                 wingHeight=wall*1.23)
 
     def local(x, y):
         return 642+x, 606.5+y
@@ -245,13 +246,15 @@ def build(size, span, values, respawn):
         landing = row+direction*62*run
         court["entries"][name] = len(surfaces)
         stairs(local(0,row),local(0,landing),half,0,0)
-        # Each masonry return fills the entire depth beside the steps.
-        # Its inner edge terminates exactly on the outside of the tread.
+        # The camera projects Y - Z. Keep the mesh on the original tread
+        # endpoints, but block up to the visible back edge of its coping.
         for sign in (-1,1):
             rail(local(sign*corner_x,row),local(sign*gate_x,row),14,wall*.86)
             a, b = pt(*local(sign*gate_x, row)), pt(*local(sign*gate_x, landing))
             edge = size/2 + sign*half*k
-            block([(edge,a[1]),a,b,(edge,b[1])])
+            back = min(a[1],b[1]) - court["wingHeight"]
+            front = max(a[1],b[1])
+            block([(edge,back),(a[0],back),(a[0],front),(edge,front)])
             court["wings"].append([edge,a[0],a[1],b[1]])
     surfaces.append([polygon([local(*p) for p in outline]),0,0,0])
     runes = polygon([(642,190),(1086,608),(642,1024),(198,608)])

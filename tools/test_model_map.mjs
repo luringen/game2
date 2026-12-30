@@ -136,7 +136,13 @@ for(const layout of layouts){
   for(const [edge,outside,a,b] of world.model.arena.wings){
     const back=Math.min(a,b),front=Math.max(a,b);
     const x=(edge+outside)/2;
-    assert(covered(x,back-wall*scale/100*1.2),"F6 misses the top of a stair wing");
+    const top=back-wall*scale/100*1.23;
+    for(const y of [top+1,back-24]){
+      assert(covered(x,y),"F6 misses the top of a stair wing");
+      assert(!field.walk(x,y),"walkable masonry under a brazier");
+      assert(field.walk(layout[2]/2,y),"stair approach blocked");
+      assert(field.sweep(layout[2]/2,y,x-layout[2]/2,0),"side entrance through a stair wing");
+    }
     assert(covered(x,front-1),"F6 misses the foot of a stair wing");
     assert(!covered(layout[2]/2,(back+front)/2),"F6 covers the stair opening");
   }
