@@ -135,8 +135,7 @@ def cast(sim,p,slot,a,d):
         if slot=="s":fire(sim,p,cue,0)
     if not sim.practice and slot!="move":p["safe"]=0
     p["hidden"]=0
-    if slot=="a":p["cd"][slot]=now+cd
-    else:sim.start_cooldown(p,slot,cd)
+    sim.start_cooldown(p,slot,cd)
 
 
 def fire(sim,p,cue,elapsed):

@@ -103,7 +103,7 @@ def clear_darkness(p):
     p.pop("primary_burst",None)
     p.pop("legend_until",None)
     p.pop("surf_until",None)
-    p.update(shade_end=0,jump_until=0,shipbreaker_until=0)
+    p.update(shade_end=0,jump_until=0,breaker_until=0)
 
 def reset(p, practice=False):
     if practice or not p.get("harbor"):p.pop("maelstrom",None)
@@ -112,7 +112,7 @@ def reset(p, practice=False):
     p.update(scope_end=0,rounds=0)
     key=p["look"]
     p.pop("blue_heal_at",None)
-    p.pop("hellrush_bonus",None)
+    p.pop("rush_refund_at",None)
     if key in combat.STORM_MAGES:p["tempest_form"]=TEMPEST_WHITE
     else:p.pop("tempest_form",None)
     p["timeline"]=deque() if key=="tick" else None
@@ -452,6 +452,7 @@ class Arena:
                 v["hp"]=max(0,v["hp"]-damage)
                 if self.port:self.alert_crew(v,p)
             if not v["hp"]:
+                if hero=="rift":p["cd"].pop("move",None)
                 v.pop("disorient",None)
                 if self.port:self.port.crew_fallen(v,now)
                 else:v["return_at"]=now+3
@@ -552,21 +553,21 @@ class Arena:
             p.pop("repelled",None)
             if p.get("timeline") is not None:p["timeline"].clear()
             p.update(caught=None,rewind=None,flight_origin=None,shadow=0,hidden=0,rope=None,
-                     hook_until=0,dash_end=0,dodge=False,jump_until=0,shipbreaker_until=0,rift_busy=0,root=0,
+                     hook_until=0,dash_end=0,dodge=False,jump_until=0,breaker_until=0,rift_busy=0,root=0,
                      stun_end=0,vortex_end=0,wrath_end=0,shade_end=0,air=0,
                      flight_end=0,storm_end=0,scope_end=0,rounds=0,recasts=[],
                      quick_until=0)
 
     def start_cooldown(self,p,slot,delay):
-        # M2 and Shift have the same cooldown on deck and in combat.
-        if slot in ("s","move","hook") or not self.practice:p["cd"][slot]=self.now+delay
+        # Lounge and its practice range share the same practice arena.
+        if not self.practice:p["cd"][slot]=self.now+delay
 
     def switch_form(self,p,form):
-        # Forms share one timer even on the practice deck. A switch never
+        # Forms share one timer in matches. A switch never
         # restarts a shot or grants credit for time outside the blue form.
         if form==p["tempest_form"] or self.now<p["cd"].get("form",0):return
         p["tempest_form"]=form
-        p["cd"]["form"]=self.now+FORM_COOLDOWN
+        self.start_cooldown(p,"form",FORM_COOLDOWN)
         if form==TEMPEST_BLUE:p["blue_heal_at"]=self.now+BLUE_INTERVAL
         else:p.pop("blue_heal_at",None)
 
@@ -810,7 +811,7 @@ class Arena:
         if slot=="dash":
             p["dashes"]=[t for t in p["dashes"] if t>now]
             if p["dashes"] or now<p["dash_end"]:return
-            p["dashes"].append(now+dash_cd(p["level"],p["look"]))
+            if not self.practice:p["dashes"].append(now+dash_cd(p["level"],p["look"]))
             p.update(dash_end=now+PLAYER["dodgeTime"],dodge=True)
             return
         if slot=="move" and now<p["shadow"]:
@@ -874,8 +875,7 @@ class Arena:
             if not guided and not self.aimed_cargo(p,a,length):return
         if key=="king" and slot in ("q","e","move","r"):return self.king_spell(p,slot,a,d,cd,length)
         if not self.practice and slot!="move":p["safe"]=0
-        if slot=="a":p["cd"][slot]=now+cd
-        else:self.start_cooldown(p,slot,cd)
+        self.start_cooldown(p,slot,cd)
         if key in combat.STORM_MAGES and slot=="thunder":
             p.pop("seat",None)
         if slot!="move":p["hidden"]=0
@@ -995,7 +995,7 @@ class Arena:
                     if z["p"] is v and z["slot"] in ("rift_move","rift_e","rift_r") and v.get("root")==z["end"]+.09:
                         v["root"]=v.get("stun_end",0)
                 self.zones[:]=[z for z in self.zones if z["p"] is not v or not z["slot"].startswith("rift_")]
-            v.update(wrath_end=0,scope_end=0,rounds=0,rift_busy=0,jump_until=0,shipbreaker_until=0,rope=None,
+            v.update(wrath_end=0,scope_end=0,rounds=0,rift_busy=0,jump_until=0,breaker_until=0,rope=None,
                      hook_until=0,dash_end=0,flight_end=0,storm_end=0,wind=0,rewind=None)
             v.update(dodge=False,disorient=dict(start=self.now,elapsed=0,facing=v.get("a",0)))
             if v.get("training_bot"):v["returning"]=True
@@ -1107,7 +1107,7 @@ class Arena:
         # auto-pokes on approach, outside combat or after losing the target.
         p["fang_ready"]=self.in_fang_range(p,p["a"])
         if (p["fang_ready"] and self.now<p.get("fang_hold",0)
-                and self.now>=min(p.get("fang_next",0),p["cd"].get("s",0))):
+                and self.now>=(p.get("fang_next",0) if self.practice else min(p.get("fang_next",0),p["cd"].get("s",0)))):
             self.cast(p,"s",p["a"])
 
     def rift_cast(self,p,slot,a,d):
@@ -1138,13 +1138,13 @@ class Arena:
                     self.start_cooldown(p,slot,cd)
                     delay=max(.05,delay*distance/reach)
                 else:p["jump_until"]=self.now+delay
-            elif slot=="r":p["shipbreaker_until"]=self.now+delay
+            elif slot in ("q","r"):p["breaker_until"]=max(p.get("breaker_until",0),self.now+delay)
             if travel or slot=="r":
                 p.update(root=self.now+delay+.09,hook_until=0,rope=None,dodge=False,dash_end=0)
             zone=dict(p=p,slot="rift_"+slot,x=x,y=y,r=130 if slot=="e" else reach,
                       end=self.now+delay,a=a,origin=pos(p),damage=damage,duration=delay)
             if slot=="move":
-                zone.update(hits=set(),can_refund=not p.pop("hellrush_bonus",False))
+                zone.update(hits=set(),can_refund=self.now>=p.get("rush_refund_at",0))
             self.zones.append(zone)
         p["rift_busy"]=self.now+(.25 if slot=="s" else delay)+.12
         flight=dict(tx=x,ty=y,duration=delay) if slot in ("e","move") else {}
@@ -1164,11 +1164,11 @@ class Arena:
             if not self.api.clear_shot(self.room,spot,pos(v)) or self.magic.crossed(spot,pos(v),0):continue
             z["hits"].add(v["id"])
             if not self.hit(p,v,z["damage"],"rift_move",z["a"]):continue
-            # Only a normal rush can earn one recast. The existing root
-            # still prevents the second rush from interrupting the first.
-            if z["can_refund"] and not v.get("npc"):
+            # Only the first contact can trigger the five-second hit lockout.
+            # Kills refund independently, even during that window.
+            if z["can_refund"] and not self.practice:
                 z["can_refund"]=False
-                p["hellrush_bonus"]=True
+                p["rush_refund_at"]=self.now+5
                 p["cd"].pop("move",None)
             if not v["hp"] or not combat.control(v,self.now,CC["rush"]):continue
             arcana.stop(v,self.now,CC["rush"],air=True)
@@ -1179,10 +1179,9 @@ class Arena:
         slot=z["slot"][5:]
         # A stun applied on the landing tick can lock recovery but cannot
         # retroactively cancel the leap or the hammer strike.
-        landing=slot in ("e","r") and self.now+1e-8>=z["end"]
+        landing=slot in ("q","e","r") and self.now+1e-8>=z["end"]
         if not p["alive"] or p["look"]!="rift" or (p.get("stun_end",0)>self.now and not landing):
             if slot=="e":p["jump_until"]=0
-            if slot=="r":p["shipbreaker_until"]=0
             return False
         if slot in ("e","move"):
             u=max(0,min(1,1-(z["end"]-self.now)/z["duration"]))
@@ -1197,7 +1196,6 @@ class Arena:
         if self.now+1e-8<z["end"]:return True
         x,y=pos(z)
         if slot=="e":p["jump_until"]=0
-        if slot=="r":p["shipbreaker_until"]=0
         self.emit("riftHit",id=p["id"],look="rift",slot=slot,x=x,y=y,r=z["r"],a=z["a"])
         if slot=="move":return False
         for v in list(self.targets(p)):

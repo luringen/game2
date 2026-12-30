@@ -414,7 +414,7 @@ class Combat(unittest.TestCase):
                 self.assertEqual([u["hp"] for u in group],[95,95,120,120])
                 self.assertEqual(self.b["hp"],heroes.cap(self.b))
 
-    def test_hellrush_hits_each_monster_once_without_refund(self):
+    def test_hellrush_hits_each_monster_once_and_kills_ignore_refund_lock(self):
         self.play()
         first,near,far,last=self.ranged_lane("rift",5)
         p=self.a
@@ -431,7 +431,11 @@ class Combat(unittest.TestCase):
                 self.now+=.05
                 self.sim.tick(.05,self.now)
         self.assertEqual([u["hp"] for u in (first,near,far,last)],[110,110,120,120])
-        self.assertAlmostEqual(p["cd"]["move"]-self.now,14.6)
+        self.assertNotIn("move",p["cd"])
+        self.assertAlmostEqual(p["rush_refund_at"]-self.now,4.65)
+        p["cd"]["move"]=self.now+15
+        self.sim.hit(p,first,200,"rift_q",0)
+        self.assertNotIn("move",p["cd"])
 
     def test_bloodfang_camp_flurry_does_not_scale_with_levels(self):
         self.play()

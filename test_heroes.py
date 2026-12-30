@@ -419,7 +419,7 @@ class PausedSkills(TestCase):
             for _ in range(2):
                 for slot in ("a","s","q","e","r"):sim.cast(p,slot,0)
                 sim.now+=.1
-            self.assertEqual(len(sim.shots)-shots,17)  # One M2, two fans and hooks.
+            self.assertEqual(len(sim.shots)-shots,18)  # Two M2, two fans and hooks.
             self.assertEqual(heroes.public(p,sim.now)["cds"],[0]*4)
             self.assertEqual(len(sim.zones)-zones,2)
             with patch.object(sim,"blocked",return_value=True):
@@ -428,7 +428,7 @@ class PausedSkills(TestCase):
                 self.assertGreater(end,sim.now)
                 sim.now+=.25
                 sim.cast(p,"hook",0)
-                self.assertEqual(p["hook_until"],end)
+                self.assertGreater(p["hook_until"],end)
             sim.now+=.25
             sim.cast(p,"dash",0)
             end=p["dash_end"]
@@ -437,12 +437,12 @@ class PausedSkills(TestCase):
             self.assertEqual(p["dash_end"],end)  # Active movement cannot stack.
             sim.now=end+.01
             sim.cast(p,"dash",0)
-            self.assertEqual(p["dash_end"],end)
+            self.assertGreater(p["dash_end"],end)
             sim.now+=.2
             sim.tick(.2,sim.now)
             state=heroes.public(p,sim.now)
-            self.assertGreater(state["sniper"],0)
-            self.assertEqual((state["cds"],state["dash"],state["hook"]),([0]*4,[3.62],14.12))
+            self.assertEqual(state["sniper"],0)
+            self.assertEqual((state["cds"],state["dash"],state["hook"]),([0]*4,[],0))
         server._setup_match(room,"dm",sim.now)
         match=room["battle"]
         match.now=room["started"]
@@ -451,8 +451,8 @@ class PausedSkills(TestCase):
         self.assertEqual(len(match.shots),7)
         self.assertEqual(heroes.public(p,match.now)["cds"][1],7)
 
-    def test_practice_basic_recovers_at_match_cadence(self):
-        for look,slot,delay in (("ember","s",2),("rift","s",2)):
+    def test_practice_basic_recasts_without_cooldown(self):
+        for look,slot in (("ember","s"),("rift","s")):
             with self.subTest(look=look):
                 room=server.fresh_room()
                 room.update(phase="hub",place="hub")
@@ -461,14 +461,12 @@ class PausedSkills(TestCase):
                 sim=heroes.Arena(server,room,True)
                 sim.now=100
                 sim.cast(p,slot,0)
-                ready=100+delay
-                self.assertEqual(p["cd"][slot],ready)
-                sim.now=ready-.01
+                self.assertNotIn(slot,p["cd"])
+                count=len(sim.shots)
+                sim.now+=.1
                 sim.cast(p,slot,0)
-                self.assertEqual(p["cd"][slot],ready)
-                sim.now=ready
-                sim.cast(p,slot,0)
-                self.assertEqual(p["cd"][slot],ready+delay)
+                self.assertGreater(len(sim.shots),count)
+                self.assertNotIn(slot,p["cd"])
 
     def test_practice_movement_and_scoped_rounds(self):
         room=server.fresh_room()
@@ -479,8 +477,8 @@ class PausedSkills(TestCase):
         sim.cast(p,"move",0)
         sim.now+=.25
         sim.cast(p,"move",0)
-        self.assertEqual(p["storm_end"],102)
-        self.assertEqual(heroes.public(p,sim.now)["hook"],14.75)
+        self.assertEqual(p["storm_end"],102.25)
+        self.assertEqual(heroes.public(p,sim.now)["hook"],0)
         p.update(look="corsair")
         heroes.reset(p,True)
         for _ in range(2):
@@ -904,6 +902,13 @@ class Deathmatch(TestCase):
         self.assertFalse(self.rook["alive"])
         self.assertEqual(heroes.public(p,self.now)["hook"],0)
 
+    def test_bloodfang_kill_resets_shift_during_hit_lockout(self):
+        p=self.spawn_rift()
+        p.update(cd={"move":self.now+15,"q":self.now+4},rush_refund_at=self.now+5)
+        server.kill_player(self.room,self.rook,p)
+        self.assertEqual(p["rush_refund_at"],self.now+5)
+        self.assertEqual(p["cd"],{"q":self.now+4})
+
     def test_charge_stops_at_cover_and_respects_dodge(self):
         p=self.spawn_rift()
         self.rook.update(dodge=True,x=1130)
@@ -980,7 +985,7 @@ class Deathmatch(TestCase):
 
     def test_breaker_control_window_ends_at_impact_and_on_transfer(self):
         p=self.spawn_rift()
-        for slot in ("e","r"):
+        for slot in ("e","r","q"):
             self.sim.cast(p,slot,0,60)
             until=self.now+heroes.RIFT_DELAY[slot]
             self.assertTrue(heroes.combat.stun_immune(p,self.now))
@@ -989,8 +994,14 @@ class Deathmatch(TestCase):
             self.sim.break_travel()
             self.assertFalse(heroes.combat.stun_immune(p,self.now))
             self.advance(15)
+        self.advance(140)
         self.sim.cast(p,"q",0)
         self.assertIn("q",p["cd"])
+        hp=p["hp"]
+        self.sim.magic.area(self.rook,heroes.pos(p),100,1,stun=.6)
+        self.assertLess(p["hp"],hp)
+        self.assertLessEqual(p["stun_end"],self.now)
+        self.advance(8)
         self.assertTrue(heroes.combat.control(p,self.now,.5))
 
     def test_rift_engage(self):
@@ -1755,7 +1766,7 @@ class Deathmatch(TestCase):
             p.update(x=x,y=y,hook_until=0)
             sim.cast(p,"hook",a)
             self.assertGreater(p["hook_until"],sim.now,(x,y,a))
-            self.assertEqual(p["cd"]["hook"],sim.now+15)
+            self.assertNotIn("hook",p["cd"])
             sim.now+=15
         p.update(x=2300,y=575,hook_until=0)
         sim.cast(p,"hook",-math.pi/2)
@@ -1764,7 +1775,7 @@ class Deathmatch(TestCase):
         p.update(x=1610,y=-185,hook_until=0)
         sim.cast(p,"hook",0)
         self.assertAlmostEqual(p["hook_until"],sim.now+600/heroes.hook_speed(1)+.14)
-        self.assertEqual(p["cd"]["hook"],sim.now+15)
+        self.assertNotIn("hook",p["cd"])
 
     def test_soulkeeper_ground_grapple_is_a_normal_cooldown(self):
         p=self.wick
@@ -2047,7 +2058,7 @@ class Deathmatch(TestCase):
                 sim.cast(p,"a",0)
                 self.assertFalse(sim.shots)
                 self.assertNotIn("a",p["cd"])
-                self.assertEqual(heroes.public(p,start)["formCd"],2)
+                self.assertEqual(heroes.public(p,start)["formCd"],0 if practice else 2)
                 self.assertEqual(heroes.public(p,start)["m1Max"],0)
                 sim.now=start+1.999
                 for slot in ("form3","form1","form2"):sim.cast(p,slot,0)

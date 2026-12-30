@@ -1620,6 +1620,8 @@ def kill_player(room, victim, attacker):
         if port:=room.get("portgame"):
             port.record_kill(attacker["id"],victim["id"],time.monotonic())
         attacker["frags"] += 1
+        if attacker.get("look")=="rift" and "cd" in attacker:
+            attacker["cd"].pop("move",None)
         attacker["streak"] += 1
         now = combat_time(room)
         attacker["combo"] = attacker["combo"] + 1 if now < attacker.get("combo_until", 0) else 1

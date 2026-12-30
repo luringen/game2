@@ -158,12 +158,13 @@ def auto_train(p,order=None):
 
 
 def stun_immune(v,now):
-    """Groundbreaker and Shipbreaker resist stuns until impact, not during recovery."""
-    return v.get("look")=="rift" and now+1e-8<max(v.get("jump_until",0),v.get("shipbreaker_until",0))
+    """Bloodfang resists stuns until Q, E or R lands."""
+    return v.get("look")=="rift" and now+1e-8<max(v.get("jump_until",0),v.get("breaker_until",0))
 
 
 def stun(v,now,duration):
     """Keep the entire uninterrupted stun, including pull and wall hits, within the cap."""
+    if stun_immune(v,now):return now
     previous=v.get("stun_end",0)
     if previous<=now:v["stun_start"]=now
     limit=v.get("stun_start",now)+CC["maxStun"]
