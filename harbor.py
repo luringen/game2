@@ -1,7 +1,7 @@
 """Campaign. All positions, including scenery footings, are authored once
 in chart coordinates. The server and chart receive the same world units.
 """
-from math import atan2, hypot, dist, sin, cos
+from math import atan2, hypot, dist, sin, cos, pi
 from random import uniform, shuffle, random
 import heroes
 import maelstrom
@@ -528,7 +528,19 @@ class Harbor:
         return self.nav.walkable(x,y)
 
     def spawn(self,p):
-        return (self.spots if self.boarded else self.chart.ports)[p["port"]]
+        spot=(self.spots if self.boarded else self.chart.ports)[p["port"]]
+        if self.model:
+            # More than four captains can share the four bases. Keep the
+            # original spawn unless someone is already standing on it.
+            others=[(q["x"],q["y"]) for q in self.players.values() if q is not p and q["alive"]]
+            if any(dist(spot,q)<60 for q in others):
+                for radius in (72,144,216):
+                    for i in range(8):
+                        a=i*pi/4
+                        pos=spot[0]+radius*cos(a),spot[1]+radius*sin(a)
+                        if self.walk(*pos) and all(dist(pos,q)>=60 for q in others):
+                            return pos
+        return spot
 
     def move(self,p,spot):
         p.update(x=spot[0],y=spot[1],last_pos=spot,travel=0,state_ack=0,
@@ -903,10 +915,13 @@ class Harbor:
         if self.carried:
             for p in self.players.values():p["wallet"]=p["objective"]=self.saved[p["id"]]["wallet"]
 
-    def add_bot(self,p):
+    def add_player(self,p):
         # A late arrival needs a real island body as well as a Trial body.
-        occupied={q["port"] for q in self.players.values() if q is not p}
-        i=next(i for i in range(len(self.chart.ports)) if i not in occupied)
+        counts=[0]*len(self.chart.ports)
+        for group in (self.players,self.room.get("joining",{})):
+            for q in group.values():
+                if q is not p:counts[q["port"]]+=1
+        i=counts.index(min(counts))
         p.update(port=i,maelstrom=self.carried,life=0,harbor=True,gems=0,quick_until=0,lobby_look=p["look"],respawn_at=0,bank_after=0)
         self.move(p,self.chart.ports[i])
         heroes.reset(p)
@@ -922,7 +937,7 @@ class Harbor:
                 self.contenders.append(p["id"])
                 self.tie[p["id"]]=max(self.tie.values(),default=-1)+1
 
-    def remove_bot(self,pid):
+    def remove_player(self,pid):
         for group in (self.saved,self.ashore,self.hunt,self.banking,getattr(self,"tie",{})):
             group.pop(pid,None)
         if pid in getattr(self,"contenders",()):self.contenders.remove(pid)
@@ -1085,6 +1100,15 @@ class Harbor:
         elif self.phase=="recall":self.restore(at)
         elif self.phase=="return":self.land(at)
 
+    def ship(self,p,now):
+        pid=p["id"]
+        return dict(id=pid,port=p["port"],
+                    **({"z":round(self.nav.height(p["x"],p["y"]),2)} if self.model else {}),
+                    gems=p["gems"],speed=round(max(0,p["quick_until"]-now),1),
+                    banking=pid in self.banking,bankWait=round(max(0,p.get("bank_after",0)-now),2),
+                    progress=round((now-self.hunt[pid])/RULES["huntHold"],3) if pid in self.hunt and self.hunt_start is not None and self.phase=="islands" else 0,
+                    alive=p["alive"],bot=p.get("bot",False),portalLife=p.get("portal_life"))
+
     def snapshot(self,real):
         now=self.clock(real)
         elapsed=0 if self.start is None else max(0,(self.frozen_at if self.frozen_at is not None else real)-self.paused-self.start)
@@ -1101,10 +1125,4 @@ class Harbor:
                     camps=[[x,y] for (x,y),end in self.pack_timers.items()
                            if self.phase=="islands" and end>now],
                     drops=[[*v,round(now+LOOT_LIFETIME-end,3)] for deck,end,v in self.loot.values() if not self.boarded and end>now],
-                    ships=[dict(id=pid,port=p["port"],
-                                **({"z":round(self.nav.height(p["x"],p["y"]),2)} if self.model else {}),
-                                gems=p["gems"],speed=round(max(0,p["quick_until"]-now),1),
-                                banking=pid in self.banking,bankWait=round(max(0,p.get("bank_after",0)-now),2),
-                                progress=round((now-self.hunt[pid])/RULES["huntHold"],3) if hunting and pid in self.hunt else 0,
-                                alive=p["alive"],bot=p.get("bot",False),portalLife=p.get("portal_life"))
-                           for pid,p in self.players.items()])
+                    ships=[self.ship(p,now) for p in self.players.values()])

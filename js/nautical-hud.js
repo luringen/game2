@@ -316,10 +316,22 @@ function loadingArt(job,key,image,x,y,w,h){
   }
   return art;
 }
+function graphicsTip(c,x,y,scale=1){
+  c.save();
+  c.textAlign="center";c.textBaseline="middle";
+  c.translate(x,y);
+  c.scale(scale,scale);
+  box(c,-315,-24,630,48,8,"#041720ed");
+  c.strokeStyle="#377779";c.lineWidth=1;c.stroke();
+  text(c,"TIP",-270,1,18,gold);
+  text(c,"For maximum detail, choose Ultra in Settings → Graphics.",30,1,19,mint,540);
+  c.restore();
+}
 export function muster(c,h,w,height,portrait){
   const job=h.loading;
   if(job.model){
     c.save();c.fillStyle="#181818";c.fillRect(0,0,w,height);
+    graphicsTip(c,w/2,height*.87,Math.min(1.35,w/790,height/650));
     c.translate(w/2,height/2);
     text(c,"M O D E L    M A P",0,-36,25,"#eee");
     c.fillStyle="#333";c.fillRect(-150,0,300,4);c.fillStyle="#ddd";
@@ -403,5 +415,6 @@ export function muster(c,h,w,height,portrait){
   }
   wings(c,0,416,420,.82);frame(c,-213,398,426,36,17);
   text(c,job.sent?"Waiting for players…":job.stage,0,417,19,ivory,404);
+  graphicsTip(c,0,355);
   c.restore();
 }

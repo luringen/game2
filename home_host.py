@@ -103,7 +103,8 @@ async def monitor(rooms):
     # Private pipe, no network management routes or credentials.
     last = date.today()
     while True:
-        players = sum(not p.get("bot") for r in rooms.values() for p in r["players"].values())
+        players = sum(not p.get("bot") for r in rooms.values()
+                      for group in (r["players"],r.get("joining",{})) for p in group.values())
         matches = sum(r.get("place") == "arena" for r in rooms.values())
         print(f"DW_STATUS {INSTANCE} {players} {matches}", flush=True)
         await asyncio.sleep(2)

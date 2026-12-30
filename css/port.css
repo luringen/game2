@@ -13,7 +13,8 @@
 }
 #boarding .wordmark {font-size:clamp(32px,3.8vw,95px)}
 #boarding output {color:#b4d2d7;font:600 clamp(14px,1.3vw,26px) var(--heading);letter-spacing:.13em;text-transform:uppercase}
-#boarding small {font:500 clamp(13px,1vw,20px)/1.6 var(--body);color:#e2ecef;max-width:90vw;text-align:center}
+#boarding small {font:500 clamp(15px,1vw,20px)/1.65 var(--body);color:#e2ecef;max-width:90vw;text-align:center;text-shadow:0 1px 3px #000;background:linear-gradient(90deg,transparent,#021323de 9% 91%,transparent);padding:.55em 3em}
+#boarding small strong {color:var(--aqua)}
 #boarding kbd {font:700 1em var(--heading);color:var(--aqua);border:1px solid #347579;border-radius:.2em;padding:0 .32em}
 .tide-track {width:100%;height:.42em;background:#1a3039;overflow:hidden;transform:skewX(-19deg)}
 .tide-track i {display:block;width:0;height:100%;background:var(--aqua);transition:width .23s}

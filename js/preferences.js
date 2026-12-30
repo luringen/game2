@@ -134,7 +134,7 @@ export function preferencesFor(game,panel,choices,onApply){
       const defaults={mode:"adaptive",sensitivity:100,smoothing:150,scale:100,shake:100};
       for(const field of fields)if(field.dataset.camera)field.value=defaults[field.dataset.camera];
     }
-    if(page==="video"){set("quality","Auto");set("show-fps",false)}
+    if(page==="video"){set("quality","Medium");set("show-fps",false)}
     if(page==="access"){set("calm",false);set("blood-intensity","Medium")}
     display();
   };

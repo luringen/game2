@@ -146,7 +146,10 @@ export function interpolate(f,dt,smooth=false){
 
 export function quality(g,select){
   const choices=["Low","Medium","High","Ultra"];
-  try{const saved=localStorage.getItem("sea-quality");if(choices.includes(saved))select.value=saved}catch{}
+  try{
+    const saved=localStorage.getItem("sea-quality");
+    if(saved==="Auto"||choices.includes(saved))select.value=saved;
+  }catch{}
   let frames=0,elapsed=0,fast=0;
   function set(level){
     g.detail=level;g.resize();frames=elapsed=fast=0;

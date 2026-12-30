@@ -90,7 +90,7 @@ export function loadingFrame(g){
   if(job.frames>=3&&age>=1850){
     job.sent=true;
     if(!job.model)job.fallback||=job.trial?!g.trialScene:!packed()||!g.forestCover;
-    job.stage=job.fallback?"Using fallback artwork":"Waiting for the crew";
+    job.stage=job.model?"Joining the shared map":job.fallback?"Using fallback artwork":"Waiting for the crew";
     g.net.send({t:"assets_ready",token:job.token});
   }
   return job;

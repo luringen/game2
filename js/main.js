@@ -591,7 +591,7 @@ game.chooseMode=map=>{
     sfx.fighterSelect();
     if(b.dataset.mode==="trial")game.prepareTrial?.().catch(error=>console.warn("Trial preload",error));
     if(b.dataset.mode!=="model"&&isChallenge(b.dataset.mode)){loadIslandMap(b.dataset.mode);loadScenery();game.prepareForest?.()}
-    game.net.send({t:"mode",map,mode:b.dataset.mode});
+    game.net.send({t:"mode",map,mode:b.dataset.mode,direct:b.dataset.mode==="model"});
     modes.close();
   });
 };
