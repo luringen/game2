@@ -5,6 +5,7 @@ Each plane is z = ax + by + c, in world units above the main floor.
 from math import atan2, cos, sin, hypot, pi, isfinite
 from types import SimpleNamespace
 from campaign_collision import Field, inside
+import model_zones
 
 # Default, minimum, maximum, increment. Heights are magnitudes in game units.
 CONTROLS = dict(upper=(240, 80, 420, 5), lower=(240, 80, 420, 5),
@@ -42,7 +43,7 @@ class TerrainField(Field):
         return 0
 
 
-def build(size, span, values, respawn):
+def build(size, span, values, respawn, zones=()):
     cfg = settings(values)
     ratio = cfg["scale"] / 100
     size = round(size * ratio)
@@ -183,6 +184,18 @@ def build(size, span, values, respawn):
         curtain([(389,1046),(389,1092),(515,1092),(515,1046)])
         for y, tip in ((350,376),(878,852)):
             curtain([(475,tip),(475,y),(541,y)], {0:16,1:20,2:20})
+            # The central returns are seen from above. Cover the projected
+            # top of the horizontal wall and the caps at both ends.
+            def cover(x1,x2,row,depth,height):
+                left,base=pt(side(x1),row)
+                right,_=pt(side(x2),row)
+                # Preserve the through road north of the top pair and the
+                # approach to the southern stairs even at maximum F6 height.
+                back=max(base-depth*k-height,pt(0,326 if y==350 else 803)[1])
+                block([(left,back),(right,back),(right,base),(left,base)])
+            cover(475,541,y,8,wall*1.12)
+            for x,row,r in ((475,tip,8),(475,y,10),(541,y,10)):
+                cover(x-r,x+r,row,r,wall*1.24)
         # The four coastal camps share one street frontage. Keep the upper
         # lantern, finish the lower arm flush and leave a short double pier
         # between the two entrances. Use these same footprints for navigation.
@@ -259,7 +272,12 @@ def build(size, span, values, respawn):
     surfaces.append([polygon([local(*p) for p in outline]),0,0,0])
     runes = polygon([(642,190),(1086,608),(642,1024),(198,608)])
     ports = polygon([(230,238),(1054,238),(1054,974),(230,974)])
+    if zones:
+        def height(x,y):
+            return next((a*x+b*y+c for ring,a,b,c in surfaces if inside(x,y,ring)),0)
+        model_zones.apply(solids,floors,size,zones,height)
     nav = TerrainField(rim, solids, step=42)
+    nav.data["zones"]=zones
     nav.planes = surfaces
     nav.arena = court
     camps = []
@@ -303,6 +321,12 @@ def build(size, span, values, respawn):
         start = 680 if south else 350
         watch(i,"coast",[(column(142),start+40,.32*dx,1,22),
                          (column(146),start+121,.32*dx,-1,22)])
+    if zones:
+        landings = [*ports,*runes,(runes[2][0],runes[2][1]-18*sy)]
+        if any(not nav.walk(*p) for p in landings):
+            raise ValueError("Keep bases and portals clear")
+        if any(not nav.walk(*p) for camp in camps for p in camp["spawns"]):
+            raise ValueError("Keep monster spawns clear")
     model = dict(controls=CONTROLS, settings=cfg, planes=surfaces, rails=rails, posts=posts,
                  floors=floors, arena=court, stairs=stair_ids, sy=sy, curves=curves,
                  sideCamps=side_camps, spires=spires, rings=rings, k=k)

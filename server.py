@@ -2623,7 +2623,7 @@ def send_model_loading(room,p):
     match.update(layout=port.layout(),loading=p["model_ticket"],loaded=list(room["players"]),progress={})
     match["port"]["ships"].append(port.ship(p,combat_time(room)))
     match["port"].update(phase="loading",locked=True,revision=-1)
-    p["model_revision"]=port.revision
+    p["model_revision"]=(port.revision,port.zone_version)
     enqueue(p,snap)
 
 
@@ -2661,7 +2661,7 @@ def enter_model(room,p,now):
     room["joining"].pop(pid)
     p.pop("model_ticket")
     p.pop("model_deadline")
-    changed=p.pop("model_revision")!=port.revision
+    changed=p.pop("model_revision")!=(port.revision,port.zone_version)
     if port.start is None:
         port.preparation(now)
         room.update(deadline=port.until,next_snap=0)
@@ -4030,13 +4030,25 @@ async def handle_message(session, writer, host, raw):
     now=time.monotonic()
     if room.get("portgame"):
         port=room["portgame"]
+        if kind=="model_zone":
+            if not (LOCAL_ONLY and session.get("local_editor") and port.model and port.phase=="islands"):return
+            try:
+                port.edit_zone(msg)
+            except (ValueError,OSError) as exc:
+                enqueue(player,dict(t="model_zone",error=str(exc) if isinstance(exc,ValueError) else "Save failed"))
+                return
+            broadcast(room,dict(t="model_zone",collision=port.nav.data,floors=port.chart.model["floors"],
+                                state=port.zone_state(),saved=msg.get("action")=="save"))
+            return
         if kind=="model_terrain":
             if (not LOCAL_ONLY or not port.model or port.phase!="islands"
                     or not isinstance(msg.get("values"),dict)
                     or now<getattr(port,"next_edit",0)):return
             port.next_edit=now+.06
             try:port.change_model(msg["values"])
-            except ValueError:return
+            except ValueError as exc:
+                enqueue(player,dict(t="model_zone",error=str(exc)))
+                return
             snap=snap_of(room)
             snap["match"]["layout"]=port.layout()
             broadcast(room,snap)
@@ -4180,6 +4192,8 @@ async def websocket(reader, writer, headers, rest, address=None):
     if sock is not None:
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
     session = {"id": None, "room": None, "address": address}
+    if LOCAL_ONLY and headers.get("origin") in (f"http://127.0.0.1:{PORT}",f"http://localhost:{PORT}"):
+        session["local_editor"]=True
     active_sessions[writer]=session
     buf = bytearray(rest)
     host = headers.get("host", "")

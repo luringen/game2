@@ -6,6 +6,7 @@ from random import uniform, shuffle, random
 import heroes
 import maelstrom
 import model_terrain
+import model_zones
 from types import SimpleNamespace
 import json
 from pathlib import Path
@@ -380,9 +381,9 @@ def challenge(chart):
 
 REACH_CHART=challenge(SimpleNamespace(**maelstrom.build(point,heroes.CAMPAIGN["packRespawn"])))
 HERO_CHART=challenge(SimpleNamespace(**maelstrom.build(point,heroes.CAMPAIGN["packRespawn"],hero=True)))
-def model_chart(values):
+def model_chart(values,zones=()):
     span=tuple(max(axis)-min(axis) for axis in zip(*HERO_CHART.rim))
-    chart=model_terrain.build(HERO_CHART.size,span,values,heroes.CAMPAIGN["packRespawn"])
+    chart=model_terrain.build(HERO_CHART.size,span,values,heroes.CAMPAIGN["packRespawn"],zones)
     chart.area=prepare(chart.rim)
     # The south-facing pool projects in front of the lintel. Start at its
     # visible swirl, leaving the arrival point 15 map units up the lane.
@@ -427,6 +428,17 @@ class Harbor:
         self.carried=self.model or room["mode"] in ("maelstrom","hero")
         self.standalone=room["mode"]=="trial"
         self.chart=ISLANDS.get(room["mode"],PACIFIC)
+        if self.model:
+            self.zone_version=0
+            self.zone_redo=[]
+            self.zones=self.saved_zones=[]
+            try:
+                zones=model_zones.load()
+                if zones:
+                    self.chart=model_chart({},zones)
+                    self.zones=self.saved_zones=zones
+            except (ValueError,OSError) as exc:
+                print("Model Map zones unavailable:",exc,flush=True)
         self.paused=0
         self.frozen_at=None
         self.saved={}
@@ -462,12 +474,55 @@ class Harbor:
 
     def layout(self):
         data=layout(self.standalone,self.chart)
-        if self.model:data[7]["editable"]=self.room.get("edit_model",False)
+        if self.model:
+            data[7]["editable"]=self.room.get("edit_model",False)
+            data[7]["zoneState"]=self.zone_state()
         return data
+
+    def zone_state(self):
+        return dict(version=self.zone_version,redo=bool(self.zone_redo),dirty=self.zones!=self.saved_zones)
+
+    def edit_zone(self,msg):
+        if msg.get("version")!=self.zone_version:
+            raise ValueError("Map changed. Try again.")
+        action=msg.get("action")
+        zones,redo=self.zones,self.zone_redo
+        if action=="draw":
+            zones,redo=[*zones,model_zones.validate(msg.get("zone"))],[]
+        elif action=="undo" and zones:
+            zones,redo=zones[:-1],[*redo,zones[-1]]
+        elif action=="redo" and redo:
+            zones,redo=[*zones,redo[-1]],redo[:-1]
+        elif action=="save":
+            # A saved survey must also work at the default scale on the host.
+            model_chart({},zones)
+            model_zones.save(zones)
+            self.saved_zones=zones
+            return
+        else:
+            raise ValueError("Nothing to change")
+        chart=model_chart(self.chart.model["settings"],zones)
+        self.zones,self.zone_redo=zones,redo
+        self.zone_version+=1
+        self.chart,self.nav=chart,chart.nav
+        battle=self.room["battle"]
+        # Sweeps assume a free starting point. Only move actors actually
+        # covered by this edit, and invalidate paths without resetting combat.
+        for p in self.players.values():
+            pos=p["x"],p["y"]
+            if not self.walk(*pos):
+                self.move(p,self.nav.closest(pos) or self.spawn(p))
+                p.update(life=p.get("life",0)+1,dash_end=0,dive=None,pull=None)
+                battle.previous_targets.pop(p["id"],None)
+        for u in battle.units:
+            u.update(path=[],destination=None)
+            if not self.walk(u["x"],u["y"]):
+                u["x"],u["y"]=u["home"]
+                battle.previous_targets.pop(u["id"],None)
 
     def change_model(self,values):
         """Install one complete immutable survey for this room, including a new path cache."""
-        chart=model_chart(values)
+        chart=model_chart(values,self.zones)
         factor=chart.size/self.chart.size
         battle=self.room["battle"]
         self.room["deck"]=chart.walls

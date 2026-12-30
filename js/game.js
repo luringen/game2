@@ -1995,6 +1995,7 @@ export class Game {
   }
 
   onNet(msg) {
+    if(msg.t==="model_zone")return this.model?.updateZones(msg);
     if(msg.t==="lobby_left")return this.onLobbyLeft();
     if(msg.t==="hero")return heroEvent(this,msg);
     if(["supply","wave","pulse_hit"].includes(msg.t))return huntEvent(this,msg);

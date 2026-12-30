@@ -182,6 +182,7 @@ canvas.addEventListener("mousedown",event=>{
 });
 window.addEventListener("pointerdown",event=>{
   if(event.button===0)consumedClick=false;
+  if(game.model?.editor?.down(event)){consumedClick=true;return}
   if(event.button!==0||event.target!==canvas||!game.port)return;
   pointerPos(event);
   if(harborClick(game,input.mouse.cssX,input.mouse.cssY)){

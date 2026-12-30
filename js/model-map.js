@@ -1,7 +1,8 @@
 import {ModelRenderer} from "./model-mesh.js";
 import {panRaster} from "./world-raster.js";
 import {loadWatch} from "./tidebound.js";
-import {inside} from "./harbor-collision.js";
+import {inside,CampaignField} from "./harbor-collision.js";
+import {zoneEditor} from "./model-zones.js";
 
 function path(points,shape=new Path2D()){
   shape.moveTo(...points[0]);
@@ -117,6 +118,7 @@ function panel(g,scene){
     line.firstChild.onchange=e=>{scene[key]=e.target.checked;scene.chart=null};
     content.append(line);
   }
+  if(g.layout[7].editable&&m&&g.layout[7].zoneState)scene.editor=zoneEditor(scene,root,content);
   root.addEventListener("toggle",()=>{if(!root.open)g.canvas.focus({preventScroll:true})});
   for(const type of ["pointerdown","click","mousedown","wheel"])root.addEventListener(type,e=>e.stopPropagation());
   root.addEventListener("keydown",e=>{
@@ -153,6 +155,7 @@ export class ModelMap {
     if(world.model.settings.monsters)loadWatch();
     this.footprints=this.silhouettes=null;
     this.panel.refresh(world.model.settings);
+    this.editor?.update();
     this.renderer.upload(layout);
     this.chart=null;this.camZ=null;this.grid=null;
     this.regions=this.planes.map(([points,a,b,c])=>{
@@ -163,7 +166,19 @@ export class ModelMap {
     });
     this.pad=Math.ceil(Math.max(...this.regions.map(r=>r.a||r.b?0:Math.abs(r.c))))+4;
   }
+  updateZones(msg){
+    const g=this.g,world=this.layout[7];
+    if(!msg.error){
+      world.collision[0]=msg.collision;
+      world.model.floors=msg.floors;
+      world.zoneState=msg.state;
+      g.portCollision[0]=g.islandCollision=g.gateCollision=new CampaignField(msg.collision);
+      this.footprints=this.grid=this.chart=null;
+    }else this.panel.refresh(world.model.settings);
+    this.editor?.update(msg.error||(msg.saved?"Saved for future games":null));
+  }
   dispose(){
+    this.editor?.dispose();
     this.panel.dispose();this.renderer.dispose();
     this.fx.canvas.width=this.fx.canvas.height=1;
     if(this.light)this.light.canvas.width=this.light.canvas.height=1;
@@ -176,6 +191,7 @@ export class ModelMap {
   walkFactor(x,y){return arenaWalkFactor(this.layout[7].model,x,y)}
   aim(x,y){return unproject(this.planes,x,y)}
   follow(view){
+    if(this.editor?.view)return this.editor.view;
     const p=this.g.player,t=this.g.time,z=this.height(p.x,p.y);
     // Time-based, even if input asks for the view repeatedly within one tick.
     if(this.camZ==null||this.life!==p.life)this.camZ=z;
@@ -307,12 +323,8 @@ export class ModelMap {
     }
     if(this.collisions){
       const data=this.g.portCollision[0].data;
-      // Light red marks the projected obstacle. The darker outlines below
-      // retain the exact collision polygons used for walking at ground level.
-      this.silhouettes??=this.renderer.obstacles.reduce((p,points)=>path(points,p),new Path2D());
-      c.fillStyle="#e42a5052";c.fill(this.silhouettes);
-      c.strokeStyle="#ee355acc";c.lineWidth=2.5;c.stroke(this.silhouettes);
-      c.strokeStyle="#b91b43";c.lineWidth=5;c.fillStyle="#9f113358";
+      // Only real movement blockers are red, never the projected artwork.
+      c.strokeStyle="#fb4263";c.lineWidth=3;c.fillStyle="#c0184880";
       this.footprints??=data.solids.map((solid,i)=>{
         const z=this.layout[7].model.floors[i];
         return path(Array.from({length:(solid.length-1)/2},(_,j)=>
@@ -325,6 +337,7 @@ export class ModelMap {
       })));
     }
     c.restore();
+    if(!this.overview)this.editor?.preview(c);
   }
   overviewImage(){
     if(!this.chart){
@@ -336,6 +349,7 @@ export class ModelMap {
       const frameWidth=ratio*(5780+Math.max(0,upper-240,lower-240+(run-100)*2.65)*2);
       const h=frameWidth*canvas.height/canvas.width/.91,y=(size-h)/2;
       const x=(size-frameWidth)/2;
+      this.overviewFrame={width:frameWidth,height:h,left:x,top:y};
       c.drawImage(this.renderer.render(canvas.width,canvas.height,x,y,frameWidth,h),0,0);
       c.scale(canvas.width/frameWidth,canvas.height/h);c.translate(-x,-y);
       this.debug(c);
@@ -346,6 +360,10 @@ export class ModelMap {
     const img=this.overviewImage(),g=this.g;
     const h=Math.min(g.cssH,g.cssW*img.height/img.width),w=h*img.width/img.height;
     c.save();c.fillStyle="#191919";c.fillRect(0,0,g.cssW,g.cssH);
-    c.drawImage(img,(g.cssW-w)/2,(g.cssH-h)/2,w,h);c.restore();
+    c.drawImage(img,(g.cssW-w)/2,(g.cssH-h)/2,w,h);
+    const frame=this.overviewFrame;
+    frame.w=w;frame.h=h;
+    c.translate((g.cssW-w)/2,(g.cssH-h)/2);c.scale(w/frame.width,h/frame.height);
+    c.translate(-frame.left,-frame.top);this.editor?.preview(c);c.restore();
   }
 }

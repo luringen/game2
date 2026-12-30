@@ -28,6 +28,15 @@
 #terrain-tools input[type="range"] {margin-left:auto;width:36%}
 #terrain-tools button {font:inherit;text-shadow:none;box-shadow:none;border-radius:2px;border:1px solid #888;padding:5px;width:100%;margin:7px 0;color:inherit;background:#333}
 #terrain-tools button:hover {background:#555}
+#terrain-tools .zone-tools {border-bottom:1px solid #53656c;padding-bottom:8px;margin-bottom:12px}
+#terrain-tools .zone-tools div:has(button) {display:flex;gap:4px}
+#terrain-tools .zone-tools button {margin:0;cursor:pointer}
+#terrain-tools .zone-tools button:disabled {opacity:.45;cursor:default}
+#terrain-tools .zone-tools button[aria-pressed=true] {border-color:#52eed5;color:#8effed;background:#123d3e}
+#terrain-tools .zone-tools [data-tool=block][aria-pressed=true] {border-color:#ff597b;color:#ffbbcc;background:#651831}
+#terrain-tools .zone-tools p {margin:7px 0;color:#cedadd}
+#terrain-tools .zone-tools [role=status] {margin-top:7px;color:#f6d891}
+canvas.editing-zones {cursor:crosshair!important}
 /* Use the main menu voyage behind the individual mode cards. */
 #modes {
   container-type:inline-size;
