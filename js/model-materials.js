@@ -45,7 +45,7 @@ uniform bool painted,coastMask;
 uniform sampler2D parquet,admiralty,lumen,cooper,biomes,basalt,reefs,ocean,salon;
 uniform highp sampler2DArray routes;
 uniform sampler2D slate,reliefMap,leaves,orrery,crest,haven;
-uniform vec2 chart;
+uniform vec2 chart,portalRows;
 uniform float clock,claim;
 
 uniform float unit,pierOffset;
@@ -140,7 +140,7 @@ vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone,out float shoulde
   vec2 plaza=a-vec2(412.,368.);
   float r=length(plaza);
   vec2 gate=a.x>310.?vec2(loc.y-1.5,444.-a.x):
-            vec2(loc.x,(loc.y<0.?416.5:417.5)-a.y);
+            vec2(loc.x,loc.y-(loc.y<0.?portalRows.x:portalRows.y));
   float rg=length(gate);
   float border=min(min(r-73.,rg-54.),edge);
   shoulder=border;
@@ -907,7 +907,7 @@ export async function uploadMaterials(gl,program,signal){
   }
   signal.onabort=()=>worker?.terminate();
   try{
-    const versions={cooper:7,biomes:4,routes:7,crest:3,orrery:4,haven:8,lumen:6,slate:3,reliefMap:3,leaves:4,reefs:4};
+    const versions={cooper:7,biomes:4,routes:8,crest:3,orrery:4,haven:8,lumen:6,slate:3,reliefMap:3,leaves:4,reefs:4};
     // Fetch compressed bytes together, decode only one bitmap at a time.
     const names=[...assets,...portalAssets];
     const files=await Promise.all([...names,...wallLayers].map(async name=>{

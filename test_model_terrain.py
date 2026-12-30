@@ -258,13 +258,34 @@ class TestModelMap(unittest.TestCase):
                 self.assertFalse(c.nav.clear(a,b))
                 self.assertFalse(server.clear_shot(self.room,a,b))
 
+    def test_open_ridge_camps_with_saved_zones(self):
+        # A redundant painted block used to extend in front of each old
+        # southern return. Check the same saved chart as a live match.
+        zones = harbor.model_zones.load()
+        for ffa in (False, True):
+            c = harbor.model_chart({}, zones, ffa=ffa)
+            for right in (False, True):
+                def at(x, y):
+                    return point(c, 1284-x if right else x, y)
+
+                for old, row, rear, lane in ((522,180,149,260),(515,1021,1096,950)):
+                    with self.subTest(ffa=ffa, right=right, row=row):
+                        self.assertTrue(c.nav.clear(at(old,lane), at(old,row)))
+                        self.assertTrue(c.nav.clear(at(420,row), at(540,row)))
+                        self.assertFalse(c.nav.clear(at(420,row), at(375,row)))
+                        self.assertFalse(c.nav.clear(at(540,row), at(575,row)))
+                        self.assertFalse(c.nav.clear(at(540,row), at(540,rear)))
+            for index, row in ((0,202),(2,1012)):
+                self.assertEqual(c.runes[index], tuple(round(v,3) for v in point(c,642,row)))
+            self.assertTrue(c.nav.clear(c.runes[0], c.runes[2]))
+
     def test_southern_camp_back_walls(self):
         c = self.chart
         for column in (452, 832):
             with self.subTest(column=column):
                 front = point(c,column,1013)
                 former_wall = point(c,column,1078)
-                back = point(c,column,1092)
+                back = point(c,column,1096)
                 self.assertTrue(c.nav.clear(front,former_wall))
                 self.assertTrue(c.nav.walk(*former_wall))
                 self.assertFalse(c.nav.walk(*back))

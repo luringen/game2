@@ -1125,7 +1125,7 @@ export class ModelRenderer {
     gl.bindBuffer(gl.ARRAY_BUFFER,this.appearance=gl.createBuffer());
     gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,3,gl.FLOAT,false,12,0);
     this.uniform={};
-    for(const id of ["coastMask","claim","painted","unit","chart","clock","pierOffset","ringCenters[0]","lamps[0]","lightCount"])this.uniform[id]=gl.getUniformLocation(program,id);
+    for(const id of ["coastMask","claim","painted","unit","chart","portalRows","clock","pierOffset","ringCenters[0]","lamps[0]","lightCount"])this.uniform[id]=gl.getUniformLocation(program,id);
     this.controller?.abort();
     const ctrl=this.controller=new AbortController();
     this.ready=this.loaded=false;
@@ -1151,7 +1151,9 @@ export class ModelRenderer {
     this.lamps=lamps;this.portals.upload(layout);
     this.bakeCoast=true;
     gl.uniform2f(this.uniform.chart,layout[2]/2,layout[7].model.sy);
-    const {k,arena}=layout[7].model;
+    const {k,sy,arena}=layout[7].model;
+    const [north,,south]=layout[7].runes,mid=layout[2]/2;
+    gl.uniform2f(this.uniform.portalRows,(north[1]-mid)/sy,(south[1]-mid)/sy);
     gl.uniform1f(this.uniform.unit,k);
     gl.uniform1f(this.uniform.pierOffset,Math.abs(arena.wings[0][0]-layout[2]/2)/k+gatePierOffset);
     gl.uniform2fv(this.uniform["ringCenters[0]"],layout[7].model.rings.flat());

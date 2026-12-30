@@ -138,6 +138,7 @@ def build(size, span, values, respawn, zones=(), *, ffa=False):
             smooth.append(tuple(a*prev[d]+(1-a-b)*p[d]+b*nxt[d] for d in (0,1)))
     rim_half = smooth
     rim = polygon(rim_half + [(642,1110)] + reflect(rim_half[1:]))
+    north_portal, south_portal = 202, 1012
     for right in (False, True):
         def side(x):
             return 1284-x if right else x
@@ -185,10 +186,10 @@ def build(size, span, values, respawn, zones=(), *, ffa=False):
                          [(145,963),(184,925),(284,925),(332,973)]):
                 points = [pt(side(x),y) for x,y in line]
                 gates.extend(zip(points,points[1:]))
-        curtain([(396,185),(396,153),(522,153),(522,181)])
-        # Leave both southern camp entrances in place. Extend their returns
-        # to the last row where the full corner posts fit on the coast.
-        curtain([(389,1046),(389,1092),(515,1092),(515,1046)])
+        # Join the rear walls directly to the portal jambs. Each camp
+        # has one continuous back and just one post at each turn.
+        for tip, back, lip in ((192,149,north_portal+17), (1042,1096,south_portal+28)):
+            curtain([(386,tip),(386,back),(562,back),(562,lip),(596,lip)], {4:16})
         for y, tip in ((350,376),(878,852)):
             curtain([(475,tip),(475,y),(541,y)], {0:16,1:20,2:20})
             # The central returns are seen from above. Cover the projected
@@ -226,16 +227,14 @@ def build(size, span, values, respawn, zones=(), *, ffa=False):
         post(side(172),589,23,150*ratio)
         post(side(172),661,23)
         post(side(172),676,21,wall*.66)
-        for y,end in ((207,148),(1052,1092)):
-            curtain([(562,end),(562,y),(596,y)], {2:16})
-        for y,sgn in ((190,-1),(1024,1)):
+        for y,sgn in ((north_portal,-1),(south_portal,1)):
             arc = [point(642-44*cos(i*pi/16),y+sgn*36*sin(i*pi/16)) for i in range(9)]
             curves.append([polygon(arc),10*k,wall*.78])
             for p,q in zip(arc,arc[1:]):
                 rail(p,q,10,wall*.78,arc=True)
 
-    post(642,154,16,wall)
-    post(642,1060,19,wall)
+    post(642,north_portal-36,16,wall)
+    post(642,south_portal+36,19,wall)
 
     # The arena and both approaches share the island floor. Only the two
     # marked treads affect walking speed. The four base ramps keep their slope.
@@ -277,7 +276,7 @@ def build(size, span, values, respawn, zones=(), *, ffa=False):
             block([(edge,back),(a[0],back),(a[0],front),(edge,front)])
             court["wings"].append([edge,a[0],a[1],b[1]])
     surfaces.append([polygon([local(*p) for p in outline]),0,0,0])
-    runes = polygon([(642,190),(1086,608),(642,1024),(198,608)])
+    runes = polygon([(642,north_portal),(1086,608),(642,south_portal),(198,608)])
     ports = polygon([(230,238),(1054,238),(1054,974),(230,974)])
     if zones:
         def height(x,y):

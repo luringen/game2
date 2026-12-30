@@ -385,7 +385,7 @@ for(const layout of layouts){
     if(z!==0)continue;
     assert(!field.walk(x,y),"missing pier collision");
     const col=Math.round(Math.abs(x-mid)/k),row=Math.round((y-mid)/sy+606.5);
-    const hidden=col===470&&[589,661].includes(row)||col===0&&row===1060;
+    const hidden=col===470&&[589,661].includes(row)||col===0&&Math.abs(y-world.runes[2][1]-36*sy)<.002;
     const top=points=>points.some(([a,b,c])=>Math.abs(c-(z+h))<.002&&Math.hypot(a-x,b-y)<w*.72);
     assert(hidden?top(supports)&&!top(caps):top(caps),"incorrect pier cap at "+[col,row]);
   }
