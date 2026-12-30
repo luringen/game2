@@ -148,6 +148,24 @@ class HomeServer(unittest.IsolatedAsyncioTestCase):
         second.update(room=None,id=None)
         self.assertEqual((await message(second, "list"))["links"], [])
 
+    async def test_leave_lobby_preserves_login_and_socket(self):
+        session, _ = await self.account("Sailor")
+        writer = unittest.mock.Mock(drain=AsyncMock())
+        hello = dict(t="hello", look="rift", special="hand", heroProtocol=server.HERO_PROTOCOL,
+                     snapshots="zlib1")
+        with patch.dict(server.rooms, clear=True):
+            for _ in range(2):
+                await server.handle_message(session,writer,home_host.DOMAIN,json.dumps(hello))
+                hub = server.rooms[server.HUB_CODE]
+                player = hub["players"][session["id"]]
+                await asyncio.sleep(0)
+                await server.handle_message(session,writer,home_host.DOMAIN,'{"t":"leave_lobby"}')
+                await player["pump"]
+                writer.close.assert_not_called()
+                self.assertNotIn(player["id"],hub["players"])
+                self.assertEqual((session["account"],session["id"],session["room"]),("Sailor",None,None))
+                self.assertIn(b"lobby_left",writer.write.call_args.args[0])
+
     async def test_briefing_before_joining(self):
         session, _ = await self.account("Sailor")
         await self.account("Neighbor")

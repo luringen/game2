@@ -164,17 +164,3 @@ body > .hatch {
   animation:seal-flash .6s ease-out forwards;
 }
 @keyframes seal-flash {0%,100%{opacity:0} 48%{opacity:1}}
-/* Match the canvas vitals in the top left. */
-body #stats,body #outfit {
-  top:calc(12px + min(10.7vw,12.4vh,118px));left:clamp(79.2px,11.111vw,120px);
-  width:clamp(93px,13.05vw,141px);height:clamp(24px,3.15vw,34px);
-}
-body #outfit {left:clamp(183px,25.65vw,277px)}
-body #outfit::before {content:"\21C4";color:var(--aqua);margin-right:.45em}
-body.touch-mode :is(#stats,#outfit) {translate:36px 0}
-@media(max-width:649px) {
-  body :is(#stats,#outfit) {top:min(14vw + 10px,12.4vh + 12px);font-size:10px;white-space:nowrap}
-}
-@media(max-width:335px) {
-  body.touch-mode :is(#stats,#outfit) {translate:22px 0}
-}

@@ -109,7 +109,7 @@
 .online span::before {background:var(--aqua)}
 .mate.online small {color:var(--aqua)}
 #shipmates .mate b {font-size:1.65em}
-body:has(#port-menu[open]) :is(#outfit,#stats,#friends,#touch) {visibility:hidden}
+body:has(#port-menu[open]) #touch {visibility:hidden}
 body:has(#social[open]) #port-menu aside,
 body:has(#records[open]) #port-menu :is(.quick-actions,.logbook) {visibility:hidden}
 body:has(#records[open]) #port-menu .wordmark {left:3.7%;top:3.4%;font-size:3.06em}
@@ -134,13 +134,6 @@ body:has(#records[open]) #port-menu .progress small {font:500 1em var(--body);le
 body:has(#records[open]) #port-menu .tide-track {width:100%;border:1px solid #718a91;min-height:.47em}
 
 
-body #port-key,body #friends,body :is(#stats,#outfit) {
-  position:fixed;margin:0;width:auto;padding:.45em .83em;background:#07141ce8;color:var(--ivory);
-  box-shadow:none;border:1px solid #405967;border-radius:2px;font:600 clamp(12px,1.1vw,18px) var(--heading);text-shadow:none;text-transform:uppercase;
-}
-body :is(#port-key,#friends) {right:18px;top:66px;z-index:5}
-body #friends {top:17px}
-body :is(#port-key,#friends,#stats,#outfit):hover,body #friends.invited {border-color:var(--aqua);color:var(--aqua);background:#102e34;transform:none;box-shadow:none}
 @media(max-height:650px){#port-menu aside{font-size:min(1em,1.48dvh)}}
 @media(max-aspect-ratio:6/5){
   #port-menu {font-size:1.586vw}

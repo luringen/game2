@@ -13,7 +13,7 @@ function guardGameGestures(input) {
     if (e.cancelable && !e.target.closest("input,textarea")) e.preventDefault();
   };
   for (const surface of document.querySelectorAll(
-    "#game, #touch, #outfit, #ready, #stats, #victory-actions, #chat, #modes, #records"
+    "#game, #touch, #ready, #victory-actions, #chat, #modes, #records"
   )) {
     const scrollable = surface.matches("dialog");
     const direct = e => surface.id==="game" || e.target.closest(".stick,[data-action]");

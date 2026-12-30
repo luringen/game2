@@ -6,7 +6,7 @@ import {captainFace} from "./picker.js";
 // bookmarks separately, including guest lists, without sending any requests.
 export function socialMenu(game,canvas){
   const el=id=>document.getElementById(id);
-  const dialog=el("social"),open=el("friends"),form=el("friend-add"),input=form.querySelector("input");
+  const dialog=el("social"),form=el("friend-add"),input=form.querySelector("input");
   const norm=s=>s.trim().toLowerCase();
   let owner,saved=[],links=[],matches=[],offer,signature,visible=false,account,crew=[],timer,next=0;
   let guest=true,changed=()=>{};
@@ -144,12 +144,6 @@ export function socialMenu(game,canvas){
     dialog.querySelector(".contact-lists").scrollTop=0;
     if(focus)input.focus();
   }
-  function toggle(){
-    if(dialog.open)return dialog.close();
-    if(!visible||game.menuOpen||document.querySelector("dialog[open]"))return;
-    game.menuOpen=true;game.input.clear();show();
-  }
-  open.onclick=toggle;
   el("social-close").onclick=()=>dialog.close();
   form.onsubmit=e=>{e.preventDefault();request(input.value.trim())};
   input.oninput=()=>{
@@ -175,16 +169,9 @@ export function socialMenu(game,canvas){
     },
     roster(players){crew=players;if(!visible){render();changed()}},
     friends,show,refresh:fetchList,
-    incoming:()=>links.filter(f=>f[1]==="received").length,
-    key(event){
-      if(event.code==="KeyP"&&visible&&event.target!==input&&!event.ctrlKey&&!event.altKey&&!event.metaKey){
-        event.preventDefault();if(!event.repeat)toggle();return true;
-      }
-      return dialog.open;
-    },
+    incoming:()=>links.filter(f=>f[1]==="received").length+(offer?1:0),
     update(hub){
       visible=hub&&!!game.player;
-      open.hidden=!visible;
       if(account&&!guest&&performance.now()>next&&(dialog.open||el("port-menu").open))fetchList();
       if(!visible){
         if(dialog.open&&!el("port-menu").open&&!choosing())dialog.close();
@@ -192,9 +179,6 @@ export function socialMenu(game,canvas){
         return;
       }
       if(offer&&performance.now()>offer.expires){offer=null;signature=null}
-      const title=offer?"P   ·   Invite from "+offer.name:"P   ·   Friends    /    Party "+(game.player.party?.length||1)+"/4";
-      if(open.textContent!==title)open.textContent=title;
-      open.classList.toggle("invited",!!offer);
       if(!dialog.open)return;
       const state=game.fighters.map(f=>[f.id,f.name,f.party,f.look.key].join(":")).join("|");
       if(state!==signature){signature=state;render()}

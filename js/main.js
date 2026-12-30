@@ -56,7 +56,7 @@ const social=socialMenu(game,canvas);
 const builds=training(game);
 document.addEventListener("click",event=>{
   const button=event.target.closest("button");
-  if(button && !button.matches("[data-pirate], [data-mode]") && button.closest("#lobby,dialog,#ready,#outfit,#stats"))sfx.menuSound();
+  if(button && !button.matches("[data-pirate], [data-mode]") && button.closest("#lobby,dialog,#ready"))sfx.menuSound();
 },true);
 document.addEventListener("keydown",()=>sfx.unlock(),{once:true});
 document.addEventListener("pointerdown",()=>sfx.unlock(),{once:true});
@@ -130,7 +130,7 @@ function press(code,event){
   if(code==="Escape"){
     if(event.defaultPrevented||event.repeat||game.invite)return;
     event.preventDefault();
-    if(game.phaseName==="hub")document.getElementById("port-key").click();
+    if(game.phaseName==="hub")port.pause();
     else if(game.phase==="play")matchSettings();
     return;
   }
@@ -268,7 +268,6 @@ window.addEventListener("keydown", (event) => {
     if(!event.repeat)game.model.toggle();
     return;
   }
-  if(social.key(event))return;
   if (game.victory) {
     if (event.code === "Enter" && !event.repeat && event.target!==recapButton) {
       event.preventDefault();
@@ -282,11 +281,6 @@ window.addEventListener("keydown", (event) => {
   if(builds.key(event)){event.preventDefault();return}
   if(event.code==="KeyL"&&game.port&&!game.chatOpen&&!game.consoleOpen&&!event.repeat){
     game.net.send({t:"leave_harbor"});return;
-  }
-  if(event.code==="Tab" && game.phaseName==="hub" && !game.invite && !game.menuOpen && !game.consoleOpen){
-    event.preventDefault();
-    if(!event.repeat)openRecords(false);
-    return;
   }
   if (event.code === "Enter" && game.phase === "play") {
     event.preventDefault();
@@ -384,7 +378,7 @@ for(const button of choices)button.onclick=()=>{
 const showcase=createShowcase(picker,lobby,calmInput,guide);
 const settings=preferencesFor(game,preferences,choices,()=>showcase.refresh());
 const port=portMenu(game,social,{
-  pick:showPicker,settings,looks:LOOKS,selectedHero:()=>selected.key,
+  pick:showPicker,changeHero,settings,looks:LOOKS,selectedHero:()=>selected.key,
   records:()=>openRecords(false),
   update:data=>{if(records.open&&(data.rows||data.error)&&!(arcade&&guest))board.update(data)},
   signOut(live){logout();if(live)location.reload();else returnToLogin()},
@@ -507,10 +501,8 @@ registration.oncancel=e=>{if(signup.inert)e.preventDefault()};
 form.addEventListener("submit",signIn);
 signup.addEventListener("submit",signIn);
 
-const outfit=document.querySelector("#outfit");
 let changing=false;
-outfit.onpointerdown=e=>e.stopPropagation();
-outfit.onclick=()=>{
+function changeHero(){
   changing=true;game.menuOpen=true;canvas.inert=true;
   input.clear();setBusy(false);
   document.querySelector("#play").textContent="Change hero";
@@ -520,11 +512,21 @@ outfit.onclick=()=>{
   setStatus("");
   lobby.classList.remove("hidden");
   document.querySelector("#play").focus({preventScroll:true});
-};
+}
 function finishChange(){
   changing=false;game.menuOpen=false;
   guide.close();skills.close();input.clear();enterMatch();
 }
+game.onLobbyLeft=()=>{
+  game.leaveNet(true);
+  game.player?.stopBeam?.();
+  Object.assign(game,{phase:"title",phaseName:"",player:null,fighters:[],battle:null,invite:null});
+  lobby.classList.remove("hidden","choosing");
+  picker.hidden=true;
+  setBusy(false);
+  port.left();
+  canvas.inert=true;
+};
 backName.addEventListener("click",()=>{
   if(changing){finishChange();return}
   arrival?.cancel();
@@ -542,11 +544,11 @@ function returnToLogin(){
   setStatus("");
   nameInput.focus();
 }
-const skills=document.querySelector("#skills"),ready=document.querySelector("#ready"),stats=document.querySelector("#stats"),records=document.querySelector("#records");
+const skills=document.querySelector("#skills"),ready=document.querySelector("#ready"),records=document.querySelector("#records");
 document.querySelector("#play").onclick=async()=>{
   if(picker.inert)return;
   picker.inert=true;
-  setStatus("Loading lobby...",true);
+  setStatus("Loading game…",true);
   showcase.warmSelected();
   try{
     if(calmInput.checked)await enterDeck();
@@ -555,7 +557,7 @@ document.querySelector("#play").onclick=async()=>{
     picker.inert=false;
   }
 };
-for(const el of [stats,ready,records]) el.onpointerdown=e=>e.stopPropagation();
+for(const el of [ready,records]) el.onpointerdown=e=>e.stopPropagation();
 const modes=document.getElementById("modes");
 const modeNames={deck:"Deathmatch",trial:"The Demon’s Trial",harbor:"Campaign",...challenges};
 modes.onpointerdown=e=>e.stopPropagation();
@@ -581,7 +583,6 @@ game.chooseMode=map=>{
 };
 ready.onclick=()=>game.net.send({t:"ready",mode:game.proposal});
 let arcade=false;
-stats.onclick=()=>openRecords(false);
 game.openArcade=()=>openRecords(true);
 game.openBoard=()=>openRecords(false);
 records.onclose=()=>{game.menuOpen=port.live();input.clear();if(!port.open())canvas.focus()};
@@ -674,8 +675,6 @@ function frame(now) {
   port.frame(hub&&!changing&&!game.invite&&!game.chatOpen);
   social.update(hub&&!changing&&!game.chatOpen&&!game.consoleOpen&&!game.invite);
   if(changing&&(!hub||game.invite))finishChange();
-  outfit.hidden=!hub||game.chatOpen||!!game.invite||changing||game.consoleOpen;
-  stats.hidden=changing||!accountsEnabled||!hub||game.chatOpen||!!game.invite;
   if(modes.open&&(!hub||game.invite))modes.close();
   ready.hidden=!hub||!game.invite;
   if(!ready.hidden){

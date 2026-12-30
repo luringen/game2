@@ -43,7 +43,6 @@
     <small>For the best experience, press <kbd>F11</kbd> for full screen.</small>
     <button hidden>Retry</button>
   </div>
-  <button id="port-key" hidden>☰　Menu · Esc</button>
   <dialog id="port-menu" aria-label="Captain's menu">
     <div class="vista" aria-hidden="true"></div>
     <div class="quick-actions" role="group" aria-label="Quick actions">
@@ -59,6 +58,7 @@
       <button data-icon="trophy" id="career">Career</button>
       <button data-icon="crew" id="show-crew">Friends</button>
       <button data-icon="gear" id="port-options">Settings</button>
+      <button data-icon="helm" id="leave-lobby" hidden>Leave lobby</button>
       <button data-icon="power" id="sign-out">Sign out</button>
     </nav>
     <aside>
@@ -243,10 +243,7 @@
   </dialog>
 
   <dialog id="skills"><h2>Special Ability · E</h2><div></div><output></output><button>‹ Back</button></dialog>
-  <button id="outfit" hidden>Change Pirate</button>
-  <button id="stats" hidden>🏆 Leaderboard</button>
   <button id="ready" hidden></button>
-  <button id="friends" hidden><kbd>P</kbd> Friends</button>
   <dialog id="social" aria-labelledby="social-title">
     <div class="drawer-body">
       <header><h2 id="social-title">Friends &amp; Party</h2><button id="social-close" aria-label="Close">×</button></header>

@@ -1110,6 +1110,8 @@ async def pump(player):
             writer.write(raw)
             await writer.drain()
     except (ConnectionError, OSError, RuntimeError, asyncio.CancelledError):
+        if player.get("writer") is not writer:
+            return  # The authenticated connection returned to the main menu.
         try:
             writer.close()
         except (ConnectionError, OSError, RuntimeError):
@@ -3816,6 +3818,17 @@ async def handle_message(session, writer, host, raw):
     if not player:
         return
     room = rooms[code]
+    if kind=="leave_lobby":
+        if room["phase"]!="hub" or room.get("starting") or code!=HUB_CODE:return
+        # Stop the room's snapshot pump before handing the same socket back
+        # to briefing. A later hello creates a fresh player and deflate stream.
+        player.pop("writer",None)
+        if room.get("battle"):room["battle"].clear_attacks(player)
+        await remove_player(code,player["id"])
+        session.update(id=None,room=None)
+        session.pop("briefing_at",None)
+        await send_json(writer,dict(t="lobby_left"))
+        return
     if kind=="party":
         party_action(room,player,msg,time.monotonic())
         return

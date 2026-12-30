@@ -2,7 +2,6 @@ import {installScenery} from "./citadel.js";
 import {watchBriefing} from "./net.js";
 import {rankOf,ranks} from "./ranks.js";
 import {captainFace} from "./picker.js";
-import {mappedLabel} from "./controls.js";
 
 const el=id=>document.getElementById(id);
 const symbols={
@@ -70,7 +69,7 @@ export function showPortPanel(panel){
 }
 
 export function portMenu(game,social,options){
-  const root=el("port-menu"),key=el("port-key"),enter=el("board-ship");
+  const root=el("port-menu"),enter=el("board-ship");
   const panel=()=>root.querySelector("dialog[open]");
   const settings=()=>{panel()?.close();options.settings()};
   let guest,name,live=false,refresh,lastRecords,timer,lastList;
@@ -151,7 +150,7 @@ export function portMenu(game,social,options){
     root.querySelector(".captain-face").src=captainFace(options.selectedHero());
     root.classList.toggle("live",live);
     el("switch-hero").hidden=!live;
-    el("model-map").hidden=live;
+    el("leave-lobby").hidden=!live;
     enter.textContent=live?"Resume lobby":"Enter lobby";
     const heading=root.querySelector("h1");
     heading.title=heading.textContent=name;
@@ -186,10 +185,14 @@ export function portMenu(game,social,options){
     panel().close();
   });
   root.onpointerdown=e=>e.stopPropagation();
-  key.onclick=()=>show(true);
   enter.onclick=()=>{hide();if(!live)options.pick()};
-  el("model-map").onclick=()=>{hide();options.pick(true)};
-  el("switch-hero").onclick=()=>{hide();el("outfit").click()};
+  el("model-map").onclick=()=>{
+    hide();
+    if(live)game.net.send({t:"mode",mode:"model",direct:true});
+    else options.pick(true);
+  };
+  el("leave-lobby").onclick=()=>game.net.send({t:"leave_lobby"});
+  el("switch-hero").onclick=()=>{hide();options.changeHero()};
   el("career").onclick=()=>options.records();
   el("show-crew").onclick=el("manage-mates").onclick=()=>social.show();
   el("add-mate").onclick=()=>social.show(true);
@@ -208,19 +211,19 @@ export function portMenu(game,social,options){
       update();show(false);
     },
     back:()=>show(false),
+    pause:()=>show(true),
+    left(){
+      hide();
+      this.login(name,guest);
+    },
     records(){if(lastRecords)options.update(lastRecords);refresh(true)},
     open:()=>root.open,
     live:()=>root.open&&live,
     update,
     frame(enabled){
-      key.hidden=!enabled||game.menuOpen||game.consoleOpen;
       if(!enabled&&root.open&&live){
         for(const d of document.querySelectorAll("#preferences[open],#records[open],#social[open],#exit-game[open]"))d.close();
         hide();
-      }
-      if(!key.hidden){
-        const text="☰　Menu · "+mappedLabel(game.player?.look.key,"Escape");
-        if(key.textContent!==text)key.textContent=text;
       }
     }
   };

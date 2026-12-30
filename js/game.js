@@ -1835,7 +1835,7 @@ export class Game {
     }
   }
 
-  leaveNet() {
+  leaveNet(keepConnection=false) {
     sfx.stopTrialMusic();
     const net = this.net;
     this.net = null;
@@ -1844,7 +1844,7 @@ export class Game {
     this.roomCode = "";
     this.shareLink = "";
     sfx.cinematic(false,null);
-    if (net) net.close();
+    if (net&&!keepConnection) net.close();
   }
 
   beginOnline(msg, net) {
@@ -1993,6 +1993,7 @@ export class Game {
   }
 
   onNet(msg) {
+    if(msg.t==="lobby_left")return this.onLobbyLeft();
     if(msg.t==="hero")return heroEvent(this,msg);
     if(["supply","wave","pulse_hit"].includes(msg.t))return huntEvent(this,msg);
     if (!this.online && msg.t !== "closed") return;
