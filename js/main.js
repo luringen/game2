@@ -6,6 +6,7 @@ import {movement} from "./movement.js";
 import {challenges,isChallenge} from "./challenges.js";
 import {preloadFfaChart} from "./voyage-loading.js";
 import {harborClick,harborKey} from "./harbor-match.js";
+import {isPotionKey} from "./potion.js";
 import {animateTitle,shutters,still} from "./portraits.js";
 import {loadSaloon} from "./grounded.js";
 import {installCamera} from "./combat-camera.js";
@@ -163,7 +164,7 @@ function press(code,event){
     }
     return;
   }
-  if(game.port&&event.repeat&&["KeyQ","KeyE","KeyR","KeyF","Digit2","Numpad2"].includes(code))return;
+  if(game.port&&event.repeat&&(isPotionKey(code)||["KeyQ","KeyE","KeyR","KeyF"].includes(code)))return;
   if(game.port&&!event.repeat&&harborKey(game,code)){event.preventDefault();return}
   if(code==="KeyE"&&!event.repeat&&game.phaseName==="hub"&&game.player&&!game.invite&&nearbyMap(game.player)){
     event.preventDefault();game.tryUse(game.player);return;

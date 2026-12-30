@@ -1,3 +1,6 @@
+export const potionKey="1";
+export const isPotionKey=code=>code==="Digit"+potionKey||code==="Numpad"+potionKey;
+
 // Cache a second palette for the island pickup. Only emerald glass changes
 // colour, leaving the brass rim, cork and white cross on the same sprite.
 function islandPotion(sprite){

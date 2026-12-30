@@ -1,6 +1,7 @@
 import {challengeTitle,isChallenge} from "./challenges.js";
 // Match controls, camera and world effects. Only the server grants loot or changes phase.
 import {omenLead,riftSound} from "./rift-audio.js";
+import {isPotionKey} from "./potion.js";
 import {trial} from "./trial-layout.js";
 import {campaign} from "./campaign-rules.js";
 import {reachSync,goldBurst} from "./maelstrom.js";
@@ -87,7 +88,7 @@ export function harborKey(g,key){
     g.collisionOverlay=g.collisionOverlay?null:drawCollisions;
     return true;
   }
-  if((key==="Digit2"||key==="Numpad2")&&g.layout?.[7]?.model&&!p.stage){
+  if(isPotionKey(key)&&g.layout?.[7]?.model&&!p.stage){
     if(p.phase==="islands"&&g.player&&mine(p,g.player)?.potion)
       g.net.send({t:"harbor",action:"potion",voyage:p.revision,life:g.player.life});
     return true;

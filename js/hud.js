@@ -9,7 +9,7 @@ import {portHud} from "./harbor.js";
 import {phaseHud} from "./harbor-match.js";
 import {captainHud,muster,plaque,cutCorners} from "./nautical-hud.js";
 import {xpFill} from "./campaign-feedback.js";
-import {potionArt} from "./potion.js";
+import {potionArt,potionKey} from "./potion.js";
 import {campaign} from "./campaign-rules.js";
 import {kits,xp,beamDuration,gates as baseGates,portGates} from "./heroes.js";
 import {portraitSources} from "./crew.js";
@@ -499,10 +499,10 @@ function bar(c,h,w,height){
     else c.globalAlpha=.32;
     if(icon)c.drawImage(icon,-23,-24,46,46);
     c.shadowBlur=0;c.globalAlpha=1;
-    keyBadge(c,"2",0,23,31,18,14,ready?mint:gold);
+    keyBadge(c,potionKey,0,23,31,18,14,ready?mint:gold);
     c.restore();
     if(h.crosshair&&Math.abs((h.crosshair.x-w)/dock-x)<26&&Math.abs((h.crosshair.y-bottom)/dock-y)<30)
-      hover={name:"Healing Potion",desc:(ready?"Press 2 to restore up to "+campaign.healingPotion.hp+" HP.":
+      hover={name:"Healing Potion",desc:(ready?"Press "+potionKey+" to restore up to "+campaign.healingPotion.hp+" HP.":
         "Walk over a potion dropped by a monster to collect it.")+" You can carry one potion."};
   }
   const button=(i,x,y,s)=>{

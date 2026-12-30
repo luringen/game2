@@ -114,7 +114,20 @@ assert.ok(healthFill(player,g.time+.12)>40&&healthFill(player,g.time+.12)<64);
 assert.equal(healthFill(player,g.time+.25),64);
 player.hp=20;
 assert.equal(healthFill(player,g.time+.12),20);
-const {phaseHud,portSync,harborView,liftPirate}=await import("../js/harbor-match.js");
+const {phaseHud,portSync,harborView,liftPirate,harborKey}=await import("../js/harbor-match.js");
+{
+  const sent=[],ship={id:"me",potion:true};
+  const match={port:{phase:"islands",ships:[ship],revision:4},layout:{7:{model:{}}},
+    player:{id:"me",life:3},net:{send:m=>sent.push(m)}};
+  for(const key of ["Digit2","Numpad2"])assert.equal(harborKey(match,key),false);
+  for(const key of ["Digit1","Numpad1"]){
+    assert.equal(harborKey(match,key),true);
+    assert.deepEqual(sent.pop(),{t:"harbor",action:"potion",voyage:4,life:3});
+  }
+  ship.potion=false;
+  harborKey(match,"Digit1");
+  assert.equal(sent.length,0);
+}
 const notes=[],labels=[];
 sfx.chime=chord=>notes.push(chord);
 const gradient=()=>({addColorStop(){}});
