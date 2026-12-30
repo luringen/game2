@@ -183,7 +183,7 @@ class BelowDeck(TestCase):
         room=server.fresh_room()
         p=server.new_player(room,"one","one",(2300,420),look="jarl")
         room["players"]["one"]=p
-        for mode in ("dm","dm2","pit","hero","trial"):
+        for mode in ("dm","dm2","pit","trial"):
             asyncio.run(server.on_mode(room,p,dict(mode=mode)))
             self.assertFalse(room.get("invite"))
             server.begin_match(room,mode,100)
@@ -191,7 +191,7 @@ class BelowDeck(TestCase):
             room.update(invite=99,ready={"one"},proposal=mode)
             server.resolve_invite(room,100)
             self.assertEqual(room["phase"],"hub")
-        for mode in ("harbor","model"):
+        for mode in ("harbor","model","hero"):
             asyncio.run(server.on_mode(room,p,dict(mode=mode)))
             self.assertTrue(room["invite"])
             self.assertEqual(room["proposal"],mode)

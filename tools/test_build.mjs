@@ -47,7 +47,8 @@ for(const touch of [false,true]){
   a.port.phase="last";a.port.ships[0].alive=false;
   assert.equal(a.view().camX,3010);
 }
-// A tap already released before the frame fires one shot. Holding cannot repeat it.
+// Quick clicks retain their original aim. Holding either button aims again
+// on reload and ignores duplicate frames before the next server snapshot.
 for(const key of Object.keys(combat.kits)){
   const events=[];
   const game={time:1,screenToWorld:(x,y)=>({x,y}),net:{send:m=>events.push(m)},input:{keys:new Set()}};
@@ -55,8 +56,8 @@ for(const key of Object.keys(combat.kits)){
   const frame=(down,shotTap,x)=>controls(game,f,()=>false,down||shotTap,null,{down,shotTap,cssX:x,cssY:0},false);
   frame(false,true,70);
   assert.deepEqual(events.map(m=>m.slot),["s"]);
-  frame(true,false,70);
-  game.time+=.4;frame(true,false,-70);
+  frame(false,false,70);
+  game.time+=.4;frame(false,false,-70);
   game.time+=.4;frame(false,false,70);
   assert.deepEqual(events.map(m=>[m.slot,m.a]),[["s",0]]);
   const left=events[0];
@@ -67,6 +68,25 @@ for(const key of Object.keys(combat.kits)){
   assert.deepEqual(events,[left,left,left]); // Both buttons on the same frame produce one shot.
   controls(game,f,()=>false,false,{firing:true,taps:new Set()}, {},false);
   assert.equal(events.length,3); // Touch aim alone must never fire a shot.
+  f.heroAt=game.time;f.hero.sniper=1;
+  const hold={down:true,right:true,cssX:-70,cssY:0,targetPoint:{x:70,y:0}};
+  game.time+=.9;
+  controls(game,f,()=>false,false,null,hold,false);
+  assert.equal(events.length,3);
+  game.time+=.11;
+  controls(game,f,()=>false,false,null,hold,false);
+  controls(game,f,()=>false,false,null,hold,false);
+  assert.equal(events.length,4);
+  assert.equal(events[3].a,Math.PI);
+  game.time+=.3;
+  controls(game,f,()=>false,false,null,{...hold,down:false},false);
+  assert.equal(events.length,5);
+  game.time+=.3;
+  frame(false,false,90);
+  assert.equal(events.length,5);
+  f.hero.fangReady=true;
+  frame(true,false,90);
+  assert.equal(events.length,key==="rift"?5:6);
 }
 for(const [key,kit] of Object.entries(combat.kits)){
   const player={look:{key},level:1,hero:{learning:true,cds:[0,0,0,0],buff:[],ranks:{...combat.start}}};
@@ -75,7 +95,7 @@ for(const [key,kit] of Object.entries(combat.kits)){
   assert.equal(get().find(a=>a.key==="SPACE").max,4);
   for(let n=1;n<=5;n++){
     player.level=n;
-    assert.match(get()[4].desc,/40 damage.*3 PvE targets/);
+    assert.match(get()[4].desc,/40 damage.*2 PvE targets/);
     assert.equal(!!get()[5].locked,n<4,key);
     assert.equal(!!get()[0].unbound,true,key);
   }
@@ -95,7 +115,7 @@ for(const [key,kit] of Object.entries(combat.kits)){
       assert.ok(a.desc.includes(a.max+"s CD"));
       if(s==="s"){
         assert.equal(a.max,2);
-        assert.match(a.desc,/40 damage.*5 PvE targets/);
+        assert.match(a.desc,/40 damage.*3 PvE targets/);
       }
     }
   }

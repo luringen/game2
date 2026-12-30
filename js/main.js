@@ -3,9 +3,7 @@ import {editorEntry} from "./model-zones.js";
 import {matchReport} from "./match-report.js";
 import {graphics} from "./graphics.js";
 import {movement} from "./movement.js";
-import {loadScenery} from "./harbor-sprites.js";
 import {challenges,isChallenge} from "./challenges.js";
-import {loadIslandMap} from "./voyage-loading.js";
 import {harborClick,harborKey} from "./harbor-match.js";
 import {animateTitle,shutters,still} from "./portraits.js";
 import {loadSaloon} from "./grounded.js";
@@ -119,7 +117,7 @@ modelMenu.onclose=()=>{
 };
 document.getElementById("model-settings").onclick=()=>matchSettings();
 document.getElementById("leave-game").onclick=()=>{
-  if(game.model)game.net.send({t:"leave_harbor"});
+  if(game.port&&isChallenge(game.mode))game.net.send({t:"leave_harbor"});
   modelMenu.close();
 };
 function matchSettings(){
@@ -145,7 +143,8 @@ function press(code,event){
     if(event.defaultPrevented||event.repeat||game.invite)return;
     event.preventDefault();
     if(game.phaseName==="hub")port.pause();
-    else if(game.phase==="play"&&game.model){
+    else if(game.phase==="play"&&game.port&&isChallenge(game.mode)){
+      document.getElementById("model-menu-title").textContent=challenges[game.mode];
       game.menuOpen=true;input.clear();modelMenu.showModal();
     }
     else if(game.phase==="play")matchSettings();
@@ -280,7 +279,7 @@ window.addEventListener("keydown", (event) => {
     matchSettings();
     return;
   }
-  if(game.model&&!game.chatOpen&&event.code==="F6"){
+  if(game.mode==="model"&&game.model&&!game.chatOpen&&event.code==="F6"){
     event.preventDefault();
     if(!event.repeat)game.model.toggle();
     return;
@@ -611,7 +610,6 @@ game.chooseMode=map=>{
   modeCards.forEach(b=>b.onclick=()=>{
     sfx.fighterSelect();
     if(b.dataset.mode==="trial")game.prepareTrial?.().catch(error=>console.warn("Trial preload",error));
-    if(b.dataset.mode!=="model"&&isChallenge(b.dataset.mode)){loadIslandMap(b.dataset.mode);loadScenery();game.prepareForest?.()}
     game.net.send({t:"mode",map,mode:b.dataset.mode,direct:b.dataset.mode==="model"});
     modes.close();
   });
@@ -707,7 +705,7 @@ function frame(now) {
     }
   }
   const hub=game.phase==="play"&&game.phaseName==="hub"&&!game.victory;
-  if(modelMenu.open&&(!game.model||game.phase!=="play"||game.victory)){
+  if(modelMenu.open&&(!game.port||!isChallenge(game.mode)||game.phase!=="play"||game.victory)){
     preferences.close();modelMenu.close();
   }
   port.frame(hub&&!changing&&!game.invite&&!game.chatOpen);

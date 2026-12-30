@@ -3808,7 +3808,7 @@ export class Game {
       if(!this.port?.locked&&!f.monster&&(Math.abs(f.x-view.camX)>halfW+180||Math.abs(f.y-(this.model?.height(f.x,f.y)??0)-view.camY)>halfH+180))continue;
       const cover=this.grounded&&this.maskKraken?.(ctx,f);
       ctx.save();
-      if(this.model)ctx.translate(0,-this.model.height(f.x,f.y));
+      this.model?.projectActor(ctx,f);
       if(this.port?.stage&&!this.port.ships.find(a=>a.id===f.id)?.alive||this.port?.locked&&liftPirate(ctx,this,f)){ctx.restore();continue}
       if(f.look.key==="rogue")travelOffset(ctx,f,this.time);
       const brake=f.legendBrake;

@@ -224,7 +224,7 @@ class Combat(unittest.TestCase):
                 with self.subTest(key=key,slot=slot):
                     self.assertEqual(trace(key,slot),trace("jarl",slot))
 
-    def test_every_shot_chains_to_three_monsters_then_five_at_level_six(self):
+    def test_every_shot_bounces_once_then_twice_at_level_six(self):
         self.play()
         for key in server.LOOKS:
             for level in (1,5,6,15):
@@ -234,16 +234,16 @@ class Combat(unittest.TestCase):
                     self.assertFalse(combat.train(self.a,"a",0))
                     self.assertFalse(self.fire_once("a"))
                     self.assertNotIn("a",self.a["cd"])
-                    self.assertEqual(len(self.fire_once()),4 if level>=6 else 2)
+                    self.assertEqual(len(self.fire_once()),2 if level>=6 else 1)
                     self.assertEqual([u["hp"] for u in pack],
-                                     [80,80,80,80,80,120] if level>=6 else [80,80,120,80,120,120])
+                                     [80,80,120,80,120,120] if level>=6 else [80,80,120,120,120,120])
                     for pirate in (self.b,self.d):self.assertEqual(pirate["hp"],heroes.cap(pirate))
 
     def test_impact_geometry_is_attached_to_the_three_existing_damage_events(self):
         self.play()
         for key in server.LOOKS:
             with self.subTest(key=key):
-                pack=self.ranged_lane(key)
+                pack=self.ranged_lane(key,6)
                 with patch.object(server,"broadcast") as wire:
                     self.fire_once()
                 hits=[c.args[1] for c in wire.call_args_list if c.args[1].get("kind")=="impact"]
@@ -283,7 +283,7 @@ class Combat(unittest.TestCase):
 
     def test_bounce_chooses_nearest_live_visible_crew_and_respects_range(self):
         self.play()
-        first,near,far,last=self.ranged_lane()
+        first,near,far,last=self.ranged_lane(level=6)
         clear=server.clear_shot
         def cover(room,start,end):
             if start==heroes.pos(first) and end==heroes.pos(near):return False
@@ -299,7 +299,7 @@ class Combat(unittest.TestCase):
 
     def test_m2_bounces_after_kill_but_never_revisits(self):
         self.play()
-        first,near,far,last=self.ranged_lane()
+        first,near,far,last=self.ranged_lane(level=6)
         first["hp"]=1
         self.assertEqual(len(self.fire_once()),2)
         self.assertEqual(near["hp"],80)

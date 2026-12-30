@@ -43,7 +43,7 @@ class TerrainField(Field):
         return 0
 
 
-def build(size, span, values, respawn, zones=()):
+def build(size, span, values, respawn, zones=(), *, ffa=False):
     cfg = settings(values)
     ratio = cfg["scale"] / 100
     size = round(size * ratio)
@@ -71,6 +71,7 @@ def build(size, span, values, respawn, zones=()):
                 (96, 948), (87, 984), (108, 1024), (143, 1047)]
     solids, surfaces, rails, posts, spires, ring_sites = [], [], [], [], [], []
     floors, curves, stair_ids, side_camps = [], [], [], []
+    gates = []
     def block(points, z=0):
         floors.append(z)
         solids.append(["cliff", *(v for p in points for v in p)])
@@ -178,6 +179,12 @@ def build(size, span, values, respawn, zones=()):
         curtain([(227+h+5,landing),(326,landing+10),(326,248)], {0:16})
         curtain([(145,963),(145,1026),(230-low_width-5,1026)], {2:16})
         curtain([(230+low_width+5,1026),(332,1026),(332,973)], {0:16})
+        if ffa:
+            # Join the open ends of each spawn court only during preparation.
+            for line in ([(145,288),(282,288),(326,248)],
+                         [(145,963),(184,925),(284,925),(332,973)]):
+                points = [pt(side(x),y) for x,y in line]
+                gates.extend(zip(points,points[1:]))
         curtain([(396,185),(396,153),(522,153),(522,181)])
         # Leave both southern camp entrances in place. Extend their returns
         # to the last row where the full corner posts fit on the coast.
@@ -280,6 +287,11 @@ def build(size, span, values, respawn, zones=()):
     nav.data["zones"]=zones
     nav.planes = surfaces
     nav.arena = court
+    gate_nav = nav
+    if gates:
+        gate_nav = TerrainField(rim, solids+[["cliff",*a,*b] for a,b in gates], step=nav.step)
+        gate_nav.planes = surfaces
+        gate_nav.arena = court
     camps = []
     clans = (("jade","Jade Watch",1), ("frost","Frostguard",3),
              ("ember","Ember Watch",2), ("amethyst","Amethyst Watch",0))
@@ -330,7 +342,7 @@ def build(size, span, values, respawn, zones=()):
     model = dict(controls=CONTROLS, settings=cfg, planes=surfaces, rails=rails, posts=posts,
                  floors=floors, arena=court, stairs=stair_ids, sy=sy, curves=curves,
                  sideCamps=side_camps, spires=spires, rings=rings, k=k)
-    return SimpleNamespace(name="model", size=size, rim=rim, nav=nav, gate_nav=nav, model=model,
+    return SimpleNamespace(name="hero" if ffa else "model", size=size, rim=rim, nav=nav, gate_nav=gate_nav, model=model,
                            walls=[], ports=ports, center=(size/2,size/2), runes=runes, camps=camps if cfg["monsters"] else [],
                            bases=[dict(chest=p,court=p,color=("#10f9df","#ff6250","#cf83ff","#ffb728")[i],name=f"Base {i+1}") for i,p in enumerate(ports)],
-                           gates=[], routes=[], heals=[], cover=[], cliffs=[], arena=[])
+                           gates=gates, routes=[], heals=[], cover=[], cliffs=[], arena=[])

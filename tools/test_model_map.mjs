@@ -4,7 +4,7 @@ import {execFileSync} from "node:child_process";
 import {CampaignField,inside} from "../js/harbor-collision.js";
 import {elevation,unproject} from "../js/model-map.js";
 import {editorEntry,localEditorLink} from "../js/model-zones.js";
-import {terrainMesh} from "../js/model-mesh.js";
+import {terrainMesh,coverOutline} from "../js/model-mesh.js";
 import {reachSync} from "../js/maelstrom.js";
 import {readFileSync} from "node:fs";
 import {surface,assets,portalAssets,maxLights,wallLayers} from "../js/model-materials.js";
@@ -14,6 +14,14 @@ import {portalFrames,portalLayers,gatePart} from "../js/model-portal.js";
 import {buildQuay} from "../js/quay-geometry.js";
 import {panRaster} from "../js/world-raster.js";
 import {compressColor} from "../js/coast-bc7.js";
+
+// A raised wall must occlude the feet behind it, not someone in front.
+const slab={poly:[[0,100],[100,150],[100,170],[0,120]],rear:100,front:170,z:10,h:80};
+assert(inside(50,90,coverOutline(slab,90)));
+assert.equal(coverOutline(slab,171),null);
+const side=coverOutline(slab,145);
+assert(!inside(5,90,side));
+assert(inside(90,90,side));
 
 for(const host of ["127.0.0.1","localhost"]){
   const shared=new URL("http://"+host+":8736/");
@@ -158,7 +166,7 @@ for(const layout of layouts){
   assert(!("ship" in world));
   const field=new CampaignField(world.collision[0]);
   const {buffer,count,mistStart,attributes,lamps,obstacles}=terrainMesh(layout);
-  const covered=(x,y)=>obstacles.some(poly=>inside(x,y,poly));
+  const covered=(x,y)=>obstacles.some(({outline})=>inside(x,y,outline));
   const {wall,scale}=world.model.settings;
   for(const [edge,outside,a,b] of world.model.arena.wings){
     const back=Math.min(a,b),front=Math.max(a,b);

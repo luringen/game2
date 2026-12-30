@@ -8,7 +8,8 @@ import {harborTerrain,forestChart,polygon} from "./harbor-terrain.js";
 
 export function buildPort(g){
   if(g.layout[7].model){
-    (g.model??=new ModelMap(g)).install(g.layout);
+    (g.islandModel??=new ModelMap(g)).install(g.layout);
+    g.model=g.port.stage?null:g.islandModel;
   }else if(!g.loading&&!g.port.standalone){
     loadScenery();g.prepareForest?.(g.layout);
   }
@@ -17,7 +18,7 @@ export function buildPort(g){
   g.portCollision=g.layout[7].collision.map(data=>data&&new CampaignField(data));
   const terrain=g.layout[7].collision[0],gates=g.layout[7].gates;
   g.islandCollision=g.portCollision[0];
-  g.gateCollision=g.layout[7].model?g.islandCollision:terrain&&new CampaignField({...terrain,solids:[...terrain.solids,...gates.map(([a,b])=>["cliff",...a,...b])]});
+  g.gateCollision=!gates?.length?g.islandCollision:new CampaignField({...terrain,solids:[...terrain.solids,...gates.map(([a,b])=>["cliff",...a,...b])]});
   g.portCollision[0]=g.port.phase==="gate"?g.gateCollision:g.islandCollision;
   g.collisionOverlay=showCollisions?drawCollisions:null;
   g.portBlocks=[walls,[]].map(group=>group.map(([x,y,w,h])=>({x,y,w,h})));
@@ -244,7 +245,7 @@ export function portHud(c,h,w,height){
     const key=collisions?[["Blocked","#ff5063"],["Walkable","#58ff98"],["Special","#ffe12d"]]:
       [["Melee","#ff314d"],["Ranged","#ffb526"],["Cover","#ffac85"],["Open floor","#72dec5"],["Kiting","#ffdf4f"]];
     key.forEach(([label,color],i)=>caption(c,label,(i+.5)*span/key.length,high+20,Math.min(15,span/36),color));
-  }else if(big&&world.model){
+  }else if(big&&world.island==="model"){
     caption(c,"Model Map    ·    F6  Terrain    ·    F  Portal",span/2,high+20,Math.min(15,span/32));
   }else if(big){
     const bonus=world.camps.find(camp=>camp.goldBonus)?.goldBonus;

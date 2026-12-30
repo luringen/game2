@@ -5,20 +5,6 @@ import {loadVoices} from "./rift-audio.js";
 import {loadScenery,packed,sceneryProgress} from "./harbor-sprites.js";
 import {preloadSatchel} from "./satchel-pass.js";
 
-// Get the loading screen on its way before the terrain fills the request queue.
-const maps=new Map();
-export function loadIslandMap(mode){
-  if(mode==="model"||!isChallenge(mode))return;
-  let chart=maps.get(mode);
-  if(!chart || (chart.complete && !chart.naturalWidth)){
-    chart=new Image();
-    chart.fetchPriority="high";
-    chart.src="img/harbor/"+mode+".webp"+(mode==="hero"?"?v=3":"");
-    maps.set(mode,chart);
-  }
-  return chart;
-}
-
 // Rendering continues behind the roster. The terrain upload runs in the
 // existing draw pass, which also primes the visible rigs, shadows and lights.
 export function syncLoading(g,msg){
@@ -44,12 +30,15 @@ export function syncLoading(g,msg){
   job.trial=!!msg.port?.standalone;
   const island=g.layout?.[7]?.island;
   job.challenge=isChallenge(island)?island:null;
-  if(island==="model"){
-    job.model=job.rift=job.satchel=job.terrain=true;
-    task("heroes",g.prepareRoster?.(g.fighters.map(f=>f.look.key)));
-    return;
+  task("heroes",g.prepareRoster?.(g.fighters.map(f=>f.look.key)));
+  if(g.layout?.[7]?.model){
+    job.model=job.satchel=job.terrain=true;
+    if(island==="model"){
+      job.rift=true;
+      return;
+    }
   }
-  if(!job.trial)job.map=loadIslandMap(island)??artwork("img/harbor/pacific.webp");
+  if(!job.trial&&!job.model)job.map=artwork("img/harbor/pacific.webp");
   job.title=artwork("img/ship/moonrise.webp");
   g.riftLord=artwork("img/harbor/abyssal-judge.png");
   task("rift",Promise.allSettled([loadVoices(job.trial),g.prepareTrial?.(),g.riftLord.decode(),job.map?.decode(),job.title.decode()]).then(results=>{
@@ -59,8 +48,7 @@ export function syncLoading(g,msg){
       job.chartPoint=g.trialScene.chartPoint;
     }
   }));
-  task("heroes",g.prepareRoster?.(g.fighters.map(f=>f.look.key)));
-  if(!job.trial){
+  if(!job.trial&&!job.model){
     task("scenery",loadScenery());
     task("satchel",preloadSatchel());
     task("terrain",g.prepareForest(g.layout));
@@ -72,6 +60,12 @@ export function loadingFrame(g){
   if(job.sent)return job;
   const age=performance.now()-job.started;
   if(job.model)job.scenery=!!g.model?.renderer.ready;
+  if(job.model&&job.challenge==="hero"&&job.scenery&&!job.chart){
+    // Keep the preview and spawn pins aligned with the actual island.
+    job.chart=g.model.overviewImage();
+    const {left,top,width,height}=g.model.overviewFrame;
+    job.chartPoint=(x,y)=>[(x-left)/width,(y-top-g.model.height(x,y))/height];
+  }
   const baked=job.model||job.trial?job.rift:job.terrain&&!g.forestPending(g.layout);
   const ready=baked&&job.rift&&job.heroes&&(job.trial||job.satchel&&job.scenery);
   if(ready)job.frames++;
@@ -90,7 +84,7 @@ export function loadingFrame(g){
   if(job.frames>=3&&age>=1850){
     job.sent=true;
     if(!job.model)job.fallback||=job.trial?!g.trialScene:!packed()||!g.forestCover;
-    job.stage=job.model?"Joining the shared map":job.fallback?"Using fallback artwork":"Waiting for the crew";
+    job.stage=job.challenge==="model"?"Joining the shared map":job.fallback?"Using fallback artwork":"Waiting for the crew";
     g.net.send({t:"assets_ready",token:job.token});
   }
   return job;

@@ -381,9 +381,9 @@ def challenge(chart):
 
 REACH_CHART=challenge(SimpleNamespace(**maelstrom.build(point,heroes.CAMPAIGN["packRespawn"])))
 HERO_CHART=challenge(SimpleNamespace(**maelstrom.build(point,heroes.CAMPAIGN["packRespawn"],hero=True)))
-def model_chart(values,zones=()):
+def model_chart(values,zones=(),*,ffa=False):
     span=tuple(max(axis)-min(axis) for axis in zip(*HERO_CHART.rim))
-    chart=model_terrain.build(HERO_CHART.size,span,values,heroes.CAMPAIGN["packRespawn"],zones)
+    chart=model_terrain.build(HERO_CHART.size,span,values,heroes.CAMPAIGN["packRespawn"],zones,ffa=ffa)
     chart.area=prepare(chart.rim)
     # The south-facing pool projects in front of the lintel. Start at its
     # visible swirl, leaving the arrival point 15 map units up the lane.
@@ -392,7 +392,7 @@ def model_chart(values,zones=()):
     return chart
 
 
-ISLANDS={"harbor":PACIFIC,"maelstrom":REACH_CHART,"hero":HERO_CHART,"model":model_chart({})}
+ISLANDS={"harbor":PACIFIC,"maelstrom":REACH_CHART,"hero":model_chart({},ffa=True),"model":model_chart({})}
 
 
 def layout(standalone=False,chart=PACIFIC):
@@ -400,15 +400,18 @@ def layout(standalone=False,chart=PACIFIC):
         # Preserve stage index 1 without sending island meshes and navigation.
         return [[],[],TRIAL["width"],TRIAL_SPAWNS,(cx,cy),TRIAL["height"],[],
                 dict(collision=[None,trial_nav.data],rules=dict(muster=MUSTER,respawn=RESPAWN))]
-    if chart.name=="model":
-        # The greybox has a single stage and no ship, trial or scenery data.
-        return [[chart.rim],[],chart.size,chart.ports,chart.center,chart.size,[],
-                dict(scale=SCALE,island="model",model=chart.model,camps=chart.camps,
-                     bases=chart.bases,routes=[],runes=chart.runes,cover=[],cliffs=[],arenaCover=[],
-                     collision=[chart.nav.data],gates=[],portalZones=chart.zones,links=LINKS,
-                     portalReach=PORTAL_REACH,objective=chart.center,
-                     rules=dict(goal=GOAL,gem=GEM_VALUE,reach=REACH,bank=BANK_REACH,
-                                prize=PRIZE,respawn=RESPAWN))]
+    if hasattr(chart,"model"):
+        # The editor needs only the island. The FFA also has a timed Trial.
+        world=dict(scale=SCALE,island=chart.name,model=chart.model,camps=chart.camps,
+                   bases=chart.bases,routes=[],runes=chart.runes,cover=[],cliffs=[],arenaCover=[],
+                   collision=[chart.nav.data],gates=chart.gates,portalZones=chart.zones,links=LINKS,
+                   portalReach=PORTAL_REACH,objective=chart.center,
+                   rules=dict(goal=GOAL,gem=GEM_VALUE,reach=REACH,bank=BANK_REACH,
+                              prize=PRIZE,respawn=RESPAWN))
+        if chart.name=="hero":
+            world["collision"].append(trial_nav.data)
+            world["rules"]["muster"]=MUSTER
+        return [[chart.rim],[],chart.size,chart.ports,chart.center,chart.size,[],world]
     return [[chart.rim],chart.walls,chart.size,chart.ports,chart.center,chart.size,[],
             dict(scale=SCALE,island=chart.name,ship=(OX,OY),deck=FLAGSHIP,
             deckWalls=DECK_WALLS,deckScale=DECK_SCALE,
@@ -428,14 +431,16 @@ class Harbor:
         self.carried=self.model or room["mode"] in ("maelstrom","hero")
         self.standalone=room["mode"]=="trial"
         self.chart=ISLANDS.get(room["mode"],PACIFIC)
-        if self.model:
+        # Share the terrain, not the sandbox's roster, editing or victory rules.
+        self.terrain=hasattr(self.chart,"model")
+        if self.terrain:
             self.zone_version=0
             self.zone_redo=[]
             self.zones=self.saved_zones=[]
             try:
                 zones=model_zones.load()
                 if zones:
-                    self.chart=model_chart({},zones)
+                    self.chart=model_chart({},zones,ffa=not self.model)
                     self.zones=self.saved_zones=zones
             except (ValueError,OSError) as exc:
                 print("Model Map zones unavailable:",exc,flush=True)
@@ -793,7 +798,7 @@ class Harbor:
         destination=LINKS[source]
         tx,ty=self.chart.runes[destination]
         nx,ny=PORTAL_AXES[destination]
-        if self.model and destination==2:
+        if self.terrain and destination==2:
             # Land ahead of the south lintel, on the lane side of the pool.
             ty-=18*self.chart.model["sy"]
         battle=self.room["battle"]
@@ -849,7 +854,7 @@ class Harbor:
         units=[q for q in self.room["battle"].units if q["hp"]>0] if not self.boarded else []
         # Healthy captains who have farmed two packs may risk the court.
         # After clearing it, fan back out. Nearby PvP always takes priority.
-        if self.chart is HERO_CHART and units and not rivals and bot["xp"]>=88 and bot["hp"]>=heroes.cap(bot)*.7:
+        if self.chart.name=="hero" and units and not rivals and bot["xp"]>=88 and bot["hp"]>=heroes.cap(bot)*.7:
             crown=[q for q in units if q["camp"].get("goldBonus")]
             if crown:units=crown
         target=min(rivals or (enemies if self.boarded else units),key=distance,default=None)
@@ -1158,7 +1163,7 @@ class Harbor:
     def ship(self,p,now):
         pid=p["id"]
         return dict(id=pid,port=p["port"],
-                    **({"z":round(self.nav.height(p["x"],p["y"]),2)} if self.model else {}),
+                    **({"z":round(self.nav.height(p["x"],p["y"]),2)} if self.terrain and not self.boarded else {}),
                     gems=p["gems"],speed=round(max(0,p["quick_until"]-now),1),
                     banking=pid in self.banking,bankWait=round(max(0,p.get("bank_after",0)-now),2),
                     progress=round((now-self.hunt[pid])/RULES["huntHold"],3) if pid in self.hunt and self.hunt_start is not None and self.phase=="islands" else 0,

@@ -37,7 +37,7 @@ export const combat = {
   "beamInterval":0.2,"echoPower":0.5,"flashRange":550,"boltWind":0.075,"meteorBonus":5,
   "shade":{"duration":1.24,"volleys":[0.22,0.4,0.96],"spacing":32,"speed":1950,"recoil":22},
   "undertow":{"step":90,"interval":0.075,"width":200},
-  "farm":{"bounceReach":280,"rangedTargets":3,"upgradeLevel":6,"upgradedTargets":5},
+  "farm":{"bounceReach":280,"rangedTargets":2,"upgradeLevel":6,"upgradedTargets":3},
   "kits":{
     "siren":{"hp":118,"a":[[0,0,0,0],[0,0,0,0],0],"s":[[40,40,40,40],[2,2,2,2],1150],
       "q":[[31,31,31,31],[5.5,5.5,5.5,5.5],740],"e":[[5,5,5,5],[10,10,10,10],645],"r":[[24,24,24],[32,32,32],680],"move":[[0,0,0,0],[8,8,8,8],800]},

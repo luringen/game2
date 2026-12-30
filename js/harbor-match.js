@@ -51,12 +51,15 @@ export function portSync(g,p){
       f.trialHidden=false;f.trialDepth=f.trialLift=0;
     }
   }
-  if(!p){g.model?.dispose();g.model=null;g.port=null;g.riftLord=null;g.portBlocks=g.portCollision=g.gateCollision=g.islandCollision=g.collisionOverlay=null;return}
+  if(!p){g.islandModel?.dispose();g.model=g.islandModel=null;g.port=null;g.riftLord=null;g.portBlocks=g.portCollision=g.gateCollision=g.islandCollision=g.collisionOverlay=null;return}
   p.received=performance.now();
   if(p.phase!==prev?.phase){
     g.input.clear();
     g.harborHint=null;
-    if(!g.layout?.[7]?.model&&(!prev||p.stage)&&!g.trialScene)g.prepareTrial?.().catch(error=>console.warn("Trial art unavailable",error));
+    // Keep the island's GPU resources warm during the timed Trial. Only the
+    // island uses height projection, wall masks and the WebGL terrain pass.
+    if(g.islandModel)g.model=p.stage?null:g.islandModel;
+    if((!prev&&!g.layout?.[7]?.model||p.stage)&&!g.trialScene)g.prepareTrial?.().catch(error=>console.warn("Trial art unavailable",error));
     if(g.portBlocks){
       g.blocks=g.baseBlocks=g.portBlocks[p.stage];
       g.portCollision[0]=p.phase==="gate"?g.gateCollision:g.islandCollision;
@@ -74,6 +77,7 @@ function nearPortal(world,f){
 export function harborKey(g,key){
   const p=g.port;
   if(!p)return false;
+  if(key==="F8"&&g.mode==="hero")return false;
   if(key==="F8"&&g.model){
     g.model.collisions=!g.model.collisions;g.model.chart=null;
     g.model.panel.root.querySelector('[name="collisions"]').checked=g.model.collisions;

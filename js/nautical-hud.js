@@ -209,7 +209,7 @@ export function captainHud(c,h,w,height,art,dock,bottom=height){
   const xpHeight=h.xpLabel?26:0;
   c.save();
   c.translate(active?-70:0,active?Math.max(0,77*dock/scale-68):xpHeight);
-  if(mine&&h.layout[7].model){
+  if(mine&&h.layout[7].island==="model"){
     if(!active){
       ribbon(c,82,70,260,32);
       text(c,"MODEL MAP     /     Z "+Math.round(mine.z??0),211,87,14,ivory);
@@ -261,7 +261,7 @@ export function captainHud(c,h,w,height,art,dock,bottom=height){
     bust(c,f,64,57,art);
   }
   if(h.port?.stage){c.restore();return}
-  const model=h.layout?.[7]?.model;
+  const model=h.layout?.[7]?.island==="model";
   const scoreHeight=mine&&!model?115:h.lounge||model?35:70;
   let y=active?77*dock/scale+scoreHeight:
     mine?187+xpHeight:h.lounge?Math.max(189,55/scale+120):143+xpHeight;
@@ -329,7 +329,7 @@ function graphicsTip(c,x,y,scale=1){
 }
 export function muster(c,h,w,height,portrait){
   const job=h.loading;
-  if(job.model){
+  if(job.challenge==="model"){
     c.save();c.fillStyle="#181818";c.fillRect(0,0,w,height);
     graphicsTip(c,w/2,height*.87,Math.min(1.35,w/790,height/650));
     c.translate(w/2,height/2);
@@ -354,6 +354,8 @@ export function muster(c,h,w,height,portrait){
     text(c,"LEVEL 15    ◆    4 PIRATES",0,-202,24,gold);
     text(c,"60s with respawns    ·    30s Final Stand",0,300,21,ivory);
     text(c,"Last pirate standing wins",0,338,19,gold);
+  }else if(job.model){
+    if(job.chart)c.drawImage(job.chart,-364,54-327.6,728,655.2);
   }else{
     const map=loadingArt(job,"chart",job.map,0,0,1536,1536);
     if(map)c.drawImage(map,-364,-310,728,728);

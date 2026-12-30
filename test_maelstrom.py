@@ -23,8 +23,7 @@ class ChallengeChecks:
             p=server.new_player(room,key,key,(0,0))
             p.update(look=key)
             room["players"][key]=p
-        # Exercise both islands internally while their lobby launches are closed.
-        if self.mode in ("maelstrom","hero"):
+        if self.mode=="maelstrom":
             self.assertNotIn(self.mode,server.MODES)
             server.begin_match(room,self.mode,self.now)
             self.assertNotEqual(room["mode"],self.mode)
@@ -36,6 +35,8 @@ class ChallengeChecks:
         self.now=self.game.until+.01
         self.game.tick(self.now)
 
+
+class LegacyGeometry:
     def test_inset_portals_match_their_arch_and_allow_through_traffic(self):
         g,p=self.game,self.a
         chart=g.chart
@@ -116,6 +117,8 @@ class ChallengeChecks:
             self.assertNotEqual(pt,heroes.pos(self.a))
             self.assertEqual(harbor.LINKS[i],min(range(4),key=lambda j:harbor.dist(m.runes[j],heroes.pos(self.a))))
 
+
+class ChallengeRules(ChallengeChecks):
     def test_cap_speed_only(self):
         for p in self.game.players.values():
             p.update(xp=775,level=4)
@@ -313,14 +316,48 @@ class ChallengeChecks:
         self.assertEqual(self.room["locked"]["rows"][0]["frags"],2)
 
 
-class MaelstromTests(ChallengeChecks,unittest.TestCase):
+class MaelstromTests(ChallengeRules,LegacyGeometry,unittest.TestCase):
     mode="maelstrom"
     chart=harbor.REACH_CHART
     packs,pack_size=12,5
     portal_positions=((500,220),(831,500),(500,780),(169,500))
 
 
-class HeroChallengeTests(ChallengeChecks,unittest.TestCase):
+class HeroChallengeTests(ChallengeRules,unittest.TestCase):
+    mode="hero"
+    packs,pack_size=20,5
+
+    def test_ffa_uses_saved_island_without_sandbox_rules(self):
+        g=self.game
+        zones=harbor.model_zones.load()
+        self.assertTrue(zones)
+        saved=harbor.model_chart({},zones)
+        world=g.layout()[7]
+        self.assertEqual(world["island"],"hero")
+        self.assertEqual(world["model"],saved.model)
+        self.assertEqual(world["collision"],[saved.nav.data,harbor.trial_nav.data])
+        self.assertEqual(world["rules"]["muster"],harbor.MUSTER)
+        self.assertNotIn("zoneState",world)
+        self.assertFalse(g.model or g.tried or self.room.get("edit_model"))
+        self.assertEqual(len(self.room["battle"].units),100)
+        self.assertEqual([server.position(p) for p in g.players.values()],list(saved.ports))
+        for p in g.players.values():
+            self.assertEqual(p["level"],1)
+            self.assertTrue(g.chart.gate_nav.walk(*server.position(p)))
+            self.assertFalse(g.chart.gate_nav.route(server.position(p),saved.center,connected=True))
+            self.assertTrue(g.nav.route(server.position(p),saved.center,connected=True))
+        g.move(self.a,g.chart.runes[0])
+        g.cross_portal(self.a,self.now)
+        x,y=g.chart.runes[2]
+        self.assertEqual(server.position(self.a),(x,y-18*g.chart.model["sy"]))
+
+
+class LegacyHeroIslandTests(ChallengeRules,LegacyGeometry,unittest.TestCase):
+    def setUp(self):
+        # Keep coverage of the archived bridges and farming routes.
+        self.enterContext(patch.dict(harbor.ISLANDS,hero=self.chart))
+        super().setUp()
+
     mode="hero"
     chart=harbor.HERO_CHART
     packs,pack_size=20,5

@@ -23,7 +23,10 @@ class TestModelMap(unittest.TestCase):
         self.actor = server.new_player(self.room, "p", "Tempest", (0,0))
         self.actor.update(look="jarl")
         self.room["players"]["p"] = self.actor
-        server.begin_match(self.room, "model", self.now)
+        # These probes exercise the base mesh at multiple sizes, before the
+        # authored walkability overrides used in live matches.
+        with patch.object(harbor.model_zones, "load", return_value=[]):
+            server.begin_match(self.room, "model", self.now)
         self.game = self.room["portgame"]
         self.chart = self.game.chart
 

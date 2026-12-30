@@ -8,6 +8,39 @@ import {tidePass,fountain,grotto} from "./model-tide.js";
 const impactUnit=assets.length+portalAssets.length;
 const gatePierOffset=6.4;
 
+// Project only the part of a solid between the actor and the camera.
+// Cutting the footprint first also works beside slanted and long walls.
+export function coverOutline({poly,z,h,rear,front,outline},y){
+  if(y>=front)return null;
+  if(y<=rear&&outline)return outline;
+  let face=poly;
+  if(y>rear){
+    face=[];
+    for(let i=0;i<poly.length;i++){
+      const [x,a]=poly[i],[u,b]=poly[(i+1)%poly.length];
+      if(a>=y)face.push(poly[i]);
+      if((a<y)!==(b<y))face.push([x+(u-x)*(y-a)/(b-a),y]);
+    }
+  }
+  const points=[];
+  for(let i=0;i<face.length;i++){
+    const [x,a]=face[i],[u,b]=face[(i+1)%face.length];
+    if(x===u)continue;
+    const height=z+(x<u?h:0);
+    points.push([x,a-height],[u,b-height]);
+  }
+  return points;
+}
+
+function cover(poly,z,h,grey=false){
+  const xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]);
+  const rear=Math.min(...ys),front=Math.max(...ys);
+  const solid={poly,z,h,rear,front,left:Math.min(...xs),right:Math.max(...xs),
+    top:rear-z-h,bottom:front-z,grey};
+  solid.outline=coverOutline(solid,rear);
+  return solid;
+}
+
 // Orthographic WebGL2 terrain. World Y increases south. Positive Z
 // projects north by the same amount before the existing camera pitch transform.
 const vs=`#version 300 es
@@ -120,7 +153,10 @@ export function terrainMesh(layout){
   function prop(x,y,z,width,height,kind){
     if(kind===mat.chimney){
       // The visible rim and barrel stop at the grate. Smoke is never solid.
-      obstacles.push(chamfer(0,0,1,.22).map(([u,v])=>[x+u*width,y-z+(v-.5)*height]));
+      const barrel=cover(chamfer(0,0,1,.22).map(([u,v])=>[x+u*width,y+(v-.5)*height]),z,0);
+      barrel.rear=barrel.front=y;
+      barrel.painted=true;
+      obstacles.push(barrel);
     }
     if(kind!==mat.smoke){
       const half=Math.abs(width)/2,foot=y-z,top=foot-height;
@@ -313,23 +349,11 @@ export function terrainMesh(layout){
       last=edge;alpha=next;
     }
   }
-  // F6 uses the same Y - Z projection as the terrain. Trace the rear
-  // edges at the cap and the front edges at the foot. All these convex
-  // outlines wind the same way, so one fill covers overlapping pieces.
-  function obstacle(poly,z,h){
-    const outline=[];
-    for(let i=0;i<poly.length;i++){
-      const [x,y]=poly[i],next=poly[(i+1)%poly.length][0];
-      if(x===next)continue;
-      const height=z+(x<next?h:0);
-      outline.push([x,y-height],[next,poly[(i+1)%poly.length][1]-height]);
-    }
-    obstacles.push(outline);
-  }
+  function obstacle(poly,z,h,grey){obstacles.push(cover(poly,z,h,grey))}
   function block(poly,z,h,bevel=k*.94,t=1,style=mat.plain,contact=true){
     const post=poly.length===8,rail=poly.length===4;
     const court=style===mat.pitStone;
-    if(!court&&(post||rail))obstacle(poly,z,h);
+    if(!court&&(post||rail))obstacle(poly,z,h,style===mat.grey);
     const edge=court?mat.copingLip:mat.brass;
     const start=materials.length;
     const lo=poly.map(p=>at(p,z)),upper=poly.map(p=>at(p,z+h-bevel));

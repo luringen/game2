@@ -790,7 +790,7 @@ export function battleArt(c,g,view,plates=null){
       prepareCrew(base,g,b.units,visiblePirates);
       for(const u of visiblePirates){
         const f=g.harborActors.get(u[0]);
-        base.save();base.translate(0,-g.model.height(f.x,f.y));
+        base.save();g.model.projectActor(base,f);
         inhabitant(base,u,t,g);base.restore();
       }
     };

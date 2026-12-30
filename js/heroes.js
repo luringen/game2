@@ -241,14 +241,24 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
       f["heldForm"+i]=down;
     }
   }
-  // All current captains share one aimed shot across both mouse buttons.
-  // Bloodfang's held input travels with aim updates. Never repeat the tap here.
+  // Both buttons drive the same shot. Keep the tap's world-space aim, but
+  // track the live cursor on reload. Melee chains already run on the server.
   const sharedShot=!!combat.kits[key];
   const tap=mouse.shotTap||(touch?.firing&&!f.wasFiring);
   f.wasFiring=!!firing;
-  const ready=(h.cds[0]||0)<=g.time-(f.heroAt??g.time);
-  const secondary=!!(mouse.secondaryTap||touch?.taps.has("Mouse2")||(sharedShot&&mouse.shotTap));
-  const shotPoint=touch?null:(mouse.secondaryTap?mouse.secondaryPoint:mouse.targetPoint)??cursor;
+  const elapsed=Math.max(0,g.time-(f.heroAt??g.time));
+  const ready=(h.cds[0]||0)<=elapsed;
+  const clicked=!!(mouse.secondaryTap||touch?.taps.has("Mouse2")||(sharedShot&&mouse.shotTap));
+  const held=sharedShot&&!touch&&(mouse.down||mouse.right);
+  const repeat=held&&!clicked&&!h.scope&&!f.stun&&!f.down&&!f.vector&&
+    !(key==="rift"&&h.fangReady)&&h.ranks?.s!==0&&
+    (h.sniper??0)<=elapsed&&(h.recovery??0)<=elapsed&&g.time>=(f.shotRetry??0)&&
+    !["q","e","r"].some(slot=>pressed("Key"+slot.toUpperCase())&&!f["held"+slot])&&
+    !(key==="rogue"&&(f.queuedVeil||f.veilCast&&g.time-f.veilCast.at<f.veilCast.wind+f.veilCast.travel));
+  const secondary=clicked||repeat;
+  const shotPoint=touch?null:repeat?cursor:(mouse.secondaryTap?mouse.secondaryPoint:mouse.targetPoint)??cursor;
+  // Allow the authoritative cooldown to arrive before retrying a refused shot.
+  if(secondary)f.shotRetry=g.time+.18;
   let prioritise=secondary||(stormMage(key)||key==="ember"||key==="king")&&pressed("KeyR")&&!f.heldr&&!h.cds[3];
   if(key==="rogue"){
     let action=secondary?"s":null;

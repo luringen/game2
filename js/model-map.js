@@ -1,4 +1,4 @@
-import {ModelRenderer} from "./model-mesh.js";
+import {ModelRenderer,coverOutline} from "./model-mesh.js";
 import {panRaster} from "./world-raster.js";
 import {loadWatch} from "./tidebound.js";
 import {inside,CampaignField} from "./harbor-collision.js";
@@ -165,7 +165,7 @@ export class ModelMap {
     const world=layout[7];
     this.planes=world.model.planes;
     if(world.model.settings.monsters)loadWatch();
-    this.footprints=this.silhouettes=null;
+    this.footprints=null;
     this.panel.refresh(world.model.settings);
     this.editor?.update();
     this.renderer.upload(layout);
@@ -200,6 +200,25 @@ export class ModelMap {
     this.g.canvas.focus({preventScroll:true});
   }
   height(x,y){return elevation(this.planes,x,y)}
+  projectActor(c,f){
+    const {x,y}=f.leap??f,z=this.height(x,y),foot=y-z;
+    const size=this.layout[2],painted=this.renderer.textured&&this.renderer.loaded;
+    for(const wall of this.renderer.obstacles){
+      if(y>=wall.front||wall.left>x+210||wall.right<x-210||
+        wall.top>foot+150||wall.bottom<foot-230||(painted?wall.grey:wall.painted))continue;
+      // Intersect inverse masks one at a time so overlapping piers cannot
+      // punch holes in the wall. Only a partial side view needs a new path.
+      let mask=y<=wall.rear&&wall.mask;
+      if(!mask){
+        mask=new Path2D();
+        mask.rect(-size,-size,size*3,size*3);
+        path(coverOutline(wall,y),mask);
+        if(y<=wall.rear)wall.mask=mask;
+      }
+      c.clip(mask,"evenodd");
+    }
+    c.translate(0,-z);
+  }
   walkFactor(x,y){return arenaWalkFactor(this.layout[7].model,x,y)}
   aim(x,y){return unproject(this.planes,x,y)}
   follow(view){
@@ -215,7 +234,7 @@ export class ModelMap {
     const w=right-x,h=bottom-y;
     this.frame={x,y,w,h};
     const panel=this.panel;
-    const hide=!!(this.g.loading||this.g.victory||this.g.menuOpen);
+    const hide=this.layout[7].island!=="model"||!!(this.g.loading||this.g.victory||this.g.menuOpen);
     if(panel.root.hidden!==hide)panel.root.hidden=hide;
     if(panel.root.open){
       const p=this.g.player;

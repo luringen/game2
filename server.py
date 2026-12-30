@@ -201,8 +201,8 @@ def wall_boxes(width=WORLD_W):
 
 
 PORT_MODES = (*harbor.ISLANDS,"trial")
-# Alpha launch list. Keep the two closed modes in PORT_MODES for the engine.
-MODES = ("harbor","deck","model")
+# The timed Trial is part of Hero Challenge, not a standalone lobby option.
+MODES = ("harbor","deck","hero","model")
 # Combat rules are also exercised by the archived arena simulations.
 HERO_MODES = (*PORT_MODES,"deck","dm","dm2","pit")
 HALL=json.loads(Path(__file__).with_name("js").joinpath("grand-hall.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
@@ -229,7 +229,9 @@ def arena_x(room):
     return DM_X if room["mode"]=="dm" else 0
 
 def arena_width(room):
-    if room["mode"]=="model" and room.get("portgame"):return room["portgame"].chart.size
+    if port:=room.get("portgame"):
+        if port.boarded:return harbor.TRIAL["width"]
+        return port.chart.size
     if room["mode"] in harbor.ISLANDS:return harbor.ISLANDS[room["mode"]].size
     if room["mode"]=="trial":return harbor.TRIAL["width"]
     if room["mode"]=="pit":return PIT["width"]
@@ -353,7 +355,8 @@ DM_FIXED = ((DM_X,0,DM_W,DM_EDGE),(DM_X,DM_H-DM_EDGE,DM_W,DM_EDGE),
             *DM_TIMBER,*DM_HOOK_WALLS,*DM_BASTIONS,*platform_walls())
 
 def arena_height(room):
-    if room["mode"]=="model":return arena_width(room)
+    if port:=room.get("portgame"):
+        return harbor.TRIAL["height"] if port.boarded else port.chart.size
     if room["mode"]=="trial":return harbor.TRIAL["height"]
     if room["mode"]=="pit":return PIT["height"]
     if room["mode"]=="deck":return SHIP_BOTTOM-SHIP_TOP
@@ -1478,7 +1481,7 @@ async def on_state(room, player, msg):
         else:
             player.pop("seat",None)
     else:
-        left, right = (0,arena_width(room)) if room["mode"]=="model" else horizontal_limits(room["mode"])
+        left, right = (0,arena_width(room)) if room.get("portgame") else horizontal_limits(room["mode"])
         radius=RADIUS*(MONSTER_SIZE if player["id"]==room.get("monster") else 1)
         player["x"] = clamp(num(msg.get("x"), player["x"]), left + radius, right - radius)
         top,bottom=(SHIP_TOP,SHIP_BOTTOM) if room["mode"]=="deck" else (WALL,arena_height(room)-WALL)
@@ -1489,8 +1492,8 @@ async def on_state(room, player, msg):
         speed=(PLAYER["speed"]+PLAYER["validationMargin"])*heroes.movement(player,now)*(.63 if player.get("brine",0)>now else 1)
         if player.get("hook_until",0)>now:speed=heroes.hook_speed(player["level"])+20
         elif player.get("dash_end",0)>now:speed=BOT["dodge"]*1.18+PLAYER["validationMargin"]
-        elif room["mode"]=="model" and not heroes.flying(player,now):
-            speed*=room["portgame"].nav.walk_factor(*old)
+        elif (port:=room.get("portgame")) and port.terrain and not port.boarded and not heroes.flying(player,now):
+            speed*=port.nav.walk_factor(*old)
         budget=min(66+elapsed*speed,player.get("travel",66)+elapsed*speed)
         d=math.dist(old,position(player))
         if d>budget:
@@ -1532,7 +1535,7 @@ async def on_state(room, player, msg):
         player["knife"]=player["laser"]=False
         return  # Finale snapshots go out once per server tick.
     player["dodge"]=now<player.get("dash_end",0)
-    if room["phase"]=="play" and (port:=room.get("portgame")) and (port.model or position(player)!=old):
+    if room["phase"]=="play" and (port:=room.get("portgame")) and (port.terrain or position(player)!=old):
         port.cross_portal(player,now,previous=old)
     if not player["rope"]:player["hook_until"]=0
 
@@ -2397,8 +2400,8 @@ def move_bot(room, bot, dt, now):
     if room["mode"]=="ctf" and now<bot.get("tide_until",0) and not bot["dodge"]:speed*=.64
     if now<bot.get("brine",0) and not bot["dodge"]:speed*=.63
     if not bot["dodge"]:
-        if room["mode"]=="model" and not heroes.flying(bot,now):
-            speed*=room["portgame"].nav.walk_factor(x,y)
+        if (port:=room.get("portgame")) and port.terrain and not port.boarded and not heroes.flying(bot,now):
+            speed*=port.nav.walk_factor(x,y)
         angle,travel=steer(bot,angle,speed,dt,now,BOT)
     else:
         travel=speed*dt
