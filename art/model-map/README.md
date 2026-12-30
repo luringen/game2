@@ -64,7 +64,7 @@ Paths end at a stair, a portal or another lane. Both data maps use linear RGBA8 
 | leaves | 1254 × 1254 | 4096 × 4096 | Ivy, flowers, planter, rope and amethyst foliage |
 | orrery | 1254 × 1254 | 4096 × 4096 | Globe, pendant lantern, both wrecks and mooring |
 | crest + smuggler + portal + Emerald_Palms + sedge | 1448 × 1086 + 1983 × 793 + three 1254 × 1254 | 4096 × 4096 | Pirate insignia, pennant fence, portal fittings, palms and meadow grass |
-| haven | 627 × 485 | 4096 × 4096 | Lantern ropes, foliage, marble, anchors, bronze uprights and wall panels |
+| haven | 627 × 485 + 1536 × 1024 basalt kit | 4096 × 4096 | Lantern ropes, foliage, marble, anchors, basalt courses, wave reliefs and crystal posts |
 | basalt | 1148 × 1064 | 4096 × 4096 | Exposed cliffs |
 | salon | 1254 × 1254 | 4096 × 4096 | Terrace rugs |
 | reefs | two 627 × 627 | 4096 × 4096 | Coastal shelves, ferns and wildflowers |
@@ -85,7 +85,7 @@ each after. Each source crop is 627 × 627 except for the second right slot,
 which uses the entire 1254 × 1254 sedge sheet. The cask occupies
 2508 × 2508 pixels in cooper. Haven retains a 627 × 297
 pennant (1254 × 594 in-game).
-Dimensions are rounded from UV bounds. All 45 packed wall, coast and court
+Dimensions are rounded from UV bounds. The packed wall, coast and court
 regions are listed in [meridian.md](meridian.md).
 
 The renderer reads color in sRGB, shades in linear light and encodes once
@@ -94,7 +94,7 @@ have 12. Both support up to 8× anisotropy.
 A worker compresses colour and cutout alpha to BC7 on compatible devices.
 It prioritises coverage along cutout edges and alpha-weights the mip colours.
 The fallback uses SRGB8_ALPHA8. The 19 textures total approximately
-42.2 MiB on the wire and 485 MiB of GPU memory with BC7, including mipmaps.
+41.9 MiB on the wire and 485 MiB of GPU memory with BC7, including mipmaps.
 The uncompressed GPU fallback needs about 1429 MiB. The F6 panel
 can switch to grey geometry. No surface affects the physics or map data.
 

@@ -1,6 +1,15 @@
-# Model Map • brass causeways and recessed court
+# Model Map • graphite paving and basalt walls
 
-The server supplies ramp endpoints, the pit boundary, the four ring centres and the collision footprints. The client places the same sections, including the side entries. The rings remain spawn positions for the optional test monsters. No characters are pictured on the floor.
+The server supplies the rails, posts, wings and collision footprints.
+Two flat stair approaches serve the central arena. The four outer
+staircases retain their slopes. The client subdivides the walls into
+courses and maps individual stones onto the resulting faces.
+
+The basalt kit is the supplied `01-Murdelar.png`, preserved as
+`basalt-wall.png`. The placement studies 02–05 are visual references.
+Run `node tools/bake_model_map.cjs haven` to rebuild this atlas alone.
+The 13 kit regions share a 2048 × 2048 master with the marble, vegetation
+and garland. The final dimensions below include the learned 2× pass.
 
 The five original ImageGen paintings in this folder are 1254 × 1254 pixels. The shipped 4096 × 4096 WebP images use the learned filters in `tools/bake_campaign_sr.cjs`. The two passes for `causeway.png` produce a lossless 2508 × 2508 intermediate and then `slate.webp`. Atlas sheets start at 2048 × 2048 with gutters and use one 2× pass. The table gives pixel sizes before packing and in the finished texture. [The atlas definition](../../js/model-wall-atlas.js) contains the crop origins, masks and destinations.
 
@@ -35,9 +44,19 @@ The baker derives `relief.webp` from the 4K slate. The linear channels store nor
 | cooper | flatBank | greenbank.png | 1254 × 1254 | 624 × 382 | 768 × 470 |
 | cooper | lilyBank | greenbank.png | 1254 × 1254 | 698 × 530 | 768 × 584 |
 | cooper | geode | geode.png | 1122 × 1402 | 1122 × 1402 | 730 × 912 |
-| haven | pitStone | rampart.png | 1254 × 1254 | 868 × 745 | 1200 × 950 |
-| haven | pitCap | rampart.png | 1254 × 1254 | 871 × 485 | 1524 × 848 |
-| haven | pitTorch | rampart.png | 1254 × 1254 | 295 × 1228 | 590 × 2456 |
+| haven | pitStone | basalt-wall.png | 1536 × 1024 | 67 × 103 | 328 × 456 |
+| haven | ashlar | basalt-wall.png | 1536 × 1024 | 151 × 43 | 604 × 172 |
+| haven | pitRail | basalt-wall.png | 1536 × 1024 | 217 × 37 | 1302 × 222 |
+| haven | pitCap | basalt-wall.png | 1536 × 1024 | 90 × 34 | 522 × 252 |
+| haven | copingLip | basalt-wall.png | 1536 × 1024 | 167 × 22 | 1002 × 132 |
+| haven | swell | basalt-wall.png | 1536 × 1024 | 516 × 76 | 1176 × 174 |
+| haven | tidePost | basalt-wall.png | 1536 × 1024 | 122 × 246 | 388 × 780 |
+| haven | emberPost | basalt-wall.png | 1536 × 1024 | 122 × 246 | 388 × 780 |
+| haven | violetPost | basalt-wall.png | 1536 × 1024 | 122 × 246 | 388 × 780 |
+| haven | icePost | basalt-wall.png | 1536 × 1024 | 122 × 246 | 364 × 734 |
+| haven | emberCap | basalt-wall.png | 1536 × 1024 | 72 × 42 | 556 × 188 |
+| haven | violetCap | basalt-wall.png | 1536 × 1024 | 72 × 43 | 556 × 188 |
+| haven | iceCap | basalt-wall.png | 1536 × 1024 | 116 × 38 | 580 × 190 |
 | haven | arena | marble.png | 1254 × 1254 | 1254 × 1254 | 1740 × 1740 |
 | haven | elder | starbloom.png | 1254 × 1254 | 610 × 374 | 1220 × 748 |
 | haven | aster | starbloom.png | 1254 × 1254 | 613 × 343 | 1226 × 686 |
@@ -64,7 +83,7 @@ The baker derives `relief.webp` from the 4K slate. The linear channels store nor
 
 The target sizes in the prompts are requests. The dimensions above come from the source PNG headers.
 
-### rampart.png
+### rampart.png (archived)
 
 > Repaint the bronze and stone architecture in the LEFT HAND inset in the supplied concept for our pirate action RPG as a square 4096x4096 material sheet. This is a UV texture to wrap onto real 3D geometry. EDGE TO EDGE, straight on orthographic front elevation only, NO perspective, NO environment, no background, no separators, no text, NO TOP SURFACES or visible sides. Very richly hand-painted high fidelity, clean decisive bevels with painterly highlights, no noise. Refinedwarm reddish burnished bronze and champagne gold, deep muted midnight blue stone. SQUARE image. The LEFT TWO THIRDS of this square is divided into two horizontally continuous landscape texture strips stacked vertically at y=50%. TOP LEFT rectangle: a complete seamless dark blue slate castle wall front with thick top and bottom gilded bronze horizontal cornice mouldings, tiny rivets, 3 very dark blue smooth large rectangular recessed slate blocks below a subtle horizontal bronze art deco wave molding. No icons, no pillars, no text, no foliage. BOTTOM LEFT rectangle is a flat top view COPING STONE. One rectangular polished dusty blue slate slab bordered all four sides with simple narrow layered brushed bronze gold bevels. The RIGHT THIRD of the square is filled with a single complete tall symmetrical art deco gate post FRONT. Richly detailed thick fluted bronze column extending from base to cornice with ONE centrally recessed very bright warm amber lamp, slender vertical honey yellow illuminated glass in a fluted caged metal frame, warm orange light on the metal. Heavy bronze square pediment cap and flared embossed base block. Fills entire height of image. No other objects, no cutouts. Everything aligned perfectly to axes.
 

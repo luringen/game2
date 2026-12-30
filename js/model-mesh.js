@@ -6,6 +6,7 @@ import {surface as mat,fragment as fs,maxLights,assets,portalAssets,uploadMateri
 import {tidePass,fountain,grotto} from "./model-tide.js";
 
 const impactUnit=assets.length+portalAssets.length;
+const gatePierOffset=6.4;
 
 // Orthographic WebGL2 terrain. World Y increases south. Positive Z
 // projects north by the same amount before the existing camera pitch transform.
@@ -105,10 +106,11 @@ export function terrainMesh(layout){
     }
   }
   const quad=(p,q,r,s,t=1)=>{tri(p,q,r,t);tri(p,r,s,t)};
-  function face(p,q,r,s,kind,tone=1){
+  function face(p,q,r,s,kind,tone=1,reverse=false){
     const was=surface;surface=kind;
-    tri(p,q,r,tone,null,[[0,0],[1,0],[1,1]]);
-    tri(p,r,s,tone,null,[[0,0],[1,1],[0,1]]);
+    const l=reverse?1:0,h=1-l;
+    tri(p,q,r,tone,null,[[l,0],[h,0],[h,1]]);
+    tri(p,r,s,tone,null,[[l,0],[h,1],[l,1]]);
     surface=was;
   }
   function prop(x,y,z,width,height,kind){
@@ -292,8 +294,8 @@ export function terrainMesh(layout){
   }
   function block(poly,z,h,bevel=k*.94,t=1,style=mat.plain,contact=true){
     const post=poly.length===8,rail=poly.length===4;
-    const court=style===mat.pitStone||style===mat.pitTorch;
-    const edge=court?mat.pitSilver:mat.brass;
+    const court=style===mat.pitStone;
+    const edge=court?mat.copingLip:mat.brass;
     const start=materials.length;
     const lo=poly.map(p=>at(p,z)),upper=poly.map(p=>at(p,z+h-bevel));
     const top=poly.map(([x,y],i)=>{
@@ -304,7 +306,7 @@ export function terrainMesh(layout){
     for(let i=0;i<lo.length;i++){
       const j=(i+1)%lo.length;
       const front=lo[i][0]>lo[j][0];
-      const kind=court?(post&&front&&i%2?style:mat.pitStone):
+      const kind=court?mat.pitStone:
         post?(i%2?(front?style:mat.post):mat.brass):rail&&i%2===0?style:mat.plain;
       const s=front?1:0;
       surface=kind;
@@ -429,139 +431,145 @@ export function terrainMesh(layout){
   const chartY=row=>mid+(row-606.5)*m.sy;
   const wallHeight=m.settings.wall*m.settings.scale/100;
   const campSides=m.sideCamps.map(c=>m.rails[c.outer]);
+  const landings=m.planes.filter(([,,slope])=>slope!==0).flatMap(([poly])=>poly);
+  const stairJamb=(x,y)=>landings.find(([u,v])=>Math.abs(y-v)<.01&&Math.abs(Math.abs(u-x)-5*k)<.01);
   const campEnds=new Set(m.sideCamps.map(c=>c.lower));
-  const dividerLights=new Set(m.sideCamps.map(c=>c.divider));
-  const plainSides=new Set(m.sideCamps.flatMap(c=>[c.upperTip,c.divider+1]));
-  const piers=new Map(m.posts.map(p=>[[p[0],p[1],p[4]].join(),p[2]]));
-  // Cut the long panel at a pier's inner face. On oblique faces the
-  // hidden end stops inside the shaft so both arrises meet the pier.
-  function abut(p,q,z){
-    const w=piers.get([...p,z].join());
+  const campPiers=new Set(m.sideCamps.flatMap(c=>[c.upperTip,c.upperTip+2,c.divider+1]));
+  // The unconnected ends of the arms flanking the diamond courts.
+  const courtTips=new Set(["145,288","326,248","145,963","332,973"]);
+  const piers=new Map(m.posts.filter(p=>p[4]===0).map(([x,y,w])=>[[x,y].join(),w]));
+  // A corner belongs to just one post. Bury the ends inside its shaft,
+  // allowing for the larger cut needed by the oblique wall sections.
+  function abut(p,q){
+    const w=piers.get(p.join());
     if(!w)return p;
     const dx=Math.abs(q[0]-p[0]),dy=Math.abs(q[1]-p[1]);
-    return mix(p,q,(dx&&dy ? .13 : .405)*w/Math.max(dx,dy));
+    // The faces of the sloping arms terminate square against the stair
+    // posts. Keep their visible edge outside the carved front panel.
+    const square=stairJamb(...p);
+    const inset=square ? .42 : dx&&dy ? .13 : .405;
+    const end=mix(p,q,inset*w/Math.max(dx,dy));
+    if(square)end.square=true;
+    return end;
+  }
+
+  // Every stone contributes to the same static terrain buffer. Split the
+  // bond at half a module on alternate courses, including the last return.
+  function course(a,b,width,lo,hi,kind,pitch,stagger=false,reverse=false){
+    const len=Math.hypot(a[0]-b[0],a[1]-b[1]);
+    const n=Math.max(1,Math.round(len/(pitch*k)));
+    const shift=stagger&&len>pitch*k*.73 ? .5 : 0;
+    function miter(p,q,along){
+      const dy=(b[1]-a[1])/(b[0]-a[0]);
+      for(const pt of [p,q]){
+        pt[1]+=(along-pt[0])*dy;
+        pt[0]=along;
+      }
+    }
+    const cap=kind===mat.copingLip,base=kind===mat.pitStone;
+    for(let j=0;j<n+shift;j++){
+      const t0=Math.max(0,(j-shift)/n),t1=Math.min(1,(j+1-shift)/n);
+      const left=mix(a,b,t0),right=mix(a,b,t1);
+      const tone=(base ? .66 : 1)*(.93+.12*Math.sin(left[0]*.71+right[1]*.43+lo));
+      const body=rect(...left,...right,width);
+      const bevel=Math.min((hi-lo)*.18,k*(cap ? .53 : .36),len*(t1-t0)*.09);
+      const top=rect(...mix(a,b,t0+bevel/len),...mix(a,b,t1-bevel/len),cap?width:width-bevel*2);
+      if(t0===0&&a.square){
+        miter(body[0],body[3],a[0]);
+        miter(top[0],top[3],a[0]);
+      }
+      if(t1===1&&b.square){
+        miter(body[1],body[2],b[0]);
+        miter(top[1],top[2],b[0]);
+      }
+      for(let l=0;l<4;l++){
+        const s=(l+1)%4,p=body[l],q=body[s];
+        if(!(l===1&&t1<1||l===3&&t0>0)){
+          const style=kind===mat.swell&&(l%2||p[0]<q[0])?mat.pitStone:kind;
+          face(at(q,hi-bevel),at(p,hi-bevel),at(p,lo),at(q,lo),style,tone,reverse);
+        }
+        face(at(top[s],hi),at(top[l],hi),at(p,hi-bevel),at(q,hi-bevel),
+          cap?mat.copingLip:mat.pitStone,tone*1.12);
+      }
+      if(cap||base)face(...top.map(p=>at(p,hi)),cap?mat.pitRail:mat.ashlar,tone,j%2);
+    }
+  }
+  function wall(a,b,w,z,top,wave=false,reverse=false){
+    const h=top-z,foot=z+h*.14,split=z+h*.49,lip=z+h*.84;
+    course(a,b,w,z,foot,mat.pitStone,32);
+    course(a,b,w*.92,foot,split,mat.ashlar,29,true);
+    course(a,b,w*.92,split,lip,wave?mat.swell:mat.ashlar,wave?96:29,false,reverse);
+    course(a,b,w,lip,top,mat.copingLip,34);
+    occlusion(rect(...a,...b,w),z,13*k,.48);
+  }
+
+  function pier(x,y,w,z,h,relief=mat.pitStone,reverse=false,ice=false){
+    const ring=(scale,t)=>chamfer(x,y,w*scale,w*.072).map(p=>at(p,z+h*t));
+    const foot=ring(1,0),base=ring(1,.119),lower=ring(.925,.15);
+    const neck=ring(.925,.816),rim=ring(1,.84),crown=ring(1,.961),top=ring(.921,1);
+    function band(lo,hi,style,tone,front=style){
+      for(let i=0;i<8;i++){
+        const j=(i+1)%8;
+        face(hi[j],hi[i],lo[i],lo[j],i===5?front:style,tone,reverse);
+      }
+    }
+    band(foot,base,mat.pitStone,.65);
+    band(base,lower,mat.pitStone,1.12);
+    band(lower,neck,mat.pitStone,.96,relief);
+    band(neck,rim,mat.pitStone,.55);
+    band(rim,crown,mat.copingLip,.96);
+    band(crown,top,mat.copingLip,1.23);
+    const was=surface;
+    surface=relief===mat.emberPost?mat.emberCap:relief===mat.violetPost?mat.violetCap:
+      ice||relief===mat.icePost?mat.iceCap:mat.pitCap;
+    const uv=top.map(([u,v])=>[.5+(u-x)/w,.5+(v-y)/w]);
+    for(let i=2;i<8;i++)tri(top[0],top[i-1],top[i],1,null,[uv[0],uv[i-1],uv[i]]);
+    if(ice){
+      // A few tapering teeth on the seaward edge, inside the overhang.
+      surface=mat.icicle;
+      for(const [u,t] of [[.285,.111],[.368,.18],[.412,.077]]){
+        const a=x+w*u,b=y+w*.5,c=z+h*.855;
+        tri([a-w*.034,b,c],[a+w*.03,b,c],[a,b,c-h*t],1,null,[[0,0],[1,0],[.5,1]]);
+      }
+    }
+    surface=was;
+    occlusion(chamfer(x,y,w,w*.072),z,10*k,.56);
   }
   for(const [i,[x,y,u,v,w,h,z]] of m.rails.entries()){
-    const court=i>=m.arena.rail;
     if(z!==0){
       block(shapes[i],z,h,k*.81,.96,mat.plain);
       continue;
     }
-    const a=abut([x,y],[u,v],z),b=abut([u,v],[x,y],z);
-    // Reserve the last five units for the jamb instead of drawing two
-    // copings and two end faces in the same plane.
-    if(campEnds.has(i))b[0]-=Math.sign(u-x)*5*k;
-    const n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/(k*71)));
-    const shape=rect(...a,...b,w);
-    const top=z+h;
-    for(let j=0;j<n;j++){
-      const left=mix(a,b,j/n),right=mix(a,b,(j+1)/n);
-      const poly=rect(...left,...right,w);
-      // The sill, panel and coping are continuous across field joints.
-      const course=(base,high,wide,art,shade)=>{
-        const ring=wide===w?poly:rect(...left,...right,wide);
-        for(let l=0;l<4;l++){
-          if((l===3&&j>0)||(l===1&&j<n-1))continue;
-          const p=ring[l],q=ring[(l+1)%4];
-          face(at(q,high),at(p,high),at(p,base),at(q,base),l%2?mat.pitStone:art,shade);
-        }
-        face(...ring.map(p=>at(p,high)),mat.pitRail,1.08);
-      };
-      course(z,z+h*.13,w,mat.pitStone,.64);
-      course(z+h*.13,top-4*k,w*.90,mat.pitStone,1.15);
-      course(top-4*k,top,w,mat.pitSilver,1.06);
-      if(court&&y===v&&j===0)lamps.push([(left[0]+right[0])/2,y+w/2,z+20*k,1/(k*48)]);
-    }
+    const a=abut([x,y],[u,v]),b=abut([u,v],[x,y]);
+    const wave=campEnds.has(i)||Math.abs(b[0]-a[0])>40*k&&(a.square||b.square);
     if(campEnds.has(i)){
-      // Finish the exposed end with a narrow stone jamb and bronze collars.
+      // End the exposed arm within its existing square collision end.
       const dir=Math.sign(u-x);
-      const jamb=rect(...b,u,v,w+.48*k);
-      block(jamb,z,h,.5*k,1.14,mat.pitStone,false);
-      for(const row of [z+2*k,top-5*k,top-k]){
-        block(rect(u-dir*5.5*k,v,u+dir*.5*k,v,w+k),row,1.6*k,.4*k,1.06,mat.gilt,false);
-      }
+      b[0]-=dir*w;
+      pier(u-dir*w*.5,v,w,z,h);
     }
-    if(!court&&y===v&&Math.abs(u-x)>62*k){
-      const x0=(x+u)/2;
-      prop(x0,y+w*.51,top-8*k,k*10,k*16,mat.flame);
-    }
-    occlusion(shape,z,13*k,.48);
-    if(court){
-      if(x!==u&&y!==v){
-        const [px,py]=mix([x,y],[u,v],.5);
-        const upright=chamfer(px,py,w+2*k,k*2);
-        block(upright,0,h+4*k,k*.45,1.3,mat.pitTorch);
-        for(const z of [k*2,h-2*k,h+2*k])
-          block(chamfer(px,py,w+3*k,k*2),z,k*1.6,k*.42,1.2,mat.gilt,false);
-      }
-      for(const row of [k*4,h-k*5]){
-        block(rect(...a,...b,w+.9*k),row,k*1.35,k*.35,1,mat.gilt,false);
-      }
+    wall(a,b,w,z,z+h,wave,x>mid);
+    if(i>=m.arena.rail&&x!==u&&y!==v){
+      const [px,py]=mix([x,y],[u,v],.5);
+      pier(px,py,w+2*k,z,h+4*k);
     }
   }
-  // Two rows of trim on the solid flanks of each flat gate.
+  // The two flanks step back within the existing solid wing. The relief
+  // occupies only the exposed portion above the lower coping.
   for(const [edge,outside,inner,landing] of m.arena.wings){
-    const sign=Math.sign(outside-edge);
-    const bottom=-k;
+    const sign=Math.sign(outside-edge),mirror=sign>0;
     const front=Math.max(inner,landing),back=Math.min(inner,landing);
-    const depth=front-back;
-    const l=Math.min(edge,outside),r=Math.max(edge,outside),y=(front+back)*.5;
-    const inset=k*7;
-    const band=(row,d,z,h,art,shade=1)=>{
-      block(rect(l,row,r,row,d),z,h,k*.48,shade,art,false);
-    };
-    const cut=back+depth*.45;
-    for(const [a,b,crest] of [[back,cut,true],[cut,front,false]]){
-      const top=wallHeight*(crest?1.23:.68),cy=(a+b)*.5;
-      band(cy,b-a,bottom,top-bottom,mat.pitStone,1.26);
-      band(cy,b-a+k,top-3*k,3*k,mat.pitStone,1.08);
-      band(b-2*k,4*k,top,k*.74,mat.gilt);
-      for(const h of [2*k,top-4*k])
-        band(b,1.5*k,h,1.4*k,mat.gilt);
-      if(crest){
-        const sill=wallHeight*.68;
-        face([l+inset,b+k,top-4*k],[r-inset,b+k,top-4*k],
-             [r-inset,b+k,sill],[l+inset,b+k,sill],mat.sun);
-      }
-      for(const u of [edge+sign*7*k,outside-sign*7*k]){
-      const row=b-inset+k;
-        const core=chamfer(u,row,14*k,k);
-        block(core,bottom,top-bottom+4*k,k*.52,1.4,mat.pitTorch,false);
-        for(const h of [2*k,top-k*3,top+k*2])
-          block(chamfer(u,row,15*k,k),h,1.6*k,k*.44,1.15,mat.gilt,false);
-      }
-    }
-    const bx=edge+sign*6.4*k,by=front-3*k;
-    const top=bottom+wallHeight*1.39;
-    const shaft=chamfer(bx,by,17*k,5*k);
-    block(shaft,bottom,top-bottom,.8*k,1.12,mat.pitStone,false);
-    const glass=top-(top-bottom)*.57;
-    const panes=chamfer(bx,by,17.4*k,5*k);
-    for(let i=0;i<8;i++){
-      const p=panes[i],q=panes[(i+1)%8];
-      face(at(q,top-5*k),at(p,top-5*k),at(p,glass),at(q,glass),mat.lantern);
-    }
-    for(const z of [glass-k*2,glass,top-6*k,top-2*k])
-      block(chamfer(bx,by,18*k,5*k),z,1.9*k,k*.6,1.2,mat.gilt,false);
-    prop(bx,by,top,k*23,k*31,mat.flame);
-    prop(bx+sign*11*k,front+2*k,k,-sign*14*k,28*k,mat.sconce);
-    if(landing<inner)prop(outside-sign*6*k,front+2*k,bottom+k,k*14,k*20,mat.flame);
-    lamps.push([bx,front+3*k,bottom+15*k,1/(k*56)],
-               [outside-sign*6*k,inner+4*k,16*k,1/(k*47)],
-               [bx,by,top+10*k,-1/(k*28)]);
-    occlusion(rect(l,y,r,y,depth),0,k*11,.52);
-  }
-  // Faceted beacons sit on the centre of their cap. Their base,
-  // silhouette and emissive tip share the post's depth and footprint.
-  function beacon(x,y,z,r,kind){
-    const rim=circle([x,y],r,6,Math.PI/6),was=surface;
-    surface=kind;
-    for(const [i,p] of rim.entries()){
-      const a=at(p,z+1.24*r),b=at(rim.at(i-1),z+1.24*r);
-      tri(a,b,[x,y,z],i%2?.72:1.04);
-      tri(b,a,[x,y,z+2.94*r],i%2?1.39:1.85);
-    }
-    surface=was;
+    const l=Math.min(edge,outside),r=Math.max(edge,outside);
+    const cut=back+(front-back)*.45,cy=(cut+back)/2;
+    const sill=wallHeight*.68,lip=wallHeight*1.07,top=wallHeight*1.23;
+    const a=[l,cy],b=[r,cy];
+    course(a,b,cut-back,-k,sill,mat.ashlar,31);
+    course(a,b,cut-back,sill,lip,mat.swell,74,false,mirror);
+    course(a,b,cut-back,lip,top,mat.copingLip,32);
+    wall([l,(cut+front)/2],[r,(cut+front)/2],front-cut,-k,sill);
+    const bx=edge+sign*gatePierOffset*k;
+    pier(bx,front-3*k,17*k,-k,wallHeight*1.39,mat.tidePost,mirror);
+    lamps.push([bx,front+5*k,14*k,-1/(36*k)]);
   }
   // The curved collision hulls remain visible in the grey model. In the
   // painted view their silhouettes come from the front and rear elevations.
@@ -571,74 +579,32 @@ export function terrainMesh(layout){
       block(segment,0,Math.max(wallHeight,originalHeight),k*.9,1,mat.grey);
     }
   }
-  const landings=m.planes.filter(([,,slope])=>slope!==0).flatMap(([poly])=>poly);
   for(const [i,[x,y,w,h,z]] of m.posts.entries()){
-    const d=Math.abs(x-mid)/k;
-    if(z===0){
-      const court=i>=m.arena.post;
-      const gate=court&&Math.abs(y-mid)<k;
-      const corner=!court&&d>255&&d<280;
-      // The jambs sit inside the painted lintels. Keep the physical
-      // supports in the inspection mesh without a second set of caps.
-      const sideGate=!court&&Math.abs(d-470)<.01&&Math.abs(y-mid)<75*m.sy;
-      const ring=chamfer(x,y,w,w*.085);
-      if((!court&&d<1&&y>mid)||(sideGate&&w>22*k)){
-        block(ring,z,h,k*.83,1,mat.grey);
-        continue;
-      }
-      const lit=court||(!corner&&!sideGate&&d>10);
-      const foot=z+h*.11,crown=z+h*.89;
-      // Model the bronze collar and the cap separately. No painted
-      // block or transparent silhouette substitutes for the solid core.
-      block(ring,z,foot-z,k*.62,.89,mat.pitStone);
-      block(chamfer(x,y,w*.89,w*.07),foot,crown-foot,k*.62,1.1,
-        lit?mat.pitTorch:mat.pitStone,false);
-      block(ring,crown,z+h-crown,k*.83,1.15,mat.pitStone,false);
-      if(court){
-        if(!gate&&d>200){
-          const lantern=chamfer(x,y,10*k,k*2);
-          block(lantern,h,10*k,k*.8,1.2,mat.gilt,false);
-          prop(x,y+k*5.2,h-k,12*k,15*k,mat.sconce);
-        }
-        for(const z0 of [foot,crown,z+h-k*2])
-          block(chamfer(x,y,w+k,k*1.8),z0,k*1.6,k*.5,1.12,mat.gilt,false);
-      }
-      if(lit){
-        const entrance=plainSides.has(i)||dividerLights.has(i);
-        const scale=gate?69:court?51:entrance?36:54;
-        lamps.push([x,y+w*.55,z+Math.min(k*21,h*.46),1/(k*scale)]);
-      }
-      // Inward sconces light the floor even when the post faces east.
-      // The posts flanking the outer staircases face their own opening.
-      // Both lanterns used to face the centre of the island, burying one
-      // of them in the adjoining wall.
-      const jamb=landings.find(([u,v])=>Math.abs(y-v)<.01&&Math.abs(Math.abs(u-x)-5*k)<.01);
-      const offset=Math.sign((jamb?.[0]??mid)-x);
-      if(sideGate)continue;
-      if(dividerLights.has(i)){
-        // One high sconce on the road face leaves both approaches clear.
-        prop(x+offset*w*.685,y+w*.35,h*.51,-offset*13*k,22*k,mat.sconce);
-      }else if(!court&&!plainSides.has(i)&&(w<k*19||d>430||d<97)){
-        const side=offset*w*.59;
-        prop(x+side,y+w*.51,Math.max(z+2*k,2*k),-offset*13*k,22*k,mat.sconce);
-      }
-      if(gate||(!court&&(d<100||d>470||corner||w<k*19))){
-        if(!court&&x>mid&&y>mid&&d<265)beacon(x,y,z+h,w*.25,mat.amethystTip);
-        else if(gate){
-          // Place the standing flame above the side coping so the continuous
-          // wall doesn't hide its base when seen from the match camera.
-          const socket=chamfer(x,y,k*11,k*2);
-          block(socket,h,k*3,k*.6,1.1,mat.pitStone,false);
-          block(socket,h+k*3,k*1.6,k*.5,1.4,mat.gilt,false);
-          beacon(x,y,h+k*4,w*.11,mat.tideTip);
-          prop(x,y+k*3,h+k*3,k*15,k*21,mat.flame);
-        }else prop(x,y+k*2,z+h+(d<1?6*k:-.3),k*11,k*22,mat.flame);
-      }
+    if(z!==0){
+      const lamp=w>=k*14;
+      block(chamfer(x,y,w,w*.1),z,h,k*1.35,1.04,lamp?mat.lamp:mat.post);
+      if(lamp)lamps.push([x,y+w*.5,z+h*.39,1/(k*45)]);
       continue;
     }
-    const lamp=w>=k*14;
-    block(chamfer(x,y,w,w*.1),z,h,k*1.35,1.04,lamp?mat.lamp:mat.post);
-    if(lamp)lamps.push([x,y+w*.5,z+h*.39,1/(k*45)]);
+    const d=Math.abs(x-mid)/k,court=i>=m.arena.post;
+    // The jambs inside the painted portal lintels are inspection-only.
+    const sideGate=!court&&Math.abs(d-470)<.01&&Math.abs(y-mid)<75*m.sy;
+    if((!court&&d<1&&y>mid)||(sideGate&&w>22*k)){
+      block(chamfer(x,y,w,w*.085),z,h,k*.83,1,mat.grey);
+      continue;
+    }
+    const jamb=stairJamb(x,y),north=y<mid,east=x>mid;
+    const tint=north?(east?mat.icePost:mat.tidePost):(east?mat.violetPost:mat.emberPost);
+    const tip=[Math.round(642-d),Math.round((y-mid)/m.sy+606.5)];
+    const baseEnd=courtTips.has(tip.join());
+    const carved=!court&&(campPiers.has(i)||baseEnd||jamb&&east&&north);
+    const reverse=jamb?jamb[0]<x:baseEnd?east===(d>412):east;
+    pier(x,y,w,z,h,carved?tint:mat.pitStone,reverse,north&&east&&d>440);
+    if(jamb){
+      const inward=Math.sign(jamb[0]-x),u=x+inward*w*.59,v=y+w*.51;
+      prop(u,v,2*k,-inward*12*k,20*k,mat.sconce);
+      lamps.push([u,v+2*k,10*k,1/(48*k)]);
+    }
   }
   const firstGardenShadow=shadow.length/8;
   for(const [poly,h] of m.spires){
@@ -1080,7 +1046,7 @@ export class ModelRenderer {
     gl.bindBuffer(gl.ARRAY_BUFFER,this.appearance=gl.createBuffer());
     gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,3,gl.FLOAT,false,12,0);
     this.uniform={};
-    for(const id of ["coastMask","claim","painted","unit","chart","clock","ringCenters[0]","lamps[0]","lightCount"])this.uniform[id]=gl.getUniformLocation(program,id);
+    for(const id of ["coastMask","claim","painted","unit","chart","clock","pierOffset","ringCenters[0]","lamps[0]","lightCount"])this.uniform[id]=gl.getUniformLocation(program,id);
     this.controller?.abort();
     const ctrl=this.controller=new AbortController();
     this.ready=this.loaded=false;
@@ -1105,7 +1071,9 @@ export class ModelRenderer {
     this.lamps=lamps;this.portals.upload(layout);
     this.bakeCoast=true;
     gl.uniform2f(this.uniform.chart,layout[2]/2,layout[7].model.sy);
-    gl.uniform1f(this.uniform.unit,layout[7].model.k);
+    const {k,arena}=layout[7].model;
+    gl.uniform1f(this.uniform.unit,k);
+    gl.uniform1f(this.uniform.pierOffset,Math.abs(arena.wings[0][0]-layout[2]/2)/k+gatePierOffset);
     gl.uniform2fv(this.uniform["ringCenters[0]"],layout[7].model.rings.flat());
     gl.bindBuffer(gl.ARRAY_BUFFER,this.appearance);
     gl.bufferData(gl.ARRAY_BUFFER,attributes,gl.STATIC_DRAW);

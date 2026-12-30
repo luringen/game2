@@ -174,6 +174,8 @@ for(const layout of layouts){
   }
   const {settings,k,sy}=world.model;
   const coping=[],caps=[],supports=[],sconces=[],types=new Map();
+  const crowns=new Set([surface.pitCap,surface.emberCap,surface.violetCap,surface.iceCap]);
+  const gateFaces=[];
   const decks=planes.filter(([,a,b,c])=>!a&&!b&&c<0);
   assert.equal(decks.length,2);
   for(const sign of [-1,1]){
@@ -189,7 +191,7 @@ for(const layout of layouts){
         }
       }
       assert(field.walk(...at(202,top+196)),"retired end post still blocking");
-      assert(!field.walk(...at(193,top+196)),"missing bronze end cap collision");
+      assert(!field.walk(...at(193,top+196)),"missing basalt end cap collision");
     }
     for(const [old,wall] of [[518,546],[708,680]]){
       assert(field.walk(...at(145,old)),"former camp wall still blocks movement");
@@ -201,7 +203,14 @@ for(const layout of layouts){
     const [x,y,z]=buffer.subarray(i*8,i*8+3),kind=attributes[3*i+2];
     types.set(kind,(types.get(kind)??0)+1);
     if(kind===surface.pitRail)coping.push([x,y,z]);
-    if(kind===surface.pitCap)caps.push([x,y,z]);
+    if(crowns.has(kind))caps.push([x,y,z]);
+    if(kind===surface.tidePost&&Math.abs(x-mid)<110*k){
+      gateFaces.push([x,y,attributes[3*i]]);
+    }
+    if(kind===surface.icicle)assert(x>mid+440*k&&y<mid,"ice must stay on the outer frost coast");
+    if(kind===surface.emberPost)assert(x<mid&&y>mid);
+    if(kind===surface.violetPost)assert(x>mid&&y>mid);
+    if(kind===surface.icePost)assert(x>mid&&y<mid);
     if(kind===surface.grey)supports.push([x,y,z]);
     if(kind===surface.sconce)sconces.push([x,y]);
     if(kind===surface.chimney){
@@ -232,6 +241,17 @@ for(const layout of layouts){
       continue;
     }
   }
+  // The relief faces into each flat gate. The matching spot on the
+  // opposite side must have the same atlas U after reflection.
+  assert.equal(gateFaces.length,4*6);
+  for(const [x,y,u] of gateFaces){
+    assert(gateFaces.some(([a,b,t])=>Math.abs(a+x-2*mid)<.002&&b===y&&u===t),"unpaired relief");
+  }
+  // The two stair lanterns are the only warm sources on the street.
+  // Exclude the four decks and the lamps attached to the portals.
+  const street=lamps.filter(([x,y,,f])=>f>0&&Math.abs(y-mid)<455*sy&&Math.abs(x-mid)<510*k&&
+    layout[7].runes.every(([u,v])=>Math.hypot(u-x,v-y)>40*k));
+  assert.equal(street.length,8,"stray wall lamp");
   // Both lamps must extend into the opening at the street end of each
   // outer stair, even when the stair width and run change.
   for(const [poly,,slope,c] of stairs){
@@ -240,6 +260,8 @@ for(const layout of layouts){
     for(const [edge,row] of poly){
       if(Math.abs(slope*row+c)>.01)continue;
       const inward=Math.sign(cx-edge);
+      assert.equal(street.filter(([x,y])=>Math.abs(y-row)<12*k&&
+        (x-edge)*inward>0&&(x-edge)*inward<9*k).length,1,"missing stair light");
       assert(sconces.some(([x,y])=>y>row&&y<row+12*k&&
         (x-edge)*inward>k&&(x-edge)*inward<13*k),"hidden stair lantern at "+[edge,row]);
     }
