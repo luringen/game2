@@ -1375,7 +1375,7 @@ async def on_hello(session, writer, msg, host):
     if msg.get("look") not in LOOKS or not name or not isinstance(special,str) or special not in SPECIALS:
         return
     if any((not q.get("bot") or q.get("absent")) and q["name"].casefold()==name.casefold() and
-           (q.get("session",{}).get("rating") is None)==(session.get("rating") is None)
+           bool(q.get("session",{}).get("user"))==bool(session.get("user"))
            for r in rooms.values() for q in room_members(r).values()):
         await send_json(writer,dict(t="error",msg="Account already playing."))
         return
@@ -2811,20 +2811,27 @@ pending_saves=set()
 
 
 async def save_scores(entries,duels,teams=False):
-    scores=[(session["user"],int(points==30),points) for session,_,points in entries]
+    scores=[(session["user"],int(won),points) for session,_,won,points,_ in entries]
     try:
         async with accounts.writes:
             totals=await asyncio.to_thread(accounts.record,scores,duels,teams)
     except (sqlite3.Error,OSError,ValueError):
         print("Could not save match",flush=True)
         totals={}
-    for session,player,_ in entries:
-        total=totals.get(session["user"])
-        points=0
-        if total is not None:
-            points=total-session["rating"]
-            session["rating"]=total
-        enqueue(player,dict(t="rating",total=total,points=points))
+    for session,player,won,base,place in entries:
+        saved=totals.get(session["user"])
+        if not saved:
+            enqueue(player,dict(t="rating",total=None,points=0))
+            continue
+        total,played,games,wins=saved
+        opening=1<played<=accounts.OPENING_GAMES
+        previous=session.get("rating")
+        points=0 if played==1 else total-previous if previous is not None else (
+            accounts.opening_change(base) if opening else base)
+        session["rating"]=total
+        session.pop("briefing_cache",None)
+        enqueue(player,dict(t="rating",total=total,points=points,placement=played==1,
+                            opening=opening,place=place,games=games,wins=wins,won=won))
 
 
 def end_match(room,now,*,test_winner=None):
@@ -2919,12 +2926,21 @@ def publish_result(room):
     ranked=not result.get("test") and eligible and len(finishers)>=2 and bool(standings) and not draw
     room["result"]["ranked"]=ranked
     if ranked:
-        entries=[(p["session"],p,30 if p["id"] in winners else 10)
-                 for p in finishers if p.get("session",{}).get("user")]
+        # Determine places before filtering out guests. Their results still
+        # count, while bots and disconnected players do not set the SR curve.
+        teams=mode in ("ctf","monster")
+        players={p["id"]:p for p in finishers}
+        rows=[row for row in standings if row["id"] in players]
+        average=sum(row.get("damage",0) for row in rows)/max(1,len(rows))
+        entries=[]
+        for place,row in enumerate(rows,1):
+            p=players[row["id"]]
+            if not p.get("session",{}).get("user"):continue
+            won=p["id"] in winners
+            points=(30 if won else -10) if teams else accounts.placement_change(row,place,len(rows),won,average)
+            entries.append((p["session"],p,won,points,None if teams else place))
         if entries:
-            places={row["id"]:i for i,row in enumerate(standings)}
-            entries.sort(key=lambda e:places.get(e[1]["id"],len(places)))
-            task=asyncio.create_task(save_scores(entries,room["duels"],mode in ("ctf","monster")))
+            task=asyncio.create_task(save_scores(entries,room["duels"],teams))
             pending_saves.add(task)
             task.add_done_callback(pending_saves.discard)
     for pid, p in list(room["players"].items()):

@@ -28,7 +28,9 @@ create table if not exists brawl_private.friendships (
 );
 alter table brawl_private.friendships enable row level security;
 create index if not exists friendships_b on brawl_private.friendships(b);
-create index if not exists leaderboard on brawl_private.players(rating desc,wins desc,label);
+alter table brawl_private.players add column if not exists rank_sr integer;
+alter table brawl_private.players add column if not exists rank_games integer not null default 0;
+create index if not exists rank_board on brawl_private.players(rank_sr desc nulls last,wins desc,label);
 create or replace function public.brawl(action text,payload jsonb,token text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -38,7 +40,7 @@ declare
     changed boolean := false;
     entry jsonb;
     totals jsonb := '{}'::jsonb;
-    points integer;
+    progress jsonb;
 begin
     if not exists (select 1 from brawl_private.config where digest=sha256(convert_to(token,'UTF8'))) then
         raise insufficient_privilege;
@@ -48,7 +50,7 @@ begin
         values(who,payload->>'label',payload->>'salt',payload->>'digest') on conflict do nothing;
         return to_jsonb(found);
     elsif action='lookup' then
-        return (select jsonb_build_array(label,salt,digest,rating) from brawl_private.players where name=who);
+        return (select jsonb_build_array(label,salt,digest,rank_sr) from brawl_private.players where name=who);
     elsif action='contacts' then
         if target<>who and target<>'' then
             if op='request' then
@@ -77,8 +79,12 @@ begin
     elsif action='record' then
         for entry in select value from jsonb_array_elements(payload->'scores') order by value->>0 loop
             update brawl_private.players set games=games+1,wins=wins+(entry->>1)::integer,
-                rating=rating+case when games<3 then 50 else (entry->>2)::integer end where name=entry->>0 returning rating into strict points;
-            totals := totals || jsonb_build_object(entry->>0,points);
+                rank_games=rank_games+1,
+                rank_sr=case when rank_sr is null then (payload->>'placement')::integer
+                    else greatest(0,rank_sr+case when rank_games<(payload->>'opening')::integer
+                        then (entry->>3)::integer else (entry->>2)::integer end) end
+                where name=entry->>0 returning jsonb_build_array(rank_sr,rank_games,games,wins) into strict progress;
+            totals := totals || jsonb_build_object(entry->>0,progress);
         end loop;
         insert into brawl_private.duels as d(killer,victim,n)
         select value->>0,value->>1,count(*)::integer from jsonb_array_elements(payload->'duels')
@@ -89,11 +95,11 @@ begin
         return totals;
     elsif action='stats' then
         return (with board as (
-            select name,label,rating,wins,jsonb_build_array(label,games,wins,
+            select name,label,rank_sr,wins,jsonb_build_array(label,games,wins,
                 coalesce((select sum(n) from brawl_private.duels where killer=p.name),0),
-                coalesce((select sum(n) from brawl_private.duels where victim=p.name),0),rating) as data
+                coalesce((select sum(n) from brawl_private.duels where victim=p.name),0),rank_sr) as data
             from brawl_private.players p
-            where name=who or name in (select name from brawl_private.players order by rating desc,wins desc,label limit 100)
+            where name=who or name in (select name from brawl_private.players order by rank_sr desc nulls last,wins desc,label limit 100)
         ), rivals as (
             select jsonb_build_array(p.label,coalesce(m.games,0),coalesce(m.wins,0),coalesce(a.n,0),coalesce(b.n,0)) as data
             from brawl_private.players p
@@ -103,7 +109,7 @@ begin
             where m.games is not null or a.n is not null or b.n is not null order by m.games desc nulls last,p.label limit 100
         )
         select jsonb_build_object('t','stats',
-          'rows',coalesce((select jsonb_agg(data) from (select data from board order by rating desc,wins desc,label limit 100) top_players),'[]'),
+          'rows',coalesce((select jsonb_agg(data) from (select data from board order by rank_sr desc nulls last,wins desc,label limit 100) top_players),'[]'),
           'personal',coalesce((select jsonb_agg(data) from board where name=who),'[]'),
           'rivals',coalesce((select jsonb_agg(data) from rivals),'[]')));
     end if;

@@ -1,4 +1,4 @@
-import {matchProgress,rankProgress,rankOf,ranks} from "./ranks.js";
+import {accountProgress,matchProgress,rankProgress,rankOf,rankScore,ranks,tierSize} from "./ranks.js";
 
 const fmt=n=>n.toLocaleString("en-US");
 const sr=n=>fmt(n)+" SR";
@@ -14,6 +14,7 @@ function entry([name,games,wins,kills,deaths,rating],index,duels){
 }
 
 function rankCell(cell,rank){
+  if(!rank){cell.textContent="Unranked";return}
   const icon=document.createElement("i");
   icon.setAttribute("aria-hidden","true");
   cell.dataset.tier=ranks.indexOf(rank);
@@ -38,7 +39,7 @@ export function crewRecords(root){
     account.classList.toggle("guest",guest);
     root.querySelector("footer").textContent=duels?
       "Only ranked encounters with other accounts count.":
-      "Two human finishers required. Winners +30 SR, others +10 SR. Draws unranked. K/D counts account duels.";
+      "Gold after one ranked match · "+tierSize+" SR per tier · Matches 2–10 boosted · Two human finishers required";
     section.textContent=!enabled?"Records are unavailable in guest-only mode.":
       duels&&guest?"Sign in to track your rivals.":"Loading results…";
     section.scrollTop=section.scrollLeft=0;
@@ -47,9 +48,10 @@ export function crewRecords(root){
     if(data.error){section.textContent=data.error;return;}
     const me=data.personal[0];
     if(me&&!guest){
-      const points=me[5],{rank,next,limit,fraction}=rankProgress(points);
-      account.textContent=rank[0]+" · "+sr(points)+(next?" · "+sr(limit-points)+" to "+next[0]:" · Highest rank");
-      account.style.setProperty("--filled",fraction*100+"%");
+      const points=me[5],tier=rankProgress(points);
+      account.textContent=tier?tier.rank[0]+" · "+rankScore(points)+" SR"+(tier.next?" · "+sr(tier.limit-points)+" to "+tier.next[0]:" · Highest rank"):
+        "Unranked · Play one ranked match";
+      account.style.setProperty("--filled",(tier?.fraction??0)*100+"%");
     }
     const headings=duels?rivals:columns;
     const rows=(duels?data.rivals:data.rows).map((row,i)=>entry(row,i,duels));
@@ -81,6 +83,7 @@ export function crewRecords(root){
       row.forEach((value,i)=>{
         const cell=tr.insertCell();
         if(!duels&&i===2)rankCell(cell,value);
+        else if(!duels&&i===3)cell.textContent=rankScore(value);
         else if(i===1){cell.textContent=value;cell.title=value;}
         else cell.textContent=value==null?"—":fmt(value)+(i===row.length-1?"%":"");
       });
@@ -118,16 +121,33 @@ export function showProgress(root,v,id,guest,balance,accountsEnabled){
   root.dataset.outcome=verdict;
   set(".verdict",verdict);
   set(".plate strong",tier?.rank[0]??"Unranked");
-  set(".gain",pending?"…":"+"+sr(delta));
-  set(".reason",reason+(delta>0?"  +"+sr(delta):""));
-  set(".scale span:first-child",tier&&delta>0?sr(previous):"");
-  set(".scale strong",tier?sr(total):"");
-  set(".scale span:last-child",tier?.next?sr(tier.limit):"");
-  set(".next",tier?(tier.next?"Next rank · "+tier.next[0]:"Highest rank reached"):
-    guest?(accountsEnabled?"Sign in to earn SR":"Guest mode · SR disabled"):"Rank unavailable");
-  root.style.setProperty("--from",(tier&&!promoted?rankProgress(previous).fraction:0)*100+"%");
+  const saved=!guest&&v.result.ranked&&!v.result.draw&&v.rating?.total!=null?v.rating:null;
+  const place=saved?.place;
+  const ordinal=place?place+((place>10&&place<14)?'th':({1:'st',2:'nd',3:'rd'}[place%10]??'th'))+" place":"";
+  root.classList.toggle("loss",delta<0);
+  set(".gain",pending?"…":saved?.placement?sr(tier.current):saved?(delta>0?"+":"")+sr(delta):"—");
+  set(".reason",[reason,!saved?.placement&&ordinal,saved?.opening&&"Early boost"].filter(Boolean).join(" · "));
+  set(".scale span:first-child",tier?.next?"0":"");
+  set(".scale strong",tier?rankScore(total)+" SR":"");
+  set(".scale span:last-child",tier?.next?String(tierSize):"");
+  set(".next",tier?(tier.next?sr(tier.limit-total)+" to "+tier.next[0]:"Highest rank reached"):
+    guest?(accountsEnabled?"Sign in to earn SR":"Guest mode · SR disabled"):"One ranked match to place");
+  const before=rankProgress(previous);
+  const from=promoted||!before?0:delta<0&&before.rank!==tier.rank?1:before.fraction;
+  root.style.setProperty("--from",from*100+"%");
   root.style.setProperty("--filled",(tier?.fraction??0)*100+"%");
+  const career=root.querySelector(".account-gain");
+  career.hidden=!Number.isFinite(saved?.games);
+  if(!career.hidden){
+    const xp=accountProgress(saved.games,saved.wins);
+    const old=accountProgress(saved.games-1,saved.wins-Number(saved.won));
+    set(".account-gain strong","Account level "+xp.level);
+    set(".account-gain b",saved.won?"+125 XP":"+100 XP");
+    set(".account-gain span",xp.current+" / "+xp.step+" XP");
+    career.style.setProperty("--xp",100*xp.current/xp.step+"%");
+    career.classList.toggle("level-up",xp.level>old.level);
+  }
   // A save can arrive while the screen is already visible. Start the meter
   // on acknowledgement too, without replaying the complete match report.
-  root.classList.toggle("earned",delta>0);
+  root.classList.toggle("earned",delta!==0||!!saved?.placement);
 }

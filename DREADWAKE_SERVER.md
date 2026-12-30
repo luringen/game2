@@ -18,7 +18,11 @@ Under **Walkability** väljer du **Block** eller **Open** och drar en rektangel.
 
 ## Konton och ranking
 
-Spelare skapar sitt konto i inloggningsrutan och börjar på Silver med 500 SR. Tidigare intjänade poäng läggs ovanpå startvärdet. Var och en av de tre första rankade matcherna ger 50 SR. Därefter får segrare 30 SR och övriga 10 SR. Minst två mänskliga deltagare måste slutföra matchen. Gäster sparar inga poäng. Oavgjorda matcher ger inga poäng. Spel på den separata utvecklingsservern på port 8734 påverkar aldrig världens ranking. K/D räknar dödanden mellan konton.
+Alla konton börjar orankade på den nya rankstegen. Första rankade matchen placerar spelaren på Guld med 25/100 SR. Varje steg från Bronze via Silver, Gold, Platinum och Diamond till Pirate King kräver 100 SR. Överskott följer med vid uppflyttning. Pirate King är den högsta ranken och visar intjänade SR över dess gräns. Servern sparar totalen för sortering och tillåter som lägst noll poäng i Bronze. Det gamla värdet i databasen finns kvar separat.
+
+I FFA med fyra spelare får vinnaren 30 SR och tvåan 14 SR. Trean får mellan −4 och +8 SR. Två poäng per dödande, en per assist och tre för minst medelskada vid positiv medelskada ger chansen att gå plus. Varje död kostar en bonuspoäng. Bonusen begränsas till 0–12. Sista plats ger −10 SR. I match 2–10 ökar vinsterna med cirka 20 procent och förlusterna halveras. Gäster räknas vid placering men får ingen rank.
+
+Varje rankad match ger 100 konto-XP, plus 25 vid vinst. Till och med nivå 70 kostar en nivå 100 XP. Därefter kostar varje ny nivå 175 XP. All tidigare matchhistorik räknas in. Minst två mänskliga deltagare måste slutföra en match. Oavgjorda matcher, Model Map och lokal FFA på port 8734 påverkar inte världens ranking. K/D räknar dödanden mellan konton.
 
 **Öppna data** visar mappen med `players.sqlite`. Vid start med en befintlig databas och vid dygnsskifte skapas högst en kontrollerad säkerhetskopia per dag i `Backups`. De sju senaste sparas. Förvara även en kopia från Backups på en annan säker disk. Databasen innehåller privata kontouppgifter. Dela den inte med spelare.
 

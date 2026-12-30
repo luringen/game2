@@ -1,6 +1,6 @@
 import {installScenery} from "./citadel.js";
 import {watchBriefing} from "./net.js";
-import {rankOf,ranks} from "./ranks.js";
+import {rankOf,ranks,rankScore,accountProgress} from "./ranks.js";
 import {captainFace} from "./picker.js";
 
 const el=id=>document.getElementById(id);
@@ -90,18 +90,17 @@ export function portMenu(game,social,options){
   function update(data){
     if(data?.rows||data?.error)lastRecords=data;
     const profile=data?.personal?.[0];
-    const rating=guest?null:profile?.[5]??(live?game.player?.rating:null);
+    const rating=guest?null:profile?profile[5]:live?game.player?.rating:null;
     const rank=rating==null?null:rankOf(rating);
     root.dataset.tier=rank?ranks.indexOf(rank):"none";
-    for(const node of root.querySelectorAll(".standing strong"))node.textContent=rank?.[0]??(guest?"Unranked":"—");
-    el("skill-rating").textContent=rank?rating+" SR":"Rank";
+    for(const node of root.querySelectorAll(".standing strong"))node.textContent=rank?.[0]??(guest||profile?"Unranked":"—");
+    el("skill-rating").textContent=rank?rankScore(rating)+" SR":profile&&!guest?"1 placement match":"Rank";
     const games=profile?.[1],wins=profile?.[2];
-    // Career levels are a view over persistent results. Never award match XP here.
-    const xp=games*100+wins*50;
-    el("level-name").textContent=guest?"Guest":profile?"Level "+(1+Math.floor(xp/500)):"Level —";
-    el("level-xp").textContent=guest?"Sign in to save progress":profile?(xp%500)+" / 500 XP":data?.error??"Loading records…";
-    el("level-name").title="100 XP per ranked match · 50 bonus XP per win";
-    root.querySelector(".tide-track i").style.width=(profile?xp%500/5:0)+"%";
+    const xp=profile&&accountProgress(games,wins);
+    el("level-name").textContent=guest?"Guest":xp?"Level "+xp.level:"Level —";
+    el("level-xp").textContent=guest?"Sign in to save progress":xp?xp.current+" / "+xp.step+" XP":data?.error??"Loading records…";
+    el("level-name").title="100 XP per ranked match · 25 bonus XP per win · 175 XP per level from level 70";
+    root.querySelector(".tide-track i").style.width=(xp?100*xp.current/xp.step:0)+"%";
     const total=el("win-loss");
     total.textContent=guest?"Guest":profile?"":"—";
     if(profile){

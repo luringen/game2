@@ -4,6 +4,7 @@ import base64
 import json
 import os
 from pathlib import Path
+import sqlite3
 import tempfile
 import time
 import unittest
@@ -182,7 +183,7 @@ class HomeServer(unittest.IsolatedAsyncioTestCase):
             await request(session,user="neighbor")
             data = send.await_args.args[1]
             self.assertEqual(data["crew"], [["Buccaneer","rift"]])
-            self.assertEqual(data["records"], {"personal":[("Sailor",0,0,0,0,500)]})
+            self.assertEqual(data["records"], {"personal":[("Sailor",0,0,0,0,None)]})
             self.assertIsNone(session["id"])
             self.assertEqual(len(room["players"]),2)
             await request(session,board=True)
@@ -205,25 +206,81 @@ class HomeServer(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(room["duels"], [("sailor","captain")])
         winner.update(wallet=10000, objective=10000)
         self.assertTrue(await self.finish(room))
-        self.assertEqual((a["rating"],b["rating"]), (550,550))
+        self.assertEqual((a["rating"],b["rating"]), (225,225))
         home_host.prepare()
         self.assertEqual(len(list((self.directory/"Backups").glob("*.sqlite"))), 1)
         again, _ = await self.account("SAILOR", False)
-        self.assertEqual(again["rating"], 550)
+        self.assertEqual(again["rating"], 225)
         stats = accounts.stats("sailor")
-        self.assertEqual(stats["personal"], [("Sailor",1,1,1,0,550)])
+        self.assertEqual(stats["personal"], [("Sailor",1,1,1,0,225)])
         self.assertEqual(stats["rivals"], [("Captain",1,1,1,0)])
         _, wrong = await self.account("Sailor", False, "wrong-password")
         self.assertEqual(wrong["t"], "error")
 
-    async def test_silver_opening_matches(self):
+    async def test_gold_placement_opening_games_and_floor(self):
         a,_=await self.account("Sailor")
         b,_=await self.account("Captain")
-        self.assertEqual((a["rating"],b["rating"]),(500,500))
-        for win,loss in ((550,550),(600,600),(650,650),(680,660)):
-            totals=accounts.record([("sailor",1,30),("captain",0,10)],[])
-            self.assertEqual(totals,dict(sailor=win,captain=loss))
-        self.assertEqual(accounts.stats("sailor")["personal"][0][1:3],(4,4))
+        self.assertEqual((a["rating"],b["rating"]),(None,None))
+        for game in range(1,32):
+            totals=accounts.record([("sailor",1,30),("captain",0,-10)],[])
+            early=min(9,game-1)
+            normal=game-1-early
+            self.assertEqual(totals["sailor"],(225+early*36+normal*30,game,game,game))
+            self.assertEqual(totals["captain"],(max(0,225-early*5-normal*10),game,game,0))
+        self.assertEqual(accounts.stats("sailor")["personal"][0][1:3],(31,31))
+        again,_=await self.account("Captain",False)
+        self.assertEqual(again["rating"],0)
+
+    def test_existing_account_places_once_and_keeps_history(self):
+        with patch.object(accounts,"directory",self.directory/"legacy"):
+            accounts.directory.mkdir()
+            db=sqlite3.connect(accounts.directory/"players.sqlite")
+            try:
+                db.executescript("""
+                    CREATE TABLE users(name TEXT PRIMARY KEY, label TEXT, salt BLOB, digest BLOB,
+                        games INTEGER DEFAULT 0, wins INTEGER DEFAULT 0, rating INTEGER DEFAULT 0);
+                    INSERT INTO users VALUES('sailor','Sailor',NULL,NULL,70,23,714);
+                """)
+                self.assertEqual(accounts.stats("sailor")["personal"][0],("Sailor",70,23,0,0,None))
+                self.assertEqual(accounts.record([("sailor",0,-10)],[])["sailor"],(225,1,71,23))
+                self.assertEqual(accounts.record([("sailor",1,30)],[])["sailor"],(261,2,72,24))
+                self.assertEqual(db.execute("SELECT rating FROM users").fetchone()[0],714)
+            finally:
+                db.close()
+
+    def test_rank_curve(self):
+        for count in range(2,13):
+            scores=[accounts.placement_change({},place,count,place==1,100) for place in range(1,count+1)]
+            self.assertEqual(scores[0],30)
+            self.assertEqual(scores[-1],-10)
+            self.assertTrue(all(x>0 for x in scores[:-2]))
+            self.assertEqual(scores,sorted(scores,reverse=True))
+            if count==4:self.assertEqual(scores,[30,14,-4,-10])
+        self.assertEqual(accounts.placement_change(dict(frags=3,deaths=1,damage=102),3,4,False,100),4)
+        self.assertEqual(accounts.placement_change(dict(frags=15),3,4,False,100),8)
+        self.assertEqual(accounts.placement_change(dict(frags=15),4,4,False,100),-10)
+
+    async def test_placements_include_guests_and_ranked_save_is_authoritative(self):
+        a,_=await self.account("Captain")
+        b,_=await self.account("Sailor")
+        for first in (True,False):
+            room=server.fresh_room()
+            room.update(mode="hero",phase="score",participants={"a","b","c","d"},duels=[])
+            for name,session in zip("abcd",(a,{},b,{})):
+                p=room["players"][name]=server.new_player(room,name,name,(0,0))
+                p["session"]=session
+            rows=[dict(id=name,damage=100,frags=3,deaths=1) for name in "abcd"]
+            room["locked"]=dict(rows=rows,mode="hero",draw=False,winners=["a"])
+            with patch.object(server,"enqueue") as send:
+                server.publish_result(room)
+                await asyncio.gather(*list(server.pending_saves))
+                changes=[msg for _,msg in (call.args[:2] for call in send.call_args_list)
+                         if isinstance(msg,dict) and msg.get("t")=="rating"]
+            self.assertEqual([m["place"] for m in changes],[1,3])
+            self.assertEqual([m["points"] for m in changes],[0,0] if first else [36,5])
+            self.assertEqual([m["wins"] for m in changes],[int(not first)+1,0])
+            self.assertEqual([m["placement"] for m in changes],[first,first])
+            self.assertEqual(b["rating"],225 if first else 230)
 
     async def test_rank_requires_two_human_finishers(self):
         for mode in ("hero","trial"):

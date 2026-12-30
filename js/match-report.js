@@ -1,6 +1,6 @@
 import {portraitArt} from "./hud.js";
 import {LOOKS} from "./draw.js";
-import {rankLabel} from "./ranks.js";
+import {rankLabel,rankScore} from "./ranks.js";
 
 const fmt=n=>Math.round(n??0).toLocaleString("en-US");
 const clock=n=>[Math.floor(n/60),n%60].map(v=>String(v).padStart(2,"0")).join(":");
@@ -123,7 +123,8 @@ export function matchReport(root,v,id,guest){
     const rank=node("output","rating");
     const rating=v.rating;
     rank.textContent=!rating?"Saving SR…":rating.total==null?"Could not save SR":
-      rankLabel(rating.total)+" · "+fmt(rating.total)+" SR  ("+(rating.points>0?"+":"")+rating.points+")";
+      rankLabel(rating.total)+" · "+rankScore(rating.total)+" SR  ("+
+      (rating.placement?"Placed":(rating.points>0?"+":"")+rating.points)+")";
     sheet.append(rank);
   }
   root.replaceChildren(sheet);
