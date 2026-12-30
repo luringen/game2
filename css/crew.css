@@ -103,7 +103,6 @@
   #picker .quick-actions {font-size:3.1vw}
   #preview {height:min(60%,117vw);top:auto;bottom:33.5%;left:63%}
   #picker[data-active] #hero-art {left:63%;bottom:40%;height:min(45%,83vw);max-height:none}
-  #picker .vista>div {top:59%;left:63%}
   #pirate-choice::before {clip-path:none}
   #pirate-choice button:nth-child(n) {translate:none}
   #picker #fighter-info h1::before {display:none}

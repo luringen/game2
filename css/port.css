@@ -1,6 +1,6 @@
 #boarding {
   position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;
-  background:linear-gradient(#04111ddd,#03101af0),var(--port);gap:1em;
+  background:linear-gradient(#04111d70,#03101aab),var(--port),var(--nightfall);gap:1em;
 }
 #boarding .wordmark {font-size:clamp(32px,3.8vw,95px)}
 #boarding output {color:#b4d2d7;font:600 clamp(14px,1.3vw,26px) var(--heading);letter-spacing:.13em;text-transform:uppercase}
@@ -11,8 +11,6 @@
   background:var(--nightfall);overflow:hidden;font-size:var(--compact);touch-action:pan-y;
 }
 #port-menu::backdrop {background:none}
-#port-menu.live {background:linear-gradient(90deg,#03101bec,#06101d80 48%,#010811aa)}
-#port-menu.live .vista {display:none}
 #port-menu .wordmark {top:6.4%;left:5.1%;font-size:2.78em}
 #port-menu .quick-actions {top:6.1%}
 #port-menu nav {
@@ -45,7 +43,8 @@
 }
 #port-menu #board-ship::after {background:currentColor}
 #port-menu.live nav {width:17em}
-#port-menu aside {position:absolute;right:3.2%;top:22.8%;width:33.7em;display:grid;gap:1.15em}
+/* Keep the portal above the account and friends panels. */
+#port-menu aside {position:absolute;right:3.2%;bottom:4%;width:33.7em;display:grid;gap:1.15em}
 #port-menu aside section {
   --frame:polygon(5.5em 0,100% 0,100% calc(100% - 2em),calc(100% - 1.1em) 100%,0 100%);
   position:relative;isolation:isolate;padding:1.1em 1.6em 1.15em 4.1em;
@@ -104,7 +103,7 @@ body:has(#social[open]) #port-menu aside,
 body:has(#records[open]) #port-menu :is(.quick-actions,.logbook) {visibility:hidden}
 body:has(#records[open]) #port-menu:not(.live) nav {top:20.8%;left:3.1%;translate:0 0}
 body:has(#records[open]) #port-menu .wordmark {left:3.7%;top:3.4%;font-size:3.06em}
-body:has(#records[open]) #port-menu aside {top:2.9%;right:3.6%;width:max-content}
+body:has(#records[open]) #port-menu aside {top:2.9%;bottom:auto;right:3.6%;width:max-content}
 body:has(#records[open]) #port-menu aside .captain {
   padding:0;display:grid;grid-template-columns:auto 1fr;width:max-content;max-width:100%;
   margin-left:auto;gap:.22em 7.4em;align-items:center;text-shadow:0 2px .3em #020d18;
@@ -132,7 +131,7 @@ body #port-key,body #friends,body :is(#stats,#outfit) {
 body :is(#port-key,#friends) {right:18px;top:66px;z-index:5}
 body #friends {top:17px}
 body :is(#port-key,#friends,#stats,#outfit):hover,body #friends.invited {border-color:var(--aqua);color:var(--aqua);background:#102e34;transform:none;box-shadow:none}
-@media(max-height:650px){#port-menu aside{top:16%;font-size:min(1em,1.48dvh)}}
+@media(max-height:650px){#port-menu aside{font-size:min(1em,1.48dvh)}}
 @media(max-aspect-ratio:6/5){
   #port-menu {font-size:1.22vw}
   #port-menu #board-ship {font-size:1.5em}
@@ -145,7 +144,7 @@ body :is(#port-key,#friends,#stats,#outfit):hover,body #friends.invited {border-
   #port-menu nav,#port-menu.live nav {translate:none;position:relative;top:auto;left:auto;margin:22vw 5vw 2em;width:90vw;display:grid;grid-template-columns:1fr 1fr}
   #port-menu nav button:not(.launch) {font-size:max(15px,2em);width:100%;padding-left:1em;min-height:40px}
   #port-menu #board-ship {grid-column:span 2;font-size:8vw;min-height:54px}
-  #port-menu aside {position:relative;top:auto;right:auto;margin:0 5vw;width:90vw;font-size:min(3vw,1.5dvh)}
+  #port-menu aside {position:relative;bottom:auto;right:auto;margin:0 5vw;width:90vw;font-size:min(3vw,1.5dvh)}
   .quick-actions {font-size:4vw}
   #port-menu .vista {position:fixed}
   body:has(:is(#social,#records)[open]) #port-menu :is(nav,aside) {visibility:hidden}

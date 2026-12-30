@@ -26,10 +26,14 @@ const symbols={
 
 export async function preparePort(game,saloon){
   const root=el("boarding"),status=root.querySelector("output");
-  const art=["citadel/skyreach.webp","citadel/summit.webp","tide-gate.png"]
-    .map(file=>{const image=new Image();image.src="img/entry/"+file;return image.decode().catch(()=>{})});
+  const art=["voyage.png","tide-gate.png"].map(file=>{
+    const image=new Image();
+    image.src="img/entry/"+file;
+    return image;
+  });
   let done=0,failed=false;
-  const tasks=[...art,saloon,game.prepareWorld().then(ok=>{if(!ok)throw Error("WebGL2 unavailable")})];
+  const tasks=[...art.map(image=>image.decode().catch(()=>{})),saloon,
+    game.prepareWorld().then(ok=>{if(!ok)throw Error("WebGL2 unavailable")})];
   try{
     await Promise.all(tasks.map(async task=>{
       await task;
@@ -39,6 +43,7 @@ export async function preparePort(game,saloon){
       status.textContent="Preparing the lobby  ·  "+percent+"%";
     }));
     root.hidden=true;
+    if(art[0].naturalWidth)installScenery(art[0],game);
   }catch(e){
     failed=true;
     console.warn(e);
@@ -59,7 +64,6 @@ export function portMenu(game,social,options){
     group.querySelector("[data-icon=gear]").onclick=()=>group.closest("#preferences")?el("preferences").close():options.settings();
     group.querySelector("[data-icon=power]").onclick=()=>el("exit-game").showModal();
   }
-  installScenery(game);
   for(const node of document.querySelectorAll("[data-icon]")){
     const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
     svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");

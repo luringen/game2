@@ -3,7 +3,8 @@
   --nightfall:#070f17;--panel:#101e29;--aqua:#00e5d4;--dim:#82949f;--ivory:#f2ecdf;--seam:#30434f;--copper:#c59b71;
   --u:min(1vw,1.77778dvh);--px:max(1px,calc(.064 * var(--u)));
   --heading:Watch,"Arial Narrow",sans-serif;--body:"Segoe UI",Arial,sans-serif;
-  --port:var(--valley) center/cover no-repeat;
+  --voyage:url("../img/entry/voyage.png");
+  --port:var(--voyage) 76% 45%/cover no-repeat;
   --angle:polygon(9% 0,100% 0,91% 100%,0 100%);
 }
 :is(#lobby,#boarding,#port-menu,#social,#records,#modes,.sea-menu) {
@@ -67,7 +68,7 @@ button.launch:hover {translate:1.2% 0;filter:drop-shadow(0 0 .28em #1cfad965) br
 }
 :is(#lobby,.sea-menu,#social) label {font-weight:500;line-height:1.25}
 :is(#lobby,.sea-menu) input[type=checkbox]{width:1em;height:1em;cursor:pointer;vertical-align:middle}
-#join {min-height:100%;display:grid;align-items:center;padding:2em 6%;background:linear-gradient(90deg,#030d17bd,transparent 72%),var(--port)}
+#join {min-height:100%;display:grid;align-items:center;isolation:isolate;padding:2em 6%}
 .credentials,.sea-menu:not(#preferences) {
   position:relative;isolation:isolate;width:min(90vw,25em);padding:2em;
   font:500 clamp(14px,calc(1.31 * var(--compact)),24px)/1.35 var(--body);

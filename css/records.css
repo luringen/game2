@@ -1,6 +1,6 @@
 /* Shared rank emblems for records and the final honours screen. */
 #records, #victory-actions {
-  --night:url("../img/entry/citadel/highlands.webp");
+  --night:var(--voyage);
   --brass:linear-gradient(170deg,#ffdf94,#855125 16%,#fce4a6 43%,#8c5425 79%,#f8cb7c);
   --line:linear-gradient(90deg,transparent,#ae7234 50%,#ffdc8d);
   --cut-corners:polygon(5% 0,95% 0,100% 22%,100% 78%,95% 100%,5% 100%,0 78%,0 22%);
@@ -156,7 +156,7 @@ body #victory-actions.rank-view:not([hidden]) {
   text-transform:uppercase;
   text-shadow:0 .09em .2em #000;
   color:#ffe8bc;
-  background:linear-gradient(#0014191c,#00141954),var(--night) center / 100% 100% no-repeat,#03181f;
+  background:linear-gradient(#0014191c,#00141954),var(--night) center/cover no-repeat,#03181f;
 }
 #victory-actions.rank-view::after {
   content:"";

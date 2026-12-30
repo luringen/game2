@@ -15,7 +15,7 @@
 #terrain-tools input[type="range"] {margin-left:auto;width:36%}
 #terrain-tools button {font:inherit;text-shadow:none;box-shadow:none;border-radius:2px;border:1px solid #888;padding:5px;width:100%;margin:7px 0;color:inherit;background:#333}
 #terrain-tools button:hover {background:#555}
-/* Keep game mode selection in the same valley as the main menu. */
+/* Use the main menu voyage behind the individual mode cards. */
 #modes {
   container-type:inline-size;
   width:min(92vw,85dvh,1300px);
@@ -54,7 +54,7 @@
 #modes [data-mode="hero"]::before {
   background:linear-gradient(transparent 46%,var(--ink) 70%),
     url("../img/entry/citadel/tempest.webp") 37% 7%/118% auto no-repeat,
-    var(--valley) 67% top/auto 74% no-repeat;
+    var(--voyage) 67% top/auto 74% no-repeat;
 }
 .mode-icon {
   width:16cqw;height:14.4cqw;margin-bottom:1.75cqw;
