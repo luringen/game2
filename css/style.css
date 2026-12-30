@@ -1,3 +1,8 @@
+/* Modal dialogs and their backdrops render outside the root's filtered layer. */
+:root, dialog:modal, dialog:modal::backdrop {
+  filter: saturate(120%);
+}
+
 :root {
   --ink: #20233e;
   --paper: #f6e7c9;

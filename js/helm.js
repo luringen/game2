@@ -146,18 +146,34 @@ export function interpolate(f,dt,smooth=false){
 
 export function quality(g,select){
   const choices=["Low","Medium","High","Ultra"];
-  let key=null;
+  const defaultOption=select.querySelector('[value="Default"]');
+  let key=null,preset,place;
   let frames=0,elapsed=0,fast=0;
   function set(level){
     g.detail=level;g.resize();frames=elapsed=fast=0;
   }
-  function apply(){set(select.value==="Auto"?(g.input.touch?1:2):choices.indexOf(select.value))}
+  function updateScene(){
+    place=g.place;
+    const level=place==="hub"?2:1;
+    defaultOption.textContent="Default ("+choices[level]+")";
+    if(preset==="Default")set(level);
+  }
+  function apply(){
+    // Keep Settings drafts separate from the active preset until Apply.
+    preset=select.value;
+    updateScene();
+    if(preset!=="Default")set(preset==="Auto"?(g.input.touch?1:2):choices.indexOf(preset));
+  }
   select.onchange=()=>{
-    if(key)try{localStorage.setItem(key,select.value)}catch{}
     apply();
+    if(key)try{
+      if(preset==="Default")localStorage.removeItem(key);
+      else localStorage.setItem(key,preset);
+    }catch{}
   };
   function adapt(dt){
-    if(select.value!=="Auto"||document.hidden||g.phase!=="play"||g.victory||dt>.15)return;
+    if(place!==g.place)updateScene();
+    if(preset!=="Auto"||document.hidden||g.phase!=="play"||g.victory||dt>.15)return;
     elapsed+=dt;frames++;
     if(elapsed<3)return;
     const fps=frames/elapsed;
@@ -169,7 +185,7 @@ export function quality(g,select){
   // The old device-wide choice could give a new guest another captain's Ultra preset.
   adapt.profile=name=>{
     key=name?"dreadwake-quality:"+name:null;
-    select.value="Medium";
+    select.value="Default";
     if(key)try{
       const saved=localStorage.getItem(key);
       if(saved==="Auto"||choices.includes(saved))select.value=saved;
