@@ -1505,6 +1505,9 @@ async def on_state(room, player, msg):
         player["state_ack"]=seq
     if room["mode"]=="ctf" and room["phase"]=="play":vault_crossing(player,old,now)
     player["a"] = num(msg.get("a"), player["a"])
+    if player["look"]=="rift":
+        # A dropped connection must not keep the primary firing.
+        player["fang_hold"]=now+.2 if msg.get("fangHeld") is True else 0
     rope=msg.get("rope")
     if (room.get("place")=="hub" or room["mode"]=="deck") and isinstance(rope,list) and len(rope)==2:
         tip=[num(v) for v in rope]

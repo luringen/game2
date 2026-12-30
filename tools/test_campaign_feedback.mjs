@@ -2,6 +2,26 @@ import assert from "node:assert/strict";
 globalThis.Image=globalThis.Audio=globalThis.DOMMatrix=class {};
 globalThis.Path2D=class {lineTo(){} closePath(){} addPath(){}};
 const {heroEvent,syncHero}=await import("../js/heroes.js");
+const {reaverMotion}=await import("../js/warlord.js");
+const {combat}=await import("../js/combat-rules.js");
+{
+  const fighter={id:7,look:{key:"rift"}};
+  const battle={fighters:[fighter],time:0};
+  const cast={kind:"riftCast",id:7,look:"rift",a:0};
+  for(const [swing,contact] of [23,45,69].entries()){
+    battle.time=swing*combat.fangCombo.interval;
+    heroEvent(battle,{...cast,slot:"a",swing,duration:combat.fangCombo.wind});
+    const claw=fighter.riftCast;
+    if(swing===1){
+      battle.time+=.05;
+      heroEvent(battle,{...cast,slot:"s",overlay:true});
+      assert.equal(fighter.riftWave.time,battle.time);
+      assert.equal(fighter.riftCast,claw);
+    }
+    const motion=reaverMotion(fighter,claw.time+claw.duration);
+    assert.ok(Math.abs(motion.layers[0].frame-contact)<1e-6);
+  }
+}
 const {xpFill,bagDisplay,trailHp,battleText,healthFill}=await import("../js/campaign-feedback.js");
 const {campaign}=await import("../js/campaign-rules.js");
 const {sfx}=await import("../js/audio.js");

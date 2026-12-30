@@ -1968,6 +1968,8 @@ export class Game {
     this.net.send({
       t: "state",seq, life:p.life,voyage:this.port?.revision,veilStep:p.hero?.veilStep,legendStep:p.hero?.legendStep,
       x,y,echoAim:p.double?.angle,
+      fangHeld:p.look.key==="rift"&&!this.chatOpen&&!this.menuOpen&&!this.consoleOpen&&
+        (this.input.mouse.down||this.input.mouse.right)||undefined,
       a: Math.round(p.angle * 1000) / 1000,
       dodge: p.dodgeT > 0 ? 1 : 0,
       seat:this.phaseName==="hub"?p.seat:undefined,

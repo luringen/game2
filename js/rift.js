@@ -196,8 +196,8 @@ export function bloodWake(c,f,t,calm){
     }
     c.restore();
   }
-  const swing=f.riftCast;
-  if(swing?.slot==="s"&&!f.stun&&!f.down){
+  const swing=f.riftWave;
+  if(swing&&!f.stun&&!f.down){
     const u=(t-swing.time)/.305;
     if(u>=0&&u<1)releaseWave(c,f.x,f.y,swing.a,u,calm);
   }

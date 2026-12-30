@@ -202,8 +202,8 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
     for(const layer of motion.layers){
       if(layer.slot==="move"||layer.slot==="e")continue;
       const landing=layer.slot==="r";
-      const clip=landing?takes.Basic_Jump:layer.slot==="q"?takes.Triple_Combo_Attack:takes.Right_Hand_Sword_Slash;
-      const key=landing?layer.frame:layer.slot==="q"?31+layer.frame*.52:9+(layer.frame-24)*.86;
+      const clip=landing?takes.Basic_Jump:layer.claw||layer.slot==="q"?takes.Triple_Combo_Attack:takes.Right_Hand_Sword_Slash;
+      const key=landing||layer.claw?layer.frame:layer.slot==="q"?31+layer.frame*.52:9+(layer.frame-24)*.86;
       sample(low,clip,key/(clip.length-1),1,false);
       if(landing)jump+=layer.weight*Math.max(0,low.root[2]-.03);
       for(let i=0;i<count;i++){

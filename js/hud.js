@@ -61,6 +61,7 @@ export const icons={
   rewind:"M4 10a9 9 0 1 1 1 7M4 4v6h6M12 6v6l-4 3",
   dash:"M2 12h10M7 5l7 7-7 7M14 5l7 7-7 7",
   bolt:"M2 14L17 2 12 10H22L7 22 12 14Z",
+  claw:"M2 16Q4 7 15 2Q7 9 2 16ZM4 21Q8 9 21 3Q10 13 4 21ZM10 22Q14 13 23 9Q16 16 10 22Z",
   blade:"M3 21l6-6m-4-3 7 7M8 13L20 2q2 8-9 14",
   hook:"M13 7a2.6 2.6 0 1 1 .1 0M13 7v9a5 5 0 1 1-10 0v-5l4 4M13 15l7-7v5",
   bomb:"M9 8l1-4 6 2-1 4M13 5l2-3h4M7 8l9 3 2 6-4 5-9-3-2-6zM7 14l7 2",
@@ -420,6 +421,13 @@ export function dockSkills(h){
   const list=abilities(h),hero=h.player.look.key;
   const primary=list[0],secondary=list[4];
   if(primary.unbound)list[0]={...secondary,icon:primary.icon};
+  // Either button drives both attacks. Keep Shockwave's own timer on M2.
+  if(hero==="rift"&&h.player.hero?.fangReady&&!secondary.locked){
+    const max=combat.fangCombo.period,elapsed=Math.max(0,h.time-(h.player.heroAt??h.time));
+    const cd=Math.max(0,h.player.hero.fangCd-elapsed);
+    Object.assign(list[0],{id:"flurry",icon:"claw",name:"Fang Flurry",on:true,cd,max,fill:1-cd/max,
+      timer:"×3",damage:combat.fangCombo.damage,desc:"Hold M1 or M2 for three claw strikes. Shockwave fires automatically."});
+  }
   list[0].binding=mappedLabel(hero,"Mouse1","M1");
   secondary.binding=mappedLabel(hero,"Mouse2","M2");
   return list;

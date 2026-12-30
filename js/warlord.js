@@ -41,6 +41,14 @@ function hammerSwing(cast,age,wind){
   const held=age-(cast.freezeAt??Infinity),stop=spin?.036:.021;
   if(held>0)age-=Math.min(held,stop)*(1-ease((held-stop)/.057));
   const drawing=swing===0&&!cast.from?.layers.some(l=>l.hammer);
+  if(cast.claw){
+    // Sample one continuous three-strike take around its hand contacts.
+    const frame=[23,45,69][swing]+(clamp(age/(2*wind))*2-1)*12;
+    const weight=(drawing?ease(age/.06):1)*(1-ease((age-wind-.08)/.19));
+    if(!weight)return rest;
+    const cut=ease(1+after/.075)*(1-ease(after/.11));
+    return {...rest,layers:[{slot:"a",swing,hammer:true,claw:true,frame,weight}],cut,power:weight*cut};
+  }
   const weight=(drawing?ease(age/.078):1)*(1-ease((age-(spin?.5:.31))/(spin?.285:.215)));
   if(!weight)return rest;
   const frame=spin?sampleTrack([[0,1],[.09,9],[.193,17],[.275,23],[wind,29],[.425,36],[.5,39]],age)[1]:

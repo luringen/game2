@@ -433,6 +433,24 @@ class Combat(unittest.TestCase):
         self.assertEqual([u["hp"] for u in (first,near,far,last)],[110,110,120,120])
         self.assertNotIn("move",p["cd"])
 
+    def test_bloodfang_camp_flurry_does_not_scale_with_levels(self):
+        self.play()
+        first,near,far,last=self.ranged_lane("rift",15)
+        p=self.a
+        x,y=harbor.CENTER
+        self.port.move(p,(x-75,y))
+        p["a"]=0
+        p["cd"]["s"]=self.now+2
+        self.sim.hit(p,first,2,"rift_q",0)
+        hp=first["hp"]
+        with patch.object(self.sim,"npcs"):
+            self.sim.request_cast(p,"s",0,75,0)
+            for i in range(24):
+                self.now+=.05
+                self.sim.tick(.05,self.now)
+        self.assertEqual(first["hp"],hp-6)
+        self.assertEqual([v["hp"] for v in (near,far,last)],[120]*3)
+
     def test_bloodfang_walks_into_a_camp_without_attacking(self):
         self.play()
         first,near,far,last=self.ranged_lane("rift",1)

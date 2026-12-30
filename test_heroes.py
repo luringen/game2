@@ -764,6 +764,59 @@ class Deathmatch(TestCase):
         self.advance(13)
         self.assertNotIn("a",p["cd"])
 
+    def test_bloodfang_poke_then_hold_reloads_mid_flurry(self):
+        p,v=self.spawn_rift(),self.rook
+        p.update(a=0,fang_hold=self.now+4)
+        hp=v["hp"]
+        self.advance(4)
+        self.assertEqual(v["hp"],hp)  # holding alone cannot open combat
+        with patch.object(self.sim,"emit") as send:
+            self.sim.request_cast(p,"s",0,500,0)
+            self.assertNotIn("fang_combo",p)
+            self.advance(2)
+            self.assertEqual(v["hp"],hp-40)
+            self.assertTrue(heroes.public(p,self.now)["fangReady"])
+            self.advance(3)
+            for hit in range(1,4):
+                self.assertEqual(v["hp"],hp-40-hit*2)
+                self.advance(4)
+            self.advance(32)
+        actions=[(c.args[0],c.kwargs) for c in send.call_args_list if c.args[0].startswith("rift")]
+        self.assertEqual([m["swing"] for kind,m in actions if kind=="riftHit"],[0,1,2]*3)
+        shots=[i for i,(kind,m) in enumerate(actions) if m["slot"]=="s"]
+        self.assertEqual(len(shots),2)
+        self.assertTrue(actions[shots[1]][1]["overlay"])
+        self.assertTrue(any(kind=="riftHit" for kind,m in actions[shots[1]+1:]))
+        self.assertEqual(v["hp"],hp-80-18)
+
+    def test_bloodfang_tap_finishes_one_flurry_but_rechecks_contacts(self):
+        p,v=self.spawn_rift(),self.rook
+        self.sim.hit(v,p,2,"s",math.pi)
+        hp=v["hp"]
+        p["cd"]["s"]=self.now+2
+        self.sim.request_cast(p,"a",0,90,0)
+        self.advance(4)
+        self.assertEqual(v["hp"],hp-2)
+        v["x"]+=300
+        self.advance(4)
+        self.assertFalse(heroes.public(p,self.now)["fangReady"])
+        v["x"]-=300
+        self.advance(24)
+        self.assertEqual(v["hp"],hp-4)
+        self.assertNotIn("fang_combo",p)
+        self.assertFalse(self.sim.shots)
+
+    def test_bloodfang_hold_cannot_attack_through_walls_or_after_combat(self):
+        p,v=self.spawn_rift(),self.rook
+        p.update(a=0,fang_until=self.now+.45,fang_hold=self.now+3)
+        hp=v["hp"]
+        with patch.object(server,"clear_shot",return_value=False):
+            self.advance(12)
+        self.advance(30)
+        self.assertEqual(v["hp"],hp)
+        self.assertNotIn("s",p["cd"])
+        self.assertNotIn("fang_combo",p)
+
     def test_hellrush_damages_once_per_target_and_refunds_on_contact(self):
         p=self.spawn_rift()
         v=self.rook

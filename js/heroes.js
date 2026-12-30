@@ -92,7 +92,7 @@ export function syncHero(g,f,p,phase,port=g.port){
     f.surfStop=g.time;
   }
   if(p.look==="rift"){
-    if(!p.hp||p.stun)f.riftCast=null;
+    if(!p.hp||p.stun)f.riftCast=f.riftWave=null;
     if(!p.hp)f.ghostInk=null;
   }
   if(p.look==="rogue")syncVeil(g,f,p,prev);
@@ -118,7 +118,7 @@ export function syncHero(g,f,p,phase,port=g.port){
     f.cinderLeft=seal?.[5]||0;
   }
   if(p.hero.disoriented){
-    f.leap=f.riftCast=f.grapple=f.vector=null;
+    f.leap=f.riftCast=f.riftWave=f.grapple=f.vector=null;
     f.dashIntent=f.hookIntent=f.dodgeT=0;
   }
   if(p.hero.wrath){
@@ -242,7 +242,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     }
   }
   // All current captains share one aimed shot across both mouse buttons.
-  // Bloodfang's melee swings arrive from the server independently of aim.
+  // Bloodfang's held input travels with aim updates. Never repeat the tap here.
   const sharedShot=!!combat.kits[key];
   const tap=mouse.shotTap||(touch?.firing&&!f.wasFiring);
   f.wasFiring=!!firing;
@@ -459,8 +459,9 @@ export function heroEvent(g,m){
   if(m.kind==="riftCast"||m.kind==="riftHit"){
     const local=f?.isPlayer;
     if(m.kind==="riftCast"){
-      if(f){
-        beginReaverCast(f,{slot:m.slot,hammer:m.slot==="a",a:m.a,time:g.time,duration:m.duration,swing:m.swing??0,hand:m.hand});
+      if(f&&m.slot==="s")f.riftWave={time:g.time,a:m.a};
+      if(f&&!m.overlay){
+        beginReaverCast(f,{slot:m.slot,hammer:m.slot==="a",claw:m.slot==="a",a:m.a,time:g.time,duration:m.duration,swing:m.swing??0,hand:m.hand});
         if((m.slot==="e"||m.slot==="move")&&m.duration>0){
           if(m.slot==="e"){
             f.riftCast.distance=Math.hypot(m.tx-m.x,m.ty-m.y);

@@ -46,7 +46,7 @@ export function detail(a,key,slot,f){
   const locked=rank===0;
   let desc=a.desc;
   if(slot==="s")desc=key==="rogue"?`Fire instantly. Your double echoes ${Math.round(combat.echoPower*100)}%.`:
-    key==="rift"?"Fire a high-speed shockwave.":"Fire one high-speed precision shot.";
+    key==="rift"?"Fire a shockwave. In combat, hold M1 or M2 in melee range for three rapid hits of 2 damage. Shockwave fires whenever ready.":"Fire one high-speed precision shot.";
   const [start,finish,bonus,name]=combat.profiles[key].chain??[];
   const label=s=>s==="s"?"M2":s.toUpperCase();
   if(slot===start||slot===finish)desc+=" "+name+" · "+label(start)+" → "+label(finish)+" in "+combat.tempo.chainWindow+"s for +"+bonus+" before defenses.";

@@ -33,6 +33,7 @@ export const combat = {
     "rush":0.36,"slam":0.58,"jump":0.42,"repulse":0.52,"repulseRange":260,"repulseWall":1.5,"knockback":300},
   "homing":["wick","ember"],
   "hammerArc":160,"shipbreaker":{"innerRadius":140,"outerDamage":40},
+  "fangCombo":{"damage":2,"reach":112,"wind":0.15,"interval":0.2,"period":0.8,"hits":3},
   "beamInterval":0.2,"echoPower":0.5,"flashRange":550,"boltWind":0.075,"meteorBonus":5,
   "shade":{"duration":1.24,"volleys":[0.22,0.4,0.96],"spacing":32,"speed":1950,"recoil":22},
   "undertow":{"step":90,"interval":0.075,"width":200},

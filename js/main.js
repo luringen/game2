@@ -133,6 +133,7 @@ function matchSettings(){
 function release(physical){
   const action=actionFor(physical);
   if(action==="Mouse1")input.mouse.down=false;
+  if(action==="Mouse2")input.mouse.right=false;
   input.keys.delete(action);
 }
 function press(code,event){
@@ -154,7 +155,7 @@ function press(code,event){
       input.mouse.down=input.mouse.shotTap=true;
       input.mouse.targetPoint=point;
     }else if(!game.player?.monster&&["hub","play"].includes(game.phaseName)){
-      input.mouse.secondaryTap=true;
+      input.mouse.right=input.mouse.secondaryTap=true;
       input.mouse.secondaryPoint=point;
     }
     return;
@@ -233,7 +234,6 @@ window.addEventListener("mouseup",event=>{
 window.addEventListener("pointerup", (event) => {
   if (game.menuOpen || game.consoleOpen || game.victory || input.touch || event.pointerType === "touch") return;
   musicDrag = false;
-  if (event.button === 2) input.mouse.right = false;
 });
 window.addEventListener("blur", () => input.clear());
 function placeChat() {

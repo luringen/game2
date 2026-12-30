@@ -30,7 +30,13 @@ def slot_of(effect):
     return IMPACTS.get(effect,effect.removeprefix("rift_"))
 
 
+def clear_fangs(p):
+    for key in ("fang_combo","fang_until","fang_hold","fang_next","fang_ready"):
+        p.pop(key,None)
+
+
 def clear_life(p):
+    clear_fangs(p)
     p.pop("respawn_boost",None)
     p.update(recover_at=0,pressure=0,pressure_at=0,attackers={},links={},fraction=0)
     p.pop("tap",None)

@@ -46,6 +46,7 @@ FORM_COOLDOWN, BLUE_INTERVAL, BLUE_HEAL = 2, 5, 5
 SCOPE_WINDOW, SCOPE_DELAY, SCOPE_RANGE = 6, 1, 1800
 RIFT={s:combat.stats("rift",s) for s in ("s","q","e","r","move")}
 RIFT_DELAY = {"move":.27,"q":.35,"e":.5,"r":.65}
+FANG = combat.RULES["fangCombo"]
 KITS["riptide"] = (110,"pistol",10)
 WAVE_SPEED, WAVE_RANGE, WAVE_WIDTH = 660, 594, 240
 WAVE_LANES = 15
@@ -89,6 +90,7 @@ def rewind_wait(p,now):
 
 def clear_darkness(p):
     rogue.clear(p)
+    combat.clear_fangs(p)
     p.pop("repelled",None)
     p.pop("disorient",None)
     dive=p.pop("dive",None)
@@ -241,6 +243,8 @@ def public(p,now):
     scope=dict(scope=left(p["scope_end"]),rounds=p["rounds"],roundCd=left(p["cd"].get("round",0)),
                roundMax=SCOPE_DELAY) if scoped(p,now) else {}
     darkness=rogue.public(p,now) if p["look"]=="rogue" else {}
+    if p["look"]=="rift":
+        darkness=dict(fangReady=bool(p.get("fang_ready")),fangCd=left(p.get("fang_next",0)))
     if p["look"] in legends.HEROES:
         darkness=dict(legendStep=p.get("legend_step",0),legendTravel=p.get("legend_until",0)>now)
         if p["look"]=="siren" and now<p.get("surf_until",0):
@@ -467,7 +471,11 @@ class Arena:
             if hero=="king" and slot=="r":source="kings"
             self.api.hurt_player(self.room,v,None if p.get("npc") else p,damage,source=source,
                                  impact=hitboxes.impact_code(a,critical,contact))
-        if hp_before>v["hp"]:self.magic.echo(p,v,hp_before-v["hp"],a,slot)
+        if hp_before>v["hp"]:
+            for actor in (p,v):
+                if actor.get("look")=="rift" and not actor.get("npc") and actor["hp"]>0:
+                    actor["fang_until"]=now+CAMPAIGN["recovery"]["combat"]
+            self.magic.echo(p,v,hp_before-v["hp"],a,slot)
         if v.get("npc"):
             info={}
             if self.port:
@@ -543,6 +551,7 @@ class Arena:
             for name in ("tap","dive","salvo","soul_push","hook_combo","scorched","exit_slow","primary_burst","disorient","pull","step_end","wick_hook","legend_until","surf_until"):
                 p.pop(name,None)
             rogue.clear(p)
+            combat.clear_fangs(p)
             p.pop("repelled",None)
             if p.get("timeline") is not None:p["timeline"].clear()
             p.update(caught=None,rewind=None,flight_origin=None,shadow=0,hidden=0,rope=None,
@@ -807,6 +816,13 @@ class Arena:
             return
         surf=key=="siren" and slot=="move"
         second_wave=surf and now<p.get("surf_until",0)
+        if key=="rift" and slot=="s":
+            # Either mouse button may start a flurry during Shockwave's reload.
+            if now>=p.get("fang_next",0) and self.in_fang_range(p,a):
+                if not self.practice:p["safe"]=0
+                p["fang_next"]=now+FANG["period"]
+                p["fang_combo"]=dict(start=now,aim=a,event=0)
+                self.advance_fangs(p)
         if not second_wave and now<p["cd"].get(slot,0):return
         if key=="rift" and slot=="move":
             if now<p["dash_end"]:return
@@ -1048,12 +1064,63 @@ class Arena:
             p["beam_hits"][v["id"]]=(due if now-due<dt+1e-6 else now)+BEAM_INTERVAL
             self.hit(p,v,spec(p,"r")[0],"beam",a)
 
+    def fang_targets(self,p,a):
+        origin=pos(p)
+        for v in self.targets(p):
+            if self.api.allies(p,v):continue
+            if not hitboxes.in_swing(v,self.now,origin,a,FANG["reach"],combat.RULES["hammerArc"]*pi/360):continue
+            if self.api.clear_shot(self.room,origin,pos(v)) and not self.magic.crossed(origin,pos(v),0):
+                yield v
+
+    def can_swing(self,p):
+        return (p["alive"] and p["hp"]>0 and not p["dodge"] and not p.get("caught")
+                and not (self.port and self.port.locked) and not disoriented(p,self.now)
+                and max(p.get(k,0) for k in ("stun_end","root","dash_end","wall_end"))<=self.now)
+
+    def in_fang_range(self,p,a):
+        return (self.now<p.get("fang_until",0) and self.can_swing(p)
+                and any(self.fang_targets(p,a)))
+
+    def advance_fangs(self,p):
+        # The six events share one clock. Recheck the hitboxes at contact,
+        # so a dodge, a wall or stepping out of reach can avoid later hits.
+        combo=p["fang_combo"]
+        while combo["event"]<2*FANG["hits"]:
+            swing,contact=divmod(combo["event"],2)
+            due=combo["start"]+swing*FANG["interval"]+contact*FANG["wind"]
+            if self.now+1e-8<due:return
+            combo["event"]+=1
+            if not contact and swing and self.now<p.get("fang_hold",0):
+                combo["aim"]=p["a"]
+            a=combo["aim"]
+            info=dict(id=p["id"],look="rift",slot="a",swing=swing,x=p["x"],y=p["y"],a=a)
+            if not contact:
+                self.emit("riftCast",duration=FANG["wind"],**info)
+            else:
+                contacts=[]
+                for v in list(self.fang_targets(p,a)):
+                    if self.hit(p,v,FANG["damage"],"rift_a",a):contacts.append(pos(v))
+                self.emit("riftHit",contacts=contacts,r=FANG["reach"],**info)
+        p.pop("fang_combo",None)
+
+    def fang_tick(self,p):
+        if "fang_combo" in p:
+            if self.can_swing(p):self.advance_fangs(p)
+            else:p.pop("fang_combo")
+        # Releasing finishes only the committed three strikes. Holding never
+        # auto-pokes on approach, outside combat or after losing the target.
+        p["fang_ready"]=self.in_fang_range(p,p["a"])
+        if (p["fang_ready"] and self.now<p.get("fang_hold",0)
+                and self.now>=min(p.get("fang_next",0),p["cd"].get("s",0))):
+            self.cast(p,"s",p["a"])
+
     def rift_cast(self,p,slot,a,d):
         damage,cd,reach=spec(p,slot)
         x,y=pos(p)
         if slot=="s":
             self.heavy_shot(p,a,(x,y),damage,reach)
         else:
+            p.pop("fang_combo",None)
             delay=RIFT_DELAY[slot]
             travel=slot in ("e","move")
             if travel:
@@ -1084,6 +1151,7 @@ class Arena:
             self.zones.append(zone)
         p["rift_busy"]=self.now+(.25 if slot=="s" else delay)+.12
         flight=dict(tx=x,ty=y,duration=delay) if slot in ("e","move") else {}
+        if slot=="s" and "fang_combo" in p:flight["overlay"]=True
         self.emit("riftCast",id=p["id"],look="rift",slot=slot,a=a,x=p["x"],y=p["y"],**flight)
 
     def charge_contacts(self,z,start,motion):
@@ -1555,6 +1623,7 @@ class Arena:
                 until,slot,a,d,drag,view=p.pop("tap")
                 if now<=until:self.cast(p,slot,a,d,drag,fire_view=view)
             if "primary_burst" in p:self.primary_burst(p)
+            if p["look"]=="rift":self.fang_tick(p)
             if p["look"]=="rogue":rogue.tick(self,p,cap,disoriented)
             if p["look"]=="king":self.king_tick(p)
             if p.get("tempest_form")==TEMPEST_BLUE:self.blue_regen(p)
