@@ -2,24 +2,31 @@
 
 The four districts use the existing terrain renderer, depth buffer and local lights.
 The master rectangles in [model-wall-atlas.js](../../js/model-wall-atlas.js) are shared by the baker and the shader.
-Rebuild with `node tools/bake_model_map.cjs cooper haven lumen orrery biomes crest` and check with `node tools/test_model_map.mjs`.
+Rebuild with `node tools/bake_model_map.cjs cooper haven leaves lumen reefs orrery biomes crest` and check with `node tools/test_model_map.mjs`.
 
 The art below was generated from the supplied in-game concepts. Widths and heights are in pixels.
 The runtime column gives the size of one region in a 4096 × 4096 WebP after the learned 2× pass on each 2048 × 2048 master.
-Each snow corner uses two adjoining regions from the same painting. The older
-[snow cap](snowcap.png) is archived. The folded stone walls keep their rope
-collars in place as the stair width changes. The snowy span at the northeast
-battery and the maple span in the southwest fade independently as the local
-player approaches each passage. The cannons, treasure chest and both wrecks
-are scenery and have no collision shapes.
+The ice walls use five basalt sections with a shared snowy coping. The
+folded autumn corners keep the rope collars in place as stair width changes.
+The snow and maple spans fade independently near their passages. The
+painted lamps, chest, wheel, fishing gear and wrecks have no collision shapes.
+
+The central court uses the existing marble and flagstone paintings with
+the flagstone normal and roughness channels. The four recessed seals
+replace the small circular rims. The centre has no compass marking.
+The upper faces of the arena and the walls retain their original heights.
+
 
 The amethyst walls use [shared mitres](../../js/model-amethyst.js). Their
 upper vertices all lie at the front wall height of 1.38 times the scaled F6
 wall setting. Each side is offset by 10.5 chart units in world XY. The
 stair width moves the ends beside the gateposts. The walls share the same
-geometry in grey and textured views. The floating crystals use the existing
-gemPier cutout. The bright vein on the long wall extends over its bevel.
-The stair cheeks and diagonal use the shorter gemFacet painting.
+geometry in grey and textured views. The crystal cutouts share a cell.
+The bright vein on the long wall extends over its bevel. The diagonal
+uses gemFacet. The folded gemSteps, gemIslet, gemCourt and gemVault
+faces join the cap along common vertices. The bronze helm stands above
+the bell on the east wall.
+
 
 The northwest walls use separate stone and lantern sections. The net,
 cleats, line and crate share [one painting](rigging.png). The old rootarch,
@@ -35,47 +42,172 @@ empties into the western sea. The amethyst grotto sits on the southeast
 coast above the wreck. Both use a cyan mask for the water and pick up
 the animated wave crests under the falls. The southwest short wall
 gets a separate maple painting. Its neighbours still use emberwall.
+The remaining three coasts use shelf paintings along the existing
+shoreline. The variable lower terraces determine where their side
+strips end. The strips sit behind the playable deck. The older rocks,
+iron batteries and timber friezes remain available in the original art.
 
 | Material | Original | Original dimensions | Source crop | Atlas | Runtime region |
 | --- | --- | --- | --- | --- | --- |
-| quayPanel | [quay](quay.png) | 1774 × 887 | 992 × 630 | cooper | 1444 × 924 |
-| quayPost | [quay](quay.png) | 1774 × 887 | 298 × 748 | cooper | 370 × 928 |
-| fishnet | [rigging](rigging.png) | 1254 × 1254 | 370 × 1222 | cooper | 430 × 1508 |
-| coil | [rigging](rigging.png) | 1254 × 1254 | 425 × 455 | cooper | 456 × 492 |
-| cleats | [rigging](rigging.png) | 1254 × 1254 | 754 × 330 | cooper | 850 × 372 |
-| hawser | [rigging](rigging.png) | 1254 × 1254 | 565 × 301 | cooper | 640 × 340 |
+| quayWave | [harborbank](harborbank.png) | 1254 × 1254 | 836 × 287 | reefs | 1292 × 444 |
+| quayLid | [harborbank](harborbank.png) | 1254 × 1254 | 846 × 127 | reefs | 1464 × 220 |
+| quayMoss | [harborbank](harborbank.png) | 1254 × 1254 | 885 × 188 | reefs | 1200 × 256 |
+| quayCliff | [harborbank](harborbank.png) | 1254 × 1254 | 338 × 1254 | reefs | 332 × 1232 |
+| fern | [reefs](reefs.png) | 1254 × 1254 | 627 × 627 | reefs | 1254 × 1254 |
+| flowers | [reefs](reefs.png) | 1254 × 1254 | 627 × 627 | reefs | 1254 × 1254 |
+| mapleRim | [mapletide](mapletide.png) | 1254 × 1254 | 221 × 1224 | reefs | 442 × 2448 |
+| mapleShelf | [mapletide](mapletide.png) | 1254 × 1254 | 817 × 180 | reefs | 1634 × 360 |
+| mapleShoal | [mapletide](mapletide.png) | 1254 × 1254 | 844 × 182 | reefs | 1688 × 364 |
+| lilacRim | [lilactide](lilactide.png) | 1254 × 1254 | 243 × 1248 | reefs | 468 × 2404 |
+| lilacShelf | [lilactide](lilactide.png) | 1254 × 1254 | 837 × 290 | reefs | 1674 × 580 |
+| lilacShoal | [lilactide](lilactide.png) | 1254 × 1254 | 842 × 280 | reefs | 1684 × 560 |
+| iceRim | [frosttide](frosttide.png) | 1254 × 1254 | 228 × 1245 | reefs | 456 × 2490 |
+| iceSpur | [frosttide](frosttide.png) | 1254 × 1254 | 259 × 1245 | reefs | 518 × 2490 |
+| iceShelf | [frosttide](frosttide.png) | 1254 × 1254 | 804 × 434 | reefs | 1454 × 784 |
+| iceShoal | [frosttide](frosttide.png) | 1254 × 1254 | 835 × 300 | reefs | 1478 × 532 |
+| pitTorch | [nightcourt](nightcourt.png) | 1254 × 1254 | 192 × 665 | leaves | 384 × 1330 |
+| pitFrieze | [nightcourt](nightcourt.png) | 1254 × 1254 | 1182 × 330 | leaves | 2120 × 592 |
+| pitSeal | [nightcourt](nightcourt.png) | 1254 × 1254 | 523 × 529 | leaves | 824 × 834 |
+| gemIslet | [gemgarden](gemgarden.png) | 1254 × 1254 | 933 × 640 | leaves | 1536 × 1054 |
+| gemSteps | [gemwatch](gemwatch.png) | 1254 × 1254 | 497 × 335 | leaves | 994 × 670 |
+| helm | [gemwatch](gemwatch.png) | 1254 × 1254 | 317 × 378 | leaves | 634 × 756 |
+| gemCourt | [gemwatch](gemwatch.png) | 1254 × 1254 | 947 × 381 | leaves | 1894 × 762 |
+| wisp | [gemgarden](gemgarden.png) | 1254 × 1254 | 359 × 196 | leaves | 718 × 392 |
+| plume | [gemgarden](gemgarden.png) | 1254 × 1254 | 428 × 218 | leaves | 856 × 436 |
+| bud | [gemgarden](gemgarden.png) | 1254 × 1254 | 312 × 186 | leaves | 624 × 372 |
 | spring | [greenbank](greenbank.png) | 1254 × 1254 | 473 × 670 | cooper | 730 × 1040 |
 | fernBank | [greenbank](greenbank.png) | 1254 × 1254 | 575 × 543 | cooper | 768 × 726 |
 | flatBank | [greenbank](greenbank.png) | 1254 × 1254 | 624 × 382 | cooper | 768 × 470 |
 | lilyBank | [greenbank](greenbank.png) | 1254 × 1254 | 698 × 530 | cooper | 768 × 584 |
 | geode | [geode](geode.png) | 1122 × 1402 | 1122 × 1402 | cooper | 730 × 912 |
+| cleats | [rigging](rigging.png) | 1254 × 1254 | 754 × 330 | cooper | 850 × 372 |
+| hawser | [rigging](rigging.png) | 1254 × 1254 | 565 × 301 | cooper | 640 × 340 |
+| quayPanel | [quay](quay.png) | 1774 × 887 | 992 × 630 | cooper | 1444 × 924 |
+| quayPost | [quay](quay.png) | 1774 × 887 | 298 × 748 | cooper | 370 × 928 |
+| fishnet | [rigging](rigging.png) | 1254 × 1254 | 370 × 1222 | cooper | 430 × 1508 |
+| coil | [rigging](rigging.png) | 1254 × 1254 | 425 × 455 | cooper | 456 × 492 |
 | mapleFace | [mapleface](mapleface.png) | 1610 × 977 | 1548 × 823 | cooper | 1164 × 584 |
 | gemFacet | [gemfacet](gemfacet.png) | 1254 × 1254 | 1129 × 1133 | cooper | 1230 × 1234 |
-| gemLode | [gemlode](gemlode.png) | 2172 × 724 | 2080 × 568 | orrery | 1728 × 780 |
-| frostPanel | [ironcorner](ironcorner.png) | 1536 × 1024 | 496 × 374 | haven | 992 × 748 |
-| frostPort | [ironcorner](ironcorner.png) | 1536 × 1024 | 517 × 374 | haven | 1034 × 748 |
-| frostReturn | [ironcorner](ironcorner.png) | 1536 × 1024 | 139 × 924 | haven | 278 × 1848 |
-| frostBow | [ironcorner](ironcorner.png) | 1536 × 1024 | 124 × 924 | haven | 248 × 1848 |
-| frostWest | [icepiers](icepiers.png) | 887 × 1774 | 340 × 1746 | haven | 640 × 2472 |
-| frostEast | [icepiers](icepiers.png) | 887 × 1774 | 320 × 1746 | haven | 488 × 2464 |
-| gemPier | [gempiers](gempiers.png) | 887 × 1774 | 288 × 1634 | haven | 496 × 2464 |
-| gemGate | [gempiers](gempiers.png) | 887 × 1774 | 288 × 1634 | haven | 496 × 2464 |
-| frostGun | [battery](battery.png) | 1536 × 1024 | 1150 × 468 | haven | 1394 × 754 |
-| frostChain | [icewall](icewall.png) | 1254 × 1254 | 1214 × 536 | haven | 1394 × 754 |
-| gemVault | [gemwall](gemwall.png) | 1254 × 1254 | 1172 × 570 | haven | 1594 × 744 |
+| quayNet | [harborbank](harborbank.png) | 1254 × 1254 | 766 × 329 | haven | 1188 × 510 |
+| arena | [marble](marble.png) | 1254 × 1254 | 1254 × 1254 | haven | 1474 × 1474 |
+| frostPlain | [frostbasalt](frostbasalt.png) | 1254 × 1254 | 868 × 341 | haven | 1202 × 472 |
+| frostCorner | [frostbasalt](frostbasalt.png) | 1254 × 1254 | 864 × 343 | haven | 1202 × 478 |
+| frostPillar | [frostbasalt](frostbasalt.png) | 1254 × 1254 | 136 × 1151 | haven | 272 × 2302 |
+| frostReturn | [frostbasalt](frostbasalt.png) | 1254 × 1254 | 134 × 1151 | haven | 268 × 2302 |
+| pitAnchor | [nightcourt](nightcourt.png) | 1254 × 1254 | 267 × 663 | haven | 534 × 1326 |
+| gemPier | [gemgarden](gemgarden.png) | 1254 × 1254 | 268 × 725 | haven | 496 × 1342 |
+| gemGate | [gemwatch](gemwatch.png) | 1254 × 1254 | 173 × 1173 | haven | 346 × 2346 |
+| shard | [gempiers](gempiers.png) | 887 × 1774 | 98 × 113 | haven | 196 × 226 |
+| frostLantern | [frostbasalt](frostbasalt.png) | 1254 × 1254 | 879 × 342 | haven | 1758 × 684 |
+| gemVault | [gemwatch](gemwatch.png) | 1254 × 1254 | 955 × 410 | haven | 1594 × 684 |
 | gemWall | [gemwall](gemwall.png) | 1254 × 1254 | 1170 × 362 | haven | 1194 × 704 |
 | redBank | [emberspine](emberspine.png) | 1254 × 1254 | 316 × 1254 | lumen | 496 × 2464 |
 | redGate | [emberpiers](emberpiers.png) | 887 × 1774 | 282 × 1680 | lumen | 404 × 2464 |
-| redCorner | [maplecorner](maplecorner.png) | 1086 × 1448 | 816 × 1358 | lumen | 584 × 1226 |
-| redRun | [maplerun](maplerun.png) | 1024 × 1536 | 724 × 1398 | lumen | 584 × 1232 |
+| redCorner | [maplestairs](maplestairs.png) | 1312 × 1199 | 541 × 690 | lumen | 584 × 744 |
+| redRun | [maplestairs](maplestairs.png) | 1312 × 1199 | 535 × 1137 | lumen | 584 × 1242 |
 | emberWall | [emberwall](emberwall.png) | 1774 × 887 | 1738 × 790 | lumen | 3112 × 1528 |
 | snowLedge | [headland](headland.png) | 1024 × 1536 | 914 × 680 | lumen | 920 × 688 |
 | bloomLedge | [headland](headland.png) | 1024 × 1536 | 982 × 806 | lumen | 920 × 780 |
 | anchorWreck | [anchorwreck](anchorwreck.png) | 1024 × 1536 | 838 × 1536 | orrery | 1484 × 2476 |
+| gemLode | [gemlode](gemlode.png) | 2172 × 724 | 2080 × 568 | orrery | 1728 × 780 |
 | dragon | [dragon](dragon.png) | 1536 × 1024 | 1536 × 1024 | orrery | 2304 × 1536 |
 | mooring | [battery](battery.png) | 1536 × 1024 | 1302 × 470 | orrery | 1728 × 700 |
 
 ## Generation prompts
+
+The following nine originals were produced with the built-in ImageGen tool
+using the supplied reference views and existing coastal art. The dimensions
+above refer to the actual PNGs and the learned 2× atlas bake.
+
+### [gemgarden.png](gemgarden.png)
+
+```text
+Create a single 2048 × 2048 game texture atlas with real transparent alpha. Use the supplied screenshot only as visual reference. Isolate and faithfully repaint the two small amethyst structures from this game at very high detail. Match the game's hand-painted style, muted midnight indigo, deep aubergine rock planes, lavender highlights and restrained glowing violet seams, subtle chiseled brush strokes, sharp readable silhouettes. Use exactly the camera in the reference, verticals upright, horizontally aligned architecture, viewing the front and also a little of the top from above. No floor, backgrounds, cast shadows beyond objects, no interface, no lettering. Leave clear transparent padding on all four sides and between objects.
+MAIN ASSET in upper left 72% of the width and upper 63% of the height: the entire short standalone rock wall from upper left of reference. Five uneven tightly interlocked upright basalt slabs with fractured vertical edges and broad smooth blue lavender slanted rock caps, shoulder to shoulder. Same height, level base. Steep fronts in very dark purples. One slim luminous magenta vein tapering at both ends in right-middle slab, another thinner one at left. Just a few dark little purple stones at foot. No extra vegetation or ornaments attached to this wall. Wall silhouette is 1.62 times wider than tall.
+SECOND ASSET in upper right quarter with a clear transparent gap: the single tall slim end pillar of the bottom-right wall from reference, in isolation, roughly 3 times as tall as wide. Dark cleaved amethyst, one sloping pale facet on top, one small lilac crystal growing directly out of the flat cap. One warm aged brass chain draped diagonally and wrapped around its upper third from upper right down to a gold ring at left. Small knotted ball hangs on the left. No extension arms, complete base.
+BOTTOM BAND: three completely isolated separate botanical tufts like the ones to the left and right of the wall in the screenshot, spaced apart on transparency. Left, low arching wispy indigo and lavender grass clump. Center, layered lush plum purple fern. Right, two small bright lilac quartz shards nestled amongst a tuft of purple grass. Each in its own space. No other objects. High fidelity to the restrained palette and proportions of the reference.
+```
+
+### [gemwatch.png](gemwatch.png)
+
+```text
+Create a single square high-resolution 2048 × 2048 transparent game texture atlas for my fantasy pirate game. Two attached screenshots are reference images for exactly how the finished pieces should look. Clean professional hand-painted fantasy MOBA environment art, straight-on front and a little of the top visible as in the screenshots. Dark matte midnight purple rock faces, sharp lavender highlights, muted blue violet sloped stone tops, thin bright pinkish violet veins. Upright vertical lines, level horizontal wall bases. Precise details. Separate the following five pieces, generous transparent padding between pieces.
+TOP LEFT 78% width, top THIRD of height: the entire long horizontal wall in reference 1 above the hero. A wall of seven tightly packed broad rough monolithic vertical stone slabs. Keep the top edges mostly level with each individual top facet visibly sloping sharply upward to the right as in reference 1. Two slim glowing violet fissures, a few dark little chips and small tufts of dusty purple grass at foot. No captain, no statues, no treasure here.
+MIDDLE LEFT 78% width, SECOND THIRD of height: the horizontal dark purple rock wall in the top right of reference 2 in its entirety, with the single recognizable open pirate treasure chest filled with bright gold and three coins spilling on the ground, at the base at 70% of its width. Little purple tufts by its feet. Seven upright rock slabs. Two narrow luminous cracks.
+BOTTOM LEFT, 43% width: just the short section of three vertical violet stone slabs found immediately to the left of the stairs in reference 2, one vertical glowing purple vein. A few chips on ground. No posts, no metal, no gate or return.
+BOTTOM CENTER: the tiny detailed weathered old bronze statue with an antique nautical ship's wheel from reference 1. A pirate captain at a ship's wheel on a small sculpted rectangular pedestal with an anchor resting at his feet. The sculpture should be a separate square object on transparent background. No pillar underneath.
+RIGHT EDGE, rightmost 17% width of canvas: one separate straight vertical very tall and narrow violet rock wall segment for tileable coastal arm, from reference 1. Vertical rectangle with parallel sides, hand-cut overlapping angular facets. One bronze eye ring near the top of this stone wall with a hanging short length of rope tied to a little gold ship bell, as in reference 1. Single small violet chip further down. No captain here.
+No floor, ground, water, separate shadows, lettering, HUD, labels, UI, characters, sky, background, or other objects than the FIVE requested assets. No clipping. Leave clear transparent padding on all sides and between assets.
+```
+
+### [frostbasalt.png](frostbasalt.png)
+
+```text
+Create a single square high-resolution 2048 × 2048 RGBA game texture atlas, transparent cutout background. The image is the user's game reference. Isolate and faithfully repaint just the hand-painted frosty dark basalt ice fortress stonework. Exact same camera and painterly style as that image, no ground or shared scenery. True horizontal, true vertical, no isometric rotation. Tall monolithic dark charcoal blue basalt walls with large angular cleaved facets on their deep dark FRONT faces. Thin natural sparkling silver snow patches on the steel blue TOP planes. A few very thin luminous turquoise cracks running diagonally down the front faces. Tiny tufts of silver-blue frosted arctic grass at the foot. Some small beautiful AMBER LIT old maritime iron and glass lanterns, each resting in a carved dark niche in the rock, illuminating only a small patch of rock. No cannons, no chains, no metal walls, no pillars with bands, no purple.
+Use a carefully organized texture sheet layout. LEFT TWO THIRDS of image: three independent HORIZONTAL straight walls stacked in three separate rows with transparent padding between them. Each wall 2.3 times as wide as it is high. Their rear outline is nearly horizontal with tiny chips and shallow natural variation. All standing on a horizontal baseline. We see the top faces as well as the front faces like the reference.
+Upper row: isolate the uninterrupted long dark wall to left of stairs in screenshot with pale snow swept cap stones, one thin cyan crack and a single beautiful warm lantern tucked inside the LEFT end of the rocky facade.
+Middle row: isolate the horizontal wall to right of stairs, similar but different rocks and a hairline turquoise seam, NO lantern at all.
+Bottom row: one long wall of blue-black fractured rock like the one in the lower right of the screenshot, with a lovely single golden lantern nested in the CENTER of the wall and a very thin turquoise seam on one side.
+RIGHT THIRD of atlas: two separate, parallel, perfectly VERTICAL thin wall strips running top-to-bottom for almost the full height of the canvas, side by side, with a transparent gap, each approx 1:6 width to height. Seen from above like the long narrow side arms of the enclosure. Each tall strip shows the top row of jagged dark bluish grey rocks with glints of silver snow on top. The FIRST strip has two glowing amber lanterns on it, one near its head and a second one near its foot, looking like the short left arm of the enclosure in the screenshot. The SECOND strip only has rocks with little patches of white snow and NO lanterns, like the right arm.
+Exactly FIVE separate objects. Complete shapes with transparent gutters all around. No stairs, no corners or joined walls, no signs, no HUD, characters, ground, water, sky, shadows outside objects or lettering. Don't clip any objects. Sharply resolved premium fantasy ARPG game assets matching source.
+```
+
+### [nightcourt.png](nightcourt.png)
+
+```text
+Create one square high quality 2048 × 2048 RGBA game texture atlas of the user's beautiful arena assets in this image. Repaint these as precisely matching isolated game art, EXACTLY preserving the design and proportions. Art-directed handpainted, fine crisp polished silver edges with warm highlights, cool moonlight, midnight violet indigo deep stone, bright purple inset gems. NO background, no UI, no floor, no compass rose, no text. Four fully separate non-overlapping cutout assets in a fixed grid layout with a transparent gutter round each.
+UPPER THIRD of sheet, one long HORIZONTAL wall, width nearly full canvas width, height 31 percent of canvas: Straight FRONT ELEVATION of the featured dark arena wall segment with one centered, prominent polished SILVER octopus relief, purple diamond centrally set on its forehead. Silver tentacles reach almost to left and right ends. A thin carved silver bar and straps above it, dark violet beveled plinth stones below, precisely as in the screenshot. Straight level flat rectangle. No top view here. NO lanterns, NO pillars, NO outside scenery.
+BOTTOM LEFT third width of sheet below the wall: ONE perfectly vertical square-section dark indigo stone pillar from screenshot with a purple gem accent, silver bands, a single hanging marine glass LANTERN glowing WARM AMBER INSIDE its recess. Front view, include its beveled slightly tilted stone top cap. Full height of lower two thirds, NO cutoffs.
+BOTTOM MIDDLE third width of sheet: one tall arena center pillar from screenshot with dark PURPLE vertical timber recessed panel on front side, polished silver ANCHOR hanging from silver band at the top, stone violet-black beveled cap and base with silver trim around them. Stretch it to fill height of bottom two thirds, no cutoffs. No other objects.
+BOTTOM RIGHT third width of sheet: one single small perfectly ROUND silver-bordered violet stone MEDALLION with a glowing purple three-arm hurricane swirl in the middle, four silver diamonds at cardinal points, like the smaller ground inlays in image viewed from directly above. It must be ROUND. No compass or arrow. Isolated, no surroundings.
+All four subjects are separate with gaps around, not connected, full silhouettes. Keep same painterly style as input. NO shadows outside objects.
+```
+
+### [maplestairs.png](maplestairs.png)
+
+```text
+One square transparent RGBA sprite atlas with TWO separate mirrored L-shaped rock wall cutouts only. Use the user's uploaded game image as the precise design. Repaint the two flanking stone walls to the left and right of the lower staircase in this reference as isolated assets, retaining the exact hand-painted game camera angle. Left object in left 46% of image, right object in right 46%. No surroundings whatsoever. Each shaped like a capital letter L, the right one reversed, their two lower legs pointing towards each other across a TRANSPARENT gap. Each L's vertical stem is a slender straight coping of continuous dark slate rock, viewed from above, with visible long oblique fractured blue grey facets, dark and natural rather than square tiles. Muted silver edge highlights. A thick golden brown nautical rope winds twice around the narrow stone near the top with a single dangling little brass ring, like the image. Only two or three small red fallen maple leaves across entire length. At the lower elbow where it turns the corner, two rope bands again and a single beautiful glowing warm hanging golden lantern. Each L has a tall deep charcoal chipped monolithic vertical rock face running horizontally along its bottom, topped with a narrow cleaved rim. A few dark red ferns and tiny pebbles at foot of walls. Both close to the provided image. The LEFT L is very tall from near top to bottom of the sheet, its vertical stem taking 14 percent of canvas width and its front face wall about 44% of canvas width and 28% canvas height. The RIGHT mirrored L is shorter, from about one third height to bottom with its vertical stem taking 14 percent of canvas width and the lower wall the same size as the first one. Each wall has a level horizontal base and straight vertical endpoints suitable for joining onto the next part. No gate posts, no metal columns, no floor, no steps, no other parts, no shadow beyond the objects, no characters, no text or HUD. Two full silhouettes with transparent margins. High quality, crisp premium dark fantasy video game art, fine painted brush textures and confident lighting.
+```
+
+### [mapletide.png](mapletide.png)
+
+```text
+Create a square 2048 × 2048 transparent background RGBA high quality hand-painted game asset sheet. Follow the provided source artwork extremely closely. Extend its rock shoreline. We are using just the narrow dark stone seashore NOT the ship. EXACTLY FOUR isolated objects, four different long strips of coastal slate cliffs. Each strip has a continuous narrow jagged rim of charcoal blue fractured basalt, long sloping planar striations on top catching silvery slate-blue light, dark almost black vertical chipped stone faces dropping into the sea just like the source. A few SINGLE red maple leaves and sparse tiny burgundy ferns in the rock crevices. Very dark, muted. A THIN delicate line of white and turquoise luminous surf clinging to the rocks at the water's edge with a few half-submerged tiny rocks. No other water or ground. Same painterly illustration and high orthographic three-quarter view as source.
+SHEET DESIGN: The LEFT HALF of canvas contains TWO parallel tall thin strips isolated side by side, vertical rocks for the LEFT EDGE of the island, VERY long from top to bottom of picture. Like the reference but no shipwreck or any man-made objects. Each strip is approx FOUR to FIVE times taller than wide and slightly zigzagging. One turns slightly towards lower right as it goes down, the other slightly towards lower left. Waterline and foam only along their LEFT-facing edges.
+RIGHT HALF of canvas has TWO different horizontal long strips of the same rocks stacked one above the other, to be used along the SOUTH (bottom) edge of the island. Waterline foam along BOTTOM edge of these. Each one a long uninterrupted line of dark rock shelves three to four times as wide as high, the second more angular and jagged.
+Keep strips fairly straight so they can be laid end to end to make a continuous edge. Separate cutouts with a bit of transparent margin, no clipping. No islands, no rounded boulder piles, no people, no big waves, no large plants, no green, no gold, no ships, no metal, no rocks floating in the sky, no UI text or letters, no cast shadows outside objects.
+```
+
+### [lilactide.png](lilactide.png)
+
+```text
+One square transparent background game spritesheet with FOUR completely separate cutouts of cliff shores like the purple rocks in the LOWER half of the source painting (ignore its upper snowy rocks). Precision hand painted AAA fantasy game art. Extremely close to reference! Narrow, long, dark indigo stone cliffs with clearly defined large sheer cut crystal-like planes highlighted with cool lavender. A few deep purple ferns with lilac rim lights, trailing violet flowers and tiny patches of purple grass. A very thin subtle line of white and turquoise sea foam running along the waterline where the vertical rocks meet the water. Absolutely NO round piles of boulders. Long flat cliff shelves of dark purple slate, cleaved angular prisms viewed from high three quarter orthographic camera.
+Layout for the sheet. LEFT HALF: two tall, slender, nearly VERTICAL coast strips side by side, for the EAST edge of this island, each a continuous long line of rocks FOUR times taller than wide, from very top to very bottom of canvas. Ocean foam clings just to their RIGHT sides. A gently jagged zig-zag astern in each.
+RIGHT HALF: two HORIZONTAL shelves of crystal rocks running left to right, the first above the second, for the SOUTH coast. Their foam runs along bottom, their top edges are flatter. Three times as wide as high. Keep full silhouettes with transparent margins and space between the four separate strips. No backgrounds, no floor, no ships, no green, no snow, no water outside the thin white wavelets. No UI, text or characters.
+```
+
+### [frosttide.png](frosttide.png)
+
+```text
+One square transparent background game spritesheet with FOUR completely separate cutouts of cliff shores like the sharp blue ice slate in the UPPER half of the source painting (ignore its lower purple rocks). Precision hand painted AAA fantasy game art. Extremely close to reference! Narrow, long, dark steel-blue stone cliffs with clearly defined large sheer cut crystal-like planes highlighted with cool glacial blue light. A few tiny silver frosted fern fronds, white drifts of snow and isolated icicles. A very thin subtle line of white and turquoise sea foam running along the waterline where the vertical rocks meet the water. Absolutely NO round piles of boulders. Long flat cliff shelves of deep blue rocks, cleaved angular spiky slab prisms viewed from high three quarter orthographic camera.
+Layout for the sheet. LEFT HALF: two tall, slender, nearly VERTICAL coast strips side by side, for the EAST edge of this island, each a continuous long line of rocks FOUR times taller than wide, from very top to very bottom of canvas. Ocean foam clings just to their RIGHT sides. A gently jagged zig-zag astern in each.
+RIGHT HALF: two HORIZONTAL shelves of crystal rocks running left to right, the first above the second, for the NORTH coast. Foamy edges and snow-capped ledges. Three times as wide as high. Keep full silhouettes with transparent margins and space between the four separate strips. No backgrounds, no floor, no ships, no green, no purple, no water outside the thin white wavelets. No UI, text or characters.
+```
+
+### [harborbank.png](harborbank.png)
+
+```text
+Repaint just five separate pieces from the provided green corner of the user's handpainted fantasy game. Square 2048 × 2048 premium crisp detailed game asset atlas, transparent alpha background with clear gutters. Match the user's game image exactly in camera, atmosphere, palette and brush strokes.
+LEFT THIRD: one single very tall narrow strip of the steep coast from the LEFT edge in this image. We see long steeply slanted dark slate rock faces in receding jagged steps, muted highlights, mossy crevices and emerald fern clumps on the top and right. Delicate white surf clings to the bottom left of the steep rocks. Two small waterfalls at its middle. Like the reference left shore. NO background, NO ocean. From y2% to 98%.
+RIGHT TWO THIRDS: Four separated pieces stacked vertically.
+1. Top row: a long HORIZONTAL rectangular medieval nautical dark brown wood wall panel with two muted polished gold carved WAVES as the logo at center, flanked by aged bronze riveted vertical straps on either side. Narrow trim of dark slate blocks along top and bottom, raw endpoints. Same shape as the wave in the screenshot on the wall under the stairs. Straight-on front elevation view, rectangular, aligned with the canvas axes, proportions 3.5:1.
+2. Second row: isolated front view decoration group for hanging on wall like in the reference. A small brown fishing NET hanging attached on two hooks, a dark vintage timber barrel and little box by its side with three tiny ferns right at bottom, no plinth.
+3. Third row: A long horizontal single strip of low moss, ferns, tiny green meadow grasses with a couple small stones here and there scattered naturally like the borders at the bottom of the walls in the provided image. NO wall itself here.
+4. Fourth row: LONG HORIZONTAL precisely top-down single row of four big flat dark steel grey slate capstone tiles as on the wall tops in image. Muted soft silver and warm gold rim light, weathered edges.
+All objects separated, no other parts, transparent gaps between all, no floor/ground, no characters, no crabs, NO background, no letters, no UI.
+```
+
+## Earlier generation prompts
 
 ### [quay.png](quay.png)
 

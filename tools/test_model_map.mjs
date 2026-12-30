@@ -6,7 +6,7 @@ import {elevation,unproject} from "../js/model-map.js";
 import {terrainMesh} from "../js/model-mesh.js";
 import {readFileSync} from "node:fs";
 import {surface,assets,maxLights} from "../js/model-materials.js";
-import {walls} from "../js/model-wall-atlas.js";
+import {walls,retained} from "../js/model-wall-atlas.js";
 import {routes,spline} from "./model_routes.cjs";
 import {portalFrames} from "../js/model-portal.js";
 import {buildQuay} from "../js/quay-geometry.js";
@@ -49,6 +49,11 @@ for(const name of assets){
 assert.equal(new Set(Object.values(surface)).size,Object.keys(surface).length);
 const districts=new Map();
 const details=new Map([
+  [surface.quayCliff,0],[surface.quayNet,0],[surface.quayMoss,0],[surface.quayWave,0],
+  [surface.mapleRim,2],[surface.mapleShelf,2],[surface.mapleShoal,2],
+  [surface.lilacRim,3],[surface.lilacShelf,3],[surface.lilacShoal,3],
+  [surface.iceRim,1],[surface.iceSpur,1],[surface.iceShelf,1],[surface.iceShoal,1],
+  [surface.wisp,3],[surface.plume,3],[surface.bud,3],[surface.helm,3],
   [surface.spring,0],[surface.fernBank,0],[surface.lilyBank,0],[surface.flatBank,0],[surface.geode,3],
   [surface.cleats,0],[surface.hawser,0],[surface.fishnet,0],[surface.coil,0],
   [surface.anchorWreck,2],[surface.dragon,3],[surface.bloomLedge,3],
@@ -56,8 +61,9 @@ const details=new Map([
 ]);
 for(const [atlas,cells] of Object.entries(walls)){
   assert(assets.includes(atlas));
-  const retained=atlas==="haven"?627:0;
-  const occupied=[[retained,0,1254-retained,1254]];
+  const original=retained[atlas];
+  assert.notEqual(original,undefined,"missing retention rule for "+atlas);
+  const occupied=original===null?[]:[original];
   for(const [name,[art,[sx,sy,sw,sh],rect]] of Object.entries(cells)){
     const png=readFileSync(new URL("../art/model-map/"+art+".png",import.meta.url));
     assert(sx>=0&&sy>=0&&sx+sw<=png.readUInt32BE(16)&&sy+sh<=png.readUInt32BE(20),name+" crop");
@@ -68,8 +74,10 @@ for(const [atlas,cells] of Object.entries(walls)){
     }
     occupied.push(rect);
     assert(Number.isInteger(surface[name])&&!districts.has(surface[name]),name);
-    if(details.has(surface[name]))continue;
-    districts.set(surface[name],art.startsWith("gem")?3:art==="mapleface"||atlas==="lumen"?2:atlas==="cooper"?0:1);
+    if(name.startsWith("frost"))assert.equal(art,"frostbasalt");
+    if(["nightcourt","marble","reefs"].includes(art))continue;
+    if(details.has(surface[name])||surface[name]===surface.shard)continue;
+    districts.set(surface[name],art.startsWith("gem")?3:art==="mapleface"||atlas==="lumen"?2:atlas==="cooper"||art==="harborbank"?0:1);
   }
 }
 const paths=routes().map(([width,points])=>{
@@ -170,7 +178,12 @@ for(const layout of layouts){
   for(let i=0;i<count;i++){
     const [x,y,z]=buffer.subarray(i*8,i*8+3),kind=attributes[3*i+2];
     if(details.has(kind)){
-      assert.equal((x>mid?1:0)+(y>mid?2:0),details.get(kind),"detail quadrant");
+      if(kind>=surface.mapleRim&&kind<=surface.iceShoal){
+        const zone=details.get(kind);
+        assert(Math.abs(y-mid)>305*sy||Math.abs(x-mid)>471*k,"coast extends into play");
+        assert(zone===2?x<mid+23*k:x>mid-23*k,"wrong coast");
+        assert(zone===1?y<mid+48*sy:y>mid-64*sy,"wrong coast "+kind);
+      }else assert.equal((x>mid?1:0)+(y>mid?2:0),details.get(kind),"detail quadrant");
       // Keep the new cascades outside the two timber walkways.
       if(kind===surface.geode)assert((x-mid)/k>600,"grotto covers the eastern path");
       if(kind===surface.spring)assert((mid-x)/k>595,"spring covers the western path");
@@ -181,6 +194,7 @@ for(const layout of layouts){
       continue;
     }
     if(kind===surface.shard)assert(z>capZ,"floating shard intersects the cap");
+    if(kind>=surface.frostLantern&&kind<=surface.frostReturn)assert(z>=0&&z<=capZ,"frost wall height");
     if(kind===surface.quayPanel||kind===surface.quayPost)
       assert(z===0||z===capZ,"uneven slate cap");
     if(!districts.has(kind))continue;
@@ -191,7 +205,7 @@ for(const layout of layouts){
     if(Math.abs(row-194)<20)assert(Math.abs(col-227)>=20*settings.width/100-1.1);
     if(Math.abs(row-1026)<18)assert(Math.abs(col-230)>=37*settings.width/100-.01);
   }
-  for(const name of ["quayPanel","frostChain","emberWall","gemWall"])
+  for(const name of ["quayPanel","frostCorner","emberWall","gemCourt"])
     assert(campFaces.has(surface[name]),"missing portal-facing camp wall "+name);
   // Check the actual GPU positions. Closed solids share every edge
   // twice in opposite directions, including at the three-way mitre.
@@ -201,7 +215,8 @@ for(const layout of layouts){
   let faces=0,diagonal=false,front=false,cheek=false;
   for(let i=0;i<count;i+=3){
     const type=attributes[3*i+2];
-    if(type<surface.gemPier||type>surface.gemWall)continue;
+    const paintedFace=type>=surface.gemIslet&&type<=surface.gemSteps;
+    if(!paintedFace&&(type<surface.gemPier||type>surface.gemWall))continue;
     const points=[i,i+1,i+2].map(j=>Array.from(buffer.subarray(j*8,j*8+3)));
     faces++;
     for(const [j,p] of points.entries()){
@@ -212,7 +227,7 @@ for(const layout of layouts){
       assert(!edges.has(key),"duplicate face edge");
       edges.set(key,[p,q]);
       // UV seams can run along a mitre, never across a painted bevel.
-      if((type===surface.gemLode||type===surface.gemFacet)&&p[2]===capZ&&q[2]===capZ){
+      if((paintedFace||type===surface.gemVault||type===surface.gemLode||type===surface.gemFacet)&&p[2]===capZ&&q[2]===capZ){
         const a=cornerUV(i+j),b=cornerUV(i+(j+1)%3);
         if(buffer[i*8+5]===1)caps.add(a+"|"+b);
         else folds.push(b+"|"+a);
@@ -234,7 +249,7 @@ for(const layout of layouts){
     }
   }
   assert(front&&diagonal&&cheek);
-  assert.equal(folds.length,4);
+  assert.equal(folds.length,7);
   for(const fold of folds)assert(caps.has(fold),"discontinuous amethyst bevel");
   // Measure perpendicular to the actual edge, including the diagonal.
   // A free end is one thickness long. Every other edge must have a
@@ -272,6 +287,11 @@ for(const layout of layouts){
   const types=new Set();
   for(let i=2;i<count*3;i+=3)types.add(attributes[i]);
   for(const [name,id] of Object.entries(surface))assert(types.has(id),name+" missing from terrain");
+  for(const [kind,n] of [[surface.pitSeal,4],[surface.pitFrieze,4],[surface.pitAnchor,2]]){
+    let vertices=0;
+    for(let i=0;i<count;i++)if(attributes[i*3+2]===kind)vertices++;
+    assert.equal(vertices,n*6,"arena panels "+kind);
+  }
   assert(lamps.length<=maxLights&&lamps.flat().every(Number.isFinite));
   const frames=portalFrames(layout);
   assert.equal(frames.length,4);

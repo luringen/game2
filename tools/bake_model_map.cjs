@@ -84,7 +84,7 @@ async function surfaceMap(src){
   try{
     if(process.argv.length===2||process.argv.slice(2).includes("routes"))require("./model_routes.cjs").writePlan();
     const assets=["parquet","admiralty","lumen","cooper","basalt","salon","biomes","reefs","ocean","leaves","slate","orrery","crest","haven"];
-    const {walls}=await import("../js/model-wall-atlas.js");
+    const {walls,retained}=await import("../js/model-wall-atlas.js");
     for(const name of assets){
       if(process.argv.length>2&&!process.argv.slice(2).includes(name))continue;
       const p=await browser.newPage();
@@ -100,24 +100,34 @@ async function surfaceMap(src){
         for(const [id] of cells){
           pictures[id]??="data:image/png;base64,"+fs.readFileSync("art/model-map/"+id+".png").toString("base64");
         }
-        src=await p.evaluate(async ({name,n,cells,pictures})=>{
+        src=await p.evaluate(async ({name,n,cells,pictures,original})=>{
           const c=document.createElement("canvas");c.width=c.height=n;
           const ctx=c.getContext("2d");ctx.imageSmoothingQuality="high";
           for(const [id,url] of Object.entries(pictures)){
             const im=new Image();im.src=url;await im.decode();
             if(id===name){
               if(im.width!==1254||im.height!==1254)throw Error("Invalid Model Map source size");
-              const x=name==="haven"?627:0;
-              ctx.drawImage(im,x,0,1254-x,1254,x,0,1254-x,1254);
+              if(original)ctx.drawImage(im,...original,...original);
             }
-            for(const [source,crop,target] of cells){
+            for(const [source,crop,target,outline] of cells){
               if(source!==id)continue;
               if(crop[0]+crop[2]>im.width||crop[1]+crop[3]>im.height)throw Error("Invalid crop for "+id);
-              ctx.drawImage(im,...crop,...target);
+              // Adjacent silhouettes can share transparent corners in a sheet.
+              if(outline){
+                ctx.save();
+                ctx.translate(target[0],target[1]);
+                ctx.scale(target[2]/crop[2],target[3]/crop[3]);
+                ctx.translate(-crop[0],-crop[1]);
+                ctx.beginPath();
+                for(const [x,y] of outline)ctx.lineTo(x,y);
+                ctx.clip();
+                ctx.drawImage(im,0,0);
+                ctx.restore();
+              }else ctx.drawImage(im,...crop,...target);
             }
           }
           return c.toDataURL();
-        },{name,n,cells,pictures});
+        },{name,n,cells,pictures,original:retained[name]});
       }
       if(name==="crest"){
         // Keep both original paintings at 1:1 in the master atlas.

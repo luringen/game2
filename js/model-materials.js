@@ -4,16 +4,22 @@ import {walls} from "./model-wall-atlas.js";
 export const surface={
   floor:0,plain:1,emblem:2,lamp:3,cap:4,brass:5,terrace:6,
   prism:7,barrel:8,rail:9,tread:10,skirt:11,post:12,ring:13,grey:14,arena:15,
-  reef:16,crag:17,fern:18,flowers:19,ocean:20,surf:21,amethyst:22,tideLamp:23,
-  outcrop:24,bed:25,ivy:26,tuft:27,planter:28,rope:29,badge:30,globe:31,
-  pendant:32,frieze:33,scroll:34,garland:36,helm:38,shelf:39,smuggler:40,
+  fern:18,flowers:19,ocean:20,surf:21,amethyst:22,tideLamp:23,
+  outcrop:24,bed:25,tuft:27,planter:28,rope:29,badge:30,globe:31,
+  pendant:32,garland:36,helm:38,shelf:39,smuggler:40,
   palm:41,thicket:42,chain:43,ensign:44,emberFern:45,
   quayPanel:46,quayPost:47,spring:48,cleats:49,hawser:50,fishnet:51,coil:52,
   redBank:53,redCorner:54,redGate:55,emberWall:56,
-  frostGun:57,frostChain:58,frostWest:59,frostEast:60,frostPanel:61,frostReturn:62,
-  frostBow:63,frostPort:64,gemPier:65,gemGate:66,gemVault:67,gemLode:68,gemFacet:69,gemWall:70,
+  frostLantern:57,frostPlain:58,frostCorner:59,frostPillar:60,frostReturn:61,
+  gemPier:65,gemGate:66,gemVault:67,gemLode:68,gemFacet:69,gemWall:70,
   snowLedge:71,bloomLedge:72,dragon:73,mooring:74,anchorWreck:75,redRun:76,shard:77,mapleFace:78,
-  fernBank:79,flatBank:80,lilyBank:81,geode:82,sedge:83,bracken:84
+  fernBank:79,flatBank:80,lilyBank:81,geode:82,sedge:83,bracken:84,
+  gemIslet:85,gemCourt:86,gemSteps:87,wisp:88,plume:89,bud:90,
+  pitTorch:91,pitAnchor:92,pitFrieze:93,pitSeal:94,
+  pitStone:95,pitSilver:96,pitCap:97,pitRail:98,pitTread:99,
+  mapleRim:100,mapleShelf:101,mapleShoal:102,lilacRim:103,lilacShelf:104,lilacShoal:105,
+  iceRim:106,iceSpur:107,iceShelf:108,iceShoal:109,
+  quayWave:110,quayLid:111,quayMoss:112,quayCliff:113,quayNet:114
 };
 // Survey offsets of the wreck's waterline. Both the rock and the
 // broken reflection below its lantern scale with the map.
@@ -130,6 +136,9 @@ vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone,out float shoulde
 
   // Timber remains on the seaward galleries, outside the footpaths.
   float hall=max(a.x-525.,min(a.y-429.,a.x-300.));
+  // Hide the cold gallery join beneath the eastern stone return.
+  float icePier=smoothstep(208.,294.,loc.x)*smoothstep(220.,320.,-loc.y);
+  hall=mix(hall,max(a.x-497.,min(a.y-412.,a.x-303.)),icePier);
   float deck=smoothstep(-aa,aa,hall);
   oak*=mix(mix(vec3(1.),vec3(.85,1.13,1.45),zone.x),
            mix(vec3(1.14,.90,.76),vec3(.81,.8,1.62),zone.x),zone.y);
@@ -141,33 +150,21 @@ vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone,out float shoulde
   stone=vec4(normal*2.15,max(.295,rough-.09+.046*grit),1.-deck);
   return color;
 }
+// The continuous marble painting follows the pit. Retain the relief
+// and worn cracks of the surrounding flagstones.
+vec3 marble(vec2 uv,vec2 dx,vec2 dy){
+  vec4 box=vec4(${walls.haven.arena[2]})/2048.;
+  return textureGrad(haven,box.xy+box.zw*clamp(uv,.004,.996),dx*box.zw,dy*box.zw).rgb;
+}
 vec3 pitFloor(vec2 local,vec2 dx,vec2 dy,out vec4 stone){
-  vec2 flow=local/131.+.052*sin(local.yx*.039+sin(local*.019));
-  vec3 slab=textureGrad(slate,flow,dx/131.,dy/131.).rgb;
-  vec3 data=textureGrad(reliefMap,flow,dx/131.,dy/131.).rgb;
-  stone=vec4((data.rg-.5)*1.5,data.b,.77);
-  vec3 color=slab*vec3(1.13,1.36,1.35);
-  vec2 xy=local-vec2(0.,6.5),p=abs(xy);
-  float r=length(p),aa=clamp(length(dx)*.8,.12,2.);
-  float angle=atan(p.y,p.x+.0001);
-  float ring=min(min(abs(r-89.),abs(r-94.)),abs(r-102.));
-  float tick=step(89.,r)*step(r,94.)*lineAt(90.*sin(angle*32.)/32.,.14,aa);
-  // Four long and four short compass points. Alternate the burnished
-  // faces and the darker side of the engraved brass.
-  float arrow=min(p.y,p.x)+max(p.y,p.x)*.18-20.;
-  vec2 q=abs(vec2(p.x-p.y,p.x+p.y))*.707107;
-  float needle=q.x+q.y*.16-11.;
-  float metal=max(tick,lineAt(ring,.36,aa));
-  float halfSide=step(0.,xy.x*xy.y);
-  float flank=mix(1.-halfSide,halfSide,step(p.x,p.y));
-  metal=mix(metal,mix(.16,.42,halfSide),1.-smoothstep(-aa,aa,needle));
-  metal=max(metal,lineAt(needle,.25,aa));
-  metal=mix(metal,mix(.22,.74,flank),1.-smoothstep(-aa,aa,arrow));
-  metal=max(metal,lineAt(arrow,.42,aa));
-  float notch=abs(max(p.x,p.y)-110.)+1.6*min(p.x,p.y);
-  metal=max(metal,1.-smoothstep(3.,3.+aa,notch));
-  vec3 brass=vec3(.47,.217,.071)*(.55+6.*slab.g);
-  return mix(color,brass,metal*.87);
+  vec2 flow=local/158.+.044*sin(local.yx*.039+sin(local*.019));
+  vec3 slab=textureGrad(slate,flow,dx/158.,dy/158.).rgb;
+  vec3 data=textureGrad(reliefMap,flow,dx/158.,dy/158.).rgb;
+  stone=vec4((data.rg-.5)*1.36,max(.32,data.b-.13),.84);
+  vec2 scale=vec2(470.,336.);
+  vec3 vein=marble(local/scale+.5,dx/scale,dy/scale);
+  float glint=smoothstep(.038,.125,vein.g);
+  return vec3(.45,.17,.81)*(vein.g*.43+slab.g*.61)+vec3(.072,.029,.11)*glint;
 }
 vec3 terraceFloor(vec3 oak,vec2 dx,vec2 dy){
   vec2 q=abs(uv-.5);
@@ -199,7 +196,7 @@ vec3 floorLight(vec3 wood,float relief,vec4 stone){
   vec2 nw=smoothstep(vec2(0.,18.),vec2(229.,189.),(chart.x-world.xy)/vec2(unit,chart.y));
   float shade=nw.x*nw.y;
   float dapple=noise2(world.xy/(unit*52.))*.17+noise2(world.xy/(unit*21.))*.085;
-  diffuse*=mix(vec3(1.),vec3(.28,.337,.255)+dapple,shade);
+  diffuse*=mix(vec3(1.),vec3(.75,.74,.62)+dapple,shade);
   vec3 spec=vec3(0);
   for(int i=0;i<lightCount;i++){
     vec4 source=lamps[i];
@@ -252,16 +249,22 @@ void main(){
   vec2 loc=(world.xy-chart.x)/vec2(unit,chart.y);
   vec2 du=dFdx(loc),dv=dFdy(loc),su=dFdx(uv),sv=dFdy(uv);
   bool lantern=kind==${surface.lamp}||kind==${surface.tideLamp}||kind==${surface.amethyst};
-  bool reef=kind>=${surface.reef}&&kind<=${surface.flowers};
+  bool reef=kind==${surface.fern}||kind==${surface.flowers};
+  bool shore=kind>=${surface.mapleRim}&&kind<=${surface.iceShoal};
+  bool ornament=kind>=${surface.pitTorch}&&kind<=${surface.pitSeal};
+  bool masonry=kind>=${surface.pitStone}&&kind<=${surface.pitTread};
+  bool harbor=kind>=${surface.quayWave}&&kind<=${surface.quayNet};
   bool sea=kind==${surface.ocean}||kind==${surface.surf};
   bool quay=kind==${surface.quayPanel}||kind==${surface.quayPost};
   bool tackle=kind>=${surface.cleats}&&kind<=${surface.coil};
   bool autumnWall=(kind>=${surface.redBank}&&kind<=${surface.emberWall})||
                   kind==${surface.redRun}||kind==${surface.mapleFace};
-  bool iceWall=kind>=${surface.frostGun}&&kind<=${surface.frostPort};
+  bool iceWall=kind>=${surface.frostLantern}&&kind<=${surface.frostReturn};
   bool bank=kind==${surface.spring}||(kind>=${surface.fernBank}&&kind<=${surface.geode});
   bool strand=(kind>=${surface.snowLedge}&&kind<=${surface.anchorWreck})||bank;
-  bool gem=kind>=${surface.gemPier}&&kind<=${surface.gemWall};
+  bool facade=kind>=${surface.gemIslet}&&kind<=${surface.gemSteps};
+  bool gem=facade||(kind>=${surface.gemPier}&&kind<=${surface.gemWall});
+  bool purplePlants=kind>=${surface.wisp}&&kind<=${surface.bud};
   vec4 texel=vec4(1.);
   if(painted){
     if(paving||kind==${surface.terrace}){
@@ -305,7 +308,13 @@ void main(){
         float coverage=smoothstep(.002,.048,rim)
           *smoothstep(-4.,camp?8.:16.,min(inner,shoulder)+fringe*1.55);
         vec3 soil=paint.rgb;
-        if(cell.x+cell.y==0.)soil*=vec3(2.87,2.38,1.42);
+        if(cell.x+cell.y==0.){
+          // Moss gives way to dry trampled soil in the open part of each camp.
+          soil=soil*vec3(1.04,1.08,.72)+vec3(.021,.028,.006);
+          float bare=1.-smoothstep(.055,.34,length(uv-.5)+jitter.x*.065);
+          if(camp)soil=mix(soil,vec3(.12,.098,.053)*(.85+noise2(loc*.34)*.23),bare*.62);
+          coverage*=smoothstep(.006,.093,rim);
+        }
         else if(cell.x>cell.y){
           // Keep the high snow streaks softer than the hero's silhouette.
           soil=soil*vec3(1.13,1.24,1.12)/(1.+soil.g*1.75)+vec3(.009,.021,.021);
@@ -337,27 +346,41 @@ void main(){
       texel=kind==${surface.prism}?textureGrad(lumen,p*scale,dx*scale,dy*scale):
                                       textureGrad(cooper,p*scale,dx*scale,dy*scale);
     }
-    else if(kind==${surface.shard}){
-      // Floating shards share a single cutout from the end pier.
-      vec4 box=vec4(${walls.haven.gemPier[2]})/2048.;
-      vec2 size=box.zw*vec2(.34,.069);
-      texel=textureGrad(haven,box.xy+box.zw*vec2(.395,0.)+size*uv,su*size,sv*size);
+    else if(masonry){
+      vec2 f=(world.xy-chart.x+vec2(.34,-1.)*world.z)/unit;
+      vec2 scale=vec2(590.,428.);
+      texel.rgb=marble(f/scale+.5,du/scale,dv/scale);
     }
-    else if(quay||tackle||autumnWall||iceWall||gem||strand){
+    else if(quay||tackle||autumnWall||iceWall||gem||strand||purplePlants||reef||shore||ornament||harbor||
+            kind==${surface.helm}||kind==${surface.shard}||kind==${surface.emberFern}){
       vec4 box=vec4(0.);
       ${wallRects}
       box/=2048.;
       vec2 q=uv;
+      if(reef||kind==${surface.emberFern})q.x+=.005*sin(clock*1.72+world.x/unit*.035)*(1.-q.y);
+      if(kind==${surface.emberFern})box=vec4(${walls.reefs.fern[2]})/2048.;
+      if(purplePlants&&kind!=${surface.bud})q.x+=.006*(1.-q.y)*sin(clock*1.41+loc.x*.051+loc.y*.013);
       if(kind==${surface.redGate}||kind==${surface.redBank}||kind==${surface.emberWall})q.x+=.003*sin(clock*1.72+loc.x*.071)*(1.-smoothstep(.0,.32,q.y));
       vec2 cell=box.xy+box.zw*clamp(q,.005,.995);
-      if(kind==${surface.gemLode}||(kind>=${surface.dragon}&&kind<=${surface.anchorWreck}))texel=textureGrad(orrery,cell,su*box.zw,sv*box.zw);
+      if(kind==${surface.gemGate}&&q.y<0.){
+        vec4 end=vec4(${walls.leaves.gemCourt[2]})/2048.;
+        vec2 stretch=vec2(.165,2.64);
+        vec2 join=vec2(.825,.883)+q*stretch;
+        texel=textureGrad(leaves,end.xy+join*end.zw,su*end.zw*stretch,sv*end.zw*stretch);
+      }
+      else if(kind==${surface.gemLode}||(kind>=${surface.dragon}&&kind<=${surface.anchorWreck}))texel=textureGrad(orrery,cell,su*box.zw,sv*box.zw);
       else if(quay||tackle||bank||kind==${surface.gemFacet}||kind==${surface.mapleFace})
         texel=textureGrad(cooper,cell,su*box.zw,sv*box.zw);
-      else if(iceWall||gem)texel=textureGrad(haven,cell,su*box.zw,sv*box.zw);
+      else if(kind==${surface.pitAnchor}||kind==${surface.quayNet})texel=textureGrad(haven,cell,su*box.zw,sv*box.zw);
+      else if(shore||reef||harbor||kind==${surface.emberFern})texel=textureGrad(reefs,cell,su*box.zw,sv*box.zw);
+      else if(ornament||facade||purplePlants||kind==${surface.helm})texel=textureGrad(leaves,cell,su*box.zw,sv*box.zw);
+      else if(iceWall||gem||kind==${surface.shard})texel=textureGrad(haven,cell,su*box.zw,sv*box.zw);
       else texel=textureGrad(lumen,cell,su*box.zw,sv*box.zw);
-      // The old cutouts have transparent edges. Keep the masonry solid
-      // beneath their chains, flowers and treasure instead of punching holes.
-      if(gem&&texel.a<1.){
+      // Fill the old mitred stone strips, but preserve the broken silhouette
+      // along the free edges of the new paintings.
+      bool joint=(kind==${surface.gemPier}&&uv.y>.66)||
+                 (kind==${surface.gemSteps}&&(loc.x<412.?uv.x<.22:uv.x>.71));
+      if((joint||kind==${surface.gemWall}||kind==${surface.gemLode}||kind==${surface.gemFacet})&&texel.a<1.){
         vec4 stoneBox=vec4(${walls.haven.gemWall[2]})/2048.;
         vec2 tile=stoneBox.zw*vec2(.12,.38);
         vec2 origin=stoneBox.xy+stoneBox.zw*vec2(.23,.29);
@@ -366,17 +389,14 @@ void main(){
       }
     }
     else if(kind==${surface.outcrop})texel=textureGrad(slate,p,dx,dy);
-    else if(kind>=${surface.ivy}&&kind<=${surface.rope}){
-      int slot=kind-${surface.ivy};
+    else if(kind>=${surface.tuft}&&kind<=${surface.rope}){
+      int slot=kind-${surface.tuft}+1;
       vec2 q=uv;
-      if(slot<2)q.x+=.006*sin(clock*1.53+world.x/unit*.031)*(slot==0?q.y:1.-q.y);
-      texel=textureGrad(leaves,(vec2(slot%2,slot/2)+clamp(q,.005,.995))*.5,su*.5,sv*.5);
+      if(slot==1)q.x+=.006*sin(clock*1.53+world.x/unit*.031)*(1.-q.y);
+      float scale=627./2048.;
+      texel=textureGrad(leaves,(vec2(slot%2,slot/2)+clamp(q,.005,.995))*scale,su*scale,sv*scale);
     }
-    else if(kind==${surface.emberFern}){
-      vec2 q=uv;
-      q.x+=.006*sin(clock*1.72+world.x/unit*.035)*(1.-q.y);
-      texel=textureGrad(reefs,(clamp(q,.009,.99)+vec2(0,1))*.5,su*.5,sv*.5);
-    }
+
     else if(kind==${surface.sedge}||kind==${surface.bracken}){
       vec2 q=uv;
       q.x+=.009*(1.-q.y)*sin(clock*1.41+loc.x*.051+loc.y*.013);
@@ -400,33 +420,25 @@ void main(){
       vec4 box=(kind==${surface.badge}?vec4(300.,32.,1448.,1086.):vec4(32.,1200.,1983.,793.))/2048.;
       texel=textureGrad(crest,box.xy+uv*box.zw,su*box.zw,sv*box.zw);
     }
-    else if(kind>=${surface.globe}&&kind<=${surface.scroll}){
-      vec4 box=kind==${surface.globe}?vec4(.119,0.,.333,.594):
-               kind==${surface.pendant}?vec4(.631,.01,.208,.56):
-               kind==${surface.frieze}?vec4(.016,.599,.968,.163):vec4(.016,.806,.968,.151);
+    else if(kind==${surface.globe}||kind==${surface.pendant}){
+      vec4 box=kind==${surface.globe}?vec4(.119,0.,.333,.594):vec4(.631,.01,.208,.56);
       box*=1254./2048.;
       texel=textureGrad(orrery,box.xy+box.zw*uv,su*box.zw,sv*box.zw);
     }
-    else if(kind==${surface.garland}||kind==${surface.helm}){
-      bool flags=kind==${surface.garland};
+    else if(kind==${surface.garland}){
       vec2 q=uv;
-      if(flags)q.x+=.007*sin(clock*1.26+loc.x*.03)*uv.y;
-      vec2 dim=vec2(.5,flags?.237:.523);
+      q.x+=.007*sin(clock*1.26+loc.x*.03)*uv.y;
+      vec2 dim=vec2(.5,.237);
       float scale=1254./2048.;
-      texel=textureGrad(haven,(q*dim+vec2(.5,flags?.135:.477))*scale,su*dim*scale,sv*dim*scale);
+      texel=textureGrad(haven,(q*dim+vec2(.5,.135))*scale,su*dim*scale,sv*dim*scale);
       // Reject the neutral, faint fringe in the painted negative spaces.
       if(texel.b>.24&&texel.b>texel.r*.46&&
-          !(flags&&uv.y>.56&&texel.r>.81))texel.a=0.;
+          !(uv.y>.56&&texel.r>.81))texel.a=0.;
     }
-    else if(reef){
-      int slot=kind-${surface.reef};
-      vec2 q=uv;
-      if(slot>=2)q.x+=.005*sin(clock*1.72+world.x/unit*.035)*(1.-q.y);
-      q=clamp(q,.009,.99);
-      q=(q+vec2(slot%2,slot/2))*.5;
-      texel=textureGrad(reefs,q,su*.5,sv*.5);
-    }else if(sea){
-      vec2 q=loc/vec2(236.,178.);
+    else if(sea){
+      // Both layers use the same waterline projection. Breakers are one
+      // unit above the sea, so matching their phases avoids visible seams.
+      vec2 q=(loc-vec2(0.,world.z/chart.y))/vec2(236.,178.);
       vec2 velocity=vec2(.0046,-.0052)*clock;
       vec3 swell=textureGrad(ocean,q+velocity,du/203.,dv/203.).rgb;
       vec3 breakwater=textureGrad(ocean,q*1.63-velocity*.86,du/124.,dv/124.).rgb;
@@ -454,7 +466,7 @@ void main(){
       }
       if(kind==${surface.surf}){
         float foam=(1.-smoothstep(.17,.95,uv.y))*(.66+.34*sin(uv.y*17.+clock*1.4+q.x*22.));
-        texel.rgb+=foam*vec3(.23,.94,.87)*(.007+4.25*breakwater.g);
+        texel.rgb+=foam*vec3(.23,.94,.87)*(.004+1.88*breakwater.g);
       }
     }else texel=textureGrad(admiralty,p,dx,dy);
   }
@@ -462,8 +474,12 @@ void main(){
   float relief=clamp(dFdx(grain)-dFdy(grain),-.065,.065);
   vec3 rgb=vec3(light.x);
   float opacity=light.y;
-  bool cutout=kind>=${surface.outcrop}||reef||sea||kind==${surface.prism}||kind==${surface.barrel};
-  if((!painted&&cutout&&!gem)||(painted&&(kind==${surface.grey}||texel.a<(kind==${surface.garland}?.59:kind==${surface.helm}?.92:.45))))discard;
+  bool cutout=(kind>=${surface.outcrop}&&!masonry)||reef||sea||kind==${surface.prism}||kind==${surface.barrel};
+  // The orthographic projection flips Y. Back and bottom faces would
+  // otherwise show through the chipped silhouette of the facing stone.
+  if(painted&&gem&&gl_FrontFacing)discard;
+  bool post=kind==${surface.pitAnchor}||kind==${surface.pitTorch};
+  if((!painted&&cutout&&!gem&&!post)||(painted&&(kind==${surface.grey}||texel.a<(kind==${surface.garland}?.59:.45))))discard;
 
   if(painted){
     vec3 wood=texel.rgb,alloy=metal(wood);
@@ -477,10 +493,44 @@ void main(){
       rgb=floorLight(wood*mix(cold,dark,zone.y),relief,stone);
     }
     else if(sea)rgb=wood;
-    else if(kind==${surface.frieze}||kind==${surface.scroll}){
-      rgb=wood*vec3(1.09,.98,.91)+vec3(.002,.20,.21)*exp(-abs(uv.y-.938)*32.);
+    else if(ornament){
+      float glow=smoothstep(.06,.42,wood.b-wood.g);
+      float fire=smoothstep(.45,.85,wood.r)*smoothstep(.15,.43,wood.r-wood.b);
+      rgb=wood*vec3(.74,.74,.87);
+      rgb+=wood*glow*(.21+.14*sin(clock*1.8+loc.y*.05));
+      rgb+=vec3(.36,.19,.037)*fire*(.96+.04*sin(clock*4.3+loc.x));
     }
-    else if(kind==${surface.fern}||kind==${surface.flowers}||kind==${surface.tuft}||kind==${surface.ivy}){
+    else if(masonry){
+      float l=wood.g+.35*wood.b;
+      float fissure=smoothstep(.031,.091,wood.g);
+      vec3 violet=vec3(.38,.30,.86)*l;
+      vec3 silver=vec3(.59,.53,.69)*(.19+l*2.);
+      float rim=min(uv.x,1.-uv.x),end=min(uv.y,1.-uv.y);
+      if(kind==${surface.pitSilver})rgb=violet*(.61+light.x*1.94);
+      else if(kind==${surface.pitTread}){
+        rgb=mix(violet*(.22+.58*light.x),silver*.72,smoothstep(.79,.98,uv.y));
+      }else if(kind==${surface.pitRail}||kind==${surface.pitCap}){
+        float seam=kind==${surface.pitRail}?abs(fract(uv.x*4.+.5)-.5):1.;
+        float edge=min(min(rim,end),seam*.47);
+        rgb=violet*(.48+light.x)*(.39+.61*smoothstep(.001,.022,edge))+silver*fissure*.73;
+        rgb+=silver*.24*lineAt(edge-.019,.004,.008);
+      }else{
+        float band=lineAt(uv.y-.15,.016,.009)+lineAt(uv.y-.83,.023,.009);
+        rgb=violet*(.32+.41*light.x)+silver*band*.5;
+      }
+    }
+    else if(harbor){
+      rgb=wood*vec3(.68,.74,.72);
+      if(kind==${surface.quayCliff}){
+        float spray=smoothstep(.15,.55,wood.b)*smoothstep(.04,.12,wood.g-wood.r);
+        rgb+=vec3(.12,.21,.23)*spray*(.75+.25*sin(uv.y*97.-clock*4.));
+      }
+    }
+    else if(shore){
+      float foam=smoothstep(.055,.25,wood.g-wood.r)*smoothstep(.1,.47,wood.g);
+      rgb=wood*vec3(.77,.85,.96)+vec3(.02,.13,.14)*foam*(.8+.2*sin(clock*2.7+loc.x*.25+loc.y*.1));
+    }
+    else if(reef||kind==${surface.tuft}){
       float g=dot(wood,vec3(.31,.58,.11));
       vec3 frost=g*vec3(1.35,1.98,2.58)+wood*.15;
       vec3 autumn=g*vec3(1.11,.16,.17)+wood*.11;
@@ -520,19 +570,25 @@ void main(){
         rgb+=coral*vec3(.004,.19,.28)*(.84+.16*sin(clock*2.+uv.x*21.));
       }
     }
+    else if(purplePlants)rgb=wood*vec3(.69,.66,.83)*(1.-uv.y*.39);
     else if(gem||kind==${surface.shard}){
       // Bright mineral seams breathe slowly. Preserve the bronze chain and coins.
       float violet=smoothstep(.04,.3,wood.b-wood.g)*smoothstep(.17,.61,wood.r);
       float pulse=.93+.07*sin(clock*1.85+loc.x*.051);
-      rgb=wood*vec3(.76,.80,.93)*(.82+.26*light.x);
+      bool dressed=facade||kind==${surface.gemVault}||kind==${surface.gemPier}||kind==${surface.gemGate};
+      rgb=wood*(dressed?vec3(.73,.81,1.02):vec3(.76,.80,.93))*(.82+.26*light.x);
+      violet*=smoothstep(.06,.35,wood.r-wood.g);
       rgb+=vec3(.22,.045,.36)*pulse*violet;
       if(kind==${surface.shard})rgb*=vec3(1.45,1.22,1.5);
     }
     else if(iceWall){
-      // A cold steel skylight, with a warm flicker confined to lamp glass.
+      // Cold light on the snow, a thin turquoise glint in the clefts
+      // and the same amber glass as the lamps on the other shores.
       float core=smoothstep(.64,.99,wood.r)*smoothstep(.24,.57,wood.r-wood.b);
       float pulse=.95+.05*sin(clock*4.1+loc.x*.062+sin(clock*6.6));
-      rgb=wood*vec3(.76,.85,.96)*(.87+.25*light.x)+vec3(.003,.006,.010);
+      float fissure=smoothstep(.09,.38,wood.g-wood.r)*smoothstep(.24,.62,wood.g);
+      rgb=wood*vec3(.82,.92,1.08)*(.82+.26*light.x);
+      rgb+=vec3(.015,.17,.23)*fissure*(.86+.14*sin(clock*1.65+loc.x*.09));
       rgb=mix(rgb,(wood*vec3(1.16,1.08,.94)+vec3(.25,.07,.004))*pulse,core);
     }
     else if(tackle){
@@ -583,12 +639,7 @@ void main(){
       rgb=mix(north,south,zone.y)*(1.-.52*uv.y);
     }
     else if(kind>=${surface.planter})rgb=wood*vec3(.87,.86,.92);
-    else if(reef){
-      float moss=smoothstep(.002,.04,wood.g-wood.b);
-      vec3 tint=mix(mix(wood,vec3(1.7,2.4,3.2)*grain,zone.x),
-                    mix(vec3(1.25,.25,.23),vec3(.74,.50,1.42),zone.x)*grain,zone.y);
-      rgb=mix(wood,tint,moss)*vec3(.71,.81,1.01)*(.54+.53*(1.-uv.y));
-    }
+
     else if(kind==${surface.prism})rgb=wood*.87;
     else if(kind==${surface.barrel})rgb=wood*.79;
     else if(kind==${surface.cap})rgb=wood*.71;
@@ -646,7 +697,7 @@ export async function uploadMaterials(gl,program,signal){
   }
   signal.onabort=()=>worker?.terminate();
   try{
-    const versions={cooper:5,biomes:4,routes:4,crest:2,orrery:3,haven:2,lumen:2};
+    const versions={cooper:5,biomes:4,routes:4,crest:2,orrery:3,haven:5,lumen:3,leaves:3,reefs:3};
     // Fetch compressed bytes together, decode only one 4K bitmap at a time.
     const files=await Promise.all(assets.map(async name=>{
       const file=name==="routes"?"routes.png":name==="reliefMap"?"relief.webp":name+".webp";
