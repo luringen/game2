@@ -213,16 +213,27 @@ export function terrainMesh(layout){
     // Survey coordinates mark the centre of each waterline. Negative
     // widths turn a ledge over to follow a bend in the shoreline.
     const {fernBank:fern,flatBank:flat,lilyBank:lily}=mat;
-    for(const [kind,col,row,w] of [
-      [flat,150,79,142],[fern,236,99,102],[lily,323,85,-135],
-      [fern,393,128,112],[flat,465,153,129],[lily,543,157,-116],[flat,600,150,82],
-      [fern,89,143,109],[lily,60,205,119],[flat,48,249,121],
+    for(const [kind,col,row,w,crest] of [
+      [flat,150,-1,142],[fern,236,19,102],[lily,323,5,-135],
+      [fern,393,48,112],[flat,465,153,129],[lily,543,157,-116],[flat,600,150,82],
+      [fern,89,63,109],[lily,14,205,119,2],[flat,-13,249,121,2],
       [fern,36,322,114],[flat,-10,362,116],[flat,11,458,76],[flat,-4,492,95],
       [lily,-3,546,105],[fern,43,605,104],[flat,50,614,96]
     ]){
       const h=Math.abs(w)*(kind===fern?1.05:kind===lily?.84:.68);
-      strand(kind,col-642,row-606.5,w,h,row<160?67:14);
+      strand(kind,col-642,row-606.5,w,h,row<160?67:14,crest);
     }
+    // Fill the longer approaches and recess the high banks behind the alcoves.
+    strand(mat.maple,-577,481,51,36,7,2);
+    strand(mat.elder,591,484,52,34,8,2);
+    strand(mat.aster,-544,-478,50,37,8,2);
+    strand(mat.fernBank,-572,-444,-77,95,14,2);
+    strand(mat.lilyBank,-249,-486,92,104,28);
+    strand(mat.iceShelf,247,-487,-98,88,21);
+    strand(mat.fernBank,-590,-456,-95,112,25,2);
+    strand(mat.iceRim,590,-462,84,125,24,2);
+    strand(mat.mapleShelf,-320,582,-119,83,27);
+    strand(mat.lilacShelf,316,577,115,74,25);
     strand(mat.spring,fountain.x,fountain.y,fountain.width,fountain.height,2);
     // The thin cliff strips turn with the shore. Interpolate the outer
     // edge at each bend, holding the inner edge just under the deck.
@@ -242,14 +253,14 @@ export function terrainMesh(layout){
         prev=[a,b,v];
       }
     }
-    rim(mat.quayCliff,128,[[57,112],[18,195],[-17,242],[-46,329],[-12,405]],1);
+    rim(mat.quayCliff,128,[[57,32],[18,165],[-17,242],[-46,329],[-12,405]],1);
     rim(mat.mapleRim,82,[[64,579],[52,643],[22,669],[1,736],[15,793],[4,854],[27,914]],3);
     // Inland edge of the ember cliffs. Lay the strip on the exposed deck
     // above the breakers, just outside the long wall of the western camp.
     rim(mat.emberBank,91,[[50,619],[36,680],[43,763],[42,840],[45,896]],-5);
     rim(mat.lilacRim,105,[[1225,549],[1229,621],[1242,649],[1258,683],[1264,815]],4);
-    rim(mat.lilacRim,110,[[1260,781],[1252,880],[1238,927],[1230,973],[1191,1038],[1160,1074]],4.25);
-    rim(mat.iceRim,105,[[1167,54],[1190,137],[1213,210],[1237,322]],3);
+    rim(mat.lilacRim,110,[[1260,781],[1252,880],[1238,927],[1230,973],[1250,1038],[1223,1074]],4.25);
+    rim(mat.iceRim,105,[[1167,-26],[1217,97],[1252,210],[1237,322]],3);
     rim(mat.iceSpur,116,[[1230,306],[1252,412],[1261,456],[1271,527],[1258,555],[1222,574],[1215,624]],3.25);
     // Fit the inland shelves between the curtain and the breakers. They
     // follow the deck so the edge of the boards cannot slice a shelf in half.
@@ -259,10 +270,10 @@ export function terrainMesh(layout){
     strand(mat.bloomLedge,579,36,119,79,6);
     strand(mat.iceShelf,83,-459,178,86,19);
     strand(mat.iceShoal,204,-449,-177,66,21);
-    strand(mat.iceShelf,493,-450,114,64,23);
+    strand(mat.iceShelf,493,-530,114,64,23);
     // Bridge the deep sides of the lower staircases. The outer two
     // waterlines follow the adjustable spawn terraces.
-    const landing=1026+55*m.settings.run/100;
+    const landing=1106+55*m.settings.run/100;
     const drop=m.settings.lower*m.settings.scale/100/m.sy;
     const tide=landing+drop;
     // End just below each deck's coping. Use a short crop on the outer
@@ -278,7 +289,7 @@ export function terrainMesh(layout){
       const rise=waterline-489;
       // Keep the high cliff above the waterline free of breaker sprites.
       const flank=412-37*m.settings.width/100-42;
-      strand(west?mat.maple:mat.elder,sign*flank,440,west?-62:62,43,3);
+      strand(west?mat.maple:mat.elder,sign*flank,520,west?-62:62,43,3);
       // Recess separate rock toes under the ends of the deck. Their
       // crests disappear behind the fascia, leaving only the waterline.
       strand(outer,sign*466,tide-513,west?118:-114,38,belowDeck+5,belowDeck-4);
@@ -293,21 +304,21 @@ export function terrainMesh(layout){
     }
     // Bridge the two bends behind the falls, leaving the gallery visible.
     strand(mat.bloomLedge,636,231,102,90,27);
-    strand(mat.bloomLedge,635,318,103,91,23);
+    strand(mat.bloomLedge,696,318,103,91,23,2);
     strand(mat.geode,grotto.x,grotto.y,grotto.width,grotto.height,3);
     strand(mat.snowLedge,585,-298,125,106,0);
     strand(mat.mooring,607,-258,142,62,0);
-    strand(mat.anchorWreck,-567,439,84,163,0);
-    strand(mat.bloomLedge,582,458,136,119,10);
+    strand(mat.anchorWreck,-613,439,84,163,0,2);
+    strand(mat.bloomLedge,628,458,136,119,10,2);
     strand(mat.dragon,wreck.x,wreck.y,wreck.width,wreck.height,13);
-    for(const [x,y,w] of [[-225,561,156],[-107,564,-164],[-563,386,117],[-625,202,121],[-611,119,-105]]){
-      strand(mat.lava,x,y,w,Math.abs(w)*.51,7);
+    for(const [x,y,w,crest] of [[-225,561,156],[-107,564,-164],[-609,386,117,2],[-625,202,121],[-611,119,-105]]){
+      strand(mat.lava,x,y,w,Math.abs(w)*.51,7,crest);
     }
-    for(const [x,y,w] of [[96,563,213],[220,554,-166],[603,158,112],[562,396,-110]]){
-      strand(mat.basaltVein,x,y,w,Math.abs(w)*.47,6);
+    for(const [x,y,w,crest] of [[96,563,213],[220,554,-166],[603,158,112],[608,396,-110,2]]){
+      strand(mat.basaltVein,x,y,w,Math.abs(w)*.47,6,crest);
     }
-    for(const [x,y,w] of [[164,-460,156],[580,-366,128],[599,-113,90]]){
-      strand(mat.iceTeeth,x,y,w,Math.abs(w)*.56,6);
+    for(const [x,y,w,crest] of [[164,-460,156],[641,-366,128,2],[599,-113,90]]){
+      strand(mat.iceTeeth,x,y,w,Math.abs(w)*.56,6,crest);
     }
   }
   function terrace(ring,z,t){
@@ -494,8 +505,8 @@ export function terrainMesh(layout){
   const stairJamb=(x,y)=>landings.find(([u,v])=>Math.abs(y-v)<.01&&Math.abs(Math.abs(u-x)-5*k)<.01);
   const campEnds=new Set(m.sideCamps.map(c=>c.lower));
   const campPiers=new Set(m.sideCamps.flatMap(c=>[c.upperTip,c.upperTip+2,c.divider+1]));
-  // The unconnected ends of the arms flanking the diamond courts.
-  const courtTips=new Set(["145,288","326,248","145,963","332,973"]);
+  // Jewel posts frame each alcove entrance and the opposite flower bed.
+  const courtTips=new Set(["145,288","326,248","145,166","145,949","145,1071","332,973"]);
   const piers=new Map(m.posts.filter(p=>p[4]===0).map(([x,y,w])=>[[x,y].join(),w]));
   // A corner belongs to just one post. Bury the ends inside its shaft,
   // allowing for the larger cut needed by the oblique wall sections.
@@ -679,8 +690,7 @@ export function terrainMesh(layout){
     const carved=!court&&(campPiers.has(i)||baseEnd||jamb&&east&&north);
     const reverse=jamb?jamb[0]<x:baseEnd?east===(d>412):east;
     pier(x,y,w,z,h,carved?tint:mat.pitStone,reverse,north&&east&&d>440);
-    // Both elbows around each base diamond. Use the actual post position
-    // so the flames follow the northern landings as the stair run changes.
+    // Anchor both flames to their landing posts as the stair run changes.
     if(!court&&!baseEnd&&[145,326,332].includes(tip[0]))beacon(x,y+w*.14,z+h,14*k);
     if(jamb){
       const inward=Math.sign(jamb[0]-x),u=x+inward*w*.59,v=y+w*.51;
@@ -863,8 +873,8 @@ export function terrainMesh(layout){
     const leaves=north?(west?mat.elder:mat.snowberry):(west?mat.maple:mat.elder);
     const spray=north?(west?mat.aster:mat.snowberry):(west?mat.fern:mat.plume);
     const fringeArt=north?(west?mat.bluefern:mat.flowers):(west?mat.tuft:mat.wisp);
-    for(const [i,[col,row,size]] of [[529,343,39],[523,301,52],[495,275,37],[538,69,55],
-        [491,82,42],[538,31,37],[514,16,30],[302,408,54],[341,425,57],[206,461,49],
+    for(const [i,[col,row,size]] of [[584,343,39],[523,301,52],[495,275,37],[538,69,55],
+        [491,82,42],[538,31,37],[514,16,30],[280,408,54],[278,425,57],[206,461,49],
         [134,455,44],[105,413,37],[118,363,32],[215,376,25],[219,175,35],
         [148,187,45],[117,219,35],[96,239,28],[196,135,36],[232,75,18]].entries()){
       const [x,y]=pos(col,row+(north?0:col<240?16:0));
@@ -874,7 +884,7 @@ export function terrainMesh(layout){
     // The hedge is tallest against the clifftop. Taper it at the
     // corners of each open camp to keep actors readable through the gap.
     for(const [i,[col,row,size]] of [
-      [551,303,62],[529,357,56],[524,385,68],[487,413,49],
+      [551,303,62],[587,357,56],[582,385,68],[586,413,49],
       [540,246,52],[478,231,41],[538,203,32],[532,117,43],[534,81,48],
       [495,63,38],[479,45,33],[583,108,52],[584,175,63],[569,262,54],
       [285,431,54],[259,423,45],[216,451,45],[94,439,41],[73,389,39],
@@ -915,7 +925,7 @@ export function terrainMesh(layout){
     }
     for(const [i,[col,row,size]] of [[488,near+19,40],[536,near+26,47],[536,far-15,45],
       [470,far-17,37],[199,433+delta,41],[127,424+delta,36],[97,374+delta,33],
-      [216,374+delta,48],[529,161,39],[323,63,25],[348,431,33],[104,243+delta,36]].entries()){
+      [216,374+delta,48],[529,161,39],[323,63,25],[266,431,33],[104,243+delta,36]].entries()){
       const [x,y]=pos(col,row);
       const kind=bloom?[mat.aster,mat.elder,mat.bluefern,mat.cluster][i%4]:
         !north&&!west?[mat.plume,mat.bud,mat.wisp][i%3]:i%2?mat.flowers:mat.fern;
@@ -923,7 +933,7 @@ export function terrainMesh(layout){
       plantShadow(x,y-2*k,size*k*.42,size*k*.29,.56);
     }
     if(bloom){
-      for(const [col,row,width] of [[111,211,42],[100,285,58],[67,344,53],[51,408,57],
+      for(const [col,row,width] of [[59,211,42],[56,285,58],[67,344,53],[51,408,57],
         [50,477,45],[63,535,51],[109,571,33],[396,136,35],[356,243,31]]){
         prop(mid+(col-642)*k,chartY(row),.4,k*width,k*width*.61,row%2?mat.elder:mat.aster);
       }
@@ -944,7 +954,7 @@ export function terrainMesh(layout){
   }
   // Anchored to visible masonry and the crystal footprints. Narrow plant
   // silhouettes and small contact shadows keep the paving readable.
-  for(const [x,y,w,kind] of [[539,340,61,mat.palm],[515,101,56,mat.palm],
+  for(const [x,y,w,kind] of [[584,340,61,mat.palm],[515,101,56,mat.palm],
       [212,425,29,mat.thicket],[151,232,28,mat.thicket],
       [294,365,39,mat.thicket],[339,161,27,mat.thicket],[508,195,32,mat.thicket]]){
     const u=mid-x*k,v=mid-y*m.sy;
@@ -962,7 +972,7 @@ export function terrainMesh(layout){
   for(const sign of [-1,1]){
     for(const dx of [-1,1]){
       const x=mid+sign*(415+dx*54)*k;
-      prop(x,chartY(143)+1,k*6,39*k,k*30,mat.badge);
+      prop(x,chartY(63)+1,k*6,39*k,k*30,mat.badge);
     }
   }
   // Pair the lanterns with the physical rail at either end of each low deck.
@@ -994,16 +1004,16 @@ export function terrainMesh(layout){
   bank(mat.elder,1222,688,-47,34,3);
   // Root the upper beds at the foot of the raised decks. Stop short
   // of the stair cheeks even at the widest landing setting.
-  for(const [col,row,width] of [[121,194,41],[144,182,34],[176,174,31],
-      [284,174,36],[309,172,46],[355,166,35],[427,141,54],[496,140,38]]){
+  for(const [col,row,width] of [[61,114,41],[61,102,34],[176,94,31],
+      [284,94,36],[309,92,46],[355,86,35],[427,141,54],[496,140,38]]){
     bank(col%2?mat.elder:mat.aster,col,row,width,width*.61,2);
     bank(mat.snowberry,1284-col,row,-width,width*.88,2);
   }
   for(const [col,row,w,kind] of [
     [61,236,48,mat.aster],[19,337,47,mat.bluefern],[12,396,37,mat.elder],
-    [108,190,43,mat.bluefern],[1168,189,42,mat.snowberry],
+    [61,190,43,mat.bluefern],[1223,189,42,mat.snowberry],
     [1227,372,45,mat.snowberry],[1217,468,40,mat.snowberry],
-    [1199,875,48,mat.plume],[1170,939,42,mat.bud],[122,1002,41,mat.maple]
+    [1199,875,48,mat.plume],[1223,939,42,mat.bud],[61,1002,41,mat.maple]
   ])bank(kind,col,row,w,w*(kind===mat.snowberry?.89:kind===mat.maple?.81:.59),3);
   // A continuous skirt behind both southern camps and the portal.
   bank(mat.emberBank,359,1108,42,130,1);
@@ -1011,15 +1021,72 @@ export function terrainMesh(layout){
   bank(mat.emberShelf,450,1123,233,51,2);
   bank(mat.quartzShelf,834,1126,-234,48,2);
   bank(mat.southGarden,642,1112,184,72,3);
-  for(const [col,row,width] of [[325,1058,47],[350,1068,33],[373,1087,28],[584,1074,39]]){
+  for(const [col,row,width] of [[325,1138,47],[350,1068,33],[373,1087,28],[584,1074,39]]){
     prop(mid+(col-642)*k,chartY(row),.6,k*width,k*width*.81,mat.maple);
   }
   for(const [col,row,width] of [[747,1065,32],[743,1082,41],[747,1104,39],
                                 [916,1050,43],[926,1074,54],[911,1099,43],
-                                [957,1055,53],[945,1069,29],[699,1074,39]]){
+                                [957,1135,53],[945,1149,29],[699,1074,39]]){
     const x=mid+(col-642)*k;
     prop(x,chartY(row),.4,k*width,k*width*.67,mat.elder);
     prop(x+7*k,chartY(row+4),.6,-width*k*.77,k*width*.4,mat.bud);
+  }
+  // Mirror the coastal clumps and the two garden beds at each spawn.
+  for(const dir of [-1,1]){
+    const west=dir<0;
+    for(const [col,row,width] of [[281,486,41],[258,500,47],[585,480,36],[583,494,32],[586,510,40],[283,508,47]]){
+      const x=mid+dir*col*k,y=mid-row*m.sy,w=k*width;
+      prop(x,y,1.52,dir*w,w*(west?.70:.86),west?(col%2?mat.elder:mat.aster):mat.snowberry);
+      plantShadow(x,y-4*k,w*.42,w*.31,.54);
+    }
+    for(const [col,row,width] of [[277,484,35],[544,478,43],[548,498,34],[527,515,41],[287,506,47],[298,526,42]]){
+      const x=mid+dir*col*k,y=mid+row*m.sy,w=k*width;
+      prop(x,y,1.5,dir*w,w*.71,west?mat.maple:mat.elder);
+      plantShadow(x,y-4*k,w*.42,w*.31,.54);
+    }
+  }
+  for(const dir of [-1,1]) for(const north of [true,false]){
+    const west=dir<0,row=north?166:949;
+    const tall=north?(west?mat.bluefern:mat.snowberry):(west?mat.fern:mat.plume);
+    const bush=north?(west?mat.aster:mat.snowberry):(west?mat.maple:mat.elder);
+    const flower=north?(west?mat.cluster:mat.flowers):(west?mat.fern:mat.bud);
+    const grass=mat.sedge,tip=mat.bracken;
+    // Keep the northern fringe just inside the straight stone border.
+    const col=north?328.75:332, start=north?123:973;
+    const sprig=north?(west?mat.bluefern:mat.flowers):(west?mat.fern:mat.wisp);
+    const blade=north?mat.tuft:(west?mat.tuft:mat.plume);
+    for(const [j,[off,dist,width,art,ratio]] of [
+      [16,8,21,tip,.45],[13,13,28,grass,.54],[18,18,24,blade,.66],
+      [21,23,14,grass,.48],[12,26,26,tall,.71],[19,31,20,tip,.52],
+      [11,34,26,grass,.45],[18,37,23,west&&!north?mat.fern:blade,.66],[14,42,16,grass,.44],
+      [16,42,19,tip,.51],[12,47,19,sprig,.67],[20,48,13,grass,.49],[13,56,30,tip,.59],
+      [18,62,24,blade,.78],[10,65,21,grass,.57],[16,70,25,bush,.74],
+      [22,73,15,tip,.51],[12,76,19,grass,.53],[15,84,29,west&&!north?mat.fern:blade,.68],
+      [16,89,27,grass,.52],[11,95,21,tip,.52],[18,98,19,tall,.69],
+      [17,103,23,grass,.53],[12,112,29,blade,.68],[19,116,18,tip,.42],
+      [15,121,21,grass,.46]
+    ].entries()){
+      const x=mid+dir*(642-col+off)*k,y=mid+(start+dist-606.5)*m.sy,w=width*k;
+      prop(x,y,.4,w*(j%3===0?dir:-dir),w*ratio,art);
+      plantShadow(x,y-1.6*k,w*.43,w*.19,.34);
+    }
+    // Leave the centre of the alcove clear for the three guards.
+    for(const [j,[column,delta,width,art,ratio]] of [
+       [102,17,29,tall,.73],[123,14,28,bush,.74],[139,11,23,grass,.43],
+       [146,21,15,tip,.45],[104,25,21,flower,.56],[98,34,26,grass,.42],
+       [97,47,24,tip,.45],[101,57,22,tall,.71],[99,68,31,grass,.41],
+       [107,77,30,tip,.45],[126,76,23,grass,.43],[142,81,27,tip,.46],
+       [139,72,16,grass,.44],[110,44,13,grass,.43],[124,23,12,tip,.41],
+       [104,83,27,bush,.69],[149,32,12,grass,.39],
+       [67,45,36,tall,.74],[54,79,42,bush,.69],[68,102,40,flower,.65],
+       [81,126,36,bush,.68],[88,134,39,tip,.47],
+       [99,35,18,tip,.49],[96,50,21,grass,.49],[135,18,20,tip,.47],[111,75,18,grass,.56],[149,66,21,grass,.44],
+       ...(north?[[96,-55,36,bush,.74],[114,-46,30,tall,.76],[127,-41,25,grass,.46],[84,-44,27,flower,.56],[130,-51,18,flower,.60]]:[])
+    ].entries()){
+      const x=mid+dir*(642-column)*k, y=mid+(row+delta-606.5)*m.sy, w=width*k;
+      prop(x,y,.37,w*(j%2?dir:-dir),w*ratio*1.15,art);
+      plantShadow(x,y-2*k,w*.46,w*.22,.36);
+    }
   }
   const lastGardenShadow=shadow.length/8;
   // Both brass studs are inset 4.9% from the ends, 126 units apart.

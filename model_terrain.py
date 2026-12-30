@@ -62,13 +62,15 @@ def build(size, span, values, respawn, zones=(), *, ffa=False):
     def polygon(points):
         return [pt(*p) for p in points]
 
-    rim_half = [(642, 135), (588, 148), (548, 136), (398, 136),
-                (398, 88), (368, 67), (143, 67), (110, 91), (110, 141),
-                (96, 182), (102, 206), (86, 230), (83, 284), (70, 299),
+    # Extend the four berths beyond the original survey while keeping the
+    # road network, arena and world scale fixed.
+    rim_half = [(642, 135), (588, 148), (548, 136), (407, 136), (390, 101), (396, 68),
+                (398, 8), (368, -13), (143, -13), (110, 11), (110, 61),
+                (76, 158), (59, 195), (55, 246), (65, 279), (70, 299),
                 (44, 309), (30, 369), (39, 412), (28, 455), (33, 522),
                 (51, 551), (82, 564), (93, 594), (85, 639), (44, 663),
                 (28, 736), (37, 790), (26, 851), (48, 901), (83, 913),
-                (96, 948), (87, 984), (108, 1024), (143, 1047)]
+                (78, 942), (57, 976), (51, 1018), (63, 1075), (115, 1113), (143, 1127)]
     solids, surfaces, rails, posts, spires, ring_sites = [], [], [], [], [], []
     floors, curves, stair_ids, side_camps = [], [], [], []
     gates = []
@@ -116,19 +118,19 @@ def build(size, span, values, respawn, zones=(), *, ffa=False):
             block([(edge-t,y),(edge-t,v),(edge+t,v),(edge+t,y)], [z0,z1,z1,z0])
         return ring
 
-    bottom = 1026+55*run
+    bottom = 1106+55*run
     low_width = 37*width
-    rim_half += [(230-low_width,1026),(230-low_width,bottom),(146,bottom),
+    rim_half += [(230-low_width,1106),(230-low_width,bottom),(146,bottom),
                  (122,bottom+17),(122,bottom+45),(160,bottom+65),
                  (300,bottom+65),(337,bottom+45),(337,bottom+17),(310,bottom),
-                 (230+low_width,bottom),(230+low_width,1026),(305,1043),
+                 (230+low_width,bottom),(230+low_width,1106),(331,1123), (342,1117),
                  (344,1070),(353,1114),(485,1116),(528,1102),(567,1107),
                  (603,1099),(626,1110)]
     # Round just the exposed stone edge. Anchor all stair cuts, plateaux
     # and extremities so the collision boundary remains the visual contour.
     smooth = []
     for i, p in enumerate(rim_half):
-        if i<9 or p[1]>=1024 or p[0]==26:
+        if i<11 or p[1]>=1024 or p[0]==26:
             smooth.append(p)
             continue
         prev, nxt = rim_half[i-1], rim_half[i+1]
@@ -148,42 +150,49 @@ def build(size, span, values, respawn, zones=(), *, ffa=False):
 
         # Supports and panels share a centre line with their blocking
         # polygons. A corner has one post even when two panels meet it.
-        def curtain(points, widths=None):
+        def curtain(points, widths=None, low_posts=()):
             widths = widths or {}
             for p, q in zip(points, points[1:]):
                 rail(point(*p), point(*q), 16, wall*1.12)
             for i, (x, y) in enumerate(points):
-                post(side(x), y, widths.get(i, 22), wall*1.24)
+                post(side(x), y, widths.get(i, 22), wall*(1.145 if i in low_posts else 1.24))
+
+        # The two short returns and the outer wall form one open alcove.
+        # Keep the outer posts low so the archers remain visible.
+        def alcove(start, direction, end):
+            back = start + direction*122
+            curtain([(145,start),(83,start),(83,back),(145,back),
+                     (145,back+direction*35),end], {1:18,2:18,5:16}, low_posts=(1,2))
 
         h = 20*width
-        top = [(110,91),(143,67),(368,67),(398,88),(398,119),(358,143),
-               (227+h,143),(227-h,143),(151,143),(110,116)]
+        top = [(110,11),(143,-13),(368,-13),(398,8),(398,39),(358,63),
+               (227+h,63),(227-h,63),(151,63),(110,36)]
         terrace([point(*p) for p in top],upper,{6})
         for x in (197,323):
-            post(side(x),72,16,112*ratio,upper)
+            post(side(x),-8,16,112*ratio,upper)
         for x in (154,354,227-h,227+h):
-            post(side(x),143,14,66*ratio,upper)
-        stairs(point(227,143),point(227,143+50*run),h,upper,0)
+            post(side(x),63,14,66*ratio,upper)
+        stairs(point(227,63),point(227,63+50*run),h,upper,0)
 
         low = [(146,bottom),(122,bottom+17),(122,bottom+45),(160,bottom+65),
                (300,bottom+65),(337,bottom+45),(337,bottom+17),(310,bottom),
                (230+low_width,bottom),(230-low_width,bottom)]
         terrace([point(*p) for p in low],-lower,{8})
-        stairs(point(230,1026),point(230,bottom),low_width,0,-lower)
+        stairs(point(230,1106),point(230,bottom),low_width,0,-lower)
         for x in (230-low_width,230+low_width):
             post(side(x),bottom,15,134*ratio,-lower)
 
         # The four landings open out onto their diamond courts. Keep the
         # cut to the coast open between these arms and the side camps.
-        landing = 143+50*run
-        curtain([(145,288),(145,landing+18),(227-h-5,landing)], {2:16})
+        landing = 63+50*run
+        alcove(288,-1,(227-h-5,landing))
         curtain([(227+h+5,landing),(326,landing+10),(326,248)], {0:16})
-        curtain([(145,963),(145,1026),(230-low_width-5,1026)], {2:16})
-        curtain([(230+low_width+5,1026),(332,1026),(332,973)], {0:16})
+        alcove(949,1,(230-low_width-5,1106))
+        curtain([(230+low_width+5,1106),(332,1106),(332,973)], {0:16})
         if ffa:
             # Join the open ends of each spawn court only during preparation.
             for line in ([(145,288),(282,288),(326,248)],
-                         [(145,963),(184,925),(284,925),(332,973)]):
+                         [(145,949),(184,925),(284,925),(332,973)]):
                 points = [pt(side(x),y) for x,y in line]
                 gates.extend(zip(points,points[1:]))
         # Join the rear walls directly to the portal jambs. Each camp
@@ -277,7 +286,7 @@ def build(size, span, values, respawn, zones=(), *, ffa=False):
             court["wings"].append([edge,a[0],a[1],b[1]])
     surfaces.append([polygon([local(*p) for p in outline]),0,0,0])
     runes = polygon([(642,north_portal),(1086,608),(642,south_portal),(198,608)])
-    ports = polygon([(230,238),(1054,238),(1054,974),(230,974)])
+    ports = polygon([(230,166),(1054,166),(1054,1046),(230,1046)])
     if zones:
         def height(x,y):
             return next((a*x+b*y+c for ring,a,b,c in surfaces if inside(x,y,ring)),0)
@@ -332,6 +341,20 @@ def build(size, span, values, respawn, zones=(), *, ffa=False):
         start = 680 if south else 350
         watch(i,"coast",[(column(142),start+40,.32*dx,1,22),
                          (column(146),start+121,.32*dx,-1,22)])
+    # Append the four small watches so existing pack and monster IDs stay
+    # stable. Face the courtyard and keep the starting diamond out of aggro.
+    for i,(clan,name,biome) in enumerate(clans):
+        east = i % 2
+        y = 995 if i >= 2 else 212
+        center = pt(1284-126 if east else 126, y)
+        slots = [(118,-16,.38),(143,0,.08),(118,16,-.28)]
+        group = dict(center=center,count=len(slots),facing=pi if east else 0,
+                     angles=[pi-a if east else a for _,_,a in slots])
+        camps.append(dict(id=clan+"-base",clan=clan,name=name,center=center,
+                          size=(62*k,122*sy),kind="small",biome=biome,groups=[group],
+                          spawns=[pt(1284-x if east else x, y+dy) for x,dy,_ in slots],
+                          mechanics=["gunner","swabbie","gunner"],difficulty=1,
+                          aggro=210,leash=500,reset=600,respawn=respawn,loot=["xp","coins"]))
     if zones:
         landings = [*ports,*runes,(runes[2][0],runes[2][1]-18*sy)]
         if any(not nav.walk(*p) for p in landings):

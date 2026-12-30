@@ -15,7 +15,7 @@ function routes(){
     network.push([54,[[0,sign*220],[0,north?-178:193]]]);
     for(const side of [-1,1]){
       const line=(w,...ps)=>network.push([w,ps.map(([x,y])=>[x*side,y*sign])]);
-      line(22,[412,north?413.5:419.5],[412,368],[336,y],[257,y],[235,y-22],
+      line(22,[412,north?493.5:499.5],[412,north?440.5:439.5],[412,368],[336,y],[257,y],[235,y-22],
         [84,y-22],[50,y-56],[0,y-56]);
       line(24,[412,368],[412,302],[401,291],[401,64],[365,28],[365,0]);
       line(22,[401,shoulder],[309,shoulder],[268,shoulder-41],[268,0]);

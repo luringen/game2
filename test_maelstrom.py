@@ -325,7 +325,7 @@ class MaelstromTests(ChallengeRules,LegacyGeometry,unittest.TestCase):
 
 class HeroChallengeTests(ChallengeRules,unittest.TestCase):
     mode="hero"
-    packs,pack_size=20,5
+    packs,pack_size=24,5
 
     def test_ffa_uses_saved_island_without_sandbox_rules(self):
         g=self.game
@@ -339,7 +339,7 @@ class HeroChallengeTests(ChallengeRules,unittest.TestCase):
         self.assertEqual(world["rules"]["muster"],harbor.MUSTER)
         self.assertNotIn("zoneState",world)
         self.assertFalse(g.model or g.tried or self.room.get("edit_model"))
-        self.assertEqual(len(self.room["battle"].units),100)
+        self.assertEqual(len(self.room["battle"].units),112)
         self.assertEqual([server.position(p) for p in g.players.values()],list(saved.ports))
         for p in g.players.values():
             self.assertEqual(p["level"],1)

@@ -26,7 +26,7 @@ export const surface={
 };
 // Survey offsets of the wreck's waterline. Both the rock and the
 // broken reflection below its lantern scale with the map.
-export const wreck={x:538,y:506,width:146,height:96};
+export const wreck={x:610,y:514,width:146,height:96};
 // Shared corner where the portal clearing meets the nearest crystal bed.
 export const campCorner={north:[313,313],south:[284,338]};
 const cells=Object.entries(Object.assign({},...Object.values(walls)));
@@ -137,12 +137,48 @@ vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone,out float shoulde
   field=mix(field,oak*base*.45,smoothstep(-7.,28.,hall));
   // Only the team diamond retains a brass setting. Use the signed
   // distance to the union for one continuous lip, even at junctions.
-  vec2 plaza=a-vec2(412.,368.);
+  // Extend the paving from the painted roads to the four stair landings.
+  bool north=loc.y<0.;
+  vec2 court=abs(a-vec2(north?406.5:403.5,408.))-vec2(north?89.:92.,85.);
+  float wing=north?a.x-405.:-abs(a.x-406.);
+  court.y=max(court.y,320.-a.y+max(0.,-wing-48.)*.9);
+  edge=min(edge,max(max(court.x,court.y),.7071*(court.x+court.y+12.)));
+  vec2 plaza=vec2(a.x-412.,abs(loc.y+.5)-440.);
   float r=length(plaza);
   vec2 gate=a.x>310.?vec2(loc.y-1.5,444.-a.x):
             vec2(loc.x,loc.y-(loc.y<0.?portalRows.x:portalRows.y));
   float rg=length(gate);
   float border=min(min(r-73.,rg-54.),edge);
+  // Cut the grass after joining the road and diamond so the round
+  // paving cannot clip the square ends of the northern flower beds.
+  if(a.x>290.&&a.x<372.&&a.y>335.){
+    vec2 g=vec2(a.x-(north?316.:310.),loc.y+606.5-(north?123.:973.));
+    float depth=north?24.:29.;
+    float margin=min(g.y+1.,(north?120.:130.)-g.y);
+    float v=max(max(g.x-depth,-8.-g.x),-margin);
+    if(!north)v=max(v,.7071*(g.x-depth+8.-margin));
+    border=max(border,-v);
+    vec3 season=mix(mix(vec3(.135,1.,.86),vec3(.39,.92,1.08),zone.x),
+                    mix(vec3(1.,.36,.16),vec3(.59,.38,1.),zone.x),zone.y);
+    vec2 uv2=vec2(.45,.24)+g*vec2(.004,.0038);
+    vec4 carpet=textureGrad(biomes,(quadrant+uv2)*.5,dx/500.,dy/500.);
+    float grass=mix(.74*ground,1.44*dot(carpet.rgb,vec3(.38,.51,.11)),smoothstep(.15,.80,carpet.a));
+    vec3 lawn=season*(.14+grass)*(.88+noise+.14*noise2(loc*.4));
+    field=mix(field,lawn,1.-smoothstep(-2.,6.,v));
+  }
+  if(a.x>457.&&a.y>330.&&a.y<480.){
+    vec2 p=vec2(642.-a.x,loc.y+606.5-(north?166.:949.));
+    vec2 t=abs(p-vec2(112.,61.))-vec2(44.,61.);
+    float d=max(max(t.x,t.y),.7071*(t.x+t.y+11.));
+    border=max(border,-d);
+    vec3 season=mix(mix(vec3(.13,1.2,.89),vec3(.39,.98,1.04),zone.x),
+                    mix(vec3(1.05,.51,.22),vec3(.63,.53,1.23),zone.x),zone.y);
+    vec2 blades=vec2(.51,.42)+(p-vec2(119.,55.5))/210.;
+    vec4 turf=textureGrad(biomes,(quadrant+blades)*.5,dx/420.,dy/420.);
+    float grass=mix(.69*ground,1.58*dot(turf.rgb,vec3(.39,.5,.11)),smoothstep(.15,.80,turf.a));
+    vec3 lawn=season*(.12+grass)*(.94+noise+.11*noise2(loc*.4));
+    field=mix(field,lawn,1.-smoothstep(-2.,8.,d));
+  }
   shoulder=border;
   float chamfer=rimLine(border+2.9,.55,aa);
   float inset=rimLine(border+5.25,.56,aa);
@@ -907,7 +943,7 @@ export async function uploadMaterials(gl,program,signal){
   }
   signal.onabort=()=>worker?.terminate();
   try{
-    const versions={cooper:7,biomes:4,routes:8,crest:3,orrery:4,haven:8,lumen:6,slate:3,reliefMap:3,leaves:4,reefs:4};
+    const versions={cooper:7,biomes:4,routes:9,crest:3,orrery:4,haven:8,lumen:6,slate:3,reliefMap:3,leaves:4,reefs:4};
     // Fetch compressed bytes together, decode only one bitmap at a time.
     const names=[...assets,...portalAssets];
     const files=await Promise.all([...names,...wallLayers].map(async name=>{

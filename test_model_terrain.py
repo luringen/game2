@@ -38,9 +38,12 @@ class TestModelMap(unittest.TestCase):
 
     def test_six_stairs_in_both_directions(self):
         self.assertEqual(self.chart.size, round(harbor.HERO_CHART.size*.8))
-        for actual, expected in zip(zip(*self.chart.rim),zip(*harbor.HERO_CHART.rim)):
-            self.assertAlmostEqual(max(actual)-min(actual),(max(expected)-min(expected))*.8)
+        # Extend only the four berths. Do not rescale the rest of the map.
+        for axis,(actual, expected) in enumerate(zip(zip(*self.chart.rim),zip(*harbor.HERO_CHART.rim))):
+            extension = 160*self.chart.model["sy"] if axis else 0
+            self.assertAlmostEqual(max(actual)-min(actual),(max(expected)-min(expected))*.8+extension, places=2)
             self.assertAlmostEqual(min(actual)+max(actual),self.chart.size)
+            self.assertTrue(0 < min(actual) < max(actual) < self.chart.size)
         nav = self.chart.nav
         count = 0
         for index in self.chart.model["stairs"]:
@@ -218,7 +221,7 @@ class TestModelMap(unittest.TestCase):
     def test_return_from_base_and_walk_to_objective(self):
         c = self.chart
         seq = 0
-        decks = [(227,109),(1057,109),(1054,1110),(230,1110)]
+        decks = [(227,29),(1057,29),(1054,1190),(230,1190)]
         for start,(column,row) in zip(c.ports,decks):
             with self.subTest(base=start):
                 deck = point(c,column,row)
@@ -322,7 +325,7 @@ class TestModelMap(unittest.TestCase):
                 far = tuple((x+y)/2 for x,y in zip(q,r))
                 self.assertTrue(c.nav.clear(near,far))
         self.assertEqual(harbor.ISLANDS["model"].model["settings"]["scale"],80)
-        self.assertEqual(len(self.room["battle"].units),100)
+        self.assertEqual(len(self.room["battle"].units),112)
         self.assertEqual(self.chart.nav.height(*self.chart.model["rings"][0]),0)
         for v in (float("nan"),None,False,{},-1,1e100):
             with self.assertRaises(ValueError):
@@ -330,7 +333,7 @@ class TestModelMap(unittest.TestCase):
 
     def test_walls_stop_motion_blink_and_shots(self):
         c = self.chart
-        for start,end in [((506,320),(506,384)),((280,116),(280,164)),
+        for start,end in [((506,320),(506,384)),((280,36),(280,84)),
                           ((552,375),(552,505)),((732,820),(732,720)),((460,685),(408,763))]:
             x,y = point(c,*start)
             u,v = point(c,*end)
@@ -448,10 +451,34 @@ class TestModelMap(unittest.TestCase):
         self.send(c.runes[0],4)
         self.assertEqual(server.position(self.actor),c.runes[0])
 
+    def test_base_camps_with_saved_zones(self):
+        zones = harbor.model_zones.load()
+        for scale in (80,100,125):
+            chart = harbor.model_chart({"scale":scale},zones,ffa=True)
+            for i,camp in enumerate(chart.camps[-4:]):
+                with self.subTest(scale=scale,camp=camp["id"]):
+                    east, south = i%2, i>=2
+                    def at(x,y):
+                        return point(chart,1284-x if east else x,y)
+                    start = chart.ports[(0,1,3,2)[i]]
+                    self.assertLess(math.dist(start,at(230,1046 if south else 166)),.001)
+                    self.assertGreater(math.dist(start,camp["center"]),camp["aggro"])
+                    deck = at(230,1190) if south else at(227,29)
+                    self.assertTrue(chart.gate_nav.clear(start,deck))
+                    for spawn in camp["spawns"]:
+                        self.assertTrue(chart.gate_nav.clear(start,spawn))
+                    for x,y in [(83,995 if south else 212),(118,949 if south else 166),
+                                (118,1071 if south else 288)]:
+                        self.assertFalse(chart.nav.walk(*at(x,y)))
+                        self.assertFalse(chart.nav.clear(camp["center"],at(x,y)))
+                    # The former stair walls must not leave invisible obstacles.
+                    row = 1003 if south else 166
+                    self.assertTrue(chart.nav.clear(at(166,row),at(296,row)))
+
     def test_watch_formations(self):
         for scale in (80,100,125):
             chart = harbor.model_chart({"scale":scale})
-            self.assertEqual([len(c["groups"]) for c in chart.camps], [1]*4+[2]*8)
+            self.assertEqual([len(c["groups"]) for c in chart.camps], [1]*4+[2]*8+[1]*4)
             self.assertEqual([c["center"] for c in chart.camps[:4]], chart.model["rings"])
             guards = {}
             homes = set()
@@ -468,10 +495,13 @@ class TestModelMap(unittest.TestCase):
                 a = u["rest_angle"]
                 depth = (p[0]-x)*math.cos(a)+(p[1]-y)*math.sin(a)
                 self.assertEqual(depth>0,u["npc"]=="swabbie")
-            self.assertEqual(len(guards),20)
-            for roles in guards.values():
-                self.assertEqual(roles,["swabbie"]*2+["gunner"]*3)
-            for camp in chart.camps[4:]:
+            self.assertEqual(len(guards),24)
+            for camp in chart.camps[:12]:
+                for group in camp["groups"]:
+                    self.assertEqual(guards[group["center"]],["swabbie"]*2+["gunner"]*3)
+            for camp in chart.camps[12:]:
+                self.assertEqual(guards[camp["center"]],["gunner","swabbie","gunner"])
+            for camp in chart.camps[4:12]:
                 a,b = camp["groups"]
                 self.assertGreater(math.dist(a["center"],b["center"]),camp["aggro"])
                 for start in (0,5):
@@ -484,7 +514,7 @@ class TestModelMap(unittest.TestCase):
     def test_monster_combat(self):
         self.game.change_model({"monsters":True})
         battle = self.room["battle"]
-        self.assertEqual(len(battle.units),100)
+        self.assertEqual(len(battle.units),112)
         u = max(battle.units[:5],key=lambda actor:actor["x"])
         self.game.move(self.actor,(u["x"]+180,u["y"]))
         self.actor.update(safe=0)

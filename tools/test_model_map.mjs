@@ -160,7 +160,7 @@ const layouts=JSON.parse(execFileSync("python",["-B","-c",[
 for(const layout of layouts){
   const world=layout[7], {planes}=world.model;
   assert.equal(world.island,"model");
-  assert.deepEqual(world.camps.map(c=>c.spawns.length),[5,5,5,5,...Array(8).fill(10)]);
+  assert.deepEqual(world.camps.map(c=>c.spawns.length),[5,5,5,5,...Array(8).fill(10),3,3,3,3]);
   const stairs=world.model.stairs.map(i=>planes[i]);
   assert.equal(world.collision.length,1);
   assert(!("ship" in world));
@@ -293,7 +293,7 @@ for(const layout of layouts){
     if(kind===surface.chimney){
       // Check the silhouette in the same overhead projection as the inlay.
       const col=Math.abs(x-mid)/k,row=Math.abs(y-z-mid)/sy;
-      if(row>200)assert(Math.hypot(col-412,row-368)>73,"vent overlaps court trim");
+      if(row>200)assert(Math.hypot(col-412,row-440)>73,"vent overlaps court trim");
     }
     if(details.has(kind)){
       if((kind>=surface.mapleRim&&kind<=surface.iceShoal)||kind===surface.basaltVein){
@@ -350,7 +350,7 @@ for(const layout of layouts){
     assert(lamps.some(([x,y,,f])=>x===u&&y===v&&f<0),"missing portal light");
     assert(!lamps.some(([x,y,,f])=>f>0&&Math.hypot(u-x,v-y)<40*k),"orphan portal lamp");
   }
-  const street=lamps.filter(([x,y,,f])=>f>0&&Math.abs(y-mid)<455*sy&&Math.abs(x-mid)<510*k);
+  const street=lamps.filter(([x,y,,f])=>f>0&&Math.abs(y-mid)<530*sy&&Math.abs(x-mid)<510*k);
   assert.equal(street.length,8,"stray wall lamp");
   // Both lamps must extend into the opening at the street end of each
   // outer stair, even when the stair width and run change.

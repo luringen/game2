@@ -124,15 +124,16 @@ def inhabitants(camps=CAMPS):
     for index,c in enumerate(camps):
         lane=0
         for group in c["groups"]:
-            for _ in range(group["count"]):
+            for slot in range(group["count"]):
+                facing=group["angles"][slot] if "angles" in group else group["facing"]
                 role=c["mechanics"][lane]
                 x,y=c["spawns"][lane]
                 stats=heroes.CAMPAIGN["roles"][role]
                 hp=stats["hp"]
                 yield dict(id=f"isle{index}-{lane}",npc=role,camp=c,home=(x,y),x=x,y=y,
-                           guard=group["center"],rest_angle=group["facing"],
+                           guard=group["center"],rest_angle=facing,
                            tier=None,respawn=c["respawn"],
-                           base=hp,hp=hp,cap=hp,a=group["facing"],wind=0,brine=0,next=0,phase=index+lane*2,
+                           base=hp,hp=hp,cap=hp,a=facing,wind=0,brine=0,next=0,phase=index+lane*2,
                            state="idle",spawn=0)
                 lane+=1
 

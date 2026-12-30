@@ -377,7 +377,8 @@ export class ModelMap {
       const c=canvas.getContext("2d"),size=this.layout[2];
       const ratio=this.layout[7].model.settings.scale/100;
       const {upper,lower,run}=this.layout[7].model.settings;
-      const frameWidth=ratio*(5780+Math.max(0,upper-240,lower-240+(run-100)*2.65)*2);
+      // Include the projected ends of both extended ship decks.
+      const frameWidth=ratio*(6560+Math.max(0,upper-240,lower-240+(run-100)*2.65)*2);
       const h=frameWidth*canvas.height/canvas.width/.91,y=(size-h)/2;
       const x=(size-frameWidth)/2;
       this.overviewFrame={width:frameWidth,height:h,left:x,top:y};
