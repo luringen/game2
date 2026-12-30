@@ -38,7 +38,7 @@ const ghostClips=[
 ];
 
 const heroClips={
-  rogue:["bolt","phantom","repulse","clone","swap","ambush","execute","flash"],
+  rogue:["bolt","phantom","repulse","clone","swap","ambush","execute","flash","dash"],
   dreadbeard:["shot"],
   siren:["tide-lance","q","e","r","move"],
   shadowgem:["arrow","starflight","snare","bind","meteor-rain","meteor"],
@@ -77,7 +77,7 @@ const heroFiles=Object.entries(heroClips).flatMap(([hero,names])=>
     const key=hero+"-"+name;
     return Array.from({length:takeCounts[key]??1},(_,i)=>{
       const suffix=i?"-"+(i+1):"";
-      const version=key==="siren-tide-lance"?8:4;
+      const version=hero==="rogue"?5:key==="siren-tide-lance"?8:4;
       return [key+suffix,hero+"/"+name+suffix+".wav?v="+version];
     });
   })
@@ -569,6 +569,7 @@ export class Sfx {
   }
 
   dodge(look) {
+    if(look==="rogue")return this.playEffect("rogue-dash",.74);
     this.playEffect(look==="jarl"?"slipstream":34);
   }
 

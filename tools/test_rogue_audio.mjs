@@ -28,6 +28,9 @@ send("Hit","r",{hit:true});
 send("Cast","s");
 send("Cancel");
 send("Blink","move");
+sfx.dodge("rogue");
+send("Cast","r");
+send("Cancel");
 assert.deepEqual(heard,["bolt","clone","phantom","bolt","swap",
-  "repulse","ambush","stop","execute","flash"].map(k=>k==="stop"?k:"rogue-"+k));
+  "repulse","ambush","stop","execute","flash","dash","ambush","stop"].map(k=>k==="stop"?k:"rogue-"+k));
 console.log("Rogue casts, clone, late hits, interrupts and remote silence OK");
