@@ -54,7 +54,8 @@ const details=new Map([
   [surface.mapleRim,2],[surface.mapleShelf,2],[surface.mapleShoal,2],
   [surface.lilacRim,3],[surface.lilacShelf,3],[surface.lilacShoal,3],
   [surface.iceRim,1],[surface.iceSpur,1],[surface.iceShelf,1],[surface.iceShoal,1],
-  [surface.wisp,3],[surface.plume,3],
+  [surface.bluefern,0],[surface.snowberry,1],[surface.maple,2],
+  [surface.wisp,3],[surface.plume,3],[surface.bud,3],
   [surface.spring,0],[surface.fernBank,0],[surface.lilyBank,0],[surface.flatBank,0],[surface.geode,3],
   [surface.anchorWreck,2],[surface.dragon,3],[surface.bloomLedge,3],
   [surface.mooring,1],[surface.snowLedge,1]

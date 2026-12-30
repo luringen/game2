@@ -630,6 +630,13 @@ export function terrainMesh(layout){
     else prop(x+side*k*20,y+k*6,.4,k*12,k*25,mat.flame);
   }
   const firstGardenShadow=shadow.length/8;
+  // Unlike masonry, the painted leaves don't hide the centre of their
+  // footprint. Fade a filled ellipse out from the roots.
+  function plantShadow(x,y,rx,ry,strength){
+    const root=[x,y,.21];
+    const ellipse=circle([0,0],1,10).map(([a,b])=>[x+a*rx,y+b*ry,.21]);
+    for(const [j,p] of ellipse.entries())tri(root,p,ellipse.at(j-1),0,[strength,0,0]);
+  }
   // Keep the quartz and fronds outside the stone silhouette, rooted
   // at the front of the short wall and along the edge of the clearing.
   for(const [col,row,width,kind] of [
@@ -757,26 +764,22 @@ export function terrainMesh(layout){
       const foot=y+h*(.15+.09*Math.sin(seed));
       prop(x,foot,.25,Math.sin(seed)>.1?w:-w,h,
         Math.sin(seed*5)>.15?mat.sedge:mat.bracken);
-      // A soft solid contact under the blades, with no hollow centre.
-      const base=foot-h*.25;
-      const ellipse=circle([0,0],1,10).map(([a,b])=>[x+a*w*.49,base+b*h*.33,.21]);
-      for(const [j,p] of ellipse.entries()){
-        tri([x,base,.21],p,ellipse.at(j-1),0,[.44,0,0]);
-      }
+      plantShadow(x,foot-h*.25,w*.49,h*.33,.44);
     }
     // Local details sit on the wall returns, outside the entrance paths.
     // Tie the corners into the coastal beds without adding scenery in
     // either line of fire between the court and the teleporters.
     const bloom=north&&west;
     const leaves=north?(west?mat.elder:mat.snowberry):(west?mat.maple:mat.elder);
-    const spray=bloom?mat.aster:!north&&!west?mat.bluefern:north?mat.snowberry:mat.fern;
+    const spray=north?(west?mat.aster:mat.snowberry):(west?mat.fern:mat.plume);
+    const fringeArt=north?(west?mat.bluefern:mat.flowers):(west?mat.tuft:mat.wisp);
     for(const [i,[col,row,size]] of [[529,343,39],[523,301,52],[495,275,37],[538,69,55],
         [491,82,42],[538,31,37],[514,16,30],[302,408,54],[341,425,57],[206,461,49],
         [134,455,44],[105,413,37],[118,363,32],[215,376,25],[219,175,35],
         [148,187,45],[117,219,35],[96,239,28],[196,135,36],[242,64,26]].entries()){
       const [x,y]=pos(col,row+(north?0:col<240?16:0));
       prop(x,y,.4,side*k*size,size*k*(i%3===0?.73:.62),i%3===0?leaves:spray);
-      occlusion(circle([x,y-k*4],size*k*.12,10),.12,size*k*.26,.48);
+      plantShadow(x,y-k*4,size*k*.41,size*k*.29,.48);
     }
     // The hedge is tallest against the clifftop. Taper it at the
     // corners of each open camp to keep actors readable through the gap.
@@ -791,22 +794,27 @@ export function terrainMesh(layout){
       [359,155,28],[361,119,38],[300,185,31],[357,195,32]
     ].entries()){
       const [x,y]=pos(col,row+(north?0:col<260?20:0));
-      const art=i%4<2?leaves:i%4===2?spray:north&&west?mat.bluefern:mat.flowers;
+      const art=i%4<2?leaves:i%4===2?spray:fringeArt;
       const w=size*k*(.95+.13*Math.cos(i+side));
-      prop(x,y,.37,w*(i%2===0?-1:1),w*(art===mat.snowberry?.91:.73),art);
-      occlusion(circle([x,y-k*3],k*size*.14,10),.12,size*k*.3,.43);
+      const aspect=art===mat.snowberry?.91:art===mat.wisp||art===mat.plume?.54:.73;
+      prop(x,y,.37,w*(i%2===0?-1:1),w*aspect,art);
+      plantShadow(x,y-k*3,w*.44,w*.29,.48);
     }
+    // Follow the district around each diagonal. Keep the snowy canopy in
+    // the northeast and tuck shorter fronds against the southern steps.
+    const border=north?[spray,mat.cluster,leaves]:[spray,leaves,west?mat.fern:mat.bud];
     for(const [i,[col,row]] of [[199,129],[172,144],[148,159],[135,168],[207,121],[155,156],[126,160],[186,135],[180,144],[201,125]].entries()){
       const [x,y]=pos(col,row);
       const size=[39,44,38,25,26,32,28,32,31,34][i]*k;
-      prop(x,y,.5,side*size,size*.81,[mat.bluefern,mat.cluster,mat.snowberry][i%3]);
-      occlusion(circle([x,y],size*.15,9),.11,size*.27,.47);
+      const kind=border[i%3];
+      prop(x,y,.5,side*size,size*(kind===mat.plume||kind===mat.bud?.55:.81),kind);
+      plantShadow(x,y-2*k,size*.42,size*.29,.53);
     }
     if(!north){
-      for(const [col,row,size] of [[212,111,24],[201,121,30],[189,128,29],[176,137,28],[157,145,35],[136,164,34],[124,177,28]]){
+      for(const [col,row,size] of [[212,111,24],[189,128,29],[157,145,35],[136,164,34],[124,177,28]]){
         const [x,y]=pos(col,row);
-        prop(x,y,.6,k*size*side,k*size*.86,mat.snowberry);
-        prop(x+side*3*k,y+.8,k*3,k*size*.74,k*size*.45,mat.flowers);
+        prop(x,y,.6,k*size*side,k*size*(west?.81:.62),leaves);
+        prop(x+side*3*k,y+.8,.7,k*size*.84,k*size*.49,fringeArt);
       }
     }
     for(const [col,row] of north?[[521,38],[188,120]]:[[521,38]]){
@@ -822,7 +830,7 @@ export function terrainMesh(layout){
       const kind=bloom?[mat.aster,mat.elder,mat.bluefern,mat.cluster][i%4]:
         !north&&!west?[mat.plume,mat.bud,mat.wisp][i%3]:i%2?mat.flowers:mat.fern;
       prop(x,y,.4,side*size*k,size*k*(bloom?.61:.57),kind);
-      occlusion(circle([x,y-2*k],size*k*.12,10),.12,size*k*.3,.56);
+      plantShadow(x,y-2*k,size*k*.42,size*k*.29,.56);
     }
     if(bloom){
       for(const [col,row,width] of [[111,211,42],[100,285,58],[67,344,53],[51,408,57],
