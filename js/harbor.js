@@ -117,8 +117,10 @@ function chart(layout){
   c.fillStyle="#304959";c.fill(polygon(floor[0]));
   if(world.model){
     c.fillStyle="#a5a5a5";c.fill(polygon(floor[0]));
-    for(const [poly,a,b,h] of [...world.model.planes].reverse()){
-      c.fillStyle=a||b?"#eee":h>0?"#ccc":"#777";c.fill(polygon(poly));
+    const {planes,stairs}=world.model;
+    for(let i=planes.length-1;i>=0;i--){
+      const [poly,,,h]=planes[i];
+      c.fillStyle=stairs.includes(i)?"#eee":h>0?"#ccc":"#777";c.fill(polygon(poly));
     }
     c.fillStyle="#252525";
     for(const wall of footprints(world.collision[0]))c.fill(wall);

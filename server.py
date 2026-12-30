@@ -1473,6 +1473,8 @@ async def on_state(room, player, msg):
         speed=(PLAYER["speed"]+PLAYER["validationMargin"])*heroes.movement(player,now)*(.63 if player.get("brine",0)>now else 1)
         if player.get("hook_until",0)>now:speed=heroes.hook_speed(player["level"])+20
         elif player.get("dash_end",0)>now:speed=BOT["dodge"]*1.18+PLAYER["validationMargin"]
+        elif room["mode"]=="model" and not heroes.flying(player,now):
+            speed*=room["portgame"].nav.walk_factor(*old)
         budget=min(66+elapsed*speed,player.get("travel",66)+elapsed*speed)
         d=math.dist(old,position(player))
         if d>budget:
@@ -2376,6 +2378,8 @@ def move_bot(room, bot, dt, now):
     if room["mode"]=="ctf" and now<bot.get("tide_until",0) and not bot["dodge"]:speed*=.64
     if now<bot.get("brine",0) and not bot["dodge"]:speed*=.63
     if not bot["dodge"]:
+        if room["mode"]=="model" and not heroes.flying(bot,now):
+            speed*=room["portgame"].nav.walk_factor(x,y)
         angle,travel=steer(bot,angle,speed,dt,now,BOT)
     else:
         travel=speed*dt

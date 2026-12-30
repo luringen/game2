@@ -517,11 +517,17 @@ function vault(c,g,x,y,age,claim){
   const t=g.time,col="#f5a222",r=campaign.rift.huntRadius;
   const u=ease(age/.55);
   c.save();c.translate(x,y);
-  c.strokeStyle=col;c.lineWidth=3;c.shadowBlur=13;c.shadowColor=col;
-  c.beginPath();c.arc(0,0,r,0,tau);c.stroke();c.shadowBlur=0;
-  flare(c,0,-22,r*1.28,col);oval(c,0,15,80,23,"#10071388");
-  const size=183*u;
-  paint(c,"watch-vault",Math.min(13,Math.floor(claim*15)),0,62-115*(1-u),size,size);
+  if(g.model){
+    // The WebGL coffer owns the hinged lid, light and base. Keep the
+    // normal gold release when the server confirms the capture.
+    if(!claim){c.restore();return}
+  }else{
+    c.strokeStyle=col;c.lineWidth=3;c.shadowBlur=13;c.shadowColor=col;
+    c.beginPath();c.arc(0,0,r,0,tau);c.stroke();c.shadowBlur=0;
+    flare(c,0,-22,r*1.28,col);oval(c,0,15,80,23,"#10071388");
+    const size=183*u;
+    paint(c,"watch-vault",Math.min(13,Math.floor(claim*15)),0,62-115*(1-u),size,size);
+  }
   for(let i=0;i<32;i++){
     const a=i*2.4+t,v=(t*.7+i*.41)%1;
     if(claim>0){

@@ -70,6 +70,7 @@ import {
 
 const atArcade=(f,grounded)=>!grounded&&HUB_ARCADES.some(b=>Math.abs(f.x-b.x-b.w/2)<66 && f.y>=b.y+b.h-5 && f.y<=b.y+b.h+115);
 const PLAYER_SPEED = movement.player.speed;
+const isFlying = f => f.look?.key==="astra"&&f.hero?.storm>0&&f.hero.storm<=1.8;
 const BOT_SPEED = movement.bot.offline;
 const BULLET_SPEED = 830;
 const HEAL_AMOUNT = 40;
@@ -876,6 +877,7 @@ export class Game {
       return;
     }
     let speed = f.hero?PLAYER_SPEED*(f.hero.move??1)*(f.brine>0?.63:1):PLAYER_SPEED * (f.brine>0?.63:1) * (this.chase&&f.haste>0?1.24:1) * (f.tide>0 ? .64 : 1) * (f.active&&f.special==="boots"?2:1) * (this.hasUlt(f) ? 2.2 : 1) * (f.level >= 11 ? 1.2 : 1);
+    if(this.model&&!isFlying(f))speed*=this.model.walkFactor(f.x,f.y);
     if(f.wall>0){
       run(this,f,mx,my,speed,dt);
       return;
@@ -1730,7 +1732,7 @@ export class Game {
   solve(ent,start) {
     const b = this.bounds || boundsFor(this.place, this.mode);
     const field=this.port&&this.portCollision[this.port.stage];
-    const flying=ent.look?.key==="astra"&&ent.hero?.storm>0&&ent.hero.storm<=1.8;
+    const flying=isFlying(ent);
     if(field&&start)[ent.x,ent.y]=field.slide(...start,ent.x-start[0],ent.y-start[1],flying);
     for (let i = 0; i < 2; i++) {
       ent.x = clamp(ent.x, b.minX + ent.r, b.maxX - ent.r);

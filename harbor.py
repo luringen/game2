@@ -434,7 +434,7 @@ class Harbor:
         self.hunt_start=None
         self.hunt_serial=0
         self.taken=None
-        self.next_hunt=86400 if self.model else RULES["huntInterval"]
+        self.next_hunt=RULES["huntInterval"]
         self.winner=None
         self.tried=self.model
         self.revision=0
@@ -1029,7 +1029,7 @@ class Harbor:
             now=self.clock(real)
             for n,(_,expires,_) in list(self.loot.items()):
                 if now>=expires:del self.loot[n]
-            if not self.model:self.treasure(now)
+            self.treasure(now)
         if self.phase in ("islands","battle"):
             now=self.clock(real)
             for p in self.players.values():

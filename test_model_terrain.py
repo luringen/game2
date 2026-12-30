@@ -33,15 +33,18 @@ class TestModelMap(unittest.TestCase):
                    life=self.actor.get("life",0))
         asyncio.run(server.on_state(self.room, self.actor, msg))
 
-    def test_eight_ramps_in_both_directions(self):
+    def test_six_stairs_in_both_directions(self):
         self.assertEqual(self.chart.size, harbor.HERO_CHART.size)
         for actual, expected in zip(zip(*self.chart.rim),zip(*harbor.HERO_CHART.rim)):
             self.assertEqual((min(actual),max(actual)),(min(expected),max(expected)))
         nav = self.chart.nav
         count = 0
-        for ring,a,b,c in nav.planes:
-            if not (a or b):
-                continue
+        for index in self.chart.model["stairs"]:
+            ring,a,b,c = nav.planes[index]
+            centre = tuple((v+w)/2 for v,w in zip(ring[0],ring[2]))
+            gate = index in self.chart.model["arena"]["entries"].values()
+            self.assertEqual(nav.walk_factor(*centre),.85 if gate else 1)
+            self.assertEqual(b == 0,gate)
             count += 1
             p,q,r,s = ring
             near = tuple((x+y)/2 for x,y in zip(p,s))
@@ -60,7 +63,130 @@ class TestModelMap(unittest.TestCase):
                         x,y = spot(min(1,max(0,i/20)))
                         z = self.game.snapshot(self.now)["ships"][0]["z"]
                         self.assertAlmostEqual(z,a*x+b*y+c,places=1)
-        self.assertEqual(count,8)
+        self.assertEqual(count,6)
+
+    def traverse(self, side):
+        # Follow a real network player along the full axis beside the chest.
+        # Sample each exact endpoint as well as both flat approach roads.
+        c = self.game.chart
+        indices = c.model["arena"]["entries"]
+        south, north = (c.nav.planes[indices[name]][0] for name in ("south","north"))
+        margin = c.nav.radius + .05 + 2.6*c.model["k"]
+        x = c.center[0] + side*(south[2][0]-c.center[0]-margin)
+        joints = [point(c,642,836)[1],south[1][1],south[0][1],
+                  north[0][1],north[1][1],point(c,642,377)[1]]
+        self.game.move(self.actor,(x,joints[0]))
+        self.actor.update(last_state=self.now,travel=0)
+        seq = 0
+        traces = {}
+        for direction in ("motNorr","motSoder"):
+            legs = []
+            for a,b in zip(joints,joints[1:]):
+                samples = []
+                n = math.ceil(abs(b-a)/12)
+                for j in range(n+1):
+                    seq += 1
+                    dest = x,a+(b-a)*j/n
+                    self.send(dest,seq)
+                    foot = server.position(self.actor)
+                    self.assertLess(math.dist(foot,dest),.001)
+                    z = self.game.snapshot(self.now)["ships"][0]["z"]
+                    samples.append((*foot,z))
+                legs.append(samples)
+            traces[direction] = legs
+            joints.reverse()
+        return traces
+
+    def test_flat_arena_and_step_speed(self):
+        for side in (-1,-.5,0,.5,1):
+            for legs in self.traverse(side).values():
+                for i,leg in enumerate(legs):
+                    self.assertTrue(all(z == 0 for x,y,z in leg))
+                    # The exact boundary belongs to one of the two regions.
+                    for x,y,z in leg[1:-1]:
+                        self.assertEqual(self.chart.nav.walk_factor(x,y),.85 if i in (1,3) else 1)
+
+    def test_stair_travel_budget(self):
+        c = self.chart
+        def distance(row):
+            x,y = point(c,642,row)
+            self.game.move(self.actor,(x,y))
+            self.actor.update(last_state=self.now,travel=0)
+            self.send((x,y-100),int(self.now*100))
+            return math.dist((x,y),server.position(self.actor))
+        normal = distance(606)
+        self.assertGreater(normal,0)
+        for row in (460,770):
+            self.assertAlmostEqual(distance(row),normal*.85)
+
+
+    def test_both_side_walls(self):
+        c = self.chart
+        battle = self.room["battle"]
+        for side in (-1,1):
+            # Include both corners of the former lateral runs, and the
+            # stretches of wall up to the chamfered sections.
+            for row in range(536,702):
+                inner,outer = (point(c,642+side*dx,row) for dx in (187,245))
+                for start,end in ((inner,outer),(outer,inner)):
+                    self.assertTrue(c.nav.walk(*start) and c.nav.walk(*end))
+                    self.assertFalse(server.clear_shot(self.room,start,end))
+                    self.assertTrue(self.game.crosses_cliff(start,end))
+                    self.assertNotEqual(c.nav.slide(start,end),end)
+                    if row in (560,571,600,629,640):
+                        self.game.move(self.actor,start)
+                        angle = math.atan2(end[1]-start[1],end[0]-start[0])
+                        bolt = battle.projectile(self.actor,angle,"a",1,500,900,5)
+                        self.assertFalse(battle.advance(bolt,.34))
+                        self.assertLess(abs(bolt["x"]-start[0]),abs(end[0]-start[0])*.5)
+            # Routing from the outer portal has to go around the wall.
+            origin = point(c,642+side*262,600)
+            path = c.nav.route(origin,c.center,connected=True)
+            self.assertTrue(path)
+            self.assertTrue(any(abs(y-c.center[1])>115*c.model["sy"] for x,y in path))
+            self.assertTrue(c.nav.clear(point(c,613,613),point(c,671,613)))
+
+    def test_displaced_monsters_return_via_stairs(self):
+        battle = self.room["battle"]
+        c = self.chart
+        for unit in battle.units[::5]:
+            # Displace a real member of each pack outside the closed wall.
+            left = unit["home"][0] < c.center[0]
+            unit["x"],unit["y"] = point(c,380 if left else 904,606)
+            crew = server.heroes.Neighbours([unit])
+            visited = []
+            for frame in range(900):
+                battle.now = self.now+frame*.05
+                old = server.position(unit)
+                battle.island_enemy(unit,.05,crew)
+                xy = server.position(unit)
+                self.assertTrue(c.nav.clear(old,xy))
+                self.assertEqual(c.nav.height(*xy),0)
+                visited.append(c.nav.walk_factor(*xy))
+                if math.dist(xy,unit["home"]) < 20:
+                    break
+            self.assertLess(math.dist(xy,unit["home"]),20)
+            self.assertIn(.85,visited)
+
+    def test_treasure_schedule(self):
+        start = self.game.start + harbor.RULES["huntInterval"]
+        self.game.tick(start-.01)
+        self.assertIsNone(self.game.hunt_start)
+        self.game.tick(start)
+        self.assertEqual(self.game.hunt_start,start)
+        self.game.move(self.actor,self.chart.center)
+        wallet, xp = self.actor["wallet"], self.actor["xp"]
+        self.game.tick(start+1)
+        end = start+1+harbor.RULES["huntHold"]
+        self.game.tick(end-.01)
+        self.assertEqual(self.actor["wallet"],wallet)
+        self.game.tick(end)
+        self.game.tick(end+1)
+        self.assertIsNone(self.game.hunt_start)
+        self.assertEqual(self.game.taken[0],self.actor["id"])
+        self.assertEqual(self.actor["wallet"]-wallet,harbor.RULES["huntGold"])
+        self.assertGreater(self.actor["xp"],xp)
+        self.assertEqual(self.game.next_hunt,end-self.game.start+harbor.RULES["huntInterval"])
 
     def test_return_from_base_and_walk_to_objective(self):
         c = self.chart
@@ -84,7 +210,7 @@ class TestModelMap(unittest.TestCase):
                         xy = tuple(a+(b-a)*i/steps for a,b in zip(src,dest))
                         self.send(xy,seq)
                         self.assertLess(math.dist(xy,server.position(self.actor)),.001)
-                self.assertEqual(c.nav.height(*server.position(self.actor)),-105)
+                self.assertEqual(c.nav.height(*server.position(self.actor)),0)
 
     def test_openings_beside_every_camp(self):
         c = self.chart
@@ -106,7 +232,7 @@ class TestModelMap(unittest.TestCase):
                 self.assertFalse(server.clear_shot(self.room,a,b))
 
     def test_portal_to_portal_through_arena(self):
-        for values in ({}, {"depth":205, "run":75, "width":75}, {"run":145, "width":135}):
+        for values in ({}, {"run":75, "width":75}, {"run":145, "width":135}):
             with self.subTest(values=values):
                 self.game.change_model(values)
                 c = self.game.chart
@@ -114,8 +240,8 @@ class TestModelMap(unittest.TestCase):
                 self.assertTrue(c.nav.clear(north,south))
                 self.assertTrue(c.nav.clear(south,north))
                 self.assertTrue(server.clear_shot(self.room,north,south))
-                self.assertEqual(c.nav.height(*c.center),-c.model["settings"]["depth"])
-                for row in (470,754):
+                self.assertEqual(c.nav.height(*c.center),0)
+                for row in (475,752):
                     self.assertTrue(c.nav.walk(*point(c,642,row)))
                     for dx in (-90,90):
                         self.assertFalse(c.nav.walk(*point(c,642+dx,row)))
@@ -129,16 +255,15 @@ class TestModelMap(unittest.TestCase):
             self.assertEqual(server.arena_height(self.room),c.size)
             for xy in [*c.ports,*c.runes,*c.model["rings"]]:
                 self.assertTrue(c.nav.walk(*xy))
-            for ring,a,b,_ in c.nav.planes:
-                if not (a or b):
-                    continue
+            for index in c.model["stairs"]:
+                ring,a,b,_ = c.nav.planes[index]
                 p,q,r,s = ring
                 near = tuple((x+y)/2 for x,y in zip(p,s))
                 far = tuple((x+y)/2 for x,y in zip(q,r))
                 self.assertTrue(c.nav.clear(near,far))
         self.assertEqual(harbor.ISLANDS["model"].model["settings"]["scale"],100)
-        self.assertEqual(len(self.room["battle"].units),0)
-        self.assertLess(self.chart.nav.height(*self.chart.model["rings"][0]),0)
+        self.assertEqual(len(self.room["battle"].units),20)
+        self.assertEqual(self.chart.nav.height(*self.chart.model["rings"][0]),0)
         for v in (float("nan"),None,False,{},-1,1e100):
             with self.assertRaises(ValueError):
                 self.game.change_model({"scale":v})
@@ -146,7 +271,7 @@ class TestModelMap(unittest.TestCase):
     def test_walls_stop_motion_blink_and_shots(self):
         c = self.chart
         for start,end in [((506,320),(506,384)),((280,116),(280,164)),
-                          ((552,435),(552,505)),((732,790),(732,720)),((460,695),(408,763))]:
+                          ((552,410),(552,505)),((732,820),(732,720)),((460,685),(408,763))]:
             x,y = point(c,*start)
             u,v = point(c,*end)
             with self.subTest(start=start):
@@ -210,8 +335,8 @@ class TestModelMap(unittest.TestCase):
     def test_monster_combat(self):
         self.game.change_model({"monsters":True})
         battle = self.room["battle"]
-        self.assertEqual(len(battle.units),4)
-        u = battle.units[0]
+        self.assertEqual(len(battle.units),20)
+        u = max(battle.units[:5],key=lambda actor:actor["x"])
         self.game.move(self.actor,(u["x"]+180,u["y"]))
         self.actor.update(safe=0)
         initial = u["hp"]
@@ -221,5 +346,5 @@ class TestModelMap(unittest.TestCase):
             server.update_match(self.room,.016,self.now)
         self.assertLess(u["hp"],initial)
         self.assertTrue(self.chart.nav.walk(u["x"],u["y"]))
-        self.game.change_model({})
+        self.game.change_model({"monsters":False})
         self.assertEqual(battle.units,[])

@@ -11,7 +11,8 @@ function routes(){
   // elbows clear each camp entrance without crossing an objective.
   for(const sign of [-1,1]){
     const north=sign<0, y=north?326:341, shoulder=north?236:247;
-    network.push([36,[[0,north?-416.5:417.5],[0,north?-155.5:191.5]]]);
+    network.push([36,[[0,north?-416.5:417.5],[0,sign*220]]]);
+    network.push([54,[[0,sign*220],[0,north?-178:193]]]);
     for(const side of [-1,1]){
       const line=(w,...ps)=>network.push([w,ps.map(([x,y])=>[x*side,y*sign])]);
       line(22,[412,north?413.5:419.5],[412,368],[336,y],[257,y],[235,y-22],
@@ -23,7 +24,7 @@ function routes(){
     }
   }
   for(const side of [-1,1])
-    network.push([28,[[444*side,1.5],[365*side,1.5],[310*side,-6.5],[228*side,-6.5]]]);
+    network.push([28,[[444*side,1.5],[365*side,1.5],[310*side,-6.5],[268*side,0]]]);
   return network;
 }
 

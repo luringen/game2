@@ -263,7 +263,9 @@ export function inhabitant(c,unit,t,g){
   const top=-size*90-(dizzy?28:0),width=boss?128:elite?78:58;
   if(dizzy)dizzyStars(c,0,top+20,t);
   const current=Math.min(hp,f.confirmedHp??hp);
-  healthPlate(c,f,g.time,0,top,width,current,max,slow?"#92efff":wind?"#ffb260":null);
+  // Keep the overview legible. In combat or in range, show the normal plate.
+  if(!g.model||current<max||wind||stun||dizzy||Math.hypot(f.x-g.player.x,f.y-g.player.y)<650)
+    healthPlate(c,f,g.time,0,top,width,current,max,slow?"#92efff":wind?"#ffb260":null);
   if(boss||elite||stun||current<max&&!dizzy&&!g.battle.cursed?.includes(id)){
     const name=stun?"✦ ✦ ✦":boss?g.layout[7].camps[Number(id.slice(4,id.indexOf("-")))].name:elite?"Elite":String(current);
     c.font="bold 14px Arial,sans-serif";c.textAlign="center";c.lineWidth=3;c.strokeStyle="#100920";

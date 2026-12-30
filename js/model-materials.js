@@ -2,6 +2,7 @@ import {walls} from "./model-wall-atlas.js";
 
 // Model Map only. The texture samplers decode sRGB; all lighting is linear.
 export const surface={
+  coffer:2,lid:7,hinge:10,fitting:13,emerald:16,gilt:17,sun:22,lantern:23,
   floor:0,plain:1,lamp:3,cap:4,brass:5,terrace:6,
   barrel:8,rail:9,skirt:11,post:12,grey:14,arena:15,
   fern:18,flowers:19,ocean:20,surf:21,outcrop:24,bed:25,tuft:27,
@@ -40,7 +41,8 @@ uniform bool painted;
 uniform sampler2D parquet,admiralty,lumen,cooper,biomes,routes,basalt,reefs,ocean,salon;
 uniform sampler2D slate,reliefMap,leaves,orrery,crest,haven;
 uniform vec2 chart;
-uniform float clock;
+uniform float clock,claim;
+uniform vec2 landing;
 
 uniform float unit;
 uniform vec2 ringCenters[4];
@@ -149,7 +151,7 @@ vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone,out float shoulde
             +fan*rimLine(flare,.56,aa)*(1.-smoothstep(76.,98.,rg));
   }
   // Inlaid fan narrowing to the landing, mirrored at the southern gate.
-  float entry=loc.y<0.?-loc.y-155.5:loc.y-191.5;
+  float entry=a.y-(loc.y<0.?landing.x:landing.y);
   if(entry>0.&&entry<86.&&a.x<46.){
     vec2 fan=vec2(loc.x,entry+12.);
     float crown=entry+.76*a.x-69.;
@@ -174,41 +176,54 @@ vec3 marble(vec2 uv,vec2 dx,vec2 dy){
   return textureGrad(haven,box.xy+box.zw*clamp(uv,.004,.996),dx*box.zw,dy*box.zw).rgb;
 }
 vec3 pitFloor(vec2 local,vec2 dx,vec2 dy,out vec4 stone,out vec3 emission){
-  vec2 p=local*vec2(.84,1.14*chart.y/unit);
+  vec2 p=(local-vec2(0.,3.))*vec2(.76,1.185);
   vec3 data=textureGrad(reliefMap,p/201.,dx/201.,dy/201.).rgb;
   vec2 scale=vec2(461.,354.);
   vec3 vein=marble(p/scale+.5,dx/scale,dy/scale);
   float mineral=.44+vein.g*5.2+.49*noise2(p*.044)+.21*noise2(p*.12);
   vec3 tiles=textureGrad(slate,p/90.,dx/90.,dy/90.).rgb;
-  vec3 tile=vec3(.004,.069,.083)*(.66+tiles.g*2.34+vein.g*3.1)*min(mineral,1.92);
+  vec3 tile=vec3(.002,.047,.067)*(.34+tiles.g*2.83+vein.g*5.7)*min(mineral,2.1);
+  tile*=.84+.24*noise2(p*.05)+.29*noise2(p*.097);
   float r=length(p);
   float aa=clamp(max(length(dx),length(dy))*.60,.085,1.26);
-  float arc=spokes(p,4.);
-  float star=abs(arc+abs(r-100.)*.41-12.5);
-  float ring=rimLine(r-113.,.65,aa)+rimLine(r-108.,.38,aa)+rimLine(r-81.,.54,aa)
-            +rimLine(r-76.,.42,aa)+rimLine(r-30.,.56,aa);
-  float bars=rimLine(r-56.,.33,aa);
-  float diamond=rimLine(star,.64,aa)*step(71.,r);
-  float axis=rimLine(arc,.38,aa)*(1.-smoothstep(120.,128.,r));
-  float d=abs(p.x)+abs(p.y);
-  float level=ring+bars+diamond+axis+rimLine(d-19.,.6,aa);
-  float bloom=exp(-abs(r-111.)*.16)*.19+exp(-abs(r-80.)*.23)*.1;
-  tile*=1.-.36*rimLine(arc,.85,aa)*smoothstep(29.,33.,r);
+  vec2 q=abs(p);
+  float ray=max(q.x,q.y),arc=min(q.x,q.y);
+  float star=abs(arc-.367*(134.-ray));
+  float ring=rimLine(r-94.,.66,aa)+.69*rimLine(r-104.,.4,aa)+.25*rimLine(r-111.,.42,aa)
+            +rimLine(r-68.,.55,aa)+rimLine(r-64.,.43,aa);
+  float diamond=rimLine(star,.64,aa)*step(104.,ray)*step(ray,134.)
+              +rimLine(arc-.57*(94.-ray),.57,aa)*step(66.,ray)*step(ray,94.);
+  float axis=rimLine(arc,.38,aa)*(1.-smoothstep(132.,136.,r));
+  float diagonal=rimLine((q.x-q.y)*.707,.31,aa)*smoothstep(15.,26.,r)*(1.-smoothstep(104.,106.,r));
+  float level=ring+diamond+axis+diagonal;
+  float bloom=exp(-abs(r-94.)*.16)*.19+exp(-abs(r-68.)*.23)*.1;
+  tile*=1.-.32*rimLine(arc,.85,aa)*smoothstep(29.,33.,r);
   // Mark the four existing monster rings in the floor without props.
   vec2 grid=abs(fract(local/21.+.5)-.5)*21.;
-  tile*=1.-.27*rimLine(min(grid.x,grid.y),.31,aa);
+  tile*=1.-.53*rimLine(min(grid.x,grid.y),.46,aa);
+  tile+=vec3(.001,.058,.068)*(.6+noise2(p*.14))*smoothstep(.06,.41,noise2(p*.06));
+  tile*=.67+.33*smoothstep(0.,18.,min(211.-abs(local.x),min(local.y+116.,131.-local.y)));
   vec2 spot=(world.xy-ringCenters[0])/vec2(unit,chart.y);
   for(int i=1;i<4;i++){
     vec2 other=(world.xy-ringCenters[i])/vec2(unit,chart.y);
     if(dot(other,other)<dot(spot,spot))spot=other;
   }
-  float mr=length(spot);
-  float metal=rimLine(mr-25.,1.,aa)+rimLine(mr-22.,.34,aa);
+  float mr=length(spot*vec2(.77,1.13));
+  float metal=rimLine(mr-25.,.86,aa)+rimLine(mr-23.,.28,aa);
   float pin=abs(mr-25.)+.93*spokes(spot,4.);
   metal+=1.-smoothstep(2.8-aa,2.8+aa,pin);
   tile=mix(tile,vec3(.69,.32,.067),clamp(metal,0.,1.));
   float spark=smoothstep(.22,.31,noise2(p*.109))*.62;
   emission=vec3(.004,.63,.63)*((.82+spark)*min(1.,level)+bloom+.12*exp(-r*.021));
+  emission+=min(1.,metal)*vec3(.24,.091,.012);
+  // Narrow caustics reflected from the two northern lanterns.
+  vec2 glint=vec2((abs(local.x)-77.)*.36,(local.y+104.)*.066);
+  emission+=vec3(.87,.41,.09)*exp(-dot(glint,glint))*(.74+noise2(local*.94));
+  if(claim>=0.){
+    vec2 socket=local-vec2(0.,10.);
+    tile*=.42+.58*smoothstep(0.,12.,length(max(abs(socket)-vec2(21.,10.),vec2(0.))));
+    emission+=vec3(.002,.75,.19)*exp(-length(socket-vec2(0.,13.))*.063)*(1.+.15*sin(3.*clock));
+  }
   stone=vec4((data.rg-.5)*.8,max(.25,data.b-.22),.97);
   return tile;
 }
@@ -288,7 +303,7 @@ void main(){
     p=mix(vec2(.03,.501),vec2(.97,.996),kind==${surface.post}?uv.yx:uv);
   else if(kind==${surface.rail})p=vec2(.1+.8*uv.x,.59+.3*uv.y);
 
-  else if(kind==${surface.brass})
+  else if(kind==${surface.brass}||kind==${surface.gilt}||kind==${surface.fitting}||kind==${surface.hinge})
     p=vec2(.5,.75)+.2*sin((world.xy+world.z)/(unit*11.));
 
   vec2 dx=dFdx(p),dy=dFdy(p);
@@ -297,7 +312,7 @@ void main(){
   bool lantern=kind==${surface.lamp};
   bool reef=kind==${surface.fern}||kind==${surface.flowers};
   bool shore=kind>=${surface.mapleRim}&&kind<=${surface.iceShoal};
-  bool masonry=kind==${surface.pitTorch}||kind==${surface.pitAnchor}||
+  bool masonry=kind==${surface.pitTorch}||kind==${surface.sun}||kind==${surface.lantern}||
                (kind>=${surface.pitStone}&&kind<=${surface.pitTread});
   bool bloom=kind>=${surface.elder}&&kind<=${surface.bluefern};
   bool beacon=kind==${surface.tideTip}||kind==${surface.amethystTip};
@@ -381,6 +396,9 @@ void main(){
             loc.y<0.?vec3(.09,.32,.49):vec3(.49,.16,.71))*cloth.r,fabric);
       }
     }else if(kind==${surface.arena})texel.rgb=pitFloor(loc,du,dv,stone,emission);
+    else if(kind==${surface.coffer}||kind==${surface.lid})
+      texel=vec4(textureGrad(parquet,uv*.42,su*.42,sv*.42).rgb,1.);
+    else if(kind==${surface.emerald})texel=vec4(1.);
     else if(kind==${surface.skirt})texel=textureGrad(basalt,p,dx,dy);
     else if(kind==${surface.barrel}){
       float scale=1254./2048.;
@@ -391,7 +409,6 @@ void main(){
       if(kind==${surface.pitCap}||kind==${surface.pitRail}||kind==${surface.pitTread})
         box=vec4(${walls.haven.pitCap[2]});
       if(kind==${surface.pitTorch})box=vec4(${walls.haven.pitTorch[2]});
-      if(kind==${surface.pitAnchor})box=vec4(${walls.haven.pitAnchor[2]});
       vec2 t=uv;
       if(kind==${surface.pitTread}){
         t=vec2(.05,.13)+uv*vec2(.9,.65);
@@ -402,7 +419,6 @@ void main(){
       }
       box/=2048.;
       texel=textureGrad(haven,box.xy+box.zw*clamp(t,.003,.997),su*box.zw,sv*box.zw);
-      if(kind==${surface.pitAnchor})texel=vec4(mix(vec3(.021,.016,.009),texel.rgb,texel.a),1.);
       if(kind==${surface.pitStone}&&loc.x>252.&&loc.y>53.){
         vec4 slab=vec4(${walls.haven.gemWall[2]})/2048.;
         vec2 size=slab.zw*vec2(.84,.6);
@@ -535,6 +551,7 @@ void main(){
       rgb=wood*vec3(.79,.82,.92);
       if(kind==${surface.smoke}){
         opacity=texel.a*.59*smoothstep(0.,.39,uv.y)*(.9+.1*sin(clock*1.6+loc.x));
+        if(abs(loc.x)<210.)rgb=rgb*1.6+vec3(.29,.32,.38);
       }else if(kind==${surface.sconce}||kind==${surface.flame}){
         rgb=wood*(1.55+.10*sin(clock*4.9+loc.x));
       }else if(kind==${surface.lava}||kind==${surface.basaltVein}){
@@ -548,7 +565,7 @@ void main(){
       float metalMask=smoothstep(.018,.09,wood.r-wood.b);
       float glass=kind==${surface.pitTorch}?smoothstep(.42,.91,wood.r)*smoothstep(.12,.49,wood.g)
                    *rimLine(uv.y-.347,.107,.04)*rimLine(uv.x-.5,.185,.05):0.;
-      bool court=max(abs(loc.x)/241.,abs(loc.y)/202.)<1.;
+      bool court=max(abs(loc.x)/241.,abs(loc.y)/225.)<1.;
       bool frost=!court&&loc.x>0.&&loc.y<0.;
       bool ember=!court&&loc.x<0.&&loc.y>0.;
       bool quartz=!court&&loc.x>0.&&loc.y>0.;
@@ -556,9 +573,22 @@ void main(){
       vec3 pigment=wood;
       if(kind==${surface.pitTread}){
         pigment=vec3(.086,.076,.083)+wood*1.57;
-        float nosing=smoothstep(.85,.96,uv.y);
-        pigment+=vec3(.57,.45,.28)*nosing;
-        metalMask=nosing;
+        if(court){
+          // A lit stone tread and narrow brass lip over a shadowed riser.
+          // The two gates share this orientation and stay at world Z = 0.
+          float t=uv.y;
+          float lip=rimLine(t-.62,.037,.036);
+          float riser=smoothstep(.63,.69,t);
+          pigment*=mix(.76,1.35,smoothstep(.01,.60,t));
+          pigment=mix(pigment,(wood*.47+vec3(.039,.032,.043))*(1.4-t),riser);
+          pigment+=vec3(.68,.53,.34)*lip;
+          pigment*=.64+.36*smoothstep(0.,.09,min(uv.x,1.-uv.x));
+          metalMask=lip;
+        }else{
+          float nosing=smoothstep(.85,.96,uv.y);
+          pigment+=vec3(.57,.45,.28)*nosing;
+          metalMask=nosing;
+        }
       }else if(kind==${surface.pitRail}||kind==${surface.pitCap}){
         float band=rimLine(edge-.032,.019,.016);
         metalMask=max(metalMask,band);
@@ -582,9 +612,18 @@ void main(){
         rgb=mix(rgb,vec3(.039,.031,.042)+wood*.44,1.-smoothstep(3.,4.,plinth));
         rgb+=vec3(.38,.13,.021)*rimLine(plinth-3.7,.61,.27);
       }
-      if(kind==${surface.pitAnchor}){
-        float jewel=smoothstep(.04,.31,wood.b-wood.g);
-        rgb=mix(rgb,vec3(.007,.93,.49)*wood.b,jewel);
+      if(kind==${surface.lantern}){
+        float flame=smoothstep(.015,.135,min(uv.x,1.-uv.x))*smoothstep(0.,.15,min(uv.y,1.-uv.y));
+        float hot=1.-smoothstep(.0,.56,abs(uv.y-.52));
+        rgb=vec3(.19,.054,.003)+vec3(2.26,.71,.084)*flame*(.51+.91*hot+.065*sin(clock*4.+loc.x*.03));
+        rgb+=vec3(.41,.44,.27)*hot*flame;
+      }
+      if(kind==${surface.sun}){
+        vec2 ray=vec2((uv.x-.5)*1.73,uv.y-.70);
+        float spoke=spokes(ray.yx,6.);
+        float leaf=step(ray.y,0.)*rimLine(spoke,.048,.019)*smoothstep(.0,.08,length(ray))*
+          (1.-smoothstep(.31,.53,length(ray)+spoke*3.1));
+        rgb+=vec3(2.4,.74,.075)*leaf+vec3(.43,.11,.015)*exp(-length(ray)*4.);
       }
       if(kind==${surface.pitTorch})rgb+=wood*vec3(.69,.21,.03)*metalMask;
       rgb+=vec3(2.07,.75,.03)*glass*(1.+.055*sin(clock*4.25+loc.x));
@@ -661,6 +700,25 @@ void main(){
       rgb*=1.+lamp*.054*sin(clock*3.7+loc.y*.12+sin(clock*4.9+loc.x));
     }
 
+    else if(kind==${surface.coffer}||kind==${surface.lid}){
+      rgb=wood*vec3(.52,1.04,1.36)+vec3(.002,.021,.015);
+      if(kind==${surface.lid})rgb+=vec3(.067,.064,.125)*(.8+light.x);
+      float inset=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
+      rgb+=vec3(.38,.17,.041)*rimLine(inset-.09,.019,.016);
+      if(kind==${surface.coffer}){
+        vec2 glow=vec2(abs(loc.x)-11.,world.z/unit-5.)/6.;
+        rgb=rgb*.37+vec3(.008,.96,.31)*exp(-dot(glow,glow))*(1.+.08*sin(clock*4.));
+      }
+    }
+    else if(kind==${surface.emerald}){
+      float glow=1.-smoothstep(.19,.62,length(uv-.5));
+      rgb=mix(vec3(.002,.25,.058),vec3(.29,4.4,1.25),glow)*(1.+.19*sin(clock*4.));
+    }
+    else if(kind==${surface.gilt}||kind==${surface.hinge}||kind==${surface.fitting}){
+      float flash=pow(.5+.5*cos((world.x-world.z+world.y*.29)/unit*.61),5.);
+      rgb=(vec3(.37,.13,.025)+.13*wood)*(.23+light.x*.84);
+      rgb+=vec3(1.08,.61,.22)*(flash*.48+rimLine(uv.y-.17,.048,.028)*.53);
+    }
     else if(kind==${surface.brass})rgb=alloy*.68;
 
     else if(kind==${surface.rail})rgb=min(uv.y,1.-uv.y)<.052?alloy*.63:wood*1.9+vec3(.006,.011,.016);
@@ -712,7 +770,7 @@ export async function uploadMaterials(gl,program,signal){
   }
   signal.onabort=()=>worker?.terminate();
   try{
-    const versions={cooper:6,biomes:4,routes:5,crest:2,orrery:4,haven:6,lumen:4,slate:2,reliefMap:2,leaves:4,reefs:4};
+    const versions={cooper:6,biomes:4,routes:7,crest:2,orrery:4,haven:6,lumen:4,slate:2,reliefMap:2,leaves:4,reefs:4};
     // Fetch compressed bytes together, decode only one 4K bitmap at a time.
     const files=await Promise.all(assets.map(async name=>{
       const file=name==="routes"?"routes.png":name==="reliefMap"?"relief.webp":name+".webp";

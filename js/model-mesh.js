@@ -12,7 +12,7 @@ layout(location=1) in vec3 normal;
 layout(location=2) in vec2 shade;
 layout(location=3) in vec3 surface;
 uniform vec4 view;
-uniform float unit,clock;
+uniform float unit,clock,claim;
 uniform vec2 chart;
 out vec2 light;
 out vec3 planeNormal;
@@ -22,6 +22,13 @@ flat out int kind;
 void main(){
   planeNormal=normal;world=position;uv=surface.xy;kind=int(surface.z);
 
+  if(kind==${mat.lid}||kind==${mat.hinge}){
+    float angle=1.82*smoothstep(0.,.66,claim);
+    mat2 hinge=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
+    vec2 axle=vec2(chart.x-unit,16.*unit);
+    world.yz=axle+hinge*(world.yz-axle);
+    planeNormal.yz=hinge*normal.yz;
+  }
   vec2 p=vec2(world.x,world.y-world.z);
   float depth=world.y+world.z;
   gl_Position=vec4((p-view.xy)*view.zw+vec2(-1.,1.),-depth/12000.,1.);
@@ -77,7 +84,7 @@ function slabs(rings,emit){
 
 export function terrainMesh(layout){
   const {model:m,runes,collision}=layout[7],boundary=collision[0].boundary;
-  const k=m.k,solid=[],shadow=[],arena=m.planes.at(-1),depth=arena[3];
+  const k=m.k,solid=[],shadow=[],arena=m.planes.at(-1);
   const materials=[],lamps=[],mid=layout[2]/2;
   let surface=mat.floor;
   const vapor=[];
@@ -263,7 +270,7 @@ export function terrainMesh(layout){
   }
   function block(poly,z,h,bevel=k*.94,t=1,style=mat.plain,contact=true){
     const post=poly.length===8,rail=poly.length===4;
-    const court=style===mat.pitStone||style===mat.pitTorch||style===mat.pitAnchor;
+    const court=style===mat.pitStone||style===mat.pitTorch;
     const edge=court?mat.pitSilver:mat.brass;
     const start=materials.length;
     const lo=poly.map(p=>at(p,z)),upper=poly.map(p=>at(p,z+h-bevel));
@@ -292,7 +299,7 @@ export function terrainMesh(layout){
       const uv=top.map(([x,y])=>[(x-left)/w,(y-north)/d]);
       for(let i=2;i<top.length;i++)tri(top[0],top[i-1],top[i],t*1.1,null,[uv[0],uv[i-1],uv[i]]);
     }
-    if(style===mat.grey){
+    if(style===mat.grey||style===mat.gilt){
       for(let i=start+2;i<materials.length;i+=3)materials[i]=style;
     }
     surface=mat.floor;
@@ -304,11 +311,13 @@ export function terrainMesh(layout){
       occlusion(poly,z,k*11,.21);
     }else if(contact)occlusion(poly,z);
   }
-  const cuts=[boundary],inner=[arena[0]];
-  for(const [poly,a,b,c] of m.planes.slice(0,-1)){
-    if(a)inner.push(poly);
-    else cuts.push(poly);
-    if(!a&&!b){
+  const cuts=[boundary];
+  const gates=new Set(Object.values(m.arena.entries));
+  for(const [index,[poly,a,b,c]] of m.planes.slice(0,-1).entries()){
+    cuts.push(poly);
+    const h=([x,y])=>a*x+b*y+c;
+    const court=gates.has(index);
+    if(!a&&!b&&!court){
       terrace(poly,c,c>0?1.12:1.04);
       if(c>0){
         // Raised platforms rest on the island, with a sheer face at the door.
@@ -320,22 +329,21 @@ export function terrainMesh(layout){
       continue;
     }
     const [p,q,r,s]=poly;
-    const h=([x,y])=>a*x+b*y+c;
-    const n=Math.max(12,Math.ceil(Math.abs(h(q)-h(p))/(3.1*k)));
+    const n=court?14:Math.max(12,Math.ceil(Math.abs(h(q)-h(p))/(3.1*k)));
     const step=(h(q)-h(p))/(n-1);
-    const court=!!a||(p[0]<mid&&s[0]>mid);
     for(let i=0;i<n;i++){
-      const l=i/n,u=(i+1)/n,z=h(p)+i*step;
+      const l=i/n,u=(i+1)/n;
+      const z=h(p)+i*step;
       const A=mix(p,q,l),B=mix(p,q,u),C=mix(s,r,u),D=mix(s,r,l);
-      const points=(a<0||b>0?[A,B,C,D]:[D,C,B,A]).map(t=>at(t,z));
+      // On both flat gates V increases southward, so every painted riser
+      // faces south. Only the four outer staircases have vertical faces.
+      const points=(q[1]<p[1]?[C,D,A,B]:[D,C,B,A]).map(t=>at(t,z));
       // Gradient under the nosing of each tread.
       const [v0,v1,v2,v3]=points;
       surface=mat.pitTread;
       tri(v0,v1,v2,[.68,1.24,1.24],null,[[0,0],[0,1],[1,1]]);
       tri(v0,v2,v3,[.68,1.24,.68],null,[[0,0],[1,1],[1,0]]);
-      surface=court?mat.pitSilver:mat.brass;
-      face(at(B,z),at(C,z),at(C,z+(i===n-1?0:1)*step),at(B,z+(i===n-1?0:1)*step),mat.pitStone,.72);
-
+      if(!court&&i<n-1)face(at(B,z),at(C,z),at(C,z+step),at(B,z+step),mat.pitStone,.72);
     }
     for(const [start,end] of [[p,q],[s,r]]){
       const rail=rect(...start,...end,k*5.2);
@@ -348,12 +356,10 @@ export function terrainMesh(layout){
       }
       if(court){
         face(...lip,mat.pitRail);
-        if(b){
-          const inset=k*2.6/Math.abs(end[1]-start[1]);
-          for(const t of [inset,1-inset]){
-            const foot=mix(start,end,t);
-            block(chamfer(...foot,k*5.2,k*.52),h(foot)-k*3,k*12,k*.35,1,mat.pitStone);
-          }
+        const inset=k*2.6/Math.abs(end[1]-start[1]);
+        for(const t of [inset,1-inset]){
+          const foot=mix(start,end,t);
+          block(chamfer(...foot,k*5.2,k*.52),-k*3,k*12,k*.35,1,mat.pitStone);
         }
       }else face(...lip,mat.pitRail,1.08);
     }
@@ -361,7 +367,7 @@ export function terrainMesh(layout){
   }
   slabs([...cuts,arena[0]],p=>quad(...p.map(v=>at(v,0))));
   surface=mat.arena;
-  slabs(inner,p=>quad(...p.map(v=>at(v,depth)),.83));
+  slabs([arena[0]],p=>quad(...p.map(v=>at(v,arena[3])),.83));
   // Continuous stone skirt below the lowest terrace. Match its top to each
   // exposed shoreline edge, including the two lower stair runs.
   const skirt=[...boundary].reverse();
@@ -377,8 +383,6 @@ export function terrainMesh(layout){
   belt(skirt.map(p=>at(p,bottom)),skirt.map(p=>at(p,coastHeight(p))),.28,.82);
   // Mitre the narrow rail caps where two terrace sections meet. Their
   // centre lines and the movement boundaries stay at the surveyed positions.
-  // A low base can be set to the same elevation as the arena in F6.
-  const insideCourt=(y,z)=>z===depth&&Math.abs(y-mid)<200*m.sy;
   const joints=new Map();
   function join(x,y,z,a,b){
     const id=[x,y,z].join();
@@ -404,8 +408,6 @@ export function terrainMesh(layout){
   const wallHeight=m.settings.wall*m.settings.scale/100;
   const campSides=m.rails.filter(([x,,u])=>x===u&&Math.abs(Math.abs(x-mid)/k-558)<.01);
   const piers=new Map(m.posts.map(p=>[[p[0],p[1],p[4]].join(),p[2]]));
-  const courtPost=(x,y)=>Math.abs(x-mid)<k*96||
-    Math.abs(y-chartY(600))<(29*m.settings.width/100+10)*m.sy;
   // Cut the long panel at a pier's inner face. On oblique faces the
   // hidden end stops inside the shaft so both arrises meet the pier.
   function abut(p,q,z){
@@ -415,7 +417,8 @@ export function terrainMesh(layout){
     return mix(p,q,(dx&&dy ? .13 : .405)*w/Math.max(dx,dy));
   }
   for(const [i,[x,y,u,v,w,h,z]] of m.rails.entries()){
-    if(z!==0&&!insideCourt(y,z)){
+    const court=i>=m.arena.rail;
+    if(z!==0){
       block(shapes[i],z,h,k*.81,.96,mat.plain);
       continue;
     }
@@ -439,14 +442,77 @@ export function terrainMesh(layout){
       course(z,z+h*.13,w,mat.pitStone,.64);
       course(z+h*.13,top-4*k,w*.90,mat.pitStone,1.15);
       course(top-4*k,top,w,mat.pitSilver,1.06);
-      if(z===depth&&y===v&&j===0)lamps.push([(left[0]+right[0])/2,y+w/2,z+20*k,1/(k*48)]);
+      if(court&&y===v&&j===0)lamps.push([(left[0]+right[0])/2,y+w/2,z+20*k,1/(k*48)]);
     }
-    if(!z&&y===v&&Math.abs(u-x)>62*k){
+    if(!court&&y===v&&Math.abs(u-x)>62*k){
       const x0=(x+u)/2;
       prop(x0,y+w*.51,top-10*k,k*11,k*18,mat.flame);
     }
     occlusion(shape,z,13*k,.48);
-    if(z===depth)occlusion(shape,0,k*14,.45);
+    if(court){
+      if(x!==u&&y!==v){
+        const [px,py]=mix([x,y],[u,v],.5);
+        const upright=chamfer(px,py,k*10,k*1.5);
+        block(upright,0,h+4*k,k*.45,1.3,mat.pitTorch);
+        for(const z of [k*2,h-2*k])
+          block(chamfer(px,py,k*11,k*2),z,k*1.6,k*.42,1.2,mat.gilt,false);
+      }
+      for(const row of [k*4,h-k*5]){
+        block(rect(...a,...b,w+.9*k),row,k*1.35,k*.35,1,mat.gilt,false);
+      }
+    }
+  }
+  // Two rows of trim on the solid flanks of each flat gate.
+  for(const [edge,outside,inner,landing] of m.arena.wings){
+    const sign=Math.sign(outside-edge);
+    const bottom=-k;
+    const front=Math.max(inner,landing),back=Math.min(inner,landing);
+    const depth=front-back;
+    const l=Math.min(edge,outside),r=Math.max(edge,outside),y=(front+back)*.5;
+    const inset=k*7;
+    const band=(row,d,z,h,art,shade=1)=>{
+      block(rect(l,row,r,row,d),z,h,k*.48,shade,art,false);
+    };
+    const cut=back+depth*.45;
+    for(const [a,b,crest] of [[back,cut,true],[cut,front,false]]){
+      const top=wallHeight*(crest?1.23:.68),cy=(a+b)*.5;
+      band(cy,b-a,bottom,top-bottom,mat.pitStone,1.26);
+      band(cy,b-a+k,top-3*k,3*k,mat.pitStone,1.08);
+      band(b-2*k,4*k,top,k*.74,mat.gilt);
+      for(const h of [2*k,top-4*k])
+        band(b,1.5*k,h,1.4*k,mat.gilt);
+      if(crest){
+        const sill=wallHeight*.68;
+        face([l+inset,b+k,top-4*k],[r-inset,b+k,top-4*k],
+             [r-inset,b+k,sill],[l+inset,b+k,sill],mat.sun);
+      }
+      for(const u of [edge+sign*7*k,outside-sign*7*k]){
+      const row=b-inset+k;
+        const core=chamfer(u,row,14*k,k);
+        block(core,bottom,top-bottom+4*k,k*.52,1.4,mat.pitTorch,false);
+        for(const h of [2*k,top-k*3,top+k*2])
+          block(chamfer(u,row,15*k,k),h,1.6*k,k*.44,1.15,mat.gilt,false);
+      }
+    }
+    const bx=edge+sign*6.4*k,by=front-3*k;
+    const top=bottom+wallHeight*1.39;
+    const shaft=chamfer(bx,by,17*k,5*k);
+    block(shaft,bottom,top-bottom,.8*k,1.12,mat.pitStone,false);
+    const glass=top-(top-bottom)*.57;
+    const panes=chamfer(bx,by,17.4*k,5*k);
+    for(let i=0;i<8;i++){
+      const p=panes[i],q=panes[(i+1)%8];
+      face(at(q,top-5*k),at(p,top-5*k),at(p,glass),at(q,glass),mat.lantern);
+    }
+    for(const z of [glass-k*2,glass,top-6*k,top-2*k])
+      block(chamfer(bx,by,18*k,5*k),z,1.9*k,k*.6,1.2,mat.gilt,false);
+    prop(bx,by,top,k*23,k*31,mat.flame);
+    prop(bx+sign*11*k,front+2*k,k,-sign*14*k,28*k,mat.sconce);
+    if(landing<inner)prop(outside-sign*6*k,front+2*k,bottom+k,k*14,k*20,mat.flame);
+    lamps.push([bx,front+3*k,bottom+15*k,1/(k*56)],
+               [outside-sign*6*k,inner+4*k,16*k,1/(k*47)],
+               [bx,by,top+10*k,-1/(k*28)]);
+    occlusion(rect(l,y,r,y,depth),0,k*11,.52);
   }
   // Faceted beacons sit on the centre of their cap. Their base,
   // silhouette and emissive tip share the post's depth and footprint.
@@ -486,36 +552,51 @@ export function terrainMesh(layout){
       occlusion(rect(...arc[i-1],...arc[i],w),0,w*.7,.42);
     }
   }
-  for(const [x,y,w,h,z] of m.posts){
+  for(const [i,[x,y,w,h,z]] of m.posts.entries()){
     const d=Math.abs(x-mid)/k;
-    if(z===0||insideCourt(y,z)){
-      const inPit=z===depth,objective=inPit&&d<35;
-      const gate=inPit&&courtPost(x,y);
-      const corner=!inPit&&d>255&&d<280;
-      const lit=inPit?!objective:!corner&&d>10;
+    if(z===0){
+      const court=i>=m.arena.post;
+      const gate=court&&Math.abs(y-mid)<k;
+      const corner=!court&&d>255&&d<280;
+      const lit=court||(!corner&&d>10);
       const ring=chamfer(x,y,w,w*.085);
       const foot=z+h*.11,crown=z+h*.89;
       // Model the bronze collar and the cap separately. No painted
       // block or transparent silhouette substitutes for the solid core.
       block(ring,z,foot-z,k*.62,.89,mat.pitStone);
       block(chamfer(x,y,w*.89,w*.07),foot,crown-foot,k*.62,1.1,
-        objective?mat.pitAnchor:lit?mat.pitTorch:mat.pitStone,false);
+        lit?mat.pitTorch:mat.pitStone,false);
       block(ring,crown,z+h-crown,k*.83,1.15,mat.pitStone,false);
-      if(inPit&&!objective)occlusion(ring,0,k*11,.52);
+      if(court){
+        if(!gate&&d>200){
+          const lantern=chamfer(x,y,10*k,k*2);
+          block(lantern,h,10*k,k*.8,1.2,mat.gilt,false);
+          prop(x,y+k*5.2,h-k,12*k,15*k,mat.sconce);
+        }
+        for(const z0 of [foot,crown,z+h-k*2])
+          block(chamfer(x,y,w+k,k*1.8),z0,k*1.6,k*.5,1.12,mat.gilt,false);
+      }
       if(lit){
-        const scale=gate?69:inPit?51:54;
+        const scale=gate?69:court?51:54;
         lamps.push([x,y+w*.55,z+Math.min(k*21,h*.46),1/(k*scale)]);
       }
       // Inward sconces light the floor even when the post faces east.
       const offset=Math.sign(mid-x);
-      if(!objective&&(gate||(!inPit&&(w<k*19||d>430||d<97)))){
-        const side=gate&&d<120?offset*w*.35:offset*w*.59;
+      if(!court&&(w<k*19||d>430||d<97)){
+        const side=offset*w*.59;
         prop(x+side,y+w*.51,Math.max(z+2*k,2*k),-offset*13*k,22*k,mat.sconce);
       }
-      if(gate||(!inPit&&(d<100||d>470||corner||w<k*19))){
-        if(!inPit&&x>mid&&y>mid&&d<265)beacon(x,y,z+h,w*.25,mat.amethystTip);
-        else if(objective)beacon(x,y+w*.5,z+h*.22,w*.18,mat.tideTip);
-        else prop(x,y+k*2,z+h-.3,k*(gate?15:11),k*(gate?30:22),mat.flame);
+      if(gate||(!court&&(d<100||d>470||corner||w<k*19))){
+        if(!court&&x>mid&&y>mid&&d<265)beacon(x,y,z+h,w*.25,mat.amethystTip);
+        else if(gate){
+          // Place the standing flame above the side coping so the continuous
+          // wall doesn't hide its base when seen from the match camera.
+          const socket=chamfer(x,y,k*11,k*2);
+          block(socket,h,k*3,k*.6,1.1,mat.pitStone,false);
+          block(socket,h+k*3,k*1.6,k*.5,1.4,mat.gilt,false);
+          beacon(x,y,h+k*4,w*.11,mat.tideTip);
+          prop(x,y+k*3,h+k*3,k*15,k*21,mat.flame);
+        }else prop(x,y+k*2,z+h-.3,k*11,k*22,mat.flame);
       }
       continue;
     }
@@ -590,7 +671,7 @@ export function terrainMesh(layout){
       [246,430,202,north?378:397], [246,430,12,201],
       [68,reach,mouth,north?462:502],
       [431,565,near-8,far+8],
-      [5,245,north?181:198,mouth-1]
+      [96,245,north?151:169,mouth-1]
     ];
     for(const [index,[l,r,t,bottom]] of beds.entries()){
       const x=(l+r)/2,y=(t+bottom)/2;
@@ -704,7 +785,20 @@ export function terrainMesh(layout){
       prop(x,y,.37,w*(i%2===0?-1:1),w*(art===mat.snowberry?.91:.73),art);
       occlusion(circle([x,y-k*3],k*size*.14,10),.12,size*k*.3,.43);
     }
-    for(const [col,row] of [[521,38],[185,north?169:192]]){
+    for(const [i,[col,row]] of [[199,129],[172,144],[148,159],[135,168],[207,121],[155,156],[126,160],[186,135],[180,144],[201,125]].entries()){
+      const [x,y]=pos(col,row);
+      const size=[39,44,38,25,26,32,28,32,31,34][i]*k;
+      prop(x,y,.5,side*size,size*.81,[mat.bluefern,mat.cluster,mat.snowberry][i%3]);
+      occlusion(circle([x,y],size*.15,9),.11,size*.27,.47);
+    }
+    if(!north){
+      for(const [col,row,size] of [[212,111,24],[201,121,30],[189,128,29],[176,137,28],[157,145,35],[136,164,34],[124,177,28]]){
+        const [x,y]=pos(col,row);
+        prop(x,y,.6,k*size*side,k*size*.86,mat.snowberry);
+        prop(x+side*3*k,y+.8,k*3,k*size*.74,k*size*.45,mat.flowers);
+      }
+    }
+    for(const [col,row] of north?[[521,38],[188,120]]:[[521,38]]){
       const [x,y]=pos(col,row);
       prop(x,y,.4,k*26,k*27,mat.chimney);
       occlusion(circle([x,y],k*8,12),.13,k*11,.68);
@@ -765,7 +859,7 @@ export function terrainMesh(layout){
   }
   // Pair the lanterns with the physical rail at either end of each low deck.
   for(const [x,y,u,v,,h,z] of m.rails){
-    if(z>=0||insideCourt(y,z)||y!==v||Math.abs(x-u)<52*k)continue;
+    if(z>=0||y!==v||Math.abs(x-u)<52*k)continue;
     for(const t of Math.abs(x-u)>110*k?[.17,.83]:[.5]){
       const [a,b]=mix([x,y],[u,v],t);
       prop(a,b+5*k,z+h*.86,k*15,k*26,mat.sconce);
@@ -805,15 +899,43 @@ export function terrainMesh(layout){
     occlusion([[x-a,y-b],[x+a,y-b],[x+a,y+b],[x-a,y+b]],0,k*11,.62);
     lamps.push([...p,k*6,-1/(k*70)]);
   }
+  // One hinged, non-blocking coffer, drawn only for the live hunt.
+  // Local Y places the lock over the exact centre of the inlay.
+  const chestStart=solid.length/8;
+  function coffer(x,y,z,w,d,h,kind){
+    const base=rect(mid+(x-w/2)*k,mid+y*k,mid+(x+w/2)*k,mid+y*k,d*k);
+    const lo=base.map(p=>at(p,z*k)),hi=base.map(p=>at(p,(z+h)*k));
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4;
+      face(hi[j],hi[i],lo[i],lo[j],kind);
+    }
+    face(...hi,kind,1.22);
+    face(...lo.reverse(),kind,.54);
+  }
+  coffer(0,10,1,42,21,15,mat.coffer);
+  coffer(0,10,16,43,22,6,mat.lid);
+  coffer(0,10,22,40,19,1,mat.lid);
+  for(const u of [-19,0,19]){
+    coffer(u,10,0,3,23,16,mat.fitting);
+    coffer(u,10,16,2.6,24,8,mat.hinge);
+  }
+  for(const z of [1,14])coffer(0,10,z,44,23,1.7,mat.fitting);
+  coffer(0,10,16,44,23,1.6,mat.hinge);
+  for(const row of [.5,19.5])coffer(0,row,22,42,2,1.6,mat.hinge);
+  coffer(0,22,6,9,3,10,mat.fitting);
+  for(const u of [-11,0,11])coffer(u,24,u?2:6,5,1,u?8:9,mat.emerald);
   const mistStart=solid.length/8;
-  for(const [x,y,z] of vapor)prop(x+3*k,y+.8,z,34*k,56*k,mat.smoke);
+  for(const [x,y,z] of vapor){
+    prop(x+3*k,y+.8,z,34*k,56*k,mat.smoke);
+    if(Math.abs(x-mid)<210*k)prop(x-k,y+1,z-k*2,22*k,44*k,mat.smoke);
+  }
   const buffer=new Float32Array(solid.length+shadow.length);
   buffer.set(solid);buffer.set(shadow,solid.length);
   const attributes=new Float32Array(buffer.length/8*3);
   attributes.set(materials);
   // Hide contacts belonging to small props along with them in grey mode.
   for(let i=firstGardenShadow;i<lastGardenShadow;i++)attributes[materials.length+i*3+2]=mat.outcrop;
-  return {buffer,count:solid.length/8,attributes,lamps,mistStart};
+  return {buffer,count:solid.length/8,attributes,lamps,chestStart,mistStart};
 }
 
 export class ModelRenderer {
@@ -837,7 +959,7 @@ export class ModelRenderer {
     gl.bindBuffer(gl.ARRAY_BUFFER,this.appearance=gl.createBuffer());
     gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,3,gl.FLOAT,false,12,0);
     this.uniform={};
-    for(const id of ["painted","unit","chart","clock","ringCenters[0]","lamps[0]","lightCount"])this.uniform[id]=gl.getUniformLocation(program,id);
+    for(const id of ["landing","claim","painted","unit","chart","clock","ringCenters[0]","lamps[0]","lightCount"])this.uniform[id]=gl.getUniformLocation(program,id);
     this.controller?.abort();
     const ctrl=this.controller=new AbortController();
     this.ready=this.loaded=false;
@@ -858,16 +980,19 @@ export class ModelRenderer {
   }
   upload(layout){
     this.layout=layout;
-    const {buffer,count,attributes,lamps,mistStart}=terrainMesh(layout),gl=this.gl;
+    const {buffer,count,attributes,lamps,chestStart,mistStart}=terrainMesh(layout),gl=this.gl;
     this.lamps=lamps;this.gates=portalFrames(layout);
     gl.uniform2f(this.uniform.chart,layout[2]/2,layout[7].model.sy);
     gl.uniform1f(this.uniform.unit,layout[7].model.k);
+    const {arena,planes,sy}=layout[7].model;
+    gl.uniform2f(this.uniform.landing,...["north","south"].map(side=>
+      Math.abs(planes[arena.entries[side]][0][1][1]-layout[2]/2)/sy));
     gl.uniform2fv(this.uniform["ringCenters[0]"],layout[7].model.rings.flat());
     gl.bindBuffer(gl.ARRAY_BUFFER,this.appearance);
     gl.bufferData(gl.ARRAY_BUFFER,attributes,gl.STATIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER,this.vbo);
     gl.bufferData(gl.ARRAY_BUFFER,buffer,gl.STATIC_DRAW);
-    this.mistStart=mistStart;this.solid=count;this.shadows=buffer.length/8-count;
+    this.chestStart=chestStart;this.mistStart=mistStart;this.solid=count;this.shadows=buffer.length/8-count;
     this.last=null;
   }
   render(width,height,x,y,w,h,viewer){
@@ -895,7 +1020,8 @@ export class ModelRenderer {
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform4f(this.view,x,y,2/w,-2/h);
-    gl.drawArrays(gl.TRIANGLES,0,this.mistStart);
+    gl.uniform1f(this.uniform.claim,this.claim??-1);
+    gl.drawArrays(gl.TRIANGLES,0,this.claim>=0?this.mistStart:this.chestStart);
     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     gl.enable(gl.BLEND);gl.depthMask(false);
     gl.drawArrays(gl.TRIANGLES,this.solid,this.shadows);

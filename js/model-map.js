@@ -14,8 +14,13 @@ export function elevation(planes,x,y){
   return 0;
 }
 
-// Intersect the orthographic mouse ray with each candidate. The ramps inside
-// the octagon take precedence over the part of its floor they replace.
+export function arenaWalkFactor(model,x,y){
+  const {entries,stepSpeed}=model.arena;
+  const planes=model.planes;
+  return inside(x,y,planes[entries.north][0])||inside(x,y,planes[entries.south][0])?stepSpeed:1;
+}
+
+// Invert the same sloped surfaces used for movement and rendering.
 export function unproject(planes,x,screenY){
   for(const [poly,a,b,c] of planes){
     const y=(screenY+a*x+c)/(1-b);
@@ -24,7 +29,7 @@ export function unproject(planes,x,screenY){
   return screenY;
 }
 
-const names={upper:"Upper height",lower:"Lower drop",depth:"Arena depth",width:"Stair width",run:"Stair run",wall:"Wall height",scale:"Map scale"};
+const names={upper:"Upper height",lower:"Lower drop",width:"Stair width",run:"Stair run",wall:"Wall height",scale:"Map scale"};
 const percent=new Set(["width","run","scale"]);
 function panel(g,scene){
   const root=document.createElement("details");
@@ -67,7 +72,7 @@ function panel(g,scene){
     reset.textContent="Reset terrain";reset.type="button";
     reset.onclick=()=>{
       clearTimeout(timer);dirty=false;
-      refresh(Object.fromEntries(Object.entries(m.controls).map(([k,[v]])=>[k,v])));
+      refresh({monsters:true,...Object.fromEntries(Object.entries(m.controls).map(([k,[v]])=>[k,v]))});
       timer=setTimeout(apply,120);
     };
     test.firstChild.onchange=()=>{
@@ -141,8 +146,6 @@ export class ModelMap {
       return {points,projected,a,b,c,clip:path(projected),
         l:Math.min(...xx),r:Math.max(...xx),t:Math.min(...yy),d:Math.max(...yy)};
     });
-    const pit=this.regions.at(-1);
-    for(const r of this.regions)if(r.a)path(r.points.map(([x,y])=>[x,y-pit.c]),pit.clip);
     this.pad=Math.ceil(Math.max(...this.regions.map(r=>r.a||r.b?0:Math.abs(r.c))))+4;
   }
   dispose(){
@@ -155,6 +158,7 @@ export class ModelMap {
     this.g.canvas.focus({preventScroll:true});
   }
   height(x,y){return elevation(this.planes,x,y)}
+  walkFactor(x,y){return arenaWalkFactor(this.layout[7].model,x,y)}
   aim(x,y){return unproject(this.planes,x,y)}
   follow(view){
     const p=this.g.player,t=this.g.time,z=this.height(p.x,p.y);
@@ -174,8 +178,14 @@ export class ModelMap {
       panel.status.value="Z "+Math.round(this.height(p.x,p.y));
     }
     this.drawMonsters=null;
-    this.visible=this.regions.filter(r=>r.l<right&&r.r>x&&r.t<bottom&&r.d>y);
+    this.visible=this.regions.filter(r=>(r.a||r.b||r.c)&&r.l<right&&r.r>x&&r.t<bottom&&r.d>y);
     const dpr=this.g.detail>0?1:.8;
+    const p=this.g.port;
+    const claim=p.hunt!=null?0:p.taken?p.claimAge:-1;
+    if(this.renderer.claim!==claim){
+      this.renderer.claim=claim;
+      this.chart=this.renderer.last=null;
+    }
     const layer=this.renderer.render(Math.round(c.canvas.width*dpr),Math.round(c.canvas.height*dpr),x,y,w,h,this.g.player);
     const {impacts,gl}=this.renderer,b=this.g.blood;
     if(impacts&&b?.level&&(b.marks.n||b.drops.n)){
@@ -214,7 +224,6 @@ export class ModelMap {
     // Subtract source surfaces and projected surfaces independently. Do
     // not project a ground marker twice where a terrace overlaps itself.
     for(const r of this.visible){
-      if(r.a)continue;
       for(const points of [r.points,r.projected]){
         const cut=path(points);cut.rect(x-1,y-1,w+2,h+2);c.clip(cut,"evenodd");
       }

@@ -8,7 +8,7 @@ from campaign_collision import Field, inside
 
 # Default, minimum, maximum, increment. Heights are magnitudes in game units.
 CONTROLS = dict(upper=(240, 80, 420, 5), lower=(240, 80, 420, 5),
-                depth=(105, 35, 205, 5), width=(100, 75, 135, 1),
+                width=(100, 75, 135, 1),
                 run=(100, 75, 145, 1), wall=(160, 90, 300, 5),
                 scale=(100, 80, 125, 1))
 
@@ -20,8 +20,8 @@ def settings(values):
         if type(v) not in (int, float) or not low <= v <= high or not isfinite(v):
             raise ValueError(key)
         result[key] = round(v / step) * step
-    result["depth"] = min(result["depth"], result["upper"] - 5, result["lower"] - 5)
-    monsters = values.get("monsters", False)
+
+    monsters = values.get("monsters", True)
     if type(monsters) is not bool:
         raise ValueError("monsters")
     result["monsters"] = monsters
@@ -29,6 +29,12 @@ def settings(values):
 
 
 class TerrainField(Field):
+    def walk_factor(self, x, y):
+        for index in self.arena["entries"].values():
+            if inside(x, y, self.planes[index][0]):
+                return self.arena["stepSpeed"]
+        return 1
+
     def height(self, x, y):
         for ring, a, b, c in self.planes:
             if inside(x, y, ring):
@@ -44,7 +50,7 @@ def build(size, span, values, respawn):
     # numbers come from the scale reference. No points or obstacles do.
     k = span[0] * ratio / (1258-26)
     sy = span[1] * ratio / (1146-67)
-    upper, lower, depth, wall = [cfg[key]*ratio for key in ("upper", "lower", "depth", "wall")]
+    upper, lower, wall = [cfg[key]*ratio for key in ("upper", "lower", "wall")]
     width, run = cfg["width"] / 100, cfg["run"] / 100
     def pt(x, y):
         return (round(size/2+(x-642)*k, 3), round(size/2+(y-606.5)*sy, 3))
@@ -63,7 +69,7 @@ def build(size, span, values, respawn):
                 (28, 736), (37, 790), (26, 851), (48, 901), (83, 913),
                 (96, 948), (87, 984), (108, 1024), (143, 1047)]
     solids, surfaces, rails, posts, spires, rings = [], [], [], [], [], []
-    floors, curves = [], []
+    floors, curves, stair_ids = [], [], []
     def block(points, z=0):
         floors.append(z)
         solids.append(["cliff", *(v for p in points for v in p)])
@@ -95,21 +101,17 @@ def build(size, span, values, respawn):
 
     # A ramp and its two continuous cheek walls share their exact endpoints.
     def stairs(p, q, half, z0, z1):
-        horizontal = p[1] == q[1]
         x, y = pt(*p)
         u, v = pt(*q)
-        a = (z1-z0)/(u-x) if horizontal else 0
-        b = 0 if horizontal else (z1-z0)/(v-y)
-        dx, dy = (0, half*sy) if horizontal else (half*k, 0)
-        ring = [(x-dx,y-dy),(u-dx,v-dy),(u+dx,v+dy),(x+dx,y+dy)]
-        surfaces.append([ring, a, b, z0-a*x-b*y])
-        for sign in (-1, 1):
+        assert x == u and v != y
+        slope = (z1-z0)/(v-y)
+        left, right = x-half*k, x+half*k
+        ring = [(left,y),(left,v),(right,v),(right,y)]
+        stair_ids.append(len(surfaces))
+        surfaces.append([ring, 0, slope, z0-slope*y])
+        for edge in (left, right):
             t = k*2.6
-            ox, oy = (0,t) if horizontal else (t,0)
-            l, r = x+sign*dx, u+sign*dx
-            top, end = y+sign*dy, v+sign*dy
-            block([(l-ox,top-oy),(r-ox,end-oy),(r+ox,end+oy),(l+ox,top+oy)],
-                  [z0,z1,z1,z0])
+            block([(edge-t,y),(edge-t,v),(edge+t,v),(edge+t,y)], [z0,z1,z1,z0])
         return ring
 
     bottom = 1026+55*run
@@ -134,9 +136,6 @@ def build(size, span, values, respawn):
             smooth.append(tuple(a*prev[d]+(1-a-b)*p[d]+b*nxt[d] for d in (0,1)))
     rim_half = smooth
     rim = polygon(rim_half + [(642,1110)] + reflect(rim_half[1:]))
-    wide = 29*width
-    # Keep the corner and the entry column apart at maximum stair width.
-    knee = min(539, 600-wide-29)
     for right in (False, True):
         def side(x):
             return 1284-x if right else x
@@ -204,54 +203,62 @@ def build(size, span, values, respawn):
             curves.append([polygon(arc),10*k,wall*.78])
             for p,q in zip(arc,arc[1:]):
                 rail(p,q,10,wall*.78,arc=True)
-        # Recessed arena. Keep the two side entrances between the diagonals.
-        for p,q in [((499,470),(414,knee)),((414,knee),(414,600-wide)),
-                    ((414,600+wide),(414,681)),((414,681),(479,754))]:
-            rail(point(*p),point(*q),15,wall+depth,-depth)
-        for x,y in ((499,470),(479,754),(414,knee),
-                    (414,600-wide-8),(414,600+wide+8),(414,681)):
-            post(side(x),y,20,wall*1.31+depth,-depth)
-        stairs(point(414,600),point(414+65*run,600),wide,0,-depth)
-        post(side(613),613,32,wall*1.44,-depth)
-        for x,y in ((495,520),(487,654)):
-            rings.append(pt(side(x),y))
 
-    def arena_entry(row, corner, start, end):
-        half = 40*width
-        for sign, x in ((-1,corner),(1,1284-corner)):
-            edge = 642+sign*half
-            rail((x,row),(edge,row),14,wall+depth,-depth)
-            post(edge+sign*10,row,20,wall*1.31+depth,-depth)
-        # Share the landing vertices with the pit floor. Each stair crosses
-        # the rim, so both the upper paving and the recessed floor need a cut.
-        _, left, right, _ = stairs((642,start),(642,end),half,0,-depth)
-        west, east = pt(corner,row), pt(1284-corner,row)
-        return [west,(left[0],west[1]),left,right,(right[0],east[1]),east]
-
-    north = arena_entry(470,499,470-19*run,470+27*run)
-    # Keep the southern lip clear of the ring road. The run recedes from
-    # the camera, so y - z must stay monotone even at maximum depth.
-    south_start = 754+min(44*run,48)
-    south = arena_entry(754,479,south_start,south_start-max(69*run,depth/sy+25))
-    arena = (north + polygon([(870,knee),(870,681)]) +
-             south[::-1] + polygon([(414,681),(414,knee)]))
     post(642,154,16,wall)
     post(642,1060,19,wall)
-    # Ramps precede the underlying arena in both height samplers.
-    surfaces.append([arena,0,0,-depth])
+
+    # The arena and both approaches share the island floor. Only the two
+    # marked treads affect walking speed. The four base ramps keep their slope.
+    half = 51.5*width + 2.6   # free width between the two 5.2-wide cheeks
+    north, south = -116, 131
+    side_x, corner_x = 217, 141
+    gate_x = 119
+    court = dict(stepSpeed=.85, rail=len(rails), post=len(posts), entries={}, wings=[])
+
+    def local(x, y):
+        return 642+x, 606.5+y
+
+    outline = [(-corner_x,north),(corner_x,north),(side_x,-74),
+               (side_x,99),(corner_x,south),(-corner_x,south),
+               (-side_x,99),(-side_x,-74)]
+    for i, p in enumerate(outline):
+        # One uninterrupted collider per side, including east and west.
+        if i not in (0, 4):
+            rail(local(*p),local(*outline[(i+1)%8]),14,wall*.86)
+        post(*local(*p),16,wall*1.07)
+    for sign in (-1, 1):
+        post(*local(sign*side_x,0),20,wall*1.12)
+        for row in (-70,70):
+            rings.append(pt(*local(sign*142,row)))
+
+    for name, row, direction in (("north",north,-1),("south",south,1)):
+        landing = row+direction*62*run
+        court["entries"][name] = len(surfaces)
+        stairs(local(0,row),local(0,landing),half,0,0)
+        # Each masonry return fills the entire depth beside the steps.
+        # Its inner edge terminates exactly on the outside of the tread.
+        for sign in (-1,1):
+            rail(local(sign*corner_x,row),local(sign*gate_x,row),14,wall*.86)
+            a, b = pt(*local(sign*gate_x, row)), pt(*local(sign*gate_x, landing))
+            edge = size/2 + sign*half*k
+            block([(edge,a[1]),a,b,(edge,b[1])])
+            court["wings"].append([edge,a[0],a[1],b[1]])
+    surfaces.append([polygon([local(*p) for p in outline]),0,0,0])
     runes = polygon([(642,190),(1086,608),(642,1024),(198,608)])
     ports = polygon([(230,238),(1054,238),(1054,974),(230,974)])
     nav = TerrainField(rim, solids, step=42)
     nav.planes = surfaces
+    nav.arena = court
     camps = []
     for i, (x,y) in enumerate(rings):
         facing = 0 if x<size/2 else pi
+        spawns = [(x+dx*k,y+dy*sy) for dx,dy in ((0,-16),(-18,-5),(18,-5),(-11,12),(11,12))]
         camps.append(dict(id=f"ring-{i}", name=f"Ring {i+1}", center=(x,y), size=(275,275),
-                          kind="small", biome=0, groups=[dict(center=(x,y),count=1,facing=facing)],
-                          spawns=[(x,y)], mechanics=["swabbie" if i%2 else "gunner"], difficulty=1,
+                          kind="small", biome=0, groups=[dict(center=(x,y),count=len(spawns),facing=facing)],
+                          spawns=spawns, mechanics=["swabbie" if i%2 else "gunner"]*len(spawns), difficulty=1,
                           aggro=255, leash=480, reset=600, respawn=respawn, loot=["xp","coins"]))
     model = dict(controls=CONTROLS, settings=cfg, planes=surfaces, rails=rails, posts=posts,
-                 floors=floors, sy=sy, curves=curves,
+                 floors=floors, arena=court, stairs=stair_ids, sy=sy, curves=curves,
                  spires=spires, rings=rings, k=k)
     return SimpleNamespace(name="model", size=size, rim=rim, nav=nav, gate_nav=nav, model=model,
                            walls=[], ports=ports, center=(size/2,size/2), runes=runes, camps=camps if cfg["monsters"] else [],

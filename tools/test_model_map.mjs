@@ -91,7 +91,7 @@ assert(gate.vertices.some((v,i)=>i%13===11&&v===14),"missing lobby whirlpool");
 
 const layouts=JSON.parse(execFileSync("python",["-B","-c",[
   "import harbor, json, model_terrain",
-  "variants = [{}, *({k:v[i] for k,v in model_terrain.CONTROLS.items()} for i in [1,2]), dict(depth=205,run=75), dict(lower=105)]",
+  "variants = [{}, *({k:v[i] for k,v in model_terrain.CONTROLS.items()} for i in [1,2]), dict(width=135,run=75), dict(lower=105)]",
   "def survey(c):",
   "    wire = harbor.layout(chart=c)",
   "    wire[7]['survey'] = [c.nav.walk(c.size*x/60,c.size*y/60) for x in range(60) for y in range(60)]",
@@ -102,7 +102,8 @@ const layouts=JSON.parse(execFileSync("python",["-B","-c",[
 for(const layout of layouts){
   const world=layout[7], {planes}=world.model;
   assert.equal(world.island,"model");
-  assert.equal(world.camps.length,0);
+  assert.deepEqual(world.camps.map(c=>c.spawns.length),[5,5,5,5]);
+  const stairs=world.model.stairs.map(i=>planes[i]);
   assert.equal(world.collision.length,1);
   assert(!("ship" in world));
   const field=new CampaignField(world.collision[0]);
@@ -142,12 +143,16 @@ for(const layout of layouts){
   for(const [x,y] of [gates[0],gates[2]]){
     const road=paths.find(line=>Math.hypot(line[0][0]-x,line[0][1]-y)<2);
     assert(road?.every(([u])=>Math.abs(u-x)<.01),"portal road must stay on the arena axis");
-    const landing=planes.find(([[p,,,s],a,b])=>b&&(p[0]+s[0])/2===mid&&(p[1]-mid)*y>0);
+    const landing=planes[world.model.arena.entries[y<0?"north":"south"]];
     assert(landing,"missing stair facing the portal");
-    if(layout===layouts[0])assert(Math.abs(chartPoint(landing[0][0])[1]-road.at(-1)[1])<.01);
+    if(layout===layouts[0]){
+      const end=chartPoint(landing[0][1]);
+      assert(network.some(([x,y])=>Math.abs(x)<.01&&Math.abs(y-end[1])<.01));
+      const free=(landing[0][2][0]-landing[0][1][0])-5.2*world.model.k;
+      assert(Math.abs(free/(layout[3][1][0]-layout[3][0][0])-.125)<.00001);
+    }
   }
-  for(const [ring,a,b] of planes){
-    if(!a&&!b)continue;
+  for(const [ring,a,b] of stairs){
     // The projected footpath can end partway up a longer F6 ramp.
     const corners=ring.map(chartPoint);
     for(const [i,j] of [[0,3],[1,2],[0,2]]){
@@ -200,10 +205,8 @@ for(const layout of layouts){
   }
   // Check GPU positions against the actual collision span, including
   // both edges of each diagonal. Posts have a separate, higher crown.
-  const floor=-settings.depth*settings.scale/100;
-  const onIsland=(y,z)=>z===0||(Math.abs(z-floor)<.001&&Math.abs(y-mid)<200*sy);
   for(const [x,y,u,v,w,h,z] of world.model.rails){
-    if(!onIsland(y,z))continue;
+    if(z!==0)continue;
     const length=Math.hypot(u-x,v-y),dx=(u-x)/length,dy=(v-y)/length;
     assert(!field.walk((x+u)/2,(y+v)/2),"walkable inside wall");
     const sides=new Set();
@@ -216,7 +219,7 @@ for(const layout of layouts){
     assert.equal(sides.size,2,"uneven or missing coping at "+[x,y,u,v]);
   }
   for(const [x,y,w,h,z] of world.model.posts){
-    if(!onIsland(y,z))continue;
+    if(z!==0)continue;
     assert(!field.walk(x,y),"missing pier collision");
     assert(caps.some(([a,b,c])=>Math.abs(c-(z+h))<.002&&Math.hypot(a-x,b-y)<w*.72),"missing pier cap");
   }
@@ -230,16 +233,16 @@ for(const layout of layouts){
   }
   for(const [name,id] of Object.entries(surface)){
     // gemWall is a subregion of the shared pitStone material.
-    if(id!==surface.gemWall)assert(types.has(id),name+" missing from terrain");
+    if(id!==surface.gemWall&&id!==surface.pitAnchor)assert(types.has(id),name+" missing from terrain");
   }
-  assert.equal(types.get(surface.pitAnchor),2*6,"both objective panels");
-  assert.equal(types.get(surface.chimney),16*6,"vents in all four districts");
+  assert(!types.has(surface.pitAnchor),"obsolete objective pillars");
+  assert.equal(types.get(surface.chimney),14*6,"vents in all four districts");
   assert.equal(count-mistStart,types.get(surface.smoke));
   for(let i=mistStart;i<count;i++)assert.equal(attributes[i*3+2],surface.smoke);
   assert.equal(world.model.rings.length,4);
   for(const [x,y] of world.model.rings){
-    assert(field.walk(x,y)&&Math.abs(elevation(planes,x,y)-floor)<.01,"monster ring above pit");
-    assert(Math.hypot((x-mid)*.84/k,(y-mid)*1.14/k)>113+25,"overlapping inlays");
+    assert(field.walk(x,y)&&elevation(planes,x,y)===0,"monster ring off arena");
+    assert(Math.hypot((x-mid)*.76/k,(y-mid)*1.185/sy)>111+25,"overlapping inlays");
   }
   assert(lamps.length<=maxLights&&lamps.flat().every(Number.isFinite));
   const frames=portalFrames(layout);
@@ -252,10 +255,8 @@ for(const layout of layouts){
   }
   assert(buffer.every(Number.isFinite));
   assert(count>0 && count%3===0 && buffer.length>count*8 && buffer.length%24===0);
-  let stairs=0;
-  for(const [[p,q,r,s],a,b,c] of planes){
-    if(!a&&!b)continue;
-    stairs++;
+  assert.equal(stairs.length,6);
+  for(const [[p,q,r,s],a,b,c] of stairs){
     for(let i=1;i<20;i++){
       const sample=k=>((p[k]+s[k])*(20-i)+(q[k]+r[k])*i)/40;
       const x=sample(0),y=sample(1),z=elevation(planes,x,y);
@@ -264,6 +265,5 @@ for(const layout of layouts){
       assert(Math.abs(unproject(planes,x,y-z)-y)<.01);
     }
   }
-  assert.equal(stairs,8);
 }
 console.log("Model Map mesh, walkability and aiming passed at default, both slider limits and mixed elevations.");
