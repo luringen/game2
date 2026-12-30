@@ -12,6 +12,9 @@ api_key=os.getenv("SUPABASE_PUBLISHABLE_KEY","")
 token=os.getenv("BRAWL_SERVER_TOKEN","")
 cloud=bool(re.fullmatch(r"https://[a-z0-9-]+[.]supabase[.]co",url) and api_key and len(token)>=32)
 writes=asyncio.Lock()
+# The database stores earned points. Adding the starting tier on read keeps
+# existing accounts' progress and never grants another 500 on a restart.
+START_SR=500
 
 
 def rpc(action, **payload):
@@ -65,7 +68,7 @@ def login(label,password,create):
             with closing(database()) as db,db:
                 created=db.execute("INSERT OR IGNORE INTO users(name,label,salt,digest) VALUES(?,?,?,?)",
                                    (key,label,salt,digest)).rowcount
-        return (label,0) if created else None
+        return (label,START_SR) if created else None
     if cloud:
         row=rpc("lookup",name=key)
         if row:
@@ -76,20 +79,21 @@ def login(label,password,create):
     salt=row[1] if row else secrets.token_bytes(16)
     digest=hashlib.pbkdf2_hmac("sha256",password.encode(),salt,600000)
     if row and secrets.compare_digest(digest,row[2]):
-        return row[0],row[3]
+        return row[0],START_SR+row[3]
 
 
 def record(scores,duels,teams=False):
     # Entries arrive in final placement order, including monster comebacks.
     pairs=[(a[0],b[0],int(i<j)) for i,a in enumerate(scores) for j,b in enumerate(scores) if i!=j and (not teams or a[1]!=b[1])]
     if cloud:
-        return rpc("record",scores=scores,duels=duels,pairs=pairs)
+        totals=rpc("record",scores=scores,duels=duels,pairs=pairs)
+        return {key:START_SR+earned for key,earned in totals.items()}
     with closing(database()) as db,db:
-        db.executemany("UPDATE users SET games=games+1,wins=wins+?,rating=rating+? WHERE name=?",
+        db.executemany("UPDATE users SET games=games+1,wins=wins+?,rating=rating+CASE WHEN games<3 THEN 50 ELSE ? END WHERE name=?",
                        [(won,points,key) for key,won,points in scores])
         db.executemany("INSERT INTO meetings VALUES(?,?,1,?) ON CONFLICT(player,other) DO UPDATE SET games=games+1,wins=wins+excluded.wins",pairs)
         db.executemany("INSERT INTO duels VALUES(?,?,1) ON CONFLICT(killer,victim) DO UPDATE SET n=n+1",duels)
-        return {key:db.execute("SELECT rating FROM users WHERE name=?",(key,)).fetchone()[0]
+        return {key:START_SR+db.execute("SELECT rating FROM users WHERE name=?",(key,)).fetchone()[0]
                 for key,_,_ in scores}
 
 
@@ -125,11 +129,14 @@ def contacts(name, operation="list", label=""):
 
 def stats(name):
     if cloud:
-        return rpc("stats",name=name)
+        data=rpc("stats",name=name)
+        for group in ("personal","rows"):
+            for row in data[group]:row[5]+=START_SR
+        return data
     with closing(database()) as db:
-        rows=db.execute("""SELECT label,games,wins,coalesce(k.total,0),coalesce(d.total,0),rating
+        rows=db.execute("""SELECT label,games,wins,coalesce(k.total,0),coalesce(d.total,0),rating+?
           FROM users LEFT JOIN (SELECT killer,sum(n) total FROM duels GROUP BY killer) k ON name=k.killer
-          LEFT JOIN (SELECT victim,sum(n) total FROM duels GROUP BY victim) d ON name=d.victim ORDER BY rating DESC,wins DESC,label""").fetchall()
+          LEFT JOIN (SELECT victim,sum(n) total FROM duels GROUP BY victim) d ON name=d.victim ORDER BY rating DESC,wins DESC,label""",(START_SR,)).fetchall()
         rivals=db.execute("""SELECT label,coalesce(m.games,0),coalesce(m.wins,0),coalesce(a.n,0),coalesce(b.n,0) FROM users
           LEFT JOIN meetings m ON m.player=? AND m.other=name
           LEFT JOIN duels a ON a.killer=? AND a.victim=name

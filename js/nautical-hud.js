@@ -1,5 +1,6 @@
 import {challengeTitle} from "./challenges.js";
 import {rankOf} from "./ranks.js";
+import {rankCrest} from "./rank-crest.js";
 import {bagDisplay,trailHp,healthFill} from "./campaign-feedback.js";
 import {campaign} from "./campaign-rules.js";
 
@@ -406,9 +407,11 @@ export function muster(c,h,w,height,portrait){
     const tx=-side*111;
     text(c,ship.bot?row.name.replace(/\s*\[BOT\]$/,""):row.name,tx,38,27,row.isPlayer?mint:ivory,194);
     text(c,row.look.name||row.look.key,tx,68,19,gold,192);
-    const [rank,tint,symbol]=rankOf(row.rating??0);
-    wings(c,tx,120,40,.75);jewel(c,tx,118,22,tint,symbol);
-    text(c,rank,tx,162,20,tint);
+    if(Number.isFinite(row.rating)){
+      const [rank,tint]=rankOf(row.rating);
+      wings(c,tx,120,40,.75);rankCrest(c,tx,118,row.rating,2.4);
+      text(c,rank,tx,162,20,tint);
+    }
     text(c,(ship.bot?"BOT    ·    ":"")+(job.trial?"SPAWN   ":"BASE   ")+["NW","NE","SE","SW"][i],tx,201,17,col);
     const value=ship.bot||job.loaded.includes(row.id)||row.isPlayer&&job.sent?100:
       row.isPlayer?job.reported||0:job.byId?.[row.id]||0;

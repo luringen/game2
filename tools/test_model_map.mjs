@@ -293,6 +293,7 @@ for(const layout of layouts){
     if(kind===surface.chimney){
       // Check the silhouette in the same overhead projection as the inlay.
       const col=Math.abs(x-mid)/k,row=Math.abs(y-z-mid)/sy;
+      assert(Math.abs(col-343)>25||row>200,"vent in the grass beside the arena");
       if(row>200)assert(Math.hypot(col-412,row-440)>73,"vent overlaps court trim");
     }
     if(details.has(kind)){
@@ -402,7 +403,7 @@ for(const layout of layouts){
     if(id!==surface.gemWall&&id!==surface.pitAnchor)assert(types.has(id),name+" missing from terrain");
   }
   assert(!types.has(surface.pitAnchor),"obsolete objective pillars");
-  assert.equal(types.get(surface.chimney),14*6,"vents in all four districts");
+  assert.equal(types.get(surface.chimney),10*6,"court, coast and stair vents");
   assert.equal(types.get(surface.garland),2*6,"one compass drape per northern base");
   assert.equal(types.get(surface.flame),12*6,"four vents and eight diamond court corners");
   const flames=lamps.filter(l=>l[3]<-1);

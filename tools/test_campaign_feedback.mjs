@@ -8,7 +8,7 @@ const {combat}=await import("../js/combat-rules.js");
   const fighter={id:7,look:{key:"rift"}};
   const battle={fighters:[fighter],time:0};
   const cast={kind:"riftCast",id:7,look:"rift",a:0};
-  for(const [swing,contact] of [23,45,69].entries()){
+  for(const [swing,contact] of [8.45,17.45,8.45].entries()){
     battle.time=swing*combat.fangCombo.interval;
     heroEvent(battle,{...cast,slot:"a",swing,duration:combat.fangCombo.wind});
     const claw=fighter.riftCast;
@@ -132,6 +132,7 @@ const notes=[],labels=[];
 sfx.chime=chord=>notes.push(chord);
 const gradient=()=>({addColorStop(){}});
 const c={beginPath(){},roundRect(){},fill(){},stroke(){},strokeText(){},fillText(msg){labels.push(msg)},
+  moveTo(){},lineTo(){},closePath(){},rotate(){},translate(){},scale(){},clip(){},rect(){},
   save(){},restore(){},fillRect(){},createLinearGradient:gradient,createRadialGradient:gradient};
 g.layout={7:{rules:campaign.rift,runes:[],bases:[{chest:[1300,1500]}]}};
 g.port={phase:"islands",ships:[{id:player.id,port:0}]};
@@ -142,12 +143,22 @@ function treasure(state){
 treasure({});
 assert.deepEqual(notes,[]);
 treasure({huntIn:30});
-assert.match(labels.at(-1),/Treasure chest in 30 seconds/);
+assert.ok(labels.includes("TREASURE CHEST"));
+assert.equal(labels.at(-1),"0:30");
 treasure({huntIn:29.25});
 treasure({huntIn:1});
-assert.match(labels.at(-1),/Treasure chest in 1 second$/);
+assert.equal(labels.at(-1),"0:01");
 treasure({hunt:0});
 assert.ok(labels.some(label=>label.includes("TREASURE HUNT")));
+g.port.ships[0].progress=.5;
+treasure({hunt:6});
+assert.ok(labels.includes("Unlocking treasure"));
+assert.match(labels.at(-1),/^4\.0s$/);
+g.port.ships[0].progress=0;
+g.rows=[{id:player.id,name:"Captain"}];
+treasure({taken:player.id,claimAge:.3});
+assert.ok(labels.includes("TREASURE CLAIMED"));
+assert.equal(labels.at(-1),"+1,000 GOLD");
 assert.equal(notes.length,1);
 treasure({huntIn:30});
 assert.equal(notes.length,2);

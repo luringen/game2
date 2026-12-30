@@ -71,6 +71,14 @@ sfx.playEffect=(name,volume,{delay=0,rate=1,offset=0,interruptible=false}={})=>{
 const player={id:1,isPlayer:true,look:{key:"shadowgem"},level:1,x:0,y:0};
 const g={player,fighters:[player,{...player,id:2,isPlayer:false}],time:1,spark(){}};
 const potion={kind:"coin",x:0,y:0,gain:35};
+const pickup={...g,battle:{coins:[[0,0,1,0],[0,0,3,7],[0,0,3,6],[1,1,3,7]]}};
+heroEvent(pickup,{...potion,id:2,gain:0,stored:true});
+assert.deepEqual(pickup.battle.coins,[[0,0,1,0],[0,0,3,6],[1,1,3,7]]);
+assert.equal(calls.length,0);
+heroEvent(pickup,{...potion,id:1,gain:0,stored:true});
+assert.deepEqual(pickup.battle.coins,[[0,0,1,0],[1,1,3,7]]);
+assert.deepEqual(calls.map(c=>c.name),["health-potion"]);
+calls.length=0;
 heroEvent(g,{...potion,id:2});
 heroEvent(g,{...potion,id:1,gain:0});
 assert.equal(calls.length,0);

@@ -459,7 +459,10 @@ class Harbor:
         self.hunt_start=None
         self.hunt_serial=0
         self.taken=None
-        self.next_hunt=RULES["huntInterval"]
+        self.next_hunt=RULES["firstHunt" if self.terrain else "huntInterval"]
+        self.hunt_warning=RULES["huntWarning"]
+        self.hunts_claimed=0
+        self.peak_gold=0
         self.winner=None
         self.tried=self.model
         self.revision=0
@@ -651,7 +654,7 @@ class Harbor:
 
     def start_forest(self,now):
         self.start=self.room["started"]=now
-        self.set_phase("islands",now,RULES["awakening"])
+        self.set_phase("islands",now,0 if self.terrain else RULES["awakening"])
         self.room["battle"].now=now
         self.revision+=1
 
@@ -680,6 +683,7 @@ class Harbor:
         p["gems"]+=gems
         if self.carried:
             p["objective"]=p["wallet"]
+            self.peak_gold=max(self.peak_gold,p["wallet"])
             if not self.model and p["wallet"]>=GOAL and self.winner is None:
                 # Lock the result immediately, let the last coins fly home.
                 self.winner=p["id"]
@@ -939,6 +943,13 @@ class Harbor:
 
     def treasure(self,now):
         elapsed=now-self.start
+        # A late hunt can only follow a claimed first chest. Let the
+        # winner's reveal finish before starting a new countdown.
+        if (self.terrain and self.hunts_claimed==1 and self.next_hunt==float("inf")
+                and self.peak_gold>=RULES["lastHuntGold"] and (not self.taken or now-self.taken[1]>=3)):
+            self.hunt_serial+=1
+            self.hunt_warning=RULES["lastWarning"]
+            self.next_hunt=elapsed+self.hunt_warning
         if self.hunt_start is None:
             if elapsed+1e-8<self.next_hunt:return
             self.hunt_start=self.start+self.next_hunt
@@ -957,14 +968,16 @@ class Harbor:
         self.taken=(pid,now)
         self.hunt.clear()
         self.hunt_start=None
-        self.next_hunt=elapsed+RULES["huntInterval"]
+        self.hunts_claimed+=1
+        self.next_hunt=float("inf") if self.terrain else elapsed+RULES["huntInterval"]
 
     def warn_chest(self,real):
         elapsed=self.clock(real)-self.start
         self.hunt.clear()
         self.taken=self.hunt_start=None
         self.hunt_serial+=1
-        self.next_hunt=elapsed+RULES["huntWarning"]
+        self.hunt_warning=RULES["huntWarning"]
+        self.next_hunt=elapsed+self.hunt_warning
 
     def lift(self,real):
         self.champion=None
@@ -1138,12 +1151,21 @@ class Harbor:
             return
         if self.phase=="gate" and real>=self.until:self.start_forest(self.until)
         if self.phase=="islands":
-            self.settle_banks(self.clock(real if self.tried else min(real,self.until)))
+            now=self.clock(real)
+            self.settle_banks(now if self.terrain or self.tried else self.clock(min(real,self.until)))
             if self.finished:return
-            if not self.tried and real>=self.until:
+            if self.terrain:
+                # Count a Trial prize on return, and latch milestones even
+                # if a later death costs the leader part of their gold.
+                for p in self.players.values():
+                    self.peak_gold=max(self.peak_gold,p["wallet"])
+                if (not self.tried and self.peak_gold>=RULES["trialGold"]
+                        and (not self.taken or now-self.taken[1]>=3)):
+                    self.lift(real)
+                    return
+            elif not self.tried and real>=self.until:
                 self.lift(self.until)
                 return
-            now=self.clock(real)
             for n,(_,expires,_) in list(self.loot.items()):
                 if now>=expires:del self.loot[n]
             self.treasure(now)
@@ -1206,8 +1228,9 @@ class Harbor:
         elapsed=0 if self.start is None else max(0,(self.frozen_at if self.frozen_at is not None else real)-self.paused-self.start)
         hunting=self.hunt_start is not None and self.phase=="islands"
         remaining=self.next_hunt-elapsed
-        warning=self.phase=="islands" and not hunting and 0<remaining<=RULES["huntWarning"]
-        return dict(carriedBank=self.carried,huntSerial=self.hunt_serial,huntIn=round(remaining,3) if warning else None,stage=int(self.boarded),phase=self.phase,revision=self.revision,standalone=self.standalone,
+        warning=self.phase=="islands" and not hunting and 0<remaining<=self.hunt_warning
+        return dict(carriedBank=self.carried,huntSerial=self.hunt_serial,huntWarning=self.hunt_warning,
+                    huntIn=round(remaining,3) if warning else None,stage=int(self.boarded),phase=self.phase,revision=self.revision,standalone=self.standalone,
                     left=round(max(0,self.until-real),3),duration=self.duration,elapsed=round(elapsed,2),
                     locked=self.locked and self.phase!="gate",champion=self.champion,winner=self.winner,
                     hunt=round(now-self.hunt_start,2) if hunting else None,

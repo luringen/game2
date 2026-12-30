@@ -35,8 +35,9 @@ export function portalLayers(layout){
     if(dx){
       // The top spans from the northern post to the face of the next
       // parapet. The lower camp coping passes in front of our bottom joint.
-      panel(water,(u,v)=>[dx*(-26+27*u),80*(v-.5)+24,34]);
-      panel(side,(u,v)=>[dx*(-26+21*(u-.5)),117*v-17,54]);
+      const sill=(layout[2]/2-y)/k;
+      panel(water,(u,v)=>[dx*(-26+27*u),80*(v-.5)+24+sill*.55,34]);
+      panel(side,(u,v)=>[dx*(-26+30*(u-.5)),sill+105*v-9,54]);
     }else{
       // The reverse elevation has the lintel across the foreground.
       panel(water,(u,v)=>[72*(v-.5),50-42*u,15]);
@@ -142,7 +143,12 @@ void main(){
       vec4 seal=texture(tidalSill,(pivot+vec2(-d.y,d.x))/1254.);
       paint=mix(seal,frame,smoothstep(69.,74.,length(d)));
     }else{
+      // Recess the arch toward the garden and set its ends into the coping.
+      float bend=4.*st.y*(1.-st.y);
+      p.x=(st.x-.64+.28*bend)*1.62+.5;
       paint=texture(tidalSill,(vec2(64.,32.)+p*vec2(197.,1191.))/1254.);
+      float spill=smoothstep(.48,1.,p.x)*bend*pulse;
+      paint.rgb=paint.rgb*(.65+.35*bend)+vec3(.001,.22,.18)*spill;
     }
     if(p.x<0.||p.x>1.)discard;
     paint.rgb*=.75;

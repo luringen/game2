@@ -4,7 +4,7 @@ import {driftField,waterfallOffset} from "./model-tide.js";
 
 // Model Map only. The texture samplers decode sRGB; all lighting is linear.
 export const surface={
-  coffer:2,lid:7,hinge:10,fitting:13,emerald:16,gilt:17,
+  gilt:17,
   floor:0,plain:1,lamp:3,cap:4,brass:5,terrace:6,
   barrel:8,rail:9,skirt:11,post:12,grey:14,arena:15,
   fern:18,flowers:19,ocean:20,surf:21,outcrop:24,bed:25,tuft:27,
@@ -150,7 +150,13 @@ vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone,out float shoulde
   vec2 gate=a.x>310.?vec2(loc.y-(loc.x>0.?portalRows.y:portalRows.w),444.-a.x):
             vec2(loc.x,loc.y-(north?portalRows.x:portalRows.z));
   float rg=length(gate);
-  float border=min(min(r-73.,rg-54.),edge);
+  float street=min(r-73.,edge),pad=rg-54.;
+  float border=min(street,pad);
+  // Round off only the two junctions where a side pad meets the road.
+  if(a.x>310.&&rg<80.){
+    float join=max(0.,1.-abs(street-pad)/13.);
+    border-=3.25*join*join;
+  }
   // Cut the grass after joining the road and diamond so the round
   // paving cannot clip the square ends of the northern flower beds.
   if(a.x>290.&&a.x<372.&&a.y>335.){
@@ -273,7 +279,7 @@ vec3 pitFloor(vec2 local,vec2 dx,vec2 dy,out vec4 stone,out vec3 emission){
   if(claim>=0.){
     vec2 socket=local-vec2(0.,10.);
     tile*=.42+.58*smoothstep(0.,12.,length(max(abs(socket)-vec2(21.,10.),vec2(0.))));
-    emission+=vec3(.002,.75,.19)*exp(-length(socket-vec2(0.,13.))*.063)*(1.+.15*sin(3.*clock));
+    emission+=vec3(.86,.32,.034)*exp(-length(socket-vec2(0.,9.))*.061)*(1.+.12*sin(3.*clock)+claim*.63);
   }
   stone=vec4((data.rg-.5)*.8,max(.25,data.b-.22),.97);
   return tile;
@@ -467,7 +473,7 @@ void main(){
     p=mix(vec2(.03,.501),vec2(.97,.996),kind==${surface.post}?uv.yx:uv);
   else if(kind==${surface.rail})p=vec2(.1+.8*uv.x,.59+.3*uv.y);
 
-  else if(kind==${surface.brass}||kind==${surface.gilt}||kind==${surface.fitting}||kind==${surface.hinge})
+  else if(kind==${surface.brass}||kind==${surface.gilt})
     p=vec2(.5,.75)+.2*sin((world.xy+world.z)/(unit*11.));
 
   vec2 dx=dFdx(p),dy=dFdy(p);
@@ -562,9 +568,6 @@ void main(){
             loc.y<0.?vec3(.09,.32,.49):vec3(.49,.16,.71))*cloth.r,fabric);
       }
     }else if(kind==${surface.arena})texel.rgb=pitFloor(loc,du,dv,stone,emission);
-    else if(kind==${surface.coffer}||kind==${surface.lid})
-      texel=vec4(textureGrad(parquet,uv*.42,su*.42,sv*.42).rgb,1.);
-    else if(kind==${surface.emerald})texel=vec4(1.);
     else if(kind==${surface.skirt})texel=textureGrad(basalt,p,dx,dy);
     else if(kind==${surface.barrel}){
       float scale=1254./2048.;
@@ -866,21 +869,7 @@ void main(){
       rgb*=1.+lamp*.054*sin(clock*3.7+loc.y*.12+sin(clock*4.9+loc.x));
     }
 
-    else if(kind==${surface.coffer}||kind==${surface.lid}){
-      rgb=wood*vec3(.52,1.04,1.36)+vec3(.002,.021,.015);
-      if(kind==${surface.lid})rgb+=vec3(.067,.064,.125)*(.8+light.x);
-      float inset=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
-      rgb+=vec3(.38,.17,.041)*rimLine(inset-.09,.019,.016);
-      if(kind==${surface.coffer}){
-        vec2 glow=vec2(abs(loc.x)-11.,world.z/unit-5.)/6.;
-        rgb=rgb*.37+vec3(.008,.96,.31)*exp(-dot(glow,glow))*(1.+.08*sin(clock*4.));
-      }
-    }
-    else if(kind==${surface.emerald}){
-      float glow=1.-smoothstep(.19,.62,length(uv-.5));
-      rgb=mix(vec3(.002,.25,.058),vec3(.29,4.4,1.25),glow)*(1.+.19*sin(clock*4.));
-    }
-    else if(kind==${surface.gilt}||kind==${surface.hinge}||kind==${surface.fitting}){
+    else if(kind==${surface.gilt}){
       float flash=pow(.5+.5*cos((world.x-world.z+world.y*.29)/unit*.61),5.);
       rgb=(vec3(.37,.13,.025)+.13*wood)*(.23+light.x*.84);
       rgb+=vec3(1.08,.61,.22)*(flash*.48+rimLine(uv.y-.17,.048,.028)*.53);

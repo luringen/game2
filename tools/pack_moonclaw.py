@@ -1,6 +1,6 @@
 """Pack Meshy's Moonclaw Warden export with Combat_Stance for Bloodfang.
 
-python -B tools/pack_moonclaw.py "Moonclaw_Warden_animate (1).glb"
+python -B tools/pack_moonclaw.py "Moonclaw_Warden_animate (1).glb" "Moonclaw_Warden_animate (2).glb" "Moonclaw_Warden_animate (3).glb" "Moonclaw_Warden_animate (4).glb"
 """
 import json
 import math
@@ -32,13 +32,22 @@ def supports(rig):
     return result
 
 
-def pack(path):
+def pack(path, spin_path, right_path, left_path):
     rig = Rig(path)
     keep = {"Combat_Stance", "Running", "RunFast", "Right_Hand_Sword_Slash", "Triple_Combo_Attack",
             "Basic_Jump", "idle_to_push_up"}
     rig.doc["animations"] = [a for a in rig.doc["animations"] if a["name"] in keep]
     skeleton = animations(rig)
     assert set(skeleton["clips"]) == keep and len(rig.names) == 30
+    clips = {}
+    for file,name in [(spin_path,"Axe_Spin_Attack"),(right_path,"Right_Hand_Sword_Slash"),(left_path,"Left_Hook_from_Guard")]:
+        motion = Rig(file)
+        take = animations(motion)
+        assert motion.names == rig.names and take["parents"] == skeleton["parents"]
+        assert all(abs(a-b)<1e-5 for x,y in zip(take["offsets"],skeleton["offsets"],strict=True)
+                   for a,b in zip(x,y,strict=True))
+        clips[name] = take["clips"][name]
+    skeleton["clips"] = {"Axe_Spin_Attack": clips.pop("Axe_Spin_Attack"), **skeleton["clips"], **clips}
     skeleton["supports"] = supports(rig)
     data = dict(anchors={name: point(p) for name, (p, _) in zip(rig.names, rig.rest)},
                 skeleton=skeleton, parts=[rig.body("moonclaw", normal_size=2048)])

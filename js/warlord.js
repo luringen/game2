@@ -1,3 +1,5 @@
+import {combat} from "./combat-rules.js";
+export const shortLeap=cast=>cast?.slot==="e"&&cast.distance<combat.kits.rift.e[2]*2/3;
 import {cuts,sampleTrack} from "./titan-combo.js";
 
 // Only time the performance. Travel, cooldowns and damage stay on the server.
@@ -42,8 +44,9 @@ function hammerSwing(cast,age,wind){
   if(held>0)age-=Math.min(held,stop)*(1-ease((held-stop)/.057));
   const drawing=swing===0&&!cast.from?.layers.some(l=>l.hammer);
   if(cast.claw){
-    // Sample one continuous three-strike take around its hand contacts.
-    const frame=[23,45,69][swing]+(clamp(age/(2*wind))*2-1)*12;
+    // Paw crossing frames on the two supplied takes, in L / R / L order.
+    const right=swing===1,contact=right?17.45:8.45;
+    const frame=contact+(age<=wind?(age/wind-1)*(right?7.5:7):Math.min(1,(age-wind)/.112)*(right?5:6));
     const weight=(drawing?ease(age/.06):1)*(1-ease((age-wind-.08)/.19));
     if(!weight)return rest;
     const cut=ease(1+after/.075)*(1-ease(after/.11));
@@ -82,7 +85,7 @@ function action(cast,t){
   if(slot==="move"){
     const weight=ease(age/.067)*(1-ease(after/.125));
     if(!weight)return rest;
-    return {...rest,hold,power:weight,layers:[{name:"Run_03",slot,weight}]};
+    return {...rest,hold,power:weight,layers:[{name:"Run_03",slot,weight,phase:age*5.7}]};
   }
   const i=cast.swing||0;
   if(slot==="a"&&i<3){
@@ -96,7 +99,8 @@ function action(cast,t){
   }
   const [name,start,hit,finish,follow,recovery]=casts[slot]||finisher;
   if(after>=recovery)return hold?{...rest,hold,guard}:rest;
-  const reach=slot==="a"||slot==="s"||slot==="r"?Math.max(0,.4-(cast.hold||0))*drawTime(slot):0;
+  const clock=shortLeap(cast)?"r":slot;
+  const reach=clock==="a"||clock==="s"||clock==="r"?Math.max(0,.4-(cast.hold||0))*drawTime(clock):0;
   const draw=Math.min(wind*.82,.15);
   const weight=ease((age-reach)/(draw-reach))*(1-ease((after-follow)/(recovery-follow)));
   // Match key velocity on both sides of contact, then ease through the

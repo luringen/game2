@@ -49,13 +49,28 @@
   mask-image:radial-gradient(ellipse 52% 59% at 50% 67%,black 32%,transparent 100%),
     radial-gradient(ellipse 10% 70% at center,black 58%,transparent);
 }
-:is(#records td,#rank-result,#port-menu)[data-tier="1"] {--finish:grayscale(1) brightness(1.32) sepia(.18) hue-rotate(162deg)}
-:is(#records td,#rank-result,#port-menu)[data-tier="2"] {--finish:brightness(1.25) saturate(1.55) hue-rotate(12deg)}
-:is(#records td,#rank-result,#port-menu)[data-tier="3"] {--finish:hue-rotate(154deg) saturate(1.38) brightness(1.22)}
-:is(#records td,#rank-result,#port-menu)[data-tier="4"] {--finish:hue-rotate(246deg) brightness(1.28) saturate(1.5)}
-:is(#records td,#rank-result,#port-menu)[data-tier="5"] {--finish:hue-rotate(-13deg) saturate(1.7) brightness(1.18)}
-#rank-result[data-tier="none"] {--finish:grayscale(1) sepia(.5) hue-rotate(135deg)}
-
+[data-tier="0"] {--crest:0% 0%;--regalia:url("../img/ranks-4k/bronze.webp")}
+[data-tier="1"] {--crest:50% 0%;--regalia:url("../img/ranks-4k/silver.webp")}
+[data-tier="2"] {--crest:100% 0%;--regalia:url("../img/ranks-4k/gold.webp")}
+[data-tier="3"] {--crest:0% 100%;--regalia:url("../img/ranks-4k/platinum.webp")}
+[data-tier="4"] {--crest:50% 100%;--regalia:url("../img/ranks-4k/diamond.webp")}
+[data-tier="5"] {--crest:100% 100%;--regalia:url("../img/ranks-4k/pirate-king.webp")}
+#port-menu[data-tier="none"] .badge,#rank-result[data-tier="none"] .insignia {display:none}
+#rank-result[data-tier]:not([data-tier="none"]) .insignia,
+#records td[data-tier]:not([data-tier="none"]) i, #port-menu[data-tier] .badge {
+  background:url("../img/rank-crests.png") var(--crest) / 300% 200% no-repeat;
+  aspect-ratio:1;
+  clip-path:none;
+  mask-image:none;
+  filter:drop-shadow(0 .08em .09em #0009);
+}
+/* Fetch a single full-size badge on the result screen. The small atlas
+   beneath it keeps the rank visible while the large file loads. */
+#rank-result[data-tier]:not([data-tier="none"]) .insignia {
+  width:17em;top:19%;
+  background:var(--regalia) center / contain no-repeat,
+             url("../img/rank-crests.png") var(--crest) / 300% 200% no-repeat;
+}
 #records td[data-tier] i, #port-menu .badge {
   --x:721;--y:173;--w:230;--h:275;
   display:inline-block;

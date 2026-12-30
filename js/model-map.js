@@ -246,8 +246,9 @@ export class ModelMap {
     const dpr=this.g.detail>0?1:.8;
     this.renderer.calm=this.g.calm;
     const p=this.g.port;
-    // The chest shader reaches its final pose at 0.66 s.
-    const claim=p.hunt!=null?0:p.taken?Math.min(.66,p.claimAge??0):-1;
+    // The animated chest is drawn with the actors. Only its reflected
+    // light changes the cached arena floor.
+    const claim=p.hunt!=null?0:p.taken?1:-1;
     if(this.renderer.claim!==claim){
       this.renderer.claim=claim;
       this.chart=this.renderer.last=null;

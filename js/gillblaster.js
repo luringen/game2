@@ -150,11 +150,12 @@ void main(){
       float cool=smoothstep(.01,.17,max(base.b,base.g)-base.r);
       float value=max(base.g,base.b);
       if(tint.b<.2){
-        // Keep the original painted boundaries. Green crests and fur
-        // become ivory while the blue cloth and armour turn crimson.
-        float ivory=smoothstep(-.025,.075,base.g-base.b);
-        vec3 dye=mix(vec3(1.58,.12,.19),vec3(1.27,1.26,1.30),ivory);
-        base=mix(base,dye*value,cool);
+        // Keep the carved shadows in the white armour. Only the bright
+        // tips of the painted crests pick up the Ember red.
+        float accent=smoothstep(.115,.19,base.g-base.b)*smoothstep(.41,.6,base.g);
+        vec3 pearl=vec3(1.02,1.,1.01)*value*(2.25-1.23*value);
+        vec3 scarlet=vec3(1.35,.055,.10)*value;
+        base=mix(base,mix(pearl,scarlet,accent),cool);
       }else base=mix(base,tint*value,.88*cool);
     }
     bump=texture(detail,tex).rgb*2.-1.;

@@ -1,6 +1,7 @@
 import {potionArt} from "./potion.js";
-import {legends} from "./legends.js";
-import {legendFields,legendBolt} from "./legend-effects.js";
+import {sparkle} from "./treasure.js";
+import {eclipseBolt,eclipseImpact} from "./eclipse-fang.js";
+import {abyssHero,abyssBolt,abyssFields,abyssImpact,abyssEnds,abyssDodge} from "./abyss.js";
 import {stormMage} from "./combat-rules.js";
 import {elementArt} from "./elemental.js";
 import {spectralPistols,infernoBeam} from "./combat-effects.js";
@@ -247,6 +248,13 @@ export function prepareBattle(g,view){
   prepareUndertow(g,view);
   g.elements=collectElements(g,view,positionShot,beamLive,breathDuration);
   g.matter.lights.push(...g.elements.lights);
+  if(g.detail>0&&!g.calm)for(const m of g.legendSpells||[]){
+    const age=g.time-m.start,delay=m.delay??0;
+    if(age<0||age>delay+.24||m.actor?.respawn||g.port?.locked||!onDeck(view,m.x,m.y,260))continue;
+    const power=age<delay?.13+.32*age/delay:.72*(1-(age-delay)/.24)**2;
+    g.matter.lights.push({x:m.x,y:m.y,color:m.look==="siren"?"#38edd9":"#b464ff",
+      power,radius:m.slot==="r"?183:112,weapon:"element",vx:Math.cos(m.a),vy:Math.sin(m.a)});
+  }
   prepareVeil(g,view,positionShot);
 }
 
@@ -269,7 +277,7 @@ function shot(c,data,g,t){
   if(!s)return;
   const {x,y,id,owner,key,slot,a,r,speed,special,color,source,muzzle}=s;
   if(g.port?.phase==="islands"&&g.detail&&!g.calm)shotGlow(c,s);
-  if(legends[key])return legendBolt(c,s,t,g.calm);
+  if(abyssHero(key))return abyssBolt(c,s,t,g.calm,g.detail);
   if(elementArt[key])return elementArt[key].shot(c,s,t,g.calm);
   if(slot==="seeker"){
     const clan=g.harborActors?.get(owner)?.skin?.clan;
@@ -309,7 +317,7 @@ function shot(c,data,g,t){
   if(key==="jarl"&&slot==="gale"){
     return gale(c,x,y,r,t+id,a,g.calm);
   }
-  if(key==="rift"&&slot==="shockwave")return shockBlade(c,x,y,a,r,t,g.calm);
+  if(key==="rift"&&slot==="shockwave")return source?.skin==="eclipse_fang"?eclipseBolt(c,s,t):shockBlade(c,x,y,a,r,t,g.calm);
   if(slot==="salvo"){
     c.save();c.translate(x,y-54);c.rotate(a);
     glow(c,0,0,28,"#bb77ffbe");line(c,"#6b1dbd99",13,-94,0,6,0);
@@ -511,6 +519,24 @@ function levelRise(c,f,age,calm,maxLevel){
     const strength=(local?1:.54)*Math.min(1,(1.65-age)*1.5);
     c.globalAlpha=strength;
     glow(c,0,0,100,"#ff9b2b87");
+    if(local){
+      // An aqua crest lifts through the gold burst, clearing the centre
+      // and the health plate before the level number settles.
+      for(let j=0;j<3;j++){
+        const u=(age-j*.095)/.67;
+        if(u<=0||u>=1)continue;
+        const radius=40+70*u,y=9-94*(1-(1-u)**2);
+        c.globalAlpha=Math.sin(Math.PI*u)*(1-.18*j);
+        for(const sign of [-1,1]){
+          const x=sign*radius;
+          line(c,"#18d4cd",5,x-sign*12,y+27,x,y,x+sign*20,y+13);
+          line(c,"#fff9b7",2,x-sign*12,y+27,x,y,x+sign*20,y+13);
+          sparkle(c,x,y,7);
+        }
+      }
+      c.globalAlpha=Math.max(0,1-age*3);
+      glow(c,0,-13,149,"#ffde88aa");
+    }
     for(const delay of [0,.19]){
       const u=(age-delay)/.88;
       if(u<0||u>=1)continue;
@@ -543,19 +569,27 @@ function levelRise(c,f,age,calm,maxLevel){
   }
   if(local){
     c.globalAlpha=fade;
-    const y=calm?-174:-166-16*Math.min(1,age*2.8);
-    const title=(f.level===maxLevel?"MAX LEVEL":"LEVEL UP")+"  ·  "+f.level;
-    c.font="bold 26px Georgia,serif";c.textAlign="center";c.textBaseline="middle";
-    const width=c.measureText(title).width/2;
-    const band=c.createLinearGradient(-width-52,0,width+52,0);
-    for(const [k,col] of [[0,"#14090400"],[.22,"#140904da"],[.78,"#140904da"],[1,"#14090400"]])band.addColorStop(k,col);
-    c.fillStyle=band;c.fillRect(-width-52,y-20,2*width+104,40);
-    c.lineWidth=4;c.strokeStyle="#381802";c.strokeText(title,0,y);
-    c.fillStyle="#ffdf79";c.fillText(title,0,y);
+    c.translate(0,calm?-226:-215-18*Math.min(1,age*2.8));
+    const pop=calm?1:1+.16*Math.sin(Math.min(1,age/.37)*Math.PI);
+    c.scale(pop,pop);
+    const title=f.level===maxLevel?"MAX LEVEL":"LEVEL UP";
+    const band=c.createLinearGradient(-156,0,156,0);
+    for(const [k,col] of [[0,"#03121c00"],[.22,"#03202bf5"],[.78,"#03202bf5"],[1,"#03121c00"]])band.addColorStop(k,col);
+    c.fillStyle=band;c.fillRect(-156,-20,312,40);
+    const gold=c.createLinearGradient(0,-14,0,14);
+    gold.addColorStop(0,"#fffad9");gold.addColorStop(.48,"#ffec9b");gold.addColorStop(1,"#e99729");
+    c.font="bold 24px Georgia,serif";c.textAlign="center";c.textBaseline="middle";
+    c.lineWidth=4;c.strokeStyle="#251106";c.strokeText(title,-23,1,145);
+    c.fillStyle=gold;c.fillText(title,-23,1,145);
+    c.save();c.translate(80,0);c.rotate(Math.PI/4);
+    c.fillStyle="#23130c";c.fillRect(-22,-22,44,44);
+    c.fillStyle=gold;c.fillRect(-20,-20,40,40);
+    c.fillStyle="#033941";c.fillRect(-17,-17,34,34);c.restore();
+    c.font="bold 27px Georgia,serif";c.fillStyle="#fff6ca";c.fillText(f.level,80,1,33);
     for(const d of [-1,1]){
-      const x=d*(width+20);
-      line(c,"#e8ac46",2,x-7,y,x+7,y);
-      line(c,"#fff3b9",2,x,y-7,x,y+7);
+      line(c,"#ebbc6a",1.3,-123,19*d,50,19*d);
+      sparkle(c,-122,19*d,4);
+      if(!calm)sparkle(c,80+25*d,0,5+3*Math.sin(age*7));
     }
   }
   c.restore();
@@ -568,9 +602,11 @@ export function battleArt(c,g,view,plates=null){
   const t=g.calm?0:g.time;
   for(const f of g.fighters){
     if(f.look.key==="rift"&&!f.respawn&&onDeck(view,f.x,f.y,290))bloodWake(c,f,g.time,g.calm);
+    if(f.dodgeT>0&&!g.calm&&!f.respawn&&abyssHero(f.look.key)&&onDeck(view,f.x,f.y,150))abyssDodge(c,f,g.time);
   }
   magicArt(c,g,t);
-  legendFields(c,g,view,onDeck);
+  abyssFields(c,g,view,onDeck);
+  abyssEnds(c,g,view,onDeck);
   for(const f of g.fighters){
     if(f.look.key==="rift"&&!g.calm&&!f.respawn)ghostWake(c,f,g.time);
     const blaze=f.look.key==="ember";
@@ -586,7 +622,7 @@ export function battleArt(c,g,view,plates=null){
       const size=Math.max(0,1-(g.time-born)/.67);
       c.globalAlpha=size*.8;
       if(f.look.key==="rift"){
-        if(!g.calm&&size>0)hellfire(c,x,y,size,t,born);
+        if(!g.calm&&size>0&&f.skin!=="eclipse_fang")hellfire(c,x,y,size,t,born);
         continue;
       }
       if(blaze){
@@ -638,6 +674,8 @@ export function battleArt(c,g,view,plates=null){
     c.restore();
   }
   for(const [x,y,type,expires] of b.coins){
+    // Use the time left in the last snapshot even if the next one is delayed.
+    if(type===3&&expires<=Math.max(0,g.time-(g.battleAt??g.time)))continue;
     if(type===2){
       drainCoin(c,x,y,t);
       if(g.player&&g.player.respawn<=0)nearest=Math.min(nearest,Math.hypot(g.player.x-x,g.player.y-y));
@@ -772,7 +810,7 @@ export function battleArt(c,g,view,plates=null){
   // Keep the tall funnel behind training actors and nameplates, just as in PvP.
   const lances=drawEffects(c,g.elements.lances,g);
   for(const s of b.shots){
-    if((elementArt[s[2]]||s[2]==="jarl"&&!(lances&&s[3]==="r"))&&onDeck(view,s[4],s[5],270))shot(c,s,g,t);
+    if((elementArt[s[2]]&&!abyssHero(s[2])||s[2]==="jarl"&&!(lances&&s[3]==="r"))&&onDeck(view,s[4],s[5],270))shot(c,s,g,t);
   }
   const visiblePirates=[];
   for(const u of b.units){
@@ -825,10 +863,17 @@ export function battleArt(c,g,view,plates=null){
     const age=g.time-m.start;
     if(age<0||age>=.59)continue;
     if(m.matter||m.slot==="undertow"||m.kind==="cast"&&m.look==="king"&&(m.slot==="r"||m.slot==="q"))continue;
-    if(m.kind==="riftHit"&&m.slot==="a")hammerImpact(c,m,age,g.calm);
+    if(m.kind==="riftHit"&&m.slot==="a"&&!g.fighters.some(f=>f.id===m.id&&f.skin==="eclipse_fang"))hammerImpact(c,m,age,g.calm);
     if(m.kind==="chainBreak"||m.kind==="riftHit"||m.kind==="thunder"||m.kind==="darkfall"||m.kind==="collapse"||m.kind==="cinderfall")continue;
     const u=age/.42;if(u>=1)continue;
     const f=g.fighters.find(f=>f.id===m.id);
+    if(abyssHero(f?.look.key)&&(m.kind==="impact"||m.kind==="void")){
+      if(m.kind==="impact")abyssImpact(c,f.look.key,m,age,g.calm,g.detail);
+      continue;
+    }
+    if(m.kind==="impact"&&f?.skin==="eclipse_fang"){
+      eclipseImpact(c,m,age,g.calm);continue;
+    }
     if(elementArt[f?.look.key]&&(m.kind==="impact"||m.kind==="void")){
       elementArt[f.look.key].hit(c,m.x,m.y,age,g.calm);continue;
     }

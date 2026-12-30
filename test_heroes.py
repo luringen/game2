@@ -819,7 +819,7 @@ class Deathmatch(TestCase):
         self.assertNotIn("s",p["cd"])
         self.assertNotIn("fang_combo",p)
 
-    def test_hellrush_damages_once_per_target_without_refunding(self):
+    def test_hellrush_refunds_once_even_if_both_rushes_hit_multiple_heroes(self):
         p=self.spawn_rift()
         v=self.rook
         v.update(x=1170,y=1220)
@@ -839,7 +839,7 @@ class Deathmatch(TestCase):
         self.assertGreater(until,self.now)
         self.assertAlmostEqual(v["air_duration"],.36)
         self.assertEqual(v["stun_end"],until)
-        self.assertEqual(heroes.public(p,self.now)["hook"],14.9)
+        self.assertEqual(heroes.public(p,self.now)["hook"],0)
         self.sim.cast(p,"move",math.pi)
         self.assertEqual(len(self.sim.zones),1)
         self.advance(5)
@@ -851,6 +851,10 @@ class Deathmatch(TestCase):
         self.assertFalse(p["dodge"] or self.sim.zones)
         self.advance(3)
         self.sim.cast(p,"move",math.pi)
+        self.assertEqual(heroes.public(p,self.now)["hook"],15)
+        self.advance(10)
+        self.assertLess(self.hex["hp"],second-10)
+        self.sim.cast(p,"move",0)
         self.assertEqual(heroes.public(p,self.now)["hook"],14.5)
         self.assertFalse(self.sim.zones)
 
@@ -892,13 +896,13 @@ class Deathmatch(TestCase):
         heroes.reset(p)
         self.assertFalse(p["cd"].get("move") or p["dashes"])
 
-    def test_hellrush_cooldown_on_a_killing_blow(self):
+    def test_hellrush_refunds_on_a_killing_blow(self):
         p=self.spawn_rift()
         self.rook.update(hp=10)
         self.sim.cast(p,"move",0)
         self.advance(2)
         self.assertFalse(self.rook["alive"])
-        self.assertEqual(heroes.public(p,self.now)["hook"],14.9)
+        self.assertEqual(heroes.public(p,self.now)["hook"],0)
 
     def test_charge_stops_at_cover_and_respects_dodge(self):
         p=self.spawn_rift()

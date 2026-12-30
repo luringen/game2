@@ -113,7 +113,7 @@ for(const fps of [30,60,144]){
     assert.ok(f.gait<.05,"settle to idle");
 
     let lastPeak=0;
-    for(const distance of [0,95,450]){
+    for(const distance of [300,375,450]){
       const tx=distance*Math.cos(dir),ty=distance*Math.sin(dir);
       const cast={time:0,slot:"e",a:dir,duration:.5,distance,trail:[]};
       const leap={fromX:0,fromY:0,tx,ty,start:0,duration:.5,cast};
@@ -154,11 +154,24 @@ for(const fps of [30,60,144]){
   }
 }
 
+// A standing Hellrush still drives the legs when the input stride is zero.
+{
+  const actor={riftCast:{time:0,slot:"move",duration:.27},gait:0,stride:0};
+  const toe=time=>point(move(actor,time,0).pose,"LeftToeBase");
+  assert.ok(Math.abs(toe(.08)[1]-toe(.17)[1])>.18);
+}
+// A short leap uses the Shipbreaker pose clock, with E's own duration.
+for(const distance of [0,95,299.99]){
+  for(const time of [.08,.17,.29,.41]){
+    const pose=slot=>move({riftCast:{time:0,slot,duration:.5,distance}},time,0).pose.slice();
+    assert.deepEqual(pose("e"),pose("r"));
+  }
+}
 // Simulate confirmations one tick either side of the projected landing.
 // Impact follows the packet, while interpolation still owns horizontal travel.
 for(const hit of [.46,.55]){
-  const cast={time:0,slot:"e",a:0,duration:.5,distance:250,trail:[]};
-  const leap={fromX:0,fromY:0,tx:250,ty:0,start:0,duration:.5,cast};
+  const cast={time:0,slot:"e",a:0,duration:.5,distance:350,trail:[]};
+  const leap={fromX:0,fromY:0,tx:350,ty:0,start:0,duration:.5,cast};
   const actor={x:0,y:0,riftCast:cast,leap};
   updateLeap(actor,hit-.012,hit*1000-12);
   assert.ok(move(actor,hit-.012,0).leap>0);
@@ -171,7 +184,7 @@ for(const hit of [.46,.55]){
   const h=point(contact.pose,"Hips")[2];
   assert.ok(point(move(actor,hit+.022,0).pose,"Hips")[2]<h-.015,"absorb landing");
   if(actor.leap)updateLeap(actor,hit+.06,(hit+.06)*1000);
-  assert.equal(leap.x,250);
+  assert.equal(leap.x,350);
   assert.ok(point(move(actor,hit+.175,0).pose,"Head")[2]>.5);
 }
 

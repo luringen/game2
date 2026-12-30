@@ -1,6 +1,7 @@
 import {combat} from "./combat-rules.js";
 import {captainAsset,makeCaptain} from "./captains.js";
 import {drawEffects} from "./spell-vfx.js";
+import {eclipseClaws} from "./eclipse-fang.js";
 import {collectAuras} from "./ghost-aura.js";
 export const riftPortrait=new Image();
 riftPortrait.src=captainAsset("moonclaw","moonclaw-face.png");
@@ -102,10 +103,10 @@ function clawTrails(c,f,t,claws,scale){
         if(r>.1&&r<60){
           c.globalAlpha=alpha*k*k;
           c.beginPath();c.moveTo(last.x,last.y);c.lineTo(px,py);
-          stroke(c,"#16cfff40",3.9*k);stroke(c,"#92f3ffb0",1.02*k);
+          stroke(c,"#ff254640",3.9*k);stroke(c,"#ffb1b8c0",1.02*k);
           const ox=dy/r*2.35,oy=-dx/r*2.35;
           c.beginPath();c.moveTo(last.x+ox,last.y+oy);c.lineTo(px+ox,py+oy);
-          stroke(c,"#45deff96",.74*k);
+          stroke(c,"#ff8c8396",.74*k);
         }
       }
       last={x:px,y:py};
@@ -117,7 +118,8 @@ export function drawRift(c,f,t,flash,scale=1){
   if(!render)riftReady();
   if(render){
     const tip=render(c,f,t,null,flash);
-    if(tip.claws)clawTrails(c,f,t,tip.claws,scale);
+    if(f.skin==="eclipse_fang")eclipseClaws(c,f,t,tip.claws,scale);
+    else if(tip.claws)clawTrails(c,f,t,tip.claws,scale);
     return tip;
   }
   if(riftPortrait.naturalWidth)c.drawImage(riftPortrait,-33,-48,85,85);
@@ -158,10 +160,10 @@ export function riftAuras(c,g,view){
     if(fx.slot==="a")continue;
     c.save();c.translate(fx.x,fx.y);
     c.globalAlpha*=1-Math.max(0,fx.release);
-    halo(c,0,0,fx.r,"#862c0988");
-    ring(c,fx.r,fx.enemy?"#ff4825":"#ff9e26",2.5);
-    ring(c,fx.r-3,"#ffe5a0",1.5,fx.charge*tau);
-    if(fx.slot==="r")ring(c,combat.shipbreaker.innerRadius,"#ff5812aa",1.5);
+    halo(c,0,0,fx.r,"#8d204a96");
+    ring(c,fx.r,fx.enemy?"#ff453d":"#ff8b89",2.5);
+    ring(c,fx.r-3,"#ffd4cb",1.5,fx.charge*tau);
+    if(fx.slot==="r")ring(c,combat.shipbreaker.innerRadius,"#ff8196bf",1.5);
     c.restore();
   }
 }
@@ -220,12 +222,17 @@ export function ghostWake(c,f,t){
     const a=trail[i-1],b=trail[i],opacity=clamp(1-(t-b.t)/.25);
     const angle=Math.atan2(b.y-a.y,b.x-a.x);
     c.globalAlpha=opacity*.75;
+    const eclipse=f.skin==="eclipse_fang";
+    if(eclipse){
+      c.save();c.globalCompositeOperation="source-over";
+      halo(c,b.x,b.y-8,43*opacity,"#150918c9","#3a001400");c.restore();
+    }
     for(const side of [-1,1]){
       const dx=-Math.sin(angle)*side*17,dy=Math.cos(angle)*side*17;
       c.beginPath();c.moveTo(a.x+dx,a.y+dy);
       c.lineTo(b.x+dx,b.y+dy);
-      stroke(c,b.rush?"#ff58126b":"#ff9e2687",10*opacity);
-      stroke(c,b.rush?"#fff0b0":"#ffe5a0",2*opacity);
+      stroke(c,eclipse?"#ef093889":b.rush?"#ff58126b":"#ff9e2687",10*opacity);
+      stroke(c,eclipse?"#ff91a4":b.rush?"#fff0b0":"#ffe5a0",2*opacity);
     }
     if(i%3===0)shard(c,b.x,b.y+10-55*(1-opacity),2,6,angle+.5);
   }
@@ -423,20 +430,20 @@ export function fissure(c,m,age,calm){
     const u=clamp(age/.19),radius=m.r||130,r=radius*(.21+.53*(1-(1-u)**3));
     c.save();c.translate(m.x,m.y);c.rotate(m.a);
     c.globalCompositeOperation="lighter";c.globalAlpha*=(1-u)**2;
-    halo(c,0,0,r*.91,"#69efff94","#097fd500");
+    halo(c,0,0,r*.91,"#ff547494","#9e163500");
     // Three narrow claw cuts stop inside the telegraphed hit radius.
     for(let i=-1;i<=1;i++){
       const end=radius*(.61+.28*u-.053*Math.abs(i));
       c.beginPath();
       c.moveTo(end*.39,14*i);
       c.quadraticCurveTo(end*.7,17*i-6,end,21*i+3);
-      stroke(c,"#00acff59",6*(1-u));
-      stroke(c,"#8afaffdf",1.85*(1-u));
+      stroke(c,"#ff254659",6*(1-u));
+      stroke(c,"#ffbeb3df",1.85*(1-u));
     }
     for(let i=0;i<8;i++){
       const a=i*tau/8-.21;
       c.beginPath();c.arc(0,0,r*(1+.07*Math.sin(i*17)),a,a+.47);
-      stroke(c,"#0aaafa49",6);stroke(c,"#a4fcffd5",1.55);
+      stroke(c,"#ff465449",6);stroke(c,"#ffb3bdd5",1.55);
     }
     c.restore();
   }

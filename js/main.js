@@ -51,6 +51,8 @@ const input = {
 };
 
 const game = new Game(canvas, input);
+if(["localhost","127.0.0.1","[::1]"].includes(location.hostname)&&location.hash==="#vfx")
+  import("./vfx-lab.js").then(({attachLab})=>attachLab(game));
 const preferences=document.getElementById("preferences");
 installCamera(game,preferences);
 const social=socialMenu(game,canvas);
@@ -360,7 +362,7 @@ async function enterDeck(){
   if(changing){
     try{await showcase.prepareCrew()}
     catch(err){setStatus(err.message||"Could not load fighter");return}
-    game.net.send({t:"outfit",special:"hand",look:selected.key});
+    game.net.send({t:"outfit",special:"hand",look:selected.key,skin:showcase.skin});
     Object.assign(game.player,{active:0,gold:false});
     setStatus("");
     finishChange();
@@ -372,7 +374,7 @@ async function enterDeck(){
   try {
     const [ready]=await Promise.all([game.prepareWorld(),saloon,showcase.prepareCrew()]);
     if(!ready)throw Error("Could not load the WebGL2 world. Please reload the game.");
-    await connectGame(game,{special:"hand",look:selected.key});
+    await connectGame(game,{special:"hand",look:selected.key,skin:showcase.skin});
     if(directModel)game.net.send({t:"mode",mode:"model",direct:true});
     setStatus("");
     enterMatch();

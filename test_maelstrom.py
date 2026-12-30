@@ -183,6 +183,7 @@ class ChallengeRules(ChallengeChecks):
             g.crew_fallen(mob,self.now)
         self.assertEqual(g.snapshot(self.now)["camps"],[list(pack[0]["guard"])])
         self.assertAlmostEqual(g.pack_timers[pack[0]["guard"]],self.now+60)
+        g.tried=True  # Simulate the final hunt after returning from the Trial.
         g.credit(a,harbor.GOAL-harbor.RULES["huntGold"],0,self.now)
         g.move(a,g.chart.center)
         g.warn_chest(self.now)
@@ -195,6 +196,7 @@ class ChallengeRules(ChallengeChecks):
 
     def test_plunder_once_per_life(self):
         g,a,b=self.game,self.a,self.b
+        g.tried=True
         g.credit(a,5000,0,self.now)
         a["helpers"][self.c["id"]]=self.now
         with patch.object(self.room["battle"],"emit") as emit:
@@ -331,6 +333,22 @@ class MaelstromTests(ChallengeRules,LegacyGeometry,unittest.TestCase):
 
 class HeroChallengeTests(ChallengeRules,unittest.TestCase):
     mode="hero"
+
+    def test_trial_requires_5000_gold_and_can_only_start_once(self):
+        g=self.game
+        g.credit(self.a,4999,0,self.now)
+        g.tick(self.now+600)
+        self.assertEqual(g.phase,"islands")
+        g.credit(self.b,5000,0,self.now+601)
+        g.tick(self.now+601)
+        self.assertEqual(g.phase,"dusk")
+        self.assertTrue(g.tried)
+        g.summon(self.now+620)
+        g.restore(self.now+680)
+        g.land(self.now+681)
+        g.credit(self.a,123,0,g.clock(self.now+682))
+        g.tick(self.now+682)
+        self.assertEqual(g.phase,"islands")
     packs,pack_size=24,5
 
     def test_ffa_uses_saved_island_without_sandbox_rules(self):

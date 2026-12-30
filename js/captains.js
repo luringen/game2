@@ -74,7 +74,8 @@ void main(){
   gl_Position=vec4(q.x/2.5,q.y/2.5,-q.z/4.,1.);
   world=q;n=cam*norm;tex=uv;
 }`;
-const fragment=(fire,titan,colossus,shadow,legend,fortune)=>`#version 300 es
+import {eclipseMaterial,eclipseVeil,eclipseClaws} from "./eclipse-fang.js";
+const fragment=(fire,titan,colossus,shadow,legend,fortune,moonclaw)=>`#version 300 es
 precision highp float;
 in vec3 n;
 in vec2 tex;
@@ -100,6 +101,7 @@ ${captainLight}
 out vec4 result;
 ${fire?lavaMaterial:""}
 ${titan?bloodfangMaterial:""}
+${moonclaw?eclipseMaterial:""}
 ${tempestMaterial}
 void main(){
   vec3 N=normalize(n);
@@ -378,6 +380,7 @@ void main(){
     lit=mix(steel,vec3(.65,.16,1.24)*(.55+.68*base.r+.28*light.y+.11*sin(5.*storm.x+rest.x*15.))+.4*glint,gem);
   }
   ${fortune?skirtSurface:""}
+  ${moonclaw?"if(eclipsePower>=0.)lit=eclipseSurface(base,N,key,rim,rm);":""}
   lit=paintLight(lit,N,rm,key,rim);
   if(shadowform>0.){
     float gleam=dot(lit,vec3(.25,.55,.2));
@@ -459,7 +462,7 @@ function castShadow(c,canvas,size,lounge,lift,field,deck){
 }
 // A new UV layout needs a new cache key for the whole set, including
 // the menu portrait. test_captains checks the revision against the files.
-const revisions={amora:"e67e8b60312d",moonclaw:"fe0cbdd43e5c",shadowform:"e9c666a56503",siren:"cefd1e62d58e"};
+const revisions={amora:"e67e8b60312d",moonclaw:"4e98128cf2a9",shadowform:"e9c666a56503",siren:"cefd1e62d58e"};
 export function captainAsset(hero,file){
   const url=new URL("../img/"+file,import.meta.url);
   if(revisions[hero])url.searchParams.set("v",revisions[hero]);
@@ -486,7 +489,7 @@ export async function makeCaptain(hero,game){
   const large=skin8||profile.warlord||profile.rogue||profile.mage;
   const dark=profile.pistol||profile.shadow;
   const program=await linkAsync(gl,vertex(large,profile.casting,profile.colossus,profile.shadow,skin8,profile.fortune),
-    fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow,profile.legend,profile.fortune));
+    fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow,profile.legend,profile.fortune,profile.moonclaw));
   // Share the skinning palette with the hammer ribbons. The largest rig
   // fits in one 9.94 KiB block even at WebGL2's minimum limit.
   const palette=large?gl.createBuffer():null;
@@ -572,6 +575,7 @@ export async function makeCaptain(hero,game){
   const formLocation=gl.getUniformLocation(program,"tempestForm");
   const fieldLocation=gl.getUniformLocation(program,"stormField");
   const stormRush=current&&gl.getUniformLocation(program,"stormRush");
+  const eclipsePower=profile.moonclaw?gl.getUniformLocation(program,"eclipsePower"):null;
   const materials=gl.getUniformLocation(program,"materials");
   const pitch=gl.getUniformLocation(program,"pitch");
   const previewRim=gl.getUniformLocation(program,"previewRim");
@@ -637,6 +641,10 @@ export async function makeCaptain(hero,game){
       gl.uniform2f(view,Math.cos(a),Math.sin(a));
       gl.uniform2f(pitch,f.previewPitch?.[0]??.875,f.previewPitch?.[1]??.484);
       gl.uniform2f(light,flash||0,power);
+      if(eclipsePower){
+        const age=f.riftCast?.slot==="r"?t-f.riftCast.time:2;
+        gl.uniform1f(eclipsePower,f.skin==="eclipse_fang"?Math.max(0,Math.min(1,age*4,(1.13-age)*2.5)):-1);
+      }
       if(veil)gl.uniform2f(veil,f.echo?1:0,motion.dissolve);
       if(form){
         gl.uniform1i(fieldLocation,!!f.hero?.harbor);
@@ -694,6 +702,19 @@ export async function makeCaptain(hero,game){
         cached.tick=tick;cached.angle=a;cached.form=form;cached.detail=f.sceneDetail;
       }else if(cached)cached.tick=-Infinity;
     }else model=cached.image;
+    const eclipse=profile.moonclaw&&f.skin==="eclipse_fang"&&!f.echo&&!f.fallen;
+    if(eclipse){
+      eclipseVeil(c,f,t);
+      if(!f.quietFX&&(f.dodgeT>0||f.leap?.cast.slot==="move")){
+        const imprint=f.afterimage??=document.createElement("canvas");
+        if(imprint.width!==192)imprint.width=imprint.height=192;
+        const pen=imprint.getContext("2d");
+        pen.globalCompositeOperation="copy";pen.drawImage(model,0,0,192,192);
+        pen.globalCompositeOperation="source-in";pen.fillStyle="#8f0b2f";pen.fillRect(0,0,192,192);
+        c.save();c.globalAlpha*=.47;c.translate(-15*Math.cos(a),-15*Math.sin(a));
+        c.drawImage(imprint,-94,-103,188,188);c.restore();
+      }
+    }
     if(motion.hands)tip.hands=motion.hands;
     if(crescent&&!f.unarmed)tip.crescent=crescent;
     c.save();
@@ -746,6 +767,7 @@ export async function makeCaptain(hero,game){
       c.fillStyle="#efd9ff";c.beginPath();c.moveTo(14,0);c.lineTo(8,-2.7);c.lineTo(8,2.7);c.fill();
       c.restore();
     }
+    if(eclipse&&f.previewRim)eclipseClaws(c,f,t,tip.claws,1);
     // Local blade effects need the unscaled tip until both passes are complete.
     tip.x*=scale;
     tip.y=(tip.y-29*1.2*leap)*scale+offset;

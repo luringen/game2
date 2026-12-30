@@ -6,7 +6,7 @@ import {trial} from "./trial-layout.js";
 import {campaign} from "./campaign-rules.js";
 import {reachSync,goldBurst} from "./maelstrom.js";
 import {sfx} from "./audio.js";
-import {paint} from "./harbor-sprites.js";
+import {notice,preloadTreasure,treasureHud,treasureWorld} from "./treasure.js";
 import {actorLight} from "./harbor-terrain.js";
 import {preloadSatchel} from "./satchel-pass.js";
 import {drawCollisions} from "./harbor-collision.js";
@@ -23,10 +23,6 @@ function label(c,text,x,y,size,color=gold,width=1200){
   c.font="bold "+size+"px Georgia, serif";c.fillStyle=color;
   c.lineWidth=3.5;c.strokeStyle="#010810e6";c.strokeText(text,x,y,width);c.fillText(text,x,y,width);
 }
-function plate(c,x,y,w,h,edge="#986d3a",bg="#051421ed"){
-  c.beginPath();c.roundRect(x,y,w,h,Math.min(7,h/2));
-  c.fillStyle=bg;c.fill();c.strokeStyle=edge;c.lineWidth=1.5;c.stroke();
-}
 function oval(c,x,y,w,h,col){
   c.beginPath();c.ellipse(x,y,w,h,0,0,tau);c.fillStyle=col;c.fill();
 }
@@ -42,6 +38,7 @@ export function portSync(g,p){
   riftSound(prev,p);
   if(p?.carriedBank||prev?.carriedBank)reachSync(g,prev,p,sfx);
   if(!!prev!==!!p){
+    if(p&&!p.standalone)preloadTreasure();
     if(p&&!p.standalone&&!g.layout?.[7]?.model&&typeof createImageBitmap==="function")preloadSatchel();
     g.campaignText=null;
     g.harborActors?.clear();
@@ -561,35 +558,6 @@ function tribunal(c,g,k){
   flare(c,1,-46,25+23*pulse+103*charge,"#008eff");
   c.restore();
 }
-function vault(c,g,x,y,age,claim){
-  const t=g.time,col="#f5a222",r=campaign.rift.huntRadius;
-  const u=ease(age/.55);
-  c.save();c.translate(x,y);
-  if(g.model){
-    // The WebGL coffer owns the hinged lid, light and base. Keep the
-    // normal gold release when the server confirms the capture.
-    if(!claim){c.restore();return}
-  }else{
-    c.strokeStyle=col;c.lineWidth=3;c.shadowBlur=13;c.shadowColor=col;
-    c.beginPath();c.arc(0,0,r,0,tau);c.stroke();c.shadowBlur=0;
-    flare(c,0,-22,r*1.28,col);oval(c,0,15,80,23,"#10071388");
-    const size=183*u;
-    paint(c,"watch-vault",Math.min(13,Math.floor(claim*15)),0,62-115*(1-u),size,size);
-  }
-  for(let i=0;i<32;i++){
-    const a=i*2.4+t,v=(t*.7+i*.41)%1;
-    if(claim>0){
-      const k=ease((claim-.026*i)/1.07);
-      if(k===0||k===1)continue;
-      const arc=Math.sin(k*Math.PI),px=Math.cos(i*1.43)*r*arc,py=-38-arc*(122+i*4)+Math.sin(i)*r*.7*k;
-      oval(c,px,py,2+5*Math.abs(Math.sin(a*4)),7,"#da6817");oval(c,px,py-2,5,6,"#ffec82");
-    }else{
-      c.globalAlpha=Math.sin(v*Math.PI);oval(c,r*Math.cos(a)*.87,r*Math.sin(a)*.85-v*83,2,4,gold);
-    }
-  }
-  c.restore();
-}
-
 // Use the projected socket of the skinned bag. Incoming arcs track it each
 // frame. Outgoing coins keep their launch point if the pirate walks away.
 function flyingCoin(c,from,to,t,seed,spread){
@@ -859,19 +827,20 @@ export function portObjects(c,g,view,halfW,halfH){
     }
   }
   if(p.phase==="islands"){
-    if(p.huntIn!=null){
-      const [cx,cy]=g.layout[4],r=campaign.rift.huntRadius;
+    const [cx,cy]=g.layout[4],r=campaign.rift.huntRadius;
+    const visible=Math.abs(cx-view.camX)<halfW+300&&Math.abs(cy-view.camY)<halfH+330;
+    if(visible&&p.huntIn!=null){
       c.save();c.translate(cx,cy);
       const left=Math.max(1,Math.ceil(p.huntIn));
       c.fillStyle="#e8aa2010";c.strokeStyle="#ffc454aa";c.lineWidth=2;
       c.beginPath();c.arc(0,0,r,0,tau);c.fill();
       c.setLineDash([12,10]);c.stroke();c.setLineDash([]);
-      c.beginPath();c.arc(0,0,r-6,-tau/4,tau*(.75-p.huntIn/campaign.rift.huntWarning));
+      c.beginPath();c.arc(0,0,r-6,-tau/4,tau*(.75-p.huntIn/(p.huntWarning??campaign.rift.huntWarning)));
       c.lineWidth=4;c.strokeStyle=gold;c.stroke();
       label(c,"◆  "+left+"s",0,-r-24,20);
       c.restore();
     }
-    if(p.hunt!=null||p.taken)vault(c,g,...g.layout[4],p.hunt??5,p.claimAge||0);
+    if(visible&&(p.hunt!=null||p.taken))treasureWorld(c,g,cx,cy);
     const [x,y]=homeChest(g);
     if(!p.carriedBank&&Math.abs(x-view.camX)<halfW+300&&Math.abs(y-view.camY)<halfH+330){
       const can=distance(f,x,y)<=world.rules.bank;
@@ -990,10 +959,9 @@ export function phaseHud(c,h,w,height){
   const mid=w/2,k=progress(p),seconds=Math.ceil((1-k)*p.duration),phase=p.phase;
   const find=id=>h.rows.find(r=>r.id===id);
   const hint=(line,color=gold,y=height*.22,size=18,right=false)=>{
-    const span=Math.min(w-18,Math.max(260,line.length*size*.61+38));
+    const span=Math.min(w-32,Math.max(244,line.length*size*.61+48));
     const x=right?w-14-span/2:mid;
-    plate(c,x-span/2,y-size-3,span,size*2+6);
-    label(c,line,x,y+1,size,color,span-16);
+    notice(c,line,x,y,span,size,color);
   };
   if(!home)return;
   const island=isChallenge(world.island)?challengeTitle(world.island):"PACIFIC RIFT";
@@ -1004,19 +972,8 @@ export function phaseHud(c,h,w,height){
     const rune=!f.down?nearPortal(world,f):-1;
     // Leave room beneath the scaled clock for the first hint.
     const offset=Math.max(0,43*(h.uiScale??1)-44);
-    if(p.huntIn!=null){
-      const left=Math.max(1,Math.ceil(p.huntIn-(performance.now()-p.received)/1000));
-      hint("Treasure chest in "+left+(left===1?" second":" seconds"),left<=5?gold:ice,68+offset,16);
-    }else if(p.hunt!=null){
-      hint("TREASURE HUNT    ◆    "+campaign.rift.huntGold+" GOLD",gold,68+offset,16);
-      if(home.progress>0){
-        const span=Math.min(300,w*.52);
-        plate(c,mid-span/2,height*.65,span,21);
-        c.fillStyle="#ecae38";c.fillRect(mid-span/2+3,height*.65+3,(span-6)*home.progress,15);
-        label(c,"Hold the circle   ·   "+Math.ceil((1-home.progress)*campaign.rift.huntHold)+"s",mid,height*.65+10,15,"#fff");
-      }else if(p.hunt<5)hint("A treasure has appeared at the center!",ice,114+offset,16);
-    }else if(p.taken)hint((find(p.taken)?.name||"Pirate")+" claimed the treasure!",gold,68+offset);
-    const at=offset+(p.hunt!=null&&p.hunt<5?159:p.huntIn!=null||p.hunt!=null||p.taken?115:70);
+    const hunting=p.huntIn!=null||p.hunt!=null||p.taken;
+    const at=hunting?treasureHud(c,h,home,w,height,48+offset,(p.taken&&find(p.taken)?.name)||"Pirate")+25:70+offset;
     if(rune>=0)hint("Walk through  →  "+directions[world.links[rune]],rune%2?"#dfbaff":ice,at);
     else if(h.harborHint?.end>h.time)hint(h.harborHint.text,gold,at);
     else if(!p.carriedBank&&!f.down&&distance(f,...world.bases[home.port].chest)<=rules.bank)

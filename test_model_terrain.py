@@ -199,7 +199,8 @@ class TestModelMap(unittest.TestCase):
             self.assertIn(.85,visited)
 
     def test_treasure_schedule(self):
-        start = self.game.start + harbor.RULES["huntInterval"]
+        start = self.game.start + 180
+        self.assertEqual(self.game.snapshot(start-30)["huntIn"],30)
         self.game.tick(start-.01)
         self.assertIsNone(self.game.hunt_start)
         self.game.tick(start)
@@ -216,7 +217,18 @@ class TestModelMap(unittest.TestCase):
         self.assertEqual(self.game.taken[0],self.actor["id"])
         self.assertEqual(self.actor["wallet"]-wallet,harbor.RULES["huntGold"])
         self.assertGreater(self.actor["xp"],xp)
-        self.assertEqual(self.game.next_hunt,end-self.game.start+harbor.RULES["huntInterval"])
+        self.game.tick(end+600)
+        self.assertIsNone(self.game.hunt_start)
+        self.game.credit(self.actor,8000-self.actor["wallet"],0,end+601)
+        self.game.tick(end+601)
+        self.assertEqual(self.game.snapshot(end+601)["huntIn"],15)
+        self.game.tick(end+616)
+        self.assertEqual(self.game.hunt_start,end+616)
+        self.game.tick(end+624)
+        self.assertEqual(self.game.hunts_claimed,2)
+        self.game.tick(end+2400)
+        self.assertIsNone(self.game.hunt_start)
+        self.assertIsNone(self.game.snapshot(end+2400)["huntIn"])
 
     def test_return_from_base_and_walk_to_objective(self):
         c = self.chart
@@ -580,6 +592,10 @@ class TestModelMap(unittest.TestCase):
                 self.assertTrue(chart.nav.walk(*p))
                 self.assertTrue(chart.nav.clear(p,u["guard"]))
                 a = u["rest_angle"]
+                if u["camp"]["id"].endswith("-coast"):
+                    self.assertAlmostEqual(math.cos(a),1 if x<chart.size/2 else -1)
+                if u["camp"]["id"].endswith("-ridge"):
+                    self.assertAlmostEqual(y,point(chart,642,179 if y<chart.size/2 else 1019)[1],places=3)
                 depth = (p[0]-x)*math.cos(a)+(p[1]-y)*math.sin(a)
                 self.assertEqual(depth>0,u["npc"]=="swabbie")
             self.assertEqual(len(guards),24)
@@ -626,13 +642,12 @@ class TestModelMap(unittest.TestCase):
         self.game.add_player(other)
         self.room["players"][other["id"]]=other
         self.game.move(other,server.position(p))
-        sim.coins.append(dict(x=p["x"],y=p["y"],at=self.now,potion=True,expires=self.now+5))
+        sim.coins.append(dict(x=p["x"],y=p["y"],at=self.now,potion=True,expires=self.now+7))
         sim.tick(.05,self.now)
-        sim.tick(.05,self.now+.05)
         self.assertEqual(sum(player["potion"] for player in (p,other)),1)
         self.assertFalse(any(c.get("potion") for c in sim.coins))
 
-    def test_only_ground_potions_expire_after_five_seconds(self):
+    def test_only_ground_potions_expire_after_seven_seconds(self):
         g,p,sim=self.game,self.actor,self.room["battle"]
         first,second=sim.units[:2]
         with patch.object(harbor,"random",return_value=0):
@@ -642,11 +657,11 @@ class TestModelMap(unittest.TestCase):
         with patch.object(sim,"npcs"):
             sim.tick(.05,self.now)
             self.assertTrue(p["potion"])
-            sim.tick(.05,self.now+4.99)
+            sim.tick(.05,self.now+6.99)
             self.assertEqual(len([s for s in sim.snapshot()["coins"] if s[2]==3]),1)
-            sim.tick(.01,self.now+5)
+            sim.tick(.01,self.now+7)
         self.assertFalse(any(c.get("potion") for c in sim.coins))
-        self.assertTrue(g.ship(p,self.now+5)["potion"])
+        self.assertTrue(g.ship(p,self.now+7)["potion"])
 
     def test_monster_potion_is_stored_once_and_consumed_manually(self):
         g,p,sim=self.game,self.actor,self.room["battle"]

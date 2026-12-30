@@ -1,4 +1,4 @@
-import {rankOf} from "./ranks.js";
+import {rankCrest,loadRanks} from "./rank-crest.js";
 
 // Project the anchor only. Text and segment edges stay in square screen
 // pixels, independent of the pitch applied to the character pass.
@@ -9,6 +9,7 @@ const segments=20;
 let coins;
 export async function loadPlates(){
   if(coins)return;
+  loadRanks().catch(()=>{});
   const image=new Image();
   image.src="img/hud/coins.svg";
   try{
@@ -66,25 +67,6 @@ function label(c,value,x,y,width,color){
   c.fillStyle=color;c.fillText(value,x,y,width);
 }
 
-// A neutral blue crest for guests, rank metal from the existing SR ladder
-// for signed-in captains. No rating is assigned by the renderer.
-function crest(c,x,rating){
-  const metal=Number.isFinite(rating)?rankOf(rating)[1]:"#60b6ff";
-  c.save();c.translate(x,-20);
-  for(const d of [-1,1]){
-    c.save();c.scale(d,1);
-    c.beginPath();c.moveTo(0,1);c.lineTo(9,-5);c.lineTo(7,2);c.lineTo(0,7);c.closePath();
-    c.strokeStyle="#020715";c.lineWidth=2;c.stroke();
-    c.fillStyle=gradient(c,-5,12,["#fff",metal,"#10214a"]);c.fill();
-    c.beginPath();c.moveTo(0,4);c.lineTo(7,.2);c.lineTo(5,2.4);c.lineTo(0,6);c.fillStyle=metal;c.fill();
-    c.restore();
-  }
-  c.rotate(Math.PI/4);c.fillStyle="#091629";c.fillRect(-4,-4,7,7);
-  c.strokeStyle="#effcff";c.lineWidth=.85;c.strokeRect(-3.7,-3.7,6.4,6.4);
-  c.fillStyle=metal;c.fillRect(-3.4,-3.4,4.1,4.1);
-  c.restore();
-}
-
 function paint(c,p,t,calm){
   const {f,s}=p;
   c.save();c.translate(p.x,p.y);c.scale(p.k,p.k);
@@ -117,7 +99,8 @@ function paint(c,p,t,calm){
   label(c,String(s.level),-62.5,.65,16,up?"#ffde81":"#fff7e9");
   c.shadowBlur=3;c.shadowColor="#000";c.shadowOffsetY=1;
   if(!p.training){
-    crest(c,-61,f.rating);
+    c.save();c.translate(-1,0);c.scale(1.1,1.1);
+    rankCrest(c,-62,-20,f.rating);
     const w=Math.max(38,23+String(s.value).length*7);
     box(c,38,-27,w,14,7,"#222726");box(c,39,-26,w-2,12,6,"#070909");
     c.shadowColor="transparent";
@@ -130,9 +113,11 @@ function paint(c,p,t,calm){
       label(c,"+"+s.bonus,38+w*.5,-35-10*(1-gain),w+12,"#ffe67f");
       c.restore();
     }
+    c.restore();
   }
-  c.font="bold 13px "+serif;
-  label(c,f.name,p.training?0:-7,-19.5,p.training?120:82,"#fff6e9");
+  const ranked=Number.isFinite(f.rating);
+  c.font="bold 14.3px "+serif;
+  label(c,f.name,p.training?0:ranked?-8:-18,-21.45,p.training?132:ranked?89:109,"#fff6e9");
   if(f.shield>0){
     c.fillStyle="#0a1828";c.fillRect(left,10,barW,3);
     c.fillStyle="#7ec8ef";c.fillRect(left,10,barW*clamp(f.shield/50),2);
@@ -177,9 +162,9 @@ export class CaptainHUD{
         const before=y;
         for(let j=0;j<i;j++){
           const q=plates[j],left=p.x<q.x?p:q,right=left===p?q:p;
-          if(right.x-left.x>(left.training?75:Math.max(76,61+7*String(left.s.value).length))*left.k+75*right.k)continue;
-          const above=q.y-31*q.k-13*p.k;
-          const below=q.y+13*q.k+31*p.k;
+          if(right.x-left.x>(left.training?75:1.1*Math.max(76,61+7*String(left.s.value).length))*left.k+81*right.k)continue;
+          const above=q.y-34*q.k-13*p.k;
+          const below=q.y+13*q.k+34*p.k;
           if(y>above&&y<below)y=above;
         }
         if(y===before)break;

@@ -78,7 +78,7 @@ function listen(socket,receive){
   };
 }
 
-export function connectGame(game,{look,special}){
+export function connectGame(game,{look,special,skin}){
   return new Promise((resolve,reject)=>{
     let socket=ws,token,stopped=false,until=0;
     const snapshots=typeof DecompressionStream==="function"?"zlib1":undefined;
@@ -126,6 +126,6 @@ export function connectGame(game,{look,special}){
     }
     socket.onclose=()=>game.net===net?reconnect():reject(Error("Sign in again"));
     listen(socket,receive);
-    net.send({t:"hello",look,special,heroProtocol,snapshots});
+    net.send({t:"hello",look,special,skin,heroProtocol,snapshots});
   });
 }

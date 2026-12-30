@@ -904,6 +904,7 @@ class PortTest(unittest.TestCase):
                 g=self.game=room["portgame"]
                 if mode=="hero":
                     g.start_forest(self.now)
+                    g.credit(self.b,5000,0,self.now)
                     self.board()
                 self.a.update(damage=123,frags=1,hp=50)
                 self.b.update(objective=700,damage=456,frags=4,hp=118)

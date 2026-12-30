@@ -121,7 +121,7 @@ export function riftSound(prev,p){
   const fx=(a,b,gain=.6)=>play("events",a,b,gain);
   if(warning){
     sfx.chime([523,784,1046]);
-    if(p.huntIn>28)play("chest",0,3.5,1.65);
+    if(p.huntIn>(p.huntWarning??30)-2)play("chest",0,3.5,1.65);
   }
   if(p.hunt!=null&&prev?.hunt==null&&p.hunt<2)voice(21,24);
   if(p.taken&&p.taken!==prev?.taken)fx(3,6.35,.58);

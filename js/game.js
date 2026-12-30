@@ -1905,7 +1905,7 @@ export class Game {
       id: p.id,
       name: p.name,
       spawn: { x: p.x, y: p.y },
-      look: LOOKS[p.look] || LOOKS.rook,
+      look: LOOKS[p.look] || LOOKS.rook,skin:p.skin||"",
       isPlayer,
     });
     f.isRemote = !isPlayer;
@@ -2150,6 +2150,7 @@ export class Game {
       this.campaignText=null;
       this.blasts=[];this.floaters=[];this.echoes=[];this.particles=[];
       this.camera=null;this.sentStates.length=0;this.hooks=[];this.heroFX=[];this.veils=[];
+      this.abyssTails=null;this.legendSpells=[];
     }
     const seen = new Set();
     for (const p of msg.players || []) {
@@ -2231,6 +2232,7 @@ export class Game {
       }
       if (typeof p.name === "string" && p.name) f.name = p.name;
       if (LOOKS[p.look]) f.look = LOOKS[p.look];
+      f.skin=p.skin||"";
       // A fatal snapshot may already carry the respawn loadout.
       if(p.hp<=0&&!f.down&&f.hero)f.finalPose=this.weaponPose(f);
       else if(p.hp>0)f.finalPose=null;
@@ -2390,6 +2392,7 @@ export class Game {
     if (msg.packs) this.applyPacks(msg.packs);
     if (this.place !== prevPlace && this.player) {
       this.heroFX=[];this.veils=[];
+      this.abyssTails=null;this.legendSpells=[];
       this.range=null;this.effects=[];
       this.bullets = [];
       this.grenades = [];
@@ -3804,6 +3807,7 @@ export class Game {
       ctx=this.model.finish(ctx);
       this.model.drawMonsters?.(ctx);
     }
+    this.vfxLab?.draw(ctx,view);
     for (const f of actors) {
       if(!this.port?.locked&&!f.monster&&(Math.abs(f.x-view.camX)>halfW+180||Math.abs(f.y-(this.model?.height(f.x,f.y)??0)-view.camY)>halfH+180))continue;
       const cover=this.grounded&&this.maskKraken?.(ctx,f);
@@ -3817,6 +3821,7 @@ export class Game {
         ctx.translate(brake.x*k,brake.y*k);
       }
       if(f.leap)ctx.translate(f.leap.x-f.x,f.leap.y-f.y);
+      f.quietFX=this.calm;
       f.harborLight=this.port?.phase==="islands"?watchMark(ctx,this,f):null;
       f.matterLight=this.port?.locked&&f.riftLight||matterLight(this,f);
       if(this.v2&&this.detail>0)stairShadow(ctx,f,this.calm?0:this.time);

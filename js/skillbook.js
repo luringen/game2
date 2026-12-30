@@ -21,7 +21,7 @@ export const arsenal = {
     ["Upheaval","Cleave and launch nearby enemies.",7.5,"vortex"],
     ["Groundbreaker","Immune to stuns in flight. Stun enemies within 130 on landing.",8,"anchor"],
     ["Shipbreaker","Immune to stuns during the 0.65s wind-up. Slow by 25% for 1.5s.",24,"hull"],
-    ["Hellrush","Rush 630. Deal 10 damage and launch enemies for 0.36s.",15,"jet"]],
+    ["Hellrush","Rush 630. Deal 10 damage and launch enemies for 0.36s. Hit a rival hero to rush once more.",15,"jet"]],
   "shadowgem":[
     ["Starflight","Pierce a line of enemies with a volley of arrows.",5.5,"pierce"],
     ["Night Snare","Spring a star trap at the target, stunning foes for 1.5s.",10,"prison"],

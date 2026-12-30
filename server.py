@@ -875,6 +875,7 @@ def public_player(room, p, ult=False):
         "id": p["id"],
         "name": p["name"],
         "look": p["look"],
+        "skin": p.get("skin","") if p["look"]=="rift" else "",
         "hero":heroes.public(p,now),
         **({"party":sorted(p["party"])} if room["phase"]=="hub" and p.get("party") else {}),
         "ack":p.get("state_ack",0),
@@ -1359,6 +1360,10 @@ def hub_spawn(room):
     return HUB_SPAWNS[len(players)%len(HUB_SPAWNS)]
 
 
+def selected_skin(msg):
+    return "eclipse_fang" if msg.get("look")=="rift" and msg.get("skin")=="eclipse_fang" else ""
+
+
 async def on_hello(session, writer, msg, host):
     if session["id"]:
         return
@@ -1379,7 +1384,7 @@ async def on_hello(session, writer, msg, host):
     spot=hub_spawn(room)
     pid=secrets.token_hex(8)
     player=new_player(room,pid,name,spot,look=msg["look"])
-    player.update(session=session,special=special,resume=secrets.token_urlsafe(32))
+    player.update(session=session,special=special,skin=selected_skin(msg),resume=secrets.token_urlsafe(32))
     player.update(writer=writer, queue=Outbox(deflate=TUNNEL and msg.get("snapshots") == "zlib1"))
     player["pump"] = asyncio.create_task(pump(player))
     room["players"][pid] = player
@@ -2813,11 +2818,13 @@ async def save_scores(entries,duels,teams=False):
     except (sqlite3.Error,OSError,ValueError):
         print("Could not save match",flush=True)
         totals={}
-    for session,player,points in entries:
+    for session,player,_ in entries:
         total=totals.get(session["user"])
+        points=0
         if total is not None:
+            points=total-session["rating"]
             session["rating"]=total
-        enqueue(player,dict(t="rating",total=total,points=points if total is not None else 0))
+        enqueue(player,dict(t="rating",total=total,points=points))
 
 
 def end_match(room,now,*,test_winner=None):
@@ -2951,7 +2958,7 @@ def return_player_to_lobby(player):
     home=below_deck()
     pid=player["id"]
     fresh=new_player(home,pid,player["name"],hub_spawn(home),look=player.get("lobby_look",player["look"]))
-    fresh.update({key:player[key] for key in ("session","special","writer","queue","pump","resume") if key in player},party=player.get("party"))
+    fresh.update({key:player[key] for key in ("session","special","skin","writer","queue","pump","resume") if key in player},party=player.get("party"))
     player.clear()
     player.update(fresh,resetting=True)
     player["session"]["room"]=HUB_CODE
@@ -3689,7 +3696,7 @@ def restart_lobby(room):
     for i, old in enumerate(humans):
         pid = old["id"]
         player = new_player(room, pid, old["name"], HUB_SPAWNS[i%len(HUB_SPAWNS)],look=old["look"])
-        player.update(session=old["session"],special=old["special"],look=old["look"], writer=old["writer"], queue=old["queue"],
+        player.update(session=old["session"],special=old["special"],look=old["look"],skin=old.get("skin",""), writer=old["writer"], queue=old["queue"],
                       pump=old["pump"], resetting=True,party=old.get("party"),resume=old.get("resume"))
         old.clear()
         old.update(player)
@@ -3975,7 +3982,7 @@ async def handle_message(session, writer, host, raw):
         if (room["phase"]=="hub" and not room.get("invite")
                 and isinstance(msg.get("look"),str) and msg["look"] in LOOKS
                 and isinstance(msg.get("special"),str) and msg["special"] in SPECIALS):
-            player.update(look=msg["look"],special=msg["special"],gold=False,active=0)
+            player.update(look=msg["look"],special=msg["special"],skin=selected_skin(msg),gold=False,active=0)
             broadcast(room,snap_of(room))
         return
     if kind=="stats" and room["phase"]=="hub" and (HOSTED or not TUNNEL) and accounts.available():

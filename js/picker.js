@@ -154,6 +154,8 @@ function stage(c,key,accent,t,quiet){
   c.restore();
 }
 
+export const eclipseFang=Object.freeze({id:"eclipse_fang",hero:"rift",name:"Eclipse Fang",rarity:"Legendary",forSale:false});
+
 export function createShowcase(picker,lobby,calm,guide){
   const grid=picker.querySelector("nav"),choices=[...grid.querySelectorAll("[data-pirate]")];
   const details=picker.querySelector("#details"),canvas=picker.querySelector("#preview");
@@ -170,6 +172,22 @@ export function createShowcase(picker,lobby,calm,guide){
   }
   const hero=picker.querySelector("#hero-art"),toggle=picker.querySelector("#show-model");
   let model=false,missingArt;
+  const skinButton=picker.querySelector("#fang-skin");
+  function dress(id){
+    const skin=id===eclipseFang.id&&f.look.key===eclipseFang.hero?eclipseFang:null;
+    f.skin=skin?.id||"";
+    skinButton.hidden=f.look.key!==eclipseFang.hero;
+    skinButton.setAttribute("aria-pressed",String(!!skin));
+    skinButton.textContent=skin?"✓ Eclipse Fang":eclipseFang.name;
+    skinButton.title=skin?"Return to original Bloodfang":skinButton.textContent+" · "+eclipseFang.rarity;
+    if(skin)model=true;
+    picker.style.setProperty("--aura",skin?"#ff3851":profiles[f.look.key].accent);
+  }
+  skinButton.onclick=()=>{
+    dress(f.skin?"":eclipseFang.id);
+    try{localStorage.setItem("sea-bloodfang-skin",f.skin)}catch{}
+    model=true;present();
+  };
   for(const button of choices){
     const key=button.dataset.pirate,profile=profiles[key];
     const label=document.createElement("span"),face=document.createElement("i");
@@ -345,7 +363,7 @@ export function createShowcase(picker,lobby,calm,guide){
   Promise.all([stormIconsReady,skillSheetReady]).then(()=>{if(f)paintSkills(f,details,guide)});
 
   // Prepare the selected rig first, including heroes normally loaded on demand.
-  return {refresh(){if(f)paintSkills(f,details,guide)},warmSelected(){
+  return {get skin(){return f?.skin||""},refresh(){if(f)paintSkills(f,details,guide)},warmSelected(){
     // Rapid keyboard navigation should not compile every intermediate rig.
     const current=f;
     requestAnimationFrame(()=>{if(f===current)profiles[current.look.key].ready()});
@@ -371,7 +389,9 @@ export function createShowcase(picker,lobby,calm,guide){
     slash.textContent=" / ";
     picker.querySelector("#hero-style").replaceChildren(role,slash,type);
     picker.dataset.active=look.key;
-    picker.style.setProperty("--aura",profile.accent);
+    let saved;
+    try{saved=localStorage.getItem("sea-bloodfang-skin")}catch{}
+    dress(saved);
     paintSkills(current,details,guide);
     present();
   }};

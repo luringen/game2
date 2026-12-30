@@ -256,6 +256,9 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     !["q","e","r"].some(slot=>pressed("Key"+slot.toUpperCase())&&!f["held"+slot])&&
     !(key==="rogue"&&(f.queuedVeil||f.veilCast&&g.time-f.veilCast.at<f.veilCast.wind+f.veilCast.travel));
   const secondary=clicked||repeat;
+  // Both mouse buttons use the same authoritative projectile. The variant
+  // is a local visual preference and never changes the cast packet.
+  if(secondary&&(key==="siren"||key==="shadowgem"))f.nextHeavy=!!(mouse.secondaryTap||mouse.right);
   const shotPoint=touch?null:repeat?cursor:(mouse.secondaryTap?mouse.secondaryPoint:mouse.targetPoint)??cursor;
   // Allow the authoritative cooldown to arrive before retrying a refused shot.
   if(secondary)f.shotRetry=g.time+.18;
@@ -524,6 +527,9 @@ export function heroEvent(g,m){
     return;
   }
   if(m.kind==="cast"&&f){
+    if(m.slot==="r"&&(m.look==="siren"||m.look==="shadowgem")){
+      f.abyssShot=m.firstShot;f.heavyVisual=f.isPlayer?f.nextHeavy:!f.heavyVisual;
+    }
     if(m.look==="ember"&&(m.slot==="a"||m.slot==="r")){
       // Three Fireballs arrive 75 ms apart. Hold the casting arm up
       // between confirmed rounds, while keeping each release independent.
@@ -690,12 +696,19 @@ export function heroEvent(g,m){
     g.spark(m.x,m.y,"#35ff84",20);
     if(f?.isPlayer)sfx.chime([392,587,784]);
   }
-  // The server confirms a health potion with a coin event and the actual HP gained.
-  else if(m.kind==="coin"&&f?.isPlayer){
-    if(m.stored||m.gain>0&&!m.drank)sfx.playEffect("health-potion",.8);
+  else if(m.kind==="coin"&&(m.stored||f?.isPlayer)){
+    // The pickup event reaches everyone before the next snapshot. Remove
+    // just one bottle, even when two monsters dropped loot in the same spot.
+    if(m.stored&&g.battle?.coins){
+      const coins=g.battle.coins;
+      const i=coins.findIndex(([x,y,type])=>type===3&&x===m.x&&y===m.y);
+      if(i>=0)coins.splice(i,1);
+    }
+    if(f?.isPlayer&&(m.stored||m.gain>0&&!m.drank))sfx.playEffect("health-potion",.8);
   }
   else if(m.kind==="impact"){
     g.blood?.impact(g,f,m);
+    if(m.slot==="r"&&(f?.look.key==="siren"||f?.look.key==="shadowgem"))m.strong=f.heavyVisual;
     if(m.slot==="undertow"&&m.n>0)grip(g,m.id,m.x,m.y,m.a);
     if(g.port&&m.target!=null)campaignImpact(g,f,m);
     else if(m.slot!=="undertow"&&!(f?.look.key==="king"&&["r","darkfall","e"].includes(m.slot)))

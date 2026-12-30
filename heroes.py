@@ -112,6 +112,7 @@ def reset(p, practice=False):
     p.update(scope_end=0,rounds=0)
     key=p["look"]
     p.pop("blue_heal_at",None)
+    p.pop("hellrush_bonus",None)
     if key in combat.STORM_MAGES:p["tempest_form"]=TEMPEST_WHITE
     else:p.pop("tempest_form",None)
     p["timeline"]=deque() if key=="tick" else None
@@ -1142,7 +1143,8 @@ class Arena:
                 p.update(root=self.now+delay+.09,hook_until=0,rope=None,dodge=False,dash_end=0)
             zone=dict(p=p,slot="rift_"+slot,x=x,y=y,r=130 if slot=="e" else reach,
                       end=self.now+delay,a=a,origin=pos(p),damage=damage,duration=delay)
-            if slot=="move":zone["hits"]=set()
+            if slot=="move":
+                zone.update(hits=set(),can_refund=not p.pop("hellrush_bonus",False))
             self.zones.append(zone)
         p["rift_busy"]=self.now+(.25 if slot=="s" else delay)+.12
         flight=dict(tx=x,ty=y,duration=delay) if slot in ("e","move") else {}
@@ -1162,6 +1164,12 @@ class Arena:
             if not self.api.clear_shot(self.room,spot,pos(v)) or self.magic.crossed(spot,pos(v),0):continue
             z["hits"].add(v["id"])
             if not self.hit(p,v,z["damage"],"rift_move",z["a"]):continue
+            # Only a normal rush can earn one recast. The existing root
+            # still prevents the second rush from interrupting the first.
+            if z["can_refund"] and not v.get("npc"):
+                z["can_refund"]=False
+                p["hellrush_bonus"]=True
+                p["cd"].pop("move",None)
             if not v["hp"] or not combat.control(v,self.now,CC["rush"]):continue
             arcana.stop(v,self.now,CC["rush"],air=True)
             self.emit("launch",id=p["id"],look="rift",x=v["x"],y=v["y"])
@@ -1675,8 +1683,8 @@ class Arena:
         # Rebuild the union of active prisons.
         for v in [*self.room["players"].values(),*units]:v["caged"]=False
         self.zones=[z for z in self.zones if z["p"]["id"] in self.room["players"] and self.update_zone(z,dt,motion)]
-        self.coins=[c for c in self.coins if c.get("expires",now+1)>now]
         for coin in self.coins:
+            if "expires" in coin and coin["expires"]<=now:continue
             if "collector" in coin:
                 last=self.room["players"].get(coin["collector"])
                 if not last or not last["alive"] or dist(pos(coin),pos(last))>96:del coin["collector"]
@@ -1706,11 +1714,13 @@ class Arena:
                         self.emit("pickup",id=p["id"],x=coin["x"],y=coin["y"],xp=p["xp"]-before,level=p["level"])
                         p["powerups"]=p.get("powerups",0)+1
                     if "expires" in coin:
-                        coin["at"]=coin["expires"]=now
+                        coin["expires"]=now
                     elif coin.get("heal"):
                         coin["at"]=now+(TEMPO["potionDelay"] if self.port else 15)
                     else:coin.update(at=now+self.api.POWER_WAIT,collector=p["id"])
                     break
+        # Retire expired and collected drops in the same tick.
+        self.coins=[c for c in self.coins if c.get("expires",now+1)>now]
 
         for p in self.room["players"].values():
             if p["look"]!="tick":continue

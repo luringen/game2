@@ -47,6 +47,9 @@
 #picker[data-active=wick] #hero-art {height:44%;bottom:22.9%}
 #picker[data-active=rift] #hero-art {height:41%;bottom:23.85%}
 #picker[data-active=ember] #hero-art {height:39.6%;bottom:24.35%}
+#fang-skin {color:#ffd2af}
+#fang-skin[aria-pressed=true] {color:#ffe8df;text-shadow:0 0 .65em #ff1838;border-color:#f69372;background:#420d19}
+#fang-skin[hidden] {display:none}
 #show-model[aria-pressed=true] kbd {color:var(--aqua);border-color:currentColor}
 #preview[aria-busy=true] {opacity:.25}
 .preview-loading {position:absolute;top:57%;left:51%;translate:-50%;visibility:hidden;font:600 1.55em var(--heading);text-shadow:0 2px 6px black}

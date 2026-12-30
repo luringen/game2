@@ -1,7 +1,7 @@
 import {blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
 import {combat} from "./combat-rules.js";
 import {swing} from "./void-stride.js";
-import {leapRecovery,reaverMotion,windTime} from "./warlord.js";
+import {leapRecovery,reaverMotion,windTime,shortLeap} from "./warlord.js";
 
 const tau=2*Math.PI;
 const clamp=x=>Math.min(1,Math.max(0,x));
@@ -178,6 +178,7 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
     const phase=(f.stride||0)/tau,fall=f.fallPhase||0;
     const motion=reaverMotion(f,t),cast=f.riftCast;
     const take=cast?.slot==="e"?cast:cast?.landing;
+    const short=shortLeap(take);
     const wind=take?windTime(take):.5;
     // A landing confirmation can arrive a tick either side of the estimate.
     // Synchronize the strike and recovery to the same event as the hit FX.
@@ -185,7 +186,7 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
       f.leap?.cast===take?Math.min(t-take.time,wind*.984):t-take.time;
     const u=clamp(age/wind);
     const recovery=clamp((age-wind)/leapRecovery);
-    const weight=ease(u/.136)*(1-ease((recovery-.1)/.9));
+    const weight=short?0:ease(u/.136)*(1-ease((recovery-.1)/.9));
     const gait=ease(f.gait||0)*(1-ease(fall*5));
     sample(local,idle,t*fps/(idle.length-1),1);
     local.root[0]=0;local.root[1]=.16;
@@ -200,15 +201,30 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
     }
     let jump=0;
     for(const layer of motion.layers){
-      if(layer.slot==="move"||layer.slot==="e")continue;
-      const landing=layer.slot==="r";
-      const clip=landing?takes.Basic_Jump:layer.claw||layer.slot==="q"?takes.Triple_Combo_Attack:takes.Right_Hand_Sword_Slash;
-      const key=landing||layer.claw?layer.frame:layer.slot==="q"?31+layer.frame*.52:9+(layer.frame-24)*.86;
+      if(layer.slot==="move"){
+        // Hellrush can start from rest, with no keyboard stride at all.
+        // Lock the exported RunFast cycle to the validated travel clock.
+        run(layer.phase,3.67/bodyScale,0,1,0);
+        turn(low.rot[id.Spine2],0,.16,0);
+        apply(layer.weight);
+        continue;
+      }
+      if(layer.slot==="e"&&!short)continue;
+      const landing=layer.slot==="r"||layer.slot==="e";
+      const spin=layer.slot==="q";
+      const clip=landing?takes.Basic_Jump:spin?takes.Axe_Spin_Attack:
+        layer.claw&&layer.swing!==1?takes.Left_Hook_from_Guard:takes.Right_Hand_Sword_Slash;
+      // The leading paw crosses the forward axis at frame 29. Keep root
+      // translation server-owned and blend back during the long idle tail.
+      const key=landing||layer.claw?layer.frame:spin?layer.frame+Math.max(0,layer.frame-29)*.64:9+(layer.frame-24)*.86;
       sample(low,clip,key/(clip.length-1),1,false);
-      if(landing)jump+=layer.weight*Math.max(0,low.root[2]-.03);
+      if(landing){
+        const lift=layer.slot==="e"?Math.max(0,low.root[2]-.03)*clamp((1-u)*7):Math.max(0,low.root[2]-.03);
+        jump+=layer.weight*lift;
+      }
       for(let i=0;i<count;i++){
         const legs=i>=id.LeftUpLeg;
-        blend(local.rot[i],low.rot[i],layer.weight*(landing?.94:legs?.35*(1-gait):i===0?.52*(1-gait):.94));
+        blend(local.rot[i],low.rot[i],layer.weight*(landing?.94:spin?(legs?.68*(1-gait):.99):legs?.35*(1-gait):i===0?.52*(1-gait):.94));
       }
     }
     if(weight>0){
@@ -244,9 +260,10 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
     }
     const socket=world.pos[id.RightHandMiddle1];
     const c=Math.cos(a),s=Math.sin(a);
-    const project=([x,y,z])=>({x:37.44*(s*x-c*y),y:-37.44*(.484*(c*x+s*y)+.875*z)-9.6});
+    const [up,depth]=f.previewPitch||[.875,.484];
+    const project=([x,y,z])=>({x:37.44*(s*x-c*y),y:-37.44*(depth*(c*x+s*y)+up*z)-9.6});
     const tip=project(socket),leap=jump*.875*31.2/29;
-    if(take?.trail&&age>=wind*.22&&age<wind+.072&&!fall){
+    if(!fall&&(f.skin==="eclipse_fang"||take?.trail&&age>=wind*.22&&age<wind+.072)){
       // Bind to the distal blades, projecting with the same lift and foot
       // pivot as the character pass. The hand bones are rigid here.
       tip.claws=[id.LeftHand,id.RightHand].map((i,j)=>{

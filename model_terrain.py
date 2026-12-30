@@ -223,7 +223,7 @@ def build(size, span, values, respawn, zones=(), *, ffa=False):
             rail(point(84,end),point(194,end),16,wall*1.12)
             center = (start+end)/2 - 2
             curtain([(199.5,center-10),(199.5,center+10)], {0:20,1:20})
-        for x,y in ((294,304),(287,525),(288,708),(290,916)):
+        for x,y in ((294,304),(290,916)):
             outline = polygon([point(x,y-15),point(x+21,y),point(x,y+17),point(x-21,y)])
             if right:
                 outline.reverse()
@@ -312,12 +312,15 @@ def build(size, span, values, respawn, zones=(), *, ffa=False):
         # Each anchor is also a separate aggro, leash and respawn point.
         # A shallow arc of three archers behind two offset fighters. Keep
         # both ranks readable from above, even when facing a side entrance.
-        for u,v,tilt,dy,spacing in packs:
-            facing = atan2(dy,tilt)
+        for u,v,dx,dy,spacing in packs:
+            facing = atan2(dy,dx)
             groups.append(dict(center=pt(u,v),count=5,facing=facing))
             for slot,depth in ((-.5,11),(.5,11),(-1,-10),(0,-13),(1,-10)):
                 across = slot*spacing
-                spawns.append(pt(u+across+tilt*depth, v+dy*(depth-tilt*across*.42)))
+                if dy==0:  # Side entrances face east or west.
+                    spawns.append(pt(u+dx*depth, v+across))
+                else:
+                    spawns.append(pt(u+across+dx*depth, v+dy*(depth-dx*across*.42)))
             roles.extend(["swabbie"]*2+["gunner"]*3)
         center = tuple(sum(g["center"][j] for g in groups)/len(groups) for j in (0,1))
         camps.append(dict(id=location if ring else clan+"-"+location,clan=clan,
@@ -336,13 +339,14 @@ def build(size, span, values, respawn, zones=(), *, ffa=False):
         dx,dy = (-1 if right else 1),(-1 if south else 1)
         def column(x):
             return 1284-x if right else x
-        # Line up the two packs across each clearing, leaving the middle open.
-        row = 996 if south else 186
+        # Keep both packs near the rear wall. The southern wall projects
+        # into the clearing, so leave room for its cap below the archers.
+        row = 1019 if south else 179
         watch(i,"ridge",[(column(511),row,0,dy,24),
                          (column(376),row,.22*dx,dy,20)])
         start = 680 if south else 350
-        watch(i,"coast",[(column(142),start+40,.32*dx,1,22),
-                         (column(146),start+121,.32*dx,-1,22)])
+        watch(i,"coast",[(column(142),start+40,dx,0,22),
+                         (column(146),start+121,dx,0,22)])
     # Append the four small watches so existing pack and monster IDs stay
     # stable. Face the courtyard and keep the starting diamond out of aggro.
     for i,(clan,name,biome) in enumerate(clans):

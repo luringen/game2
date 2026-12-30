@@ -182,7 +182,7 @@ class HomeServer(unittest.IsolatedAsyncioTestCase):
             await request(session,user="neighbor")
             data = send.await_args.args[1]
             self.assertEqual(data["crew"], [["Buccaneer","rift"]])
-            self.assertEqual(data["records"], {"personal":[("Sailor",0,0,0,0,0)]})
+            self.assertEqual(data["records"], {"personal":[("Sailor",0,0,0,0,500)]})
             self.assertIsNone(session["id"])
             self.assertEqual(len(room["players"]),2)
             await request(session,board=True)
@@ -205,16 +205,25 @@ class HomeServer(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(room["duels"], [("sailor","captain")])
         winner.update(wallet=10000, objective=10000)
         self.assertTrue(await self.finish(room))
-        self.assertEqual((a["rating"],b["rating"]), (30,10))
+        self.assertEqual((a["rating"],b["rating"]), (550,550))
         home_host.prepare()
         self.assertEqual(len(list((self.directory/"Backups").glob("*.sqlite"))), 1)
         again, _ = await self.account("SAILOR", False)
-        self.assertEqual(again["rating"], 30)
+        self.assertEqual(again["rating"], 550)
         stats = accounts.stats("sailor")
-        self.assertEqual(stats["personal"], [("Sailor",1,1,1,0,30)])
+        self.assertEqual(stats["personal"], [("Sailor",1,1,1,0,550)])
         self.assertEqual(stats["rivals"], [("Captain",1,1,1,0)])
         _, wrong = await self.account("Sailor", False, "wrong-password")
         self.assertEqual(wrong["t"], "error")
+
+    async def test_silver_opening_matches(self):
+        a,_=await self.account("Sailor")
+        b,_=await self.account("Captain")
+        self.assertEqual((a["rating"],b["rating"]),(500,500))
+        for win,loss in ((550,550),(600,600),(650,650),(680,660)):
+            totals=accounts.record([("sailor",1,30),("captain",0,10)],[])
+            self.assertEqual(totals,dict(sailor=win,captain=loss))
+        self.assertEqual(accounts.stats("sailor")["personal"][0][1:3],(4,4))
 
     async def test_rank_requires_two_human_finishers(self):
         for mode in ("hero","trial"):
@@ -232,6 +241,7 @@ class HomeServer(unittest.IsolatedAsyncioTestCase):
         island.tick(island.until + .01)
         a, b = room["players"]["jarl"], room["players"]["rift"]
         server.kill_player(room,b,a)
+        island.credit(a,5000,0,island.start)
         for phase in ("dusk","lift","stun","seal","slam","extract","muster",
                       "hush","ritual","scatter","battle"):
             island.tick(island.until + .01)

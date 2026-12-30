@@ -23,7 +23,7 @@ import {firearm,cutlass,weapon} from "./arsenal.js";
 import {DM_PLATFORMS,DM_HOOK_WALLS,DM_CENTER,DM_X,DM_W,DM_H,DM_EDGE,DM_PACKS,DM_TIMBER,DM_PAD,DM_LAGOONS} from "./map.js";
 import {saloonLife} from "./grounded.js";
 import {cabinOutline,quarters} from "./quarters.js";
-import {rankOf} from "./ranks.js";
+import {rankCrest} from "./rank-crest.js";
 import {winter} from "./winter.js";
 import { skull,deckProps,launcherArt,bombArt } from "./pirate.js";
 import { drawCrystal, levelBar, POWER_WAIT } from "./power.js";
@@ -2738,9 +2738,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
   ctx.font=campaign?"bold 13px Arial,sans-serif":"bold 14px Georgia, serif";
   ctx.lineJoin="round";ctx.lineWidth=4;ctx.strokeStyle="#091720";
   if(Number.isFinite(f.rating)){
-    const [,color,symbol]=rankOf(f.rating);
-    const x=f.x-Math.min(164,ctx.measureText(tag).width)/2-11;
-    ctx.strokeText(symbol,x,plateY);ctx.fillStyle=color;ctx.fillText(symbol,x,plateY);
+    rankCrest(ctx,f.x-Math.min(164,ctx.measureText(tag).width)/2-14,plateY-4,f.rating);
   }
   ctx.strokeText(tag,f.x,plateY,164);
   ctx.fillStyle=campaign?"#fffdf7":f.isPlayer?"#ffe680":tint;

@@ -77,7 +77,7 @@ begin
     elsif action='record' then
         for entry in select value from jsonb_array_elements(payload->'scores') order by value->>0 loop
             update brawl_private.players set games=games+1,wins=wins+(entry->>1)::integer,
-                rating=rating+(entry->>2)::integer where name=entry->>0 returning rating into strict points;
+                rating=rating+case when games<3 then 50 else (entry->>2)::integer end where name=entry->>0 returning rating into strict points;
             totals := totals || jsonb_build_object(entry->>0,points);
         end loop;
         insert into brawl_private.duels as d(killer,victim,n)

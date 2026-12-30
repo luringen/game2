@@ -1,6 +1,6 @@
 export const ranks=[
-  ["Bronze","#f3ab76","◆"],["Silver","#d5e5f4","◆"],["Gold","#ffda62","★"],
-  ["Diamond","#65e9ff","♦"],["Master","#ed9aff","✦"],["Pirate King","#ffac4c","♛"]
+  ["Bronze","#ef9957","⬟"],["Silver","#d5e5f4","✧"],["Gold","#ffda62","★"],
+  ["Platinum","#75ffe2","✦"],["Diamond","#76caff","♦"],["Pirate King","#ffbd50","♛"]
 ];
 export const tierSize=500;
 export const rankOf=points=>ranks[Math.min(ranks.length-1,Math.floor(points/tierSize))];

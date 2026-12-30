@@ -49,8 +49,6 @@ layout(location=1) in vec3 normal;
 layout(location=2) in vec2 shade;
 layout(location=3) in vec3 surface;
 uniform vec4 view;
-uniform float unit,clock,claim;
-uniform vec2 chart;
 out vec2 light;
 out vec3 planeNormal;
 out vec3 world;
@@ -59,13 +57,6 @@ flat out int kind;
 void main(){
   planeNormal=normal;world=position;uv=surface.xy;kind=int(surface.z);
 
-  if(kind==${mat.lid}||kind==${mat.hinge}){
-    float angle=1.82*smoothstep(0.,.66,claim);
-    mat2 hinge=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
-    vec2 axle=vec2(chart.x-unit,16.*unit);
-    world.yz=axle+hinge*(world.yz-axle);
-    planeNormal.yz=hinge*normal.yz;
-  }
   vec2 p=vec2(world.x,world.y-world.z);
   float depth=world.y+world.z;
   gl_Position=vec4((p-view.xy)*view.zw+vec2(-1.,1.),-depth/12000.,1.);
@@ -699,36 +690,34 @@ export function terrainMesh(layout){
     }
   }
   const firstGardenShadow=shadow.length/8;
+  function districtPlants(x,y,side,north,width){
+    const accent=north?(side<0?mat.elder:mat.snowberry):(side<0?mat.maple:mat.elder);
+    prop(x+side*k*5,y+k*4,.3,side*k*width,k*width*(north&&side>0?.87:.73),accent);
+    prop(x-side*k*12,y+k*9,.3,k*24,k*15,north?mat.aster:side<0?mat.fern:mat.bud);
+    plantShadow(x,y+k*7,k*23,k*14,.69);
+  }
   for(const [poly,h] of m.spires){
     const center=mix(poly[0],poly[2],.5);
     const ring=poly.map(p=>at(p,k*6)),peak=poly.map(p=>at(mix(p,center,.56),k*13));
     surface=mat.grey;
     belt(poly.map(p=>at(p,0)),ring,.43,.84);belt(ring,peak,.82,1.09);
     belt(peak,poly.map(()=>at(center,k*15)),1.28);
-    const side=Math.sign(center[0]-mid),north=center[1]<mid,west=side<0;
-    const court=Math.abs(center[1]-mid)>200*m.sy;
+    const side=Math.sign(center[0]-mid),north=center[1]<mid;
     // Keep the rear foliage and vent together inside the kerb, including
     // the tighter turn between the southern diamond and the camp.
-    const x=center[0]-side*k*(court?4:12);
-    const y=center[1]+(court?(north?19:-15):0)*m.sy;
-    if(court){
-      const rim=chamfer(x,y,47*k,10*k).map(([a,b])=>[a,y+(b-y)*.77]);
-      obstacle(rim,0,4*k);
-      for(const [i,p] of rim.entries()){
-        const q=rim.at(i-1),a=mix(p,[x,y],.08),b=mix(q,[x,y],.08);
-        face(at(q,4*k),at(p,4*k),at(p,0),at(q,0),mat.pitStone,.8);
-        face(at(a,4*k),at(b,4*k),at(q,4*k),at(p,4*k),mat.gilt);
-      }
-      occlusion(rim,0,k*7,.51);
+    const x=center[0]-side*k*4,y=center[1]+(north?19:-15)*m.sy;
+    const rim=chamfer(x,y,47*k,10*k).map(([a,b])=>[a,y+(b-y)*.77]);
+    obstacle(rim,0,4*k);
+    for(const [i,p] of rim.entries()){
+      const q=rim.at(i-1),a=mix(p,[x,y],.08),b=mix(q,[x,y],.08);
+      face(at(q,4*k),at(p,4*k),at(p,0),at(q,0),mat.pitStone,.8);
+      face(at(a,4*k),at(b,4*k),at(q,4*k),at(p,4*k),mat.gilt);
     }
-    const accent=north?(west?mat.elder:mat.snowberry):(west?mat.maple:mat.elder);
-    const width=court?37:43;
-    prop(x+side*k*5,y+k*4,.3,side*k*width,k*width*(north&&!west?.87:.73),accent);
-    prop(x-side*k*12,y+k*9,.3,k*24,k*15,north?mat.aster:west?mat.fern:mat.bud);
+    occlusion(rim,0,k*7,.51);
+    districtPlants(x,y,side,north,37);
     prop(x,y+k*13,.4,k*24,k*26,mat.chimney);
-    plantShadow(x,y+k*7,k*23,k*14,.69);
     vapor.push([x,y+k*13,k*21]);
-    if(court)beacon(x-side*k*16,y+k*10,.4,k*10);
+    beacon(x-side*k*16,y+k*10,.4,k*10);
   }
   // Unlike masonry, the painted leaves don't hide the centre of their
   // footprint. Fade a filled ellipse out from the roots.
@@ -777,6 +766,8 @@ export function terrainMesh(layout){
     // The last two pockets meet at a through road. Extend the camps under
     // the foot of the walls rather than ending on an inset oval.
     const north=end<0,west=side<0;
+    // The four beds beside the arena are now just foliage.
+    districtPlants(...pos(north?343:342,north?80.5:102.5),side,north,43);
     const [reach,mouth]=north?campCorner.north:campCorner.south;
     // Let the turf and fringe follow the actual camp footprint, with a
     // little overlap under each cross wall to hide the feathered edges.
@@ -915,11 +906,11 @@ export function terrainMesh(layout){
         prop(x+side*3*k,y+.8,.7,k*size*.84,k*size*.49,fringeArt);
       }
     }
-    for(const [col,row] of north?[[521,38],[188,120]]:[[521,38]]){
+    for(const [col,row,w] of north?[[527,34,19],[188,120,26]]:[[527,34,19]]){
       const [x,y]=pos(col,row);
-      prop(x,y,.4,k*26,k*27,mat.chimney);
-      occlusion(circle([x,y],k*8,12),.13,k*11,.68);
-      vapor.push([x,y,k*22]);
+      prop(x,y,.4,k*w,k*w*27/26,mat.chimney);
+      occlusion(circle([x,y],k*w*.31,12),.13,k*w*.42,.68);
+      vapor.push([x,y,k*w*.85]);
     }
     for(const [i,[col,row,size]] of [[488,near+19,40],[536,near+26,47],[536,far-15,45],
       [470,far-17,37],[199,433+delta,41],[127,424+delta,36],[97,374+delta,33],
@@ -992,11 +983,22 @@ export function terrainMesh(layout){
     face(place(0,0),place(1,0),place(1,1),place(0,1),kind);
   }
   bank(mat.tidalGarden,120,664,91,136,2);
+  // Carry slate across the join between the sea cliffs and the raised
+  // foundations. Stagger the fronds just below the foot of the decks.
+  bank(mat.flatBank,116,111,118,82,2);
+  bank(mat.iceShelf,1184,115,-118,76,2);
+  bank(mat.bluefern,111,86,38,26,6);
+  bank(mat.snowberry,1152,77,46,37,6);
+  bank(mat.elder,125,103,54,34,5);
+  bank(mat.aster,149,91,-41,27,5);
+  bank(mat.snowberry,1161,106,-53,43,5);
+  bank(mat.flowers,1134,92,42,26,5);
   // The eastern portal sits at the join between frost and amethyst.
   // Leave the two smoking vents and the face of the gate clear.
   bank(mat.cluster,1167,632,82,55,2);
   bank(mat.snowberry,1188,570,-47,43,2);
   bank(mat.aster,1184,606,55,37,4);
+  bank(mat.flowers,1159,581,47,29,3);
   bank(mat.plume,1179,656,62,32,2);
   bank(mat.bud,1146,647,-39,23,3);
   bank(mat.elder,1222,688,-47,34,3);
@@ -1131,36 +1133,13 @@ export function terrainMesh(layout){
     }else if(side){
       // The back of the jamb sits in the planting bed, not on the road.
       const dir=Math.sign(mid-x),bx=x-dir*39*k;
-      prop(bx,y-32*k,.4,dir*28*k,17*k,dir>0?mat.elder:mat.snowberry);
-      prop(bx,y+39*k,.4,-dir*32*k,20*k,dir>0?mat.maple:mat.plume);
+      prop(bx,y-26*k,.4,dir*33*k,24*k,dir>0?mat.elder:mat.snowberry);
+      prop(bx-dir*7*k,y+6*k,.4,dir*43*k,30*k,mat.cluster);
+      prop(bx-dir*2*k,y+17*k,.5,-dir*32*k,19*k,dir>0?mat.aster:mat.fern);
+      prop(bx,y+39*k,.4,-dir*34*k,22*k,dir>0?mat.maple:mat.plume);
     }
     lamps.push([...p,k*6,-1/(k*(side?89:70))]);
   }
-  // One hinged, non-blocking coffer, drawn only for the live hunt.
-  // Local Y places the lock over the exact centre of the inlay.
-  const chestStart=solid.length/8;
-  function coffer(x,y,z,w,d,h,kind){
-    const base=rect(mid+(x-w/2)*k,mid+y*k,mid+(x+w/2)*k,mid+y*k,d*k);
-    const lo=base.map(p=>at(p,z*k)),hi=base.map(p=>at(p,(z+h)*k));
-    for(let i=0;i<4;i++){
-      const j=(i+1)%4;
-      face(hi[j],hi[i],lo[i],lo[j],kind);
-    }
-    face(...hi,kind,1.22);
-    face(...lo.reverse(),kind,.54);
-  }
-  coffer(0,10,1,42,21,15,mat.coffer);
-  coffer(0,10,16,43,22,6,mat.lid);
-  coffer(0,10,22,40,19,1,mat.lid);
-  for(const u of [-19,0,19]){
-    coffer(u,10,0,3,23,16,mat.fitting);
-    coffer(u,10,16,2.6,24,8,mat.hinge);
-  }
-  for(const z of [1,14])coffer(0,10,z,44,23,1.7,mat.fitting);
-  coffer(0,10,16,44,23,1.6,mat.hinge);
-  for(const row of [.5,19.5])coffer(0,row,22,42,2,1.6,mat.hinge);
-  coffer(0,22,6,9,3,10,mat.fitting);
-  for(const u of [-11,0,11])coffer(u,24,u?2:6,5,1,u?8:9,mat.emerald);
   const mistStart=solid.length/8;
   // Keep the translucent tips in the blended pass, after the stone below.
   for(const args of braziers)prop(...args,mat.brazier);
@@ -1174,7 +1153,7 @@ export function terrainMesh(layout){
   attributes.set(materials);
   // Hide contacts belonging to small props along with them in grey mode.
   for(let i=firstGardenShadow;i<lastGardenShadow;i++)attributes[materials.length+i*3+2]=mat.outcrop;
-  return {buffer,count:solid.length/8,attributes,lamps,chestStart,mistStart,obstacles};
+  return {buffer,count:solid.length/8,attributes,lamps,mistStart,obstacles};
 }
 
 export class ModelRenderer {
@@ -1221,7 +1200,7 @@ export class ModelRenderer {
   }
   upload(layout){
     this.layout=layout;
-    const {buffer,count,attributes,lamps,chestStart,mistStart,obstacles}=terrainMesh(layout),gl=this.gl;
+    const {buffer,count,attributes,lamps,mistStart,obstacles}=terrainMesh(layout),gl=this.gl;
     this.obstacles=obstacles;
     this.lamps=lamps;this.portals.upload(layout);
     this.bakeCoast=true;
@@ -1236,7 +1215,7 @@ export class ModelRenderer {
     gl.bufferData(gl.ARRAY_BUFFER,attributes,gl.STATIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER,this.vbo);
     gl.bufferData(gl.ARRAY_BUFFER,buffer,gl.STATIC_DRAW);
-    this.chestStart=chestStart;this.mistStart=mistStart;this.solid=count;this.shadows=buffer.length/8-count;
+    this.mistStart=mistStart;this.solid=count;this.shadows=buffer.length/8-count;
     this.last=null;
   }
   render(width,height,x,y,w,h,marks=0){
@@ -1254,7 +1233,7 @@ export class ModelRenderer {
     gl.uniform1i(this.uniform.painted,painted);
     if(painted){
       if(this.bakeCoast){
-        this.tide.bake(this.layout,this.view,this.uniform.coastMask,this.chestStart);
+        this.tide.bake(this.layout,this.view,this.uniform.coastMask,this.mistStart);
         this.bakeCoast=false;
       }
       const lights=[];
@@ -1272,7 +1251,7 @@ export class ModelRenderer {
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform4f(this.view,x,y,2/w,-2/h);
     gl.uniform1f(this.uniform.claim,this.claim??-1);
-    gl.drawArrays(gl.TRIANGLES,0,this.claim>=0?this.mistStart:this.chestStart);
+    gl.drawArrays(gl.TRIANGLES,0,this.mistStart);
     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     gl.enable(gl.BLEND);gl.depthMask(false);
     gl.drawArrays(gl.TRIANGLES,this.solid,this.shadows);

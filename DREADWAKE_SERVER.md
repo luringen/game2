@@ -18,7 +18,7 @@ Under **Walkability** väljer du **Block** eller **Open** och drar en rektangel.
 
 ## Konton och ranking
 
-Spelare skapar sitt konto i inloggningsrutan. Spel på den separata utvecklingsservern på port 8734 påverkar aldrig världens ranking. Minst två mänskliga deltagare måste slutföra matchen. Segrare får 30 SR och övriga får 10 SR. Gäster sparar inga poäng. Oavgjorda matcher ger inga poäng. K/D räknar dödanden mellan konton.
+Spelare skapar sitt konto i inloggningsrutan och börjar på Silver med 500 SR. Tidigare intjänade poäng läggs ovanpå startvärdet. Var och en av de tre första rankade matcherna ger 50 SR. Därefter får segrare 30 SR och övriga 10 SR. Minst två mänskliga deltagare måste slutföra matchen. Gäster sparar inga poäng. Oavgjorda matcher ger inga poäng. Spel på den separata utvecklingsservern på port 8734 påverkar aldrig världens ranking. K/D räknar dödanden mellan konton.
 
 **Öppna data** visar mappen med `players.sqlite`. Vid start med en befintlig databas och vid dygnsskifte skapas högst en kontrollerad säkerhetskopia per dag i `Backups`. De sju senaste sparas. Förvara även en kopia från Backups på en annan säker disk. Databasen innehåller privata kontouppgifter. Dela den inte med spelare.
 

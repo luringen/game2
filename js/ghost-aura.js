@@ -16,6 +16,7 @@ precision highp float;
 uniform sampler2D ink;
 uniform vec4 timing; // local time, charge progress, release progress, motion
 uniform vec4 field;  // edge width, inner boundary, hostile, swing
+uniform bool eclipse;
 in vec2 p;
 out vec4 result;
 mat2 turn(float a){float s=sin(a),c=cos(a);return mat2(c,s,-s,c);}
@@ -39,9 +40,10 @@ void main(){
   float inside=1.-smoothstep(.91,1.055,r);
   float shadow=inside*(.5+.18*fog+.15*bell((r-.78)*5.));
   float heart=bell(2.07*r);
-  vec3 light=vec3(.068,.024,.012)*inside*(.49+fog)+
-    vec3(.34,.088,.012)*heart*(.76+.56*fog+.29*charge);
-  light+=vec3(.2,.077,.012)*fog*fog*inside;
+  vec3 light=vec3(.112,.014,.046)*inside*(.49+fog)+
+    vec3(.48,.062,.141)*heart*(.66+.56*fog+.29*charge);
+  light+=vec3(.225,.036,.088)*fog*fog*inside;
+  shadow+=.11*inside;
   if(abs(field.w)>.5){
     // Keep the ground cue in the real forward hit sector, even when
     // the hammer traces a complete circle above it.
@@ -54,6 +56,14 @@ void main(){
     float line=bell(side*37.)+.32*bell(side*11.);
     float streak=line*smoothstep(.06,.32,p.x)*(1.-smoothstep(reach-.09,reach,p.x));
     float splash=bell((r-reach+.065)*13.)*(.25+fog);
+    if(eclipse){
+      float bend=side+.31*(p.x-.56)*(p.x-.56)-.07;
+      float prongs=bell(78.*bend)+bell(78.*(bend+.085))+bell(78.*(bend-.085));
+      float taper=smoothstep(.04,.31,p.x)*(1.-smoothstep(reach-.21,reach,p.x));
+      vec3 gleam=vec3(2.7,.58,.42)*prongs+vec3(1.7,.022,.09)*bell(bend*9.);
+      result=vec4((gleam*taper+vec3(.69,.018,.032)*splash)*.25,.36*splash)*strength*sector;
+      return;
+    }
     vec3 wake=mix(vec3(.91,.17,.015),vec3(1.,.51,.045),step(.0,field.w))*(splash+.29*fog);
     vec3 fire=vec3(1.,.87,.46)*streak*(.7+fog);
     result=vec4((wake+fire)*(field.w>1.5?.36:.25),.25*splash+.17*streak)*strength*sector;
@@ -72,18 +82,18 @@ void main(){
   float haze=exp(-19.*abs(1.-r));
   float shimmer=.82+.20*c+.24*fog;
   float flare=(.67+.27*charge+.33*heat)*shimmer*(1.-smoothstep(.0,.45,u));
-  vec3 edge=mix(vec3(1.95,1.02,.16),vec3(2.15,.28,.055),field.z);
-  light+=edge*rim*flare+vec3(.52,.127,.018)*haze*flare;
-  light+=vec3(1.04,.36,.027)*flame*(.82+.39*charge);
+  vec3 edge=mix(vec3(2.15,.71,.64),vec3(2.35,.206,.171),field.z);
+  light+=edge*rim*flare+vec3(.58,.095,.135)*haze*flare;
+  light+=vec3(1.08,.22,.295)*flame*(.82+.39*charge);
   // Growing arc doubles as a wind-up clock. Shipbreaker's 140-unit inner
   // damage tier stays readable even when the image is in reduced motion.
   float arc=atan(p.x,p.y+.00001)*.15915494+.5;
-  light+=vec3(.35,.26,.12)*rim*step(arc,charge)*(1.-impact);
-  if(field.y>0.)light+=vec3(1.32,.81,.24)*bell((r-field.y)/(width*.89))*(.52+.42*lobes);
+  light+=vec3(.47,.23,.26)*rim*step(arc,charge)*(1.-impact);
+  if(field.y>0.)light+=vec3(1.32,.47,.54)*bell((r-field.y)/(width*.89))*(.52+.42*lobes);
   float pressure=1.-pow(1.-min(1.,u*2.05),3.);
   float shock=bell((r-pressure)*10.)*heat;
-  light+=vec3(1.,.44,.044)*shock*(.41+fog);
-  light+=vec3(.28,.075,.011)*heat*inside*(.49+fog);
+  light+=vec3(1.,.285,.32)*shock*(.41+fog);
+  light+=vec3(.42,.067,.129)*heat*inside*(.49+fog);
   // The smoke breaks into brush strokes on release, leaving the floor clear.
   float dissolve=1.-smoothstep(.86,1.33,u*.95+.26*r+.23*(1.-fog));
   float gain=fade*dissolve;
@@ -120,7 +130,7 @@ out vec4 result;
 void main(){
   float mask=(1.-smoothstep(.12,1.,abs(st.y)+.94*abs(st.x)))*ash.x;
   float hot=smoothstep(.35,.91,ash.y);
-  result=vec4(mix(vec3(.053,.021,.009),vec3(.74,.34,.036),hot),.87*(1.-hot))*mask;
+  result=vec4(mix(vec3(.067,.009,.027),vec3(.82,.217,.202),hot),.87*(1.-hot))*mask;
 }`;
 
 export async function makeAuraEmitter(gl){
@@ -129,10 +139,12 @@ export async function makeAuraEmitter(gl){
   gl.useProgram(program);
   gl.uniform1i(gl.getUniformLocation(program,"ink"),0);
   const timing=gl.getUniformLocation(program,"timing"),field=gl.getUniformLocation(program,"field");
+  const eclipse=gl.getUniformLocation(program,"eclipse");
   return (fx,detail,calm,count)=>{
     gl.useProgram(program);gl.bindVertexArray(null);
     gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
     gl.uniform4f(timing,calm?0:fx.time,fx.charge,fx.release,calm?0:1);
+    gl.uniform1i(eclipse,fx.eclipse?1:0);
     gl.uniform4f(field,Math.max(.009,2.1/fx.r),fx.slot==="r"?combat.shipbreaker.innerRadius/fx.r:0,fx.enemy?1:0,fx.side||0);
     gl.drawArrays(gl.TRIANGLES,0,3);
     if(!calm&&fx.slot!=="a"&&detail>0){
@@ -154,7 +166,7 @@ export function collectAuras(g,view){
     if(view&&(Math.abs(x-view.camX)>view.halfW+r*1.25||Math.abs(y-view.camY)>view.halfH+r*1.25))return;
     const owner=g.fighters.find(f=>f.id===id);
     const enemy=g.place!=="hub"&&id!==g.netId&&!(owner?.team&&owner.team===g.player?.team);
-    batch.push({slot,x,y,r,a,extent:r*1.25,enemy,charge,release,time,side});
+    batch.push({slot,x,y,r,a,extent:r*1.25,enemy,charge,release,time,side,eclipse:owner?.skin==="eclipse_fang"});
   }
   if(!g.calm)for(const f of g.fighters){
     const cast=f.riftCast;
