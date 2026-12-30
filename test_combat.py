@@ -11,6 +11,7 @@ import combat
 import harbor
 import heroes
 import hitboxes
+from locomotion import BOT, PLAYER
 import server
 
 
@@ -542,43 +543,50 @@ class Combat(unittest.TestCase):
             heroes.reset(p)
             self.assertNotIn("surf_until",p)
 
-    def test_shadowgem_roll_flows_into_swept_dash(self):
+    def test_shadowgem_two_blinks_in_movement_direction(self):
         self.play()
         sim,p=self.sim,self.a
         p["look"]="shadowgem"
         x,y=harbor.CENTER
+        stride=1.2*BOT["dodge"]*PLAYER["dodgeTime"]
         for i in range(8):
             a=i*math.pi/4
             heroes.reset(p)
             p["level"]=5
             combat.auto_train(p)
             self.port.move(p,(x,y))
-            with patch("legends.clip",side_effect=lambda b,o,a,d:d):
-                sim.cast(p,"move",a,30 if i%2 else 900)
-            zone=sim.zones.pop()
-            self.assertEqual(zone["reach"],520)
-            path=[0]
-            with patch.object(sim,"port",None), patch.object(sim,"blocked",return_value=False), \
+            with patch("legends.clip",side_effect=lambda b,o,a,d:d), \
+                    patch.object(sim,"port",None), patch.object(sim,"blocked",return_value=False), \
                     patch.object(sim,"water",return_value=False), patch.object(sim,"emit") as send:
-                for tick in range(1,57):
-                    sim.now=zone["start"]+tick*.01
-                    self.assertEqual(sim.update_zone(zone,.01),tick<56)
-                    path.append(math.hypot(p["x"]-x,p["y"]-y))
-                send.assert_not_called()
-            self.assertAlmostEqual(path[30],208)
-            self.assertGreater(path[40]-path[30],2*(path[30]-path[20]))
-            self.assertTrue(all(0<b-a<21 for a,b in zip(path,path[1:])))
-            self.assertLess(path[-1]-path[-2],1)
-            self.assertAlmostEqual(p["x"],x+520*math.cos(a))
-            self.assertAlmostEqual(p["y"],y+520*math.sin(a))
+                sim.cast(p,"move",a,30 if i%2 else 900)
+                zone=sim.zones.pop()
+                self.assertAlmostEqual(zone["reach"],2*stride)
+                self.assertEqual(zone["shape"],"blink")
+                self.assertEqual(zone["count"],2)
+                self.assertTrue(0<zone["delay"]<zone["gap"]<.25)
+                for hop in range(2):
+                    t=zone["start"]+zone["delay"]+hop*zone["gap"]
+                    sim.now=t-.001
+                    self.assertTrue(sim.update_zone(zone,.01))
+                    self.assertEqual(send.call_count,hop)
+                    self.assertAlmostEqual(math.hypot(p["x"]-x,p["y"]-y),hop*stride)
+                    sim.now=t
+                    self.assertEqual(sim.update_zone(zone,.001),hop==0)
+                    self.assertEqual(send.call_count,hop+1)
+                    event=send.call_args.kwargs
+                    self.assertEqual((event["shape"],event["hop"]),("blink",hop))
+                    self.assertEqual((event["tx"],event["ty"]),(p["x"],p["y"]))
+                    self.assertAlmostEqual(event["reach"],stride)
+                    self.assertAlmostEqual(p["x"],x+(hop+1)*stride*math.cos(a))
+                    self.assertAlmostEqual(p["y"],y+(hop+1)*stride*math.sin(a))
             self.assertNotIn("legend_until",p)
             self.assertAlmostEqual(p["cd"]["move"],zone["start"]+8)
 
-    def test_shadowgem_cannot_dash_through_blocker_or_stun(self):
+    def test_shadowgem_blinks_stop_at_blocker_or_stun(self):
         self.play()
         sim,p=self.sim,self.a
         x,y=harbor.CENTER
-        for stun in (False,True):
+        for stun,wall in ((False,140),(True,140),(False,440),(True,440)):
             p.update(look="shadowgem")
             heroes.reset(p)
             p["level"]=5
@@ -586,13 +594,19 @@ class Combat(unittest.TestCase):
             self.port.move(p,(x-140,y))
             sim.cast(p,"move",0,200)
             zone=sim.zones.pop()
-            sim.now+=1
-            if stun:p["stun_end"]=sim.now+1
-            with patch.object(sim,"blocked",side_effect=lambda u,v,r: x<=u<=x+14):
+            with patch.object(sim,"blocked",side_effect=lambda u,v,r: x-140+wall<=u<=x-126+wall), \
+                    patch.object(sim,"emit") as send:
+                if wall>350:
+                    sim.now+=.10
+                    self.assertTrue(sim.update_zone(zone,.1))
+                before=p["x"]
+                sim.now+=1
+                if stun:p["stun_end"]=sim.now+1
                 self.assertFalse(sim.update_zone(zone,1))
+                self.assertEqual(send.call_count,int(wall>350)+int(not stun))
             self.assertNotIn("legend_until",p)
-            if stun:self.assertEqual(p["x"],x-140)
-            else:self.assertTrue(x-8<=p["x"]<x)
+            if stun:self.assertEqual(p["x"],before)
+            else:self.assertTrue(x-148+wall<=p["x"]<x-140+wall)
 
     def test_legend_strikes_and_control(self):
         self.play()

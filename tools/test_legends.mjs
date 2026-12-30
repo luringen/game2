@@ -5,6 +5,7 @@ import {values} from "../js/build.js";
 import {legends} from "../js/legends.js";
 import {rangerRig} from "../js/relic-motion.js";
 import {combat} from "../js/combat-rules.js";
+import {movement} from "../js/movement.js";
 import {arsenal} from "../js/skillbook.js";
 import {packFrame} from "../js/satchel.js";
 
@@ -101,26 +102,23 @@ for(const key of Object.keys(legends)){
     assert.ok(skeleton.clips.Run_03&&!skeleton.clips.Running);
     assert.deepEqual(mounts,new Set([0,1]));
     assert.equal(parts[1].name,"shadowgem-weapon");
-    for(const dash of [false,true])for(let i=0;i<8;i++){
-      const {roll,dash:burst}=combat.eclipseStep;
-      const duration=dash?.225:roll+burst,a=i*Math.PI/4;
-      const f={rangerRoll:{at:0,a,duration,dash,roll:dash?undefined:roll}};
+    assert.equal(combat.eclipseStep.hops,2);
+    assert.equal(kit.move[2],movement.bot.dodge*movement.player.dodgeTime*1.2*2);
+    for(let i=0;i<8;i++){
+      const duration=.225,a=i*Math.PI/4;
+      const f={rangerRoll:{at:0,a,duration,dash:true}};
       const idle=move({},0,a).pose.slice();
-      let inverted=false;
+      let inversions=0,inverted=false;
       for(let j=0;j<=24;j++){
         const {pose}=move(f,duration*j/24,a);
         assert(pose.every(Number.isFinite));
-        if(pose[10]<-.45)inverted=true;
+        if(pose[10]<-.45&&!inverted)inversions++;
+        inverted=pose[10]<-.45;
         if(!j)assert.deepEqual(pose,idle);
         assert(Math.hypot(pose[12],pose[13])<.15,"root motion doubled the roll");
       }
-      assert(inverted,"the clip must actually roll over");
-      if(!dash){
-        const mid=roll+.4*burst;
-        const stride=move(f,mid,a).pose.slice();
-        assert.ok(stride[10]>0,"upright after the roll");
-        assert.notDeepEqual(stride,move({},mid,a).pose,"burst should have its own pose");
-      }
+      assert.equal(inversions,1,"Space still rolls once");
+      assert.deepEqual(move({legendSlot:"move",legendAt:0},.11,a).pose.slice(),move({},.11,a).pose.slice());
       assert.deepEqual(move(f,duration+.01,a).pose.slice(),move({},duration+.01,a).pose);
     }
   }

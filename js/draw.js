@@ -2919,9 +2919,11 @@ function roundBox(ctx, x, y, w, h, r) {
 }
 
 // Reserve the health globe's maximum height for both drawing and hit testing.
-export function musicPanelY(w,h){return h-38-Math.min(258,h*.245,w*.154)}
-export function musicButtonRect(h) { return {x:12,y:musicPanelY(window.innerWidth,h),w:34,h:32}; }
-export function musicVolumeRect(h) { return {x:51,y:musicPanelY(window.innerWidth,h),w:83,h:32}; }
+// The two bottom frames span 1154 design pixels. Preserve a small gap on narrow screens.
+export function dockScale(w,h,ui=1){return Math.min(w/1190,Math.min(1.22,h/865,w/1200)*ui)}
+export function musicPanelY(w,h,ui){return h-38-180*dockScale(w,h,ui)}
+export function musicButtonRect(h,ui) { return {x:12,y:musicPanelY(window.innerWidth,h,ui),w:34,h:32}; }
+export function musicVolumeRect(h,ui) { return {x:51,y:musicPanelY(window.innerWidth,h,ui),w:83,h:32}; }
 
 function drawChatLog(ctx, hud, cssW, cssH) {
   const lines = hud.chat || [];

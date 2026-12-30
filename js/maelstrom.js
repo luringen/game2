@@ -13,7 +13,8 @@ export function reachSync(g,prev,p,sfx){
     return;
   }
   const cycle=Math.floor((p.elapsed+7)/13);
-  if(prev?.phase==="islands"&&cycle>Math.floor((prev.elapsed+7)/13)){
+  // Model Map shares the bank rules, but has no Maelstrom lightning.
+  if(!g.layout[7].model&&prev?.phase==="islands"&&cycle>Math.floor((prev.elapsed+7)/13)){
     const [dx,dy,gate]=spires[(cycle-1)%spires.length];
     const {scale:S,objective,runes}=g.layout[7];
     const [cx,cy]=gate==null?objective:runes[gate],x=cx/S+dx,y=cy/S+dy;

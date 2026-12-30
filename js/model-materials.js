@@ -21,7 +21,8 @@ export const surface={
   lava:121,basaltVein:122,iceTeeth:123,snowberry:124,maple:125,chimney:126,smoke:127,flame:128,sconce:129,
   emberBank:130,tidalGarden:131,emberShelf:132,quartzShelf:133,southGarden:134,
   tidePost:135,emberPost:136,violetPost:137,icePost:138,icicle:139,
-  emberCap:140,violetCap:141,iceCap:142,plinth:143,stairLamp:144
+  emberCap:140,violetCap:141,iceCap:142,plinth:143,stairLamp:144,
+  brazier:145,fireRelief:146
 };
 // Survey offsets of the wreck's waterline. Both the rock and the
 // broken reflection below its lantern scale with the map.
@@ -50,7 +51,13 @@ uniform float clock,claim;
 uniform float unit,pierOffset;
 uniform vec2 ringCenters[4];
 uniform int lightCount;
-uniform vec4 lamps[${maxLights}]; // XYZ, inverse radius (negative for cyan, +1 for violet)
+uniform vec4 lamps[${maxLights}]; // XYZ, signed inverse radius. +1 violet, -1 district fire.
+
+// Use the same linear colour at the wick and on the stone around it.
+vec3 districtFire(vec2 district){
+  if(district.y<0.)return district.x<0.?vec3(.008,.94,.71):vec3(.08,.47,1.);
+  return district.x<0.?vec3(1.,.092,.014):vec3(.54,.048,1.);
+}
 
 vec4 panelBox(){
   vec4 box=vec4(0.);
@@ -269,10 +276,12 @@ vec3 floorLight(vec3 wood,float relief,vec4 stone){
   for(int i=0;i<lightCount;i++){
     vec4 source=lamps[i];
     bool violet=source.w>1.;
-    vec3 d=(world-source.xyz)*(violet?source.w-1.:abs(source.w));
+    bool beacon=source.w< -1.;
+    vec3 d=(world-source.xyz)*(abs(source.w)-(violet||beacon?1.:0.));
     if(dot(d,d)>=1.)continue;
     float fall=max(0.,1.-dot(d,d));
     vec3 hue=violet?vec3(.42,.112,.88):source.w<0.?vec3(.015,.84,.86):vec3(1.,.405+.057*grove,.074);
+    if(beacon)hue=districtFire(source.xy-chart.x);
     if(kind==${surface.floor}||kind==${surface.bed}||kind==${surface.arena}){
       vec2 lamp=(source.xy-chart.x)/vec2(unit,chart.y);
       bool warm=source.w>0.&&!violet;
@@ -526,12 +535,31 @@ void main(){
       texel=wallField(5.,uv,su,sv);
       texel.rgb=pow(texel.rgb,vec3(2.2));
     }
+    else if(kind==${surface.brazier}||kind==${surface.fireRelief}){
+      vec4 box=panelBox();
+      vec2 q=uv;
+      if(kind==${surface.brazier}){
+        // Curl only the fire, fading to zero before the scalloped lip.
+        float plume=(1.-smoothstep(.10,.62,q.y))*(1.-smoothstep(.09,.24,abs(q.x-.52)));
+        float t=clock*3.7+sign(loc.x)*1.6+loc.y*.21;
+        q.x+=plume*(.052*sin(t+q.y*11.)+.021*sin(t*1.73+q.y*22.));
+        q.y+=plume*.024*sin(t*1.39+q.y*8.);
+      }
+      texel=textureGrad(cooper,box.xy+box.zw*clamp(q,.005,.995),su*box.zw,sv*box.zw);
+    }
     else if(detail){
       vec4 box=panelBox();
       vec2 q=uv;
       if(kind==${surface.smoke}){
-        q.x+=.051*sin(uv.y*8.+clock*2.+loc.x)*pow(1.-uv.y,1.4);
-        q.y+=.036*sin(uv.y*5.+clock*3.)*(1.-uv.y);
+        float rise=1.-uv.y,phase=clock*2.1+loc.y*.23;
+        q.x+=rise*(.088*sin(phase+uv.y*7.)+.026*sin(phase*1.7+uv.y*16.));
+        q.y+=rise*.044*sin(phase*1.32+uv.y*8.);
+      }else if(kind==${surface.flame}){
+        // The burner below the jewel stays seated on its stone cap.
+        float tip=1.-smoothstep(.0,.51,uv.y);
+        float t=clock*5.2+loc.y*.17+sign(loc.x)*1.8;
+        q.x+=tip*(.107*sin(t+11.*uv.y)+.063*sin(t*1.73+19.*uv.y));
+        q.y+=tip*(.042*sin(1.47*t)+.019*sin(2.4*t+9.*uv.y));
       }
       texel=textureGrad(lumen,box.xy+box.zw*clamp(q,.005,.995),su*box.zw,sv*box.zw);
     }
@@ -582,14 +610,8 @@ void main(){
       texel=textureGrad(crest,box.xy+uv*box.zw,su*box.zw,sv*box.zw);
     }
     else if(kind==${surface.garland}){
-      vec2 q=uv;
-      q.x+=.007*sin(clock*1.26+loc.x*.03)*uv.y;
-      vec2 dim=vec2(.5,.237);
-      float scale=1254./2048.;
-      texel=textureGrad(haven,(q*dim+vec2(.5,.135))*scale,su*dim*scale,sv*dim*scale);
-      // Reject the neutral, faint fringe in the painted negative spaces.
-      if(texel.b>.24&&texel.b>texel.r*.46&&
-          !(uv.y>.56&&texel.r>.81))texel.a=0.;
+      vec2 span=vec2(1.,662./2048.);
+      texel=textureGrad(crest,vec2(0.,1240./2048.)+uv*span,su*span,sv*span);
     }
     else if(sea){
       // Both layers use the same waterline projection. Breakers are one
@@ -632,7 +654,8 @@ void main(){
   vec3 rgb=vec3(light.x);
   float opacity=light.y;
   bool cutout=(kind>=${surface.outcrop}&&!masonry)||reef||sea||kind==${surface.barrel};
-  if((!painted&&cutout)||(painted&&(kind==${surface.grey}||texel.a<(kind==${surface.garland}?.59:kind==${surface.smoke}?.02:.45))))discard;
+  bool blended=kind==${surface.smoke}||kind==${surface.brazier};
+  if((!painted&&cutout)||(painted&&(kind==${surface.grey}||texel.a<(blended?.02:.45))))discard;
   if(coastMask){
     if(sea)discard;
     color=vec4(1.);
@@ -666,15 +689,29 @@ void main(){
       rgb=floorLight(wood*mix(cold,dark,zone.y),relief,stone);
     }
     else if(sea)rgb=wood;
+    else if(kind==${surface.brazier}){
+      float fire=smoothstep(.03,.46,wood.g-wood.r*.7);
+      float flicker=.12*sin(clock*5.2+loc.y*.19+sign(loc.x));
+      rgb=wood*(.9+fire*(.55+flicker));
+      opacity=texel.a;
+    }
+    else if(kind==${surface.fireRelief})rgb=wood*vec3(.83,.86,.89);
     else if(detail){
       rgb=wood*vec3(.79,.82,.92);
       if(kind==${surface.smoke}){
-        opacity=texel.a*.59*smoothstep(0.,.39,uv.y)*(.9+.1*sin(clock*1.6+loc.x));
+        opacity=texel.a*.67*smoothstep(0.,.39,uv.y)*(.9+.1*sin(clock*1.6+loc.y*.23));
         if(abs(loc.x)<210.)rgb=rgb*1.6+vec3(.29,.32,.38);
       }else if(kind==${surface.stairLamp}){
         float wick=smoothstep(.57,.98,wood.r);
         rgb=wood*(1.+wick*(.65+.08*sin(clock*4.9+loc.x)));
-      }else if(kind==${surface.sconce}||kind==${surface.flame}){
+      }else if(kind==${surface.flame}){
+        float glow=1.-smoothstep(.46,.54,uv.y);
+        float pulse=sin(clock*6.+loc.y*.17+sign(loc.x)*1.8);
+        float energy=max(wood.g,wood.b);
+        vec3 flame=mix(districtFire(loc),vec3(1.),smoothstep(.03,.85,wood.r));
+        float gem=smoothstep(.06,.32,energy-wood.r);
+        rgb=mix(wood*1.04,flame*energy*(1.16+glow*(1.3+.42*pulse)),max(glow,gem));
+      }else if(kind==${surface.sconce}){
         float wick=smoothstep(.15,.55,wood.g);
         rgb=wood*(1.07+wick*2.7+.10*sin(clock*4.9+loc.x));
       }else if(kind==${surface.emberBank}||kind==${surface.emberShelf}){
@@ -704,6 +741,18 @@ void main(){
       float rough=clamp(.8+.19*(data.z-.6),.71,.89);
       float glint=reflection(n,normalize(vec3(-.25,-.61,.95)),rough);
       rgb=rock*(.91+.26*light.x)*clamp(1.+(data.x-data.y)*.48,.78,1.21)+vec3(.19)*glint+emission;
+      // Cast a little coloured light back onto the stone supporting each fire.
+      if(kind==${surface.pitCap}||crown||kind==${surface.pitRail}){
+        for(int i=0;i<lightCount;i++){
+          vec4 source=lamps[i];
+          if(source.w>=0.||source.z<=world.z)continue;
+          bool beacon=source.w< -1.;
+          vec3 d=(world-source.xyz)*(-source.w-(beacon?1.:0.));
+          float fall=max(0.,1.-dot(d,d));
+          vec3 hue=beacon?districtFire(source.xy-chart.x):vec3(.012,.83,.72);
+          rgb+=hue*fall*fall*(beacon?.26:.13)*(.94+.09*sin(clock*5.+source.y*.03));
+        }
+      }
     }
     else if(harbor){
       rgb=wood*vec3(.68,.74,.72);
@@ -722,11 +771,11 @@ void main(){
       rgb=mix(mix(wood*vec3(.63,.77,.71),frost,zone.x),mix(autumn,night,zone.x),zone.y)*(.63+.45*(1.-uv.y));
     }
     else if(kind==${surface.garland}){
-      float index=clamp(floor((uv.x-.5)*2.99+.5),-1.,1.);
-      vec2 pin=uv-vec2(.496+index*.338,.76-.107*abs(index));
-      pin.y*=.79;
-      float core=max(0.,1.-length(pin*vec2(16.,6.)));
-      rgb=wood*vec3(.96,.91,.86)+vec3(1.,.51,.083)*core*core*(.84+.07*sin(clock*4.2+loc.x));
+      vec2 pin=vec2(abs(uv.x-.5)-.255,uv.y-.76);
+      float glow=max(0.,1.-length(pin*vec2(18.,5.8)));
+      float jewel=smoothstep(.04,.44,wood.g-wood.r);
+      rgb=wood*vec3(.94,.90,.86)+vec3(1.,.49,.07)*glow*glow*(.86+.13*sin(clock*5.+loc.x*.1));
+      rgb+=vec3(.01,.52,.33)*jewel*(.82+.18*sin(2.4*clock));
     }
     else if(strand){
       rgb=wood*(bank?vec3(.62,.67,.72):vec3(.86,.91,1.));
@@ -858,7 +907,7 @@ export async function uploadMaterials(gl,program,signal){
   }
   signal.onabort=()=>worker?.terminate();
   try{
-    const versions={cooper:6,biomes:4,routes:7,crest:2,orrery:4,haven:8,lumen:6,slate:3,reliefMap:3,leaves:4,reefs:4};
+    const versions={cooper:7,biomes:4,routes:7,crest:3,orrery:4,haven:8,lumen:6,slate:3,reliefMap:3,leaves:4,reefs:4};
     // Fetch compressed bytes together, decode only one bitmap at a time.
     const names=[...assets,...portalAssets];
     const files=await Promise.all([...names,...wallLayers].map(async name=>{

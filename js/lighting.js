@@ -425,9 +425,8 @@ export function animateCrew(f,dt,time,zoom=.8){
         f.rangerRoll&&time-f.rangerRoll.at<f.rangerRoll.duration);
       const hook=colossus&&(tether||volley&&time<volley.until||time-f.prisonAt<1.08||time-f.hookAt<.59);
       const casting=palm||stormCast||f.hero?.wrath||time-f.firedAt<.32||archery||hook;
-      const stepAim=ranger&&f.rangerRoll?.roll&&time-f.rangerRoll.at<f.rangerRoll.duration&&f.rangerRoll.stop==null;
       const surfing=siren&&f.surfAim!=null&&time-f.surfAt<combat.surf.duration&&f.surfStop==null;
-      const target=stepAim?f.rangerRoll.a:surfing?f.surfAim:aim??a;
+      const target=surfing?f.surfAim:aim??a;
       heading=casting||time-step.lastMove>.1?Math.atan2(Math.sin(target)/.484,Math.cos(target)):step.axis;
       if(casting)response=stormCastTurn;
       step.scale=scale;

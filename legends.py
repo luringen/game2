@@ -14,19 +14,6 @@ PATTERNS = {
                   "r": ("seal", 205, .42, 4, .34)},
 }
 STUN = {"siren": 1.7, "shadowgem": 1.55}
-STEP = combat.RULES["eclipseStep"]
-TRAVEL = {"siren": combat.RULES["surf"]["duration"], "shadowgem": STEP["roll"]+STEP["dash"]}
-
-
-def eclipse_progress(elapsed):
-    """Keep the roll's exit speed, accelerate into the dash, then brake."""
-    split, roll, dash = STEP["split"], STEP["roll"], STEP["dash"]
-    if elapsed <= roll:
-        u = max(0, elapsed/roll)
-        return split*u*(.85+.15*u)
-    u = min(1, (elapsed-roll)/dash)
-    entry = 1.15*split*dash/(roll*(1-split))
-    return 1-(1-split)*(1-u)**3*(1+(3-entry)*u)
 
 
 def clear(battle, start, end):
@@ -50,8 +37,12 @@ def cast(battle, p, button, a, d, damage, reach):
     key, origin = p["look"], arcana.xy(p)
     kit = combat.RULES["variants"].get(key,key)
     if button == "move":
-        shape, radius, delay, count, gap = "dash", 0, TRAVEL[kit], 1, 0
-        p.update(legend_step=p.get('legend_step',0)+1, legend_until=battle.now+delay)
+        if kit=="shadowgem":
+            step=combat.ECLIPSE
+            shape, radius, delay, count, gap = "blink", 0, step["delay"], step["hops"], step["gap"]
+        else:
+            shape, radius, delay, count, gap = "dash", 0, combat.RULES["surf"]["duration"], 1, 0
+        p.update(legend_step=p.get('legend_step',0)+1, legend_until=battle.now+delay+(count-1)*gap)
         p.pop('seat', None)
     else:
         shape, radius, delay, count, gap = PATTERNS[kit][button]
@@ -65,6 +56,10 @@ def cast(battle, p, button, a, d, damage, reach):
              x=x, y=y, reach=reach, damage=damage, start=battle.now, delay=delay,
              count=count, gap=gap, index=0, moved=0, end=battle.now+delay+(count-1)*gap)
     battle.zones.append(z)
+    if shape=="blink":
+        # Send each hop only when it actually lands, including a shortened
+        # landing against cover. A cancelled hop must never trigger sound.
+        return
     battle.emit("legend", id=p["id"], look=key, slot=button, shape=shape, a=a,
                 x=x, y=y, reach=reach, radius=radius, delay=delay, count=count, gap=gap)
 
@@ -74,15 +69,36 @@ def tick(battle, z):
     if not p["alive"] or p["look"]!=key:
         return False
     elapsed = battle.now-z["start"]
-    if shape == "dash" and p.get("stun_end", 0)>battle.now:
+    if shape in ("dash","blink") and p.get("stun_end", 0)>battle.now:
+        p.pop("legend_until",None)
+        return False
+    if shape == "blink":
+        # Resolve a whole hop in a single tick. The sweep checks newly
+        # placed blockers too, without publishing any intermediate poses.
+        stride = combat.KITS[key]["move"][2]/z["count"]
+        while z["index"] < z["count"]:
+            if elapsed+1e-8 < z["delay"]+z["index"]*z["gap"]:
+                return True
+            origin = arcana.xy(p)
+            length = min(stride, z["reach"]-z["moved"])
+            blocked = battle.push(p, z["a"], length, patrol=True)
+            distance = dist(origin, arcana.xy(p))
+            if distance>0:
+                battle.previous_targets.pop(p["id"],None)
+                battle.emit("legend", id=p["id"], look=key, slot="move", shape=shape,
+                            x=origin[0], y=origin[1], tx=p["x"], ty=p["y"],
+                            a=z["a"], reach=distance, hop=z["index"])
+            z["moved"] += length
+            z["index"] += 1
+            if blocked or z["moved"]>=z["reach"]-1e-8:
+                break
         p.pop("legend_until",None)
         return False
     if shape == "dash":
         progress = min(1, elapsed/z["delay"])
         # Cover truncates travel without slowing down the approach. Surf
         # starts in motion, crests mid-flight and eases into a soft landing.
-        fraction = (eclipse_progress(elapsed) if key=="shadowgem" else
-                    progress*(.72+progress*(1.56-1.28*progress)))
+        fraction = progress*(.72+progress*(1.56-1.28*progress))
         travel = min(z["reach"], combat.KITS[key]["move"][2]*fraction)
         blocked = battle.push(p, z["a"], travel-z["moved"], patrol=True)
         z["moved"] = travel

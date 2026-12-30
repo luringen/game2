@@ -91,7 +91,7 @@ export function terrainMesh(layout){
   const k=m.k,solid=[],shadow=[],arena=m.planes.at(-1);
   const materials=[],lamps=[],mid=layout[2]/2;
   let surface=mat.floor;
-  const vapor=[];
+  const vapor=[],obstacles=[];
   function tri(p,q,r,tone=1,opacity=null,coords=null){
     const [a,b,c]=q.map((v,i)=>v-p[i]),[d,e,f]=r.map((v,i)=>v-p[i]);
     let x=b*f-c*e,y=c*d-a*f,z=a*e-b*d;
@@ -118,6 +118,10 @@ export function terrainMesh(layout){
   // Advancing both Y and Z keeps the screen position (Y - Z) unchanged.
   const props=[];
   function prop(x,y,z,width,height,kind){
+    if(kind===mat.chimney){
+      // The visible rim and barrel stop at the grate. Smoke is never solid.
+      obstacles.push(chamfer(0,0,1,.22).map(([u,v])=>[x+u*width,y-z+(v-.5)*height]));
+    }
     if(kind!==mat.smoke){
       const half=Math.abs(width)/2,foot=y-z,top=foot-height;
       // At 16 bits the 24,000-unit depth interval needs >0.366 units
@@ -309,9 +313,23 @@ export function terrainMesh(layout){
       last=edge;alpha=next;
     }
   }
+  // F6 uses the same Y - Z projection as the terrain. Trace the rear
+  // edges at the cap and the front edges at the foot. All these convex
+  // outlines wind the same way, so one fill covers overlapping pieces.
+  function obstacle(poly,z,h){
+    const outline=[];
+    for(let i=0;i<poly.length;i++){
+      const [x,y]=poly[i],next=poly[(i+1)%poly.length][0];
+      if(x===next)continue;
+      const height=z+(x<next?h:0);
+      outline.push([x,y-height],[next,poly[(i+1)%poly.length][1]-height]);
+    }
+    obstacles.push(outline);
+  }
   function block(poly,z,h,bevel=k*.94,t=1,style=mat.plain,contact=true){
     const post=poly.length===8,rail=poly.length===4;
     const court=style===mat.pitStone;
+    if(!court&&(post||rail))obstacle(poly,z,h);
     const edge=court?mat.copingLip:mat.brass;
     const start=materials.length;
     const lo=poly.map(p=>at(p,z)),upper=poly.map(p=>at(p,z+h-bevel));
@@ -512,6 +530,7 @@ export function terrainMesh(layout){
     }
   }
   function wall(a,b,w,z,top,wave=false,reverse=false){
+    obstacle(rect(...a,...b,w),z,top-z);
     const h=top-z,foot=z+h*.14,split=z+h*.49,lip=z+h*.84;
     course(a,b,w,z,foot,mat.plinth,32);
     course(a,b,w*.92,foot,split,mat.ashlar,29,true);
@@ -521,6 +540,7 @@ export function terrainMesh(layout){
   }
 
   function pier(x,y,w,z,h,relief=mat.pitStone,reverse=false,ice=false){
+    obstacle(chamfer(x,y,w,w*.072),z,h);
     const ring=(scale,t)=>chamfer(x,y,w*scale,w*.072).map(p=>at(p,z+h*t));
     const foot=ring(1,0),base=ring(1,.119),lower=ring(.925,.15);
     const neck=ring(.925,.816),rim=ring(1,.84),crown=ring(1,.961),top=ring(.921,1);
@@ -572,6 +592,12 @@ export function terrainMesh(layout){
       pier(px,py,w+2*k,z,h+4*k);
     }
   }
+  function beacon(x,y,z,width){
+    prop(x,y,z,width,width*2.18,mat.flame);
+    plantShadow(x,y-width*.12,width*.71,width*.35,.87,z+.35);
+    lamps.push([x,y,z+width*1.35,-1-1/(width*2.25)]);
+  }
+  const braziers=[];
   // The two flanks step back within the existing solid wing. The relief
   // occupies only the exposed portion above the lower coping.
   for(const [edge,outside,inner,landing] of m.arena.wings){
@@ -581,12 +607,23 @@ export function terrainMesh(layout){
     const cut=back+(front-back)*.45,cy=(cut+back)/2;
     const sill=wallHeight*.68,lip=wallHeight*1.07,top=wallHeight*1.23;
     const a=[l,cy],b=[r,cy];
+    obstacle(rect(...a,...b,cut-back),-k,top+k);
     course(a,b,cut-back,-k,sill,mat.ashlar,31);
     course(a,b,cut-back,sill,lip,mat.swell,74,false,mirror);
     course(a,b,cut-back,lip,top,mat.copingLip,32);
     wall([l,(cut+front)/2],[r,(cut+front)/2],front-cut,-k,sill);
     const bx=edge+sign*gatePierOffset*k;
     pier(bx,front-3*k,17*k,-k,wallHeight*1.39,mat.tidePost,mirror);
+    // Fit the niche to the exposed fascia between the pier and outer wall.
+    // Its upper edge meets the wave band in the camera's Y - Z projection.
+    const span=r-l,base=wallHeight*.56;
+    const post=gatePierOffset+8.5,wide=span-post*k;
+    const cx=outside-sign*wide/2;
+    prop(cx,front+.5*k,base,wide,sill+front-cut-base+.5*k,mat.fireRelief);
+    const bowlY=cut-(cut-back)*.14;
+    braziers.push([(l+r)/2,bowlY,top,sign*span*.96,span*.64]);
+    plantShadow((l+r)/2,bowlY-span*.034,span*.27,span*.116,.84,top+.5);
+    lamps.push([(l+r)/2,bowlY,top+span*.16,-1/(span*.58)]);
     lamps.push([bx,front+5*k,14*k,-1/(36*k)]);
   }
   // The curved collision hulls remain visible in the grey model. In the
@@ -618,6 +655,9 @@ export function terrainMesh(layout){
     const carved=!court&&(campPiers.has(i)||baseEnd||jamb&&east&&north);
     const reverse=jamb?jamb[0]<x:baseEnd?east===(d>412):east;
     pier(x,y,w,z,h,carved?tint:mat.pitStone,reverse,north&&east&&d>440);
+    // Both elbows around each base diamond. Use the actual post position
+    // so the flames follow the northern landings as the stair run changes.
+    if(!court&&!baseEnd&&[145,326,332].includes(tip[0]))beacon(x,y+w*.14,z+h,14*k);
     if(jamb){
       const inward=Math.sign(jamb[0]-x),u=x+inward*w*.59,v=y+w*.51;
       prop(u,v,2*k,-inward*12*k,20*k,mat.stairLamp);
@@ -639,6 +679,7 @@ export function terrainMesh(layout){
     const y=center[1]+(court?(north?19:-15):0)*m.sy;
     if(court){
       const rim=chamfer(x,y,47*k,10*k).map(([a,b])=>[a,y+(b-y)*.77]);
+      obstacle(rim,0,4*k);
       for(const [i,p] of rim.entries()){
         const q=rim.at(i-1),a=mix(p,[x,y],.08),b=mix(q,[x,y],.08);
         face(at(q,4*k),at(p,4*k),at(p,0),at(q,0),mat.pitStone,.8);
@@ -652,14 +693,14 @@ export function terrainMesh(layout){
     prop(x-side*k*12,y+k*9,.3,k*24,k*15,north?mat.aster:west?mat.fern:mat.bud);
     prop(x,y+k*13,.4,k*24,k*26,mat.chimney);
     plantShadow(x,y+k*7,k*23,k*14,.69);
-    if(!court||north&&!west)vapor.push([x,y+k*13,k*21]);
-    else prop(x-side*k*16,y+k*6,.4,k*10,k*20,mat.flame);
+    vapor.push([x,y+k*13,k*21]);
+    if(court)beacon(x-side*k*16,y+k*10,.4,k*10);
   }
   // Unlike masonry, the painted leaves don't hide the centre of their
   // footprint. Fade a filled ellipse out from the roots.
-  function plantShadow(x,y,rx,ry,strength){
-    const root=[x,y,.21];
-    const ellipse=circle([0,0],1,10).map(([a,b])=>[x+a*rx,y+b*ry,.21]);
+  function plantShadow(x,y,rx,ry,strength,z=.21){
+    const root=[x,y,z];
+    const ellipse=circle([0,0],1,10).map(([a,b])=>[x+a*rx,y+b*ry,z]);
     for(const [j,p] of ellipse.entries())tri(root,p,ellipse.at(j-1),0,[strength,0,0]);
   }
   // Keep the quartz and fronds outside the stone silhouette, rooted
@@ -957,12 +998,13 @@ export function terrainMesh(layout){
     prop(x+7*k,chartY(row+4),.6,-width*k*.77,k*width*.4,mat.bud);
   }
   const lastGardenShadow=shadow.length/8;
-  // Festoon ropes span each raised parapet at the back of the deck.
+  // Both brass studs are inset 4.9% from the ends, 126 units apart.
   for(const [x,y,u,v,,h,z] of m.rails){
     if(y!==v||z<=0||Math.abs(x-u)<200*k)continue;
     const cx=mid+Math.sign(x-mid)*382*k;
-    prop(cx,y+20*k,z+h*.32,134*k,39*k,mat.garland);
-    for(const dx of [-45,0,45])lamps.push([cx+dx*k,y+16*k,z+10*k,1/(40*k)]);
+    prop(cx,y+20*k,z+h*.32,140*k,45*k,mat.garland);
+    for(const dx of [-36,36])lamps.push([cx+dx*k,y+16*k,z+10*k,1/(40*k)]);
+    lamps.push([cx,y+16*k,z+22*k,-1/(20*k)]);
   }
   function torus(p,r,z,w,n=48){
     // Rounded profile, open centre.
@@ -1021,6 +1063,8 @@ export function terrainMesh(layout){
   coffer(0,22,6,9,3,10,mat.fitting);
   for(const u of [-11,0,11])coffer(u,24,u?2:6,5,1,u?8:9,mat.emerald);
   const mistStart=solid.length/8;
+  // Keep the translucent tips in the blended pass, after the stone below.
+  for(const args of braziers)prop(...args,mat.brazier);
   for(const [x,y,z] of vapor){
     prop(x+3*k,y+.8,z,34*k,56*k,mat.smoke);
     if(Math.abs(x-mid)<210*k)prop(x-k,y+1,z-k*2,22*k,44*k,mat.smoke);
@@ -1031,7 +1075,7 @@ export function terrainMesh(layout){
   attributes.set(materials);
   // Hide contacts belonging to small props along with them in grey mode.
   for(let i=firstGardenShadow;i<lastGardenShadow;i++)attributes[materials.length+i*3+2]=mat.outcrop;
-  return {buffer,count:solid.length/8,attributes,lamps,chestStart,mistStart};
+  return {buffer,count:solid.length/8,attributes,lamps,chestStart,mistStart,obstacles};
 }
 
 export class ModelRenderer {
@@ -1078,7 +1122,8 @@ export class ModelRenderer {
   }
   upload(layout){
     this.layout=layout;
-    const {buffer,count,attributes,lamps,chestStart,mistStart}=terrainMesh(layout),gl=this.gl;
+    const {buffer,count,attributes,lamps,chestStart,mistStart,obstacles}=terrainMesh(layout),gl=this.gl;
+    this.obstacles=obstacles;
     this.lamps=lamps;this.portals.upload(layout);
     this.bakeCoast=true;
     gl.uniform2f(this.uniform.chart,layout[2]/2,layout[7].model.sy);
@@ -1110,7 +1155,7 @@ export class ModelRenderer {
       }
       const lights=[];
       for(const [a,b,z,f] of this.lamps){
-        const r=1/(f>1?f-1:Math.abs(f));
+        const r=1/(Math.abs(f)>1?Math.abs(f)-1:Math.abs(f));
         if(a<x-r||a>x+w+r||b-z<y-2*r||b-z>y+h+2*r)continue;
         lights.push(a,b,z,f);
         if(lights.length===4*maxLights)break;

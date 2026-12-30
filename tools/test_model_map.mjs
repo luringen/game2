@@ -4,6 +4,7 @@ import {execFileSync} from "node:child_process";
 import {CampaignField,inside} from "../js/harbor-collision.js";
 import {elevation,unproject} from "../js/model-map.js";
 import {terrainMesh} from "../js/model-mesh.js";
+import {reachSync} from "../js/maelstrom.js";
 import {readFileSync} from "node:fs";
 import {surface,assets,portalAssets,maxLights,wallLayers} from "../js/model-materials.js";
 import {walls,retained} from "../js/model-wall-atlas.js";
@@ -11,6 +12,23 @@ import {routes,spline} from "./model_routes.cjs";
 import {portalFrames,portalLayers,gatePart} from "../js/model-portal.js";
 import {buildQuay} from "../js/quay-geometry.js";
 import {compressColor} from "../js/coast-bc7.js";
+
+{
+  // Model Map inherits bank and camp events, but not the 13-second storm.
+  const prev={phase:"islands",elapsed:5,camps:[],carriedBank:true};
+  const next={...prev,elapsed:6};
+  const g={layout:{7:{model:{}}},player:{x:0,y:0},time:6};
+  const events=[];
+  const fx={brush:()=>events.push("brush"),thump:()=>events.push("thump")};
+  reachSync(g,prev,next,fx);
+  assert.deepEqual(events,[]);
+  reachSync(g,next,{...next,camps:[[0,0]]},fx);
+  assert.deepEqual(events,["brush","thump"]);
+  events.length=0;
+  g.layout[7]={scale:1,objective:[0,0]};
+  reachSync(g,prev,next,fx);
+  assert.deepEqual(events,["brush","brush","brush","thump"]);
+}
 
 assert(assets.length<=16&&new Set(assets).size===assets.length);
 for(const first of [0,255]){
@@ -112,7 +130,22 @@ for(const layout of layouts){
   assert.equal(world.collision.length,1);
   assert(!("ship" in world));
   const field=new CampaignField(world.collision[0]);
-  const {buffer,count,mistStart,attributes,lamps}=terrainMesh(layout);
+  const {buffer,count,mistStart,attributes,lamps,obstacles}=terrainMesh(layout);
+  const covered=(x,y)=>obstacles.some(poly=>inside(x,y,poly));
+  const {wall,scale}=world.model.settings;
+  for(const [edge,outside,a,b] of world.model.arena.wings){
+    const back=Math.min(a,b),front=Math.max(a,b);
+    const x=(edge+outside)/2;
+    assert(covered(x,back-wall*scale/100*1.2),"F6 misses the top of a stair wing");
+    assert(covered(x,front-1),"F6 misses the foot of a stair wing");
+    assert(!covered(layout[2]/2,(back+front)/2),"F6 covers the stair opening");
+  }
+  for(const [x,y,w,h,z] of world.model.posts){
+    assert(covered(x,y-z-h+1)&&covered(x,y-z),"F6 misses part of a pier");
+  }
+  for(const [x,y,u,v,,h,z] of world.model.rails){
+    assert(covered((x+u)/2,(y+v)/2-z-h*.9),"F6 misses an elevated rail");
+  }
   for(const [i,open] of world.survey.entries()){
     const x=layout[2]*Math.floor(i/60)/60,y=layout[2]*(i%60)/60;
     assert.equal(field.walk(x,y),open,"client/server disagreement at "+[x,y]);
@@ -329,8 +362,23 @@ for(const layout of layouts){
   }
   assert(!types.has(surface.pitAnchor),"obsolete objective pillars");
   assert.equal(types.get(surface.chimney),14*6,"vents in all four districts");
-  assert.equal(count-mistStart,types.get(surface.smoke));
-  for(let i=mistStart;i<count;i++)assert.equal(attributes[i*3+2],surface.smoke);
+  assert.equal(types.get(surface.garland),2*6,"one compass drape per northern base");
+  assert.equal(types.get(surface.flame),12*6,"four vents and eight diamond court corners");
+  const flames=lamps.filter(l=>l[3]<-1);
+  assert.equal(flames.length,12,"one local light per district flame");
+  for(const {court:[x,y]} of world.bases){
+    const corners=flames.filter(([u,v,z])=>z>wall*scale/100&&Math.abs(u-x)<120*k&&Math.abs(v-y)<80*sy);
+    assert.equal(corners.length,2,"two corner flames per base");
+    assert(corners.some(([u])=>u<x)&&corners.some(([u])=>u>x));
+    for(const [u,v] of corners){
+      assert(world.model.posts.some(([a,b,w,,z])=>!z&&a===u&&Math.abs(b-v)<w/2));
+    }
+  }
+  assert.equal(types.get(surface.brazier),4*6,"two bowls at each staircase");
+  assert.equal(types.get(surface.fireRelief),4*6,"a carved panel below each bowl");
+  assert(count-mistStart>=types.get(surface.chimney),"at least one plume per vent");
+  assert.equal(count-mistStart,types.get(surface.smoke)+types.get(surface.brazier));
+  for(let i=mistStart;i<count;i++)assert([surface.brazier,surface.smoke].includes(attributes[i*3+2]));
   assert.equal(world.model.rings.length,4);
   for(const [x,y] of world.model.rings){
     assert(field.walk(x,y)&&elevation(planes,x,y)===0,"monster ring off arena");

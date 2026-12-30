@@ -87,20 +87,9 @@ export const beamDuration=2.8,beamLive=2.4;
 export function syncHero(g,f,p,phase,port=g.port){
   if(!p.hero?.cap)return;
   const prev=f.hero;
-  const step=f.rangerRoll;
   if(p.look==="siren"&&f.surfAt!=null&&f.surfStop==null&&!p.hero.legendTravel&&
      (prev?.legendTravel||p.stun||!p.hp||p.hero.legendStep!==prev?.legendStep)){
     f.surfStop=g.time;
-  }
-  if(p.look==="shadowgem"&&step?.roll&&step.stop==null&&g.time-step.at<step.duration+.1){
-    // Only cue the burst when a snapshot confirms travel beyond the roll.
-    const along=(p.x-step.x)*Math.cos(step.a)+(p.y-step.y)*Math.sin(step.a);
-    if(!p.hp||p.stun||(!p.hero.legendTravel&&prev?.legendTravel&&g.time-step.at<step.duration-.04)){
-      step.stop=g.time;
-    }else if(!step.launched&&along>combat.kits.shadowgem.move[2]*combat.eclipseStep.split){
-      step.launched=true;
-      if(f.isPlayer)sfx.playEffect("shadowgem-blink",.64,{rate:1.08});
-    }
   }
   if(p.look==="rift"){
     if(!p.hp||p.stun)f.riftCast=null;

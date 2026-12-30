@@ -4,6 +4,7 @@ export const movement = {
   "tick": 0.05,
   "frameLimit": 0.10,
   "player": {
+    "dodgeTime": 0.17,
     "speed": 322.575, "validationMargin": 10, "acceleration": 58, "braking": 92,
     "initialDrive": 0.64, "reversal": 93, "aimRate": 39, "turnLimit": 26,
     "gaitRate": 22, "walkStride": 83, "runStride": 114, "hipRate": 11,

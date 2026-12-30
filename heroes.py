@@ -3,7 +3,7 @@ import json
 import random
 import spells, arcana, hitboxes, rogue, combat, legends
 from combat import TEMPO, CC, FARM, SHOTS, auto_train
-from locomotion import CREW, Neighbours, advance, turn
+from locomotion import CREW, PLAYER, Neighbours, advance, turn
 from collections import deque
 from pathlib import Path
 from math import pi, sin, cos, atan2, hypot, ceil, dist, exp
@@ -798,7 +798,7 @@ class Arena:
             p["dashes"]=[t for t in p["dashes"] if t>now]
             if p["dashes"] or now<p["dash_end"]:return
             p["dashes"].append(now+dash_cd(p["level"],p["look"]))
-            p.update(dash_end=now+.17,dodge=True)
+            p.update(dash_end=now+PLAYER["dodgeTime"],dodge=True)
             return
         if slot=="move" and now<p["shadow"]:
             if self.magic.wall(p["origin"],20):return

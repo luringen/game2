@@ -132,21 +132,20 @@ async function surfaceMap(src){
         },{name,n,cells,pictures,original:retained[name]});
       }
       if(name==="crest"){
-        // Keep both original paintings at 1:1 in the master atlas.
+        // The entire lower strip is reserved for the northern compass drape.
         n=2048;
-        const flag="data:image/png;base64,"+fs.readFileSync("art/model-map/smuggler.png").toString("base64");
+        const flag="data:image/png;base64,"+fs.readFileSync("art/model-map/windrose.png").toString("base64");
         const ornaments="data:image/png;base64,"+fs.readFileSync("art/model-map/portal.png").toString("base64");
         const palms="data:image/png;base64,"+fs.readFileSync("img/harbor/Emerald_Palms.png").toString("base64");
         const sedge="data:image/png;base64,"+fs.readFileSync("art/model-map/sedge.png").toString("base64");
         src=await p.evaluate(async ({src,flag,n,ornaments,palms,sedge})=>{
           const c=document.createElement("canvas");c.width=c.height=n;
-          for(const [url,x,y] of [[src,300,32],[flag,32,1200]]){
-            const im=new Image();im.src=url;await im.decode();
-            c.getContext("2d").drawImage(im,x,y);
-          }
-          // The two unused gutters take four isolated ornaments and four
-          // fronds. Keep the existing crest and fence coordinates unchanged.
           const ctx=c.getContext("2d");ctx.imageSmoothingQuality="high";
+          for(const [url,x,y,w,h] of [[src,300,32,1448,1086],[flag,0,1240,2048,662]]){
+            const im=new Image();im.src=url;await im.decode();
+            ctx.drawImage(im,x,y,w,h);
+          }
+          // The two gutters take four isolated ornaments and four fronds.
           for(const [url,x] of [[ornaments,16],[palms,1764]]){
             const im=new Image();im.src=url;await im.decode();
             const half=im.width/2;

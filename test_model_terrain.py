@@ -370,13 +370,37 @@ class TestModelMap(unittest.TestCase):
             self.actor.update(last_state=self.now,travel=0)
             for seq,d in enumerate(range(-100,81,20),1):
                 self.send((x+nx*d,y+ny*d),seq)
-                if d>=harbor.PORTAL_FRONT[i]:
-                    self.assertEqual(server.position(self.actor),c.runes[harbor.LINKS[i]])
+                if d>=c.portal_front[i]:
+                    destination=harbor.LINKS[i]
+                    tx,ty=c.runes[destination]
+                    if destination==2:
+                        ty-=18*c.model["sy"]
+                    self.assertEqual(server.position(self.actor),(tx,ty))
+                    self.assertTrue(c.nav.walk(tx,ty))
                     break
         for start,end in zip(c.ports,c.model["rings"]):
             route = c.nav.route(start,end,connected=True)
             self.assertTrue(route)
             self.assertLess(math.dist(end,route[-1]),80)
+
+    def test_south_pool_is_active_at_rest_but_not_on_arrival(self):
+        c=self.chart
+        x,y=c.runes[2]
+        sy=c.model["sy"]
+        self.assertAlmostEqual(c.zones[2][0][1],y-3*sy)
+        for offset in (-18,-4):
+            pos=x,y+offset*sy
+            self.game.move(self.actor,pos)
+            self.send(pos,1)
+            self.assertEqual(server.position(self.actor),pos)
+        self.game.move(self.actor,(x,y))
+        self.actor["dash_end"]=self.now+.12
+        self.send((x,y),2)
+        self.assertEqual(server.position(self.actor),(x,y))
+        self.send((x,y),3)
+        self.assertEqual(server.position(self.actor),c.runes[0])
+        self.send(c.runes[0],4)
+        self.assertEqual(server.position(self.actor),c.runes[0])
 
     def test_northern_watches(self):
         for scale in (80,100,125):

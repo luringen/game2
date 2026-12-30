@@ -61,9 +61,10 @@ for(let i=1;i<=5;i++){
 
 const calls=[];
 sfx.playEffect=(name,volume,{delay=0,rate=1,offset=0,interruptible=false}={})=>{
-  const file=name.replace("-","/");
-  const wav=readFileSync(new URL("../sfx/"+file+".wav",import.meta.url));
-  assert.equal(wav.toString("ascii",8,12),"WAVE");
+  const file=name==="portal"?"portal.mp3":name.replace("-","/")+".wav";
+  const clip=readFileSync(new URL("../sfx/"+file,import.meta.url));
+  if(name==="portal")assert.ok(clip.length>0);
+  else assert.equal(clip.toString("ascii",8,12),"WAVE");
   calls.push({name,delay,rate,offset});
   if(interruptible)return ()=>calls.push({name:"stop"});
 };
@@ -84,18 +85,18 @@ assert.deepEqual(calls.map(c=>Math.round(c.delay*1000)),[0,420,760,1100,1440]);
 assert.equal(calls.at(-1).name,"shadowgem-meteor");
 assert.ok(calls.at(-1).rate<calls[1].rate);
 calls.length=0;
-const travel=(x,legendTravel)=>syncHero(g,player,{id:1,look:"shadowgem",hp:118,x,y:0,hero:{cap:118,legendTravel,dash:[]}},"play");
-legend("move",.56);
-travel(60,true);
-travel(88,false);
-// A roll stopped by a wall must not cue the second phase.
-assert.deepEqual(calls.map(c=>c.name),["shadowgem-roll"]);
-calls.length=0;
-legend("move",.56);
-travel(165,true);
-travel(250,true);
-travel(330,true);
-assert.deepEqual(calls.map(c=>c.name),["shadowgem-roll","shadowgem-blink"]);
+const blink=(id,hop)=>heroEvent(g,{kind:"legend",look:"shadowgem",id,slot:"move",
+  shape:"blink",hop,x:hop*347,y:0,tx:(hop+1)*347,ty:0,reach:347,a:0});
+blink(2,0);
+assert.equal(calls.length,0);
+blink(1,0);
+assert.equal(calls.length,1,"only the confirmed hop plays");
+assert.equal(player.rangerRoll,undefined);
+g.time+=.18;
+blink(1,1);
+assert.deepEqual(calls.map(c=>[c.name,c.delay]),[["portal",0],["portal",0]]);
+assert(calls[0].rate>calls[1].rate);
+assert.equal(g.legendSpells.at(-1).tx,694);
 assert.equal(player.x,0,"sound must not teleport the archer");
 calls.length=0;
 legend("e",.32);
@@ -109,4 +110,4 @@ beam(2.3);
 beam(0);
 assert.deepEqual(calls.map(c=>c.name),["amora-soulmates","stop"]);
 assert.equal(Math.round(calls[0].offset*1000),300);
-console.log("Shadowgem timing, confirmed dash, remote silence and Amora beam interruption OK");
+console.log("Shadowgem timing, double blink, remote silence and Amora beam interruption OK");

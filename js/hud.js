@@ -14,7 +14,7 @@ import {kits,xp,beamDuration,gates as baseGates,portGates} from "./heroes.js";
 import {portraitSources} from "./crew.js";
 import {chapters} from "./voyage.js";
 import {seaBeast} from "./pirate.js";
-import {drawCharacter,compassSight,musicPanelY} from "./draw.js";
+import {drawCharacter,compassSight,musicPanelY,dockScale} from "./draw.js";
 import {mappedLabel,shotLabel} from "./controls.js";
 
 const mint="#55ffe1", gold="#ffda79", hot="#ff7952", dim="#83a6b6";
@@ -462,16 +462,17 @@ function bar(c,h,w,height){
       ((s.xp??0)-xp[level-1])/(xp[level]-xp[level-1]);
   }
   // Touch has its own aiming pad and actionable buttons in both corners.
-  const scale=Math.min(1.22,height/865,w/1200)*Math.min(1.16,Math.max(.78,h.abilityScale??1));
-  const dock=Math.min(scale,w/1190);
-  captainHud(c,h,w,height,portraitArt,h.touch?0:dock);
+  const dock=dockScale(w,height,h.uiScale);
+  // Align the painted edge of the orb atlas, including its transparent padding.
+  const bottom=height+7*dock;
+  captainHud(c,h,w,height,portraitArt,h.touch?0:dock,bottom);
   if(h.touch)return;
   const list=dockSkills(h);
   c.save();c.scale(dock,dock);
   cooldownTiles(c,list,hero,k.color);
   c.restore();
 
-  c.save();c.translate(w,height);c.scale(dock,dock);
+  c.save();c.translate(w,bottom);c.scale(dock,dock);
   // Follow the curve of the XP bezel and keep the curls on the tray visible.
   c.beginPath();
   c.moveTo(-575,-42);c.lineTo(-575,-76);c.quadraticCurveTo(-575,-105,-545,-105);
@@ -489,7 +490,7 @@ function bar(c,h,w,height){
     skillTile(c,list[i],i-1,0,0,hero,k.color);
     c.restore();
     if(h.crosshair&&Math.abs((h.crosshair.x-w)/dock-x)<50*s&&
-       Math.abs((h.crosshair.y-height)/dock-y-9*s)<59*s)hover=list[i];
+       Math.abs((h.crosshair.y-bottom)/dock-y-9*s)<59*s)hover=list[i];
   };
   button(0,-311,-138,.51);
   button(4,-250,-138,.51);
@@ -645,8 +646,15 @@ export function arenaHud(c,h,w,height){
     c.fillStyle="rgba(1,5,20,"+(h.phase==="freeze"?h.remaining*.16:.45)+")";c.fillRect(0,0,w,height);
   }
   if(h.phase==="ready")for(const row of h.rows)portraitArt(row);
-  if(!h.frozen&&!h.chase)header(c,h,w);
-  if(h.port&&!h.frozen){portHud(c,h,w,height);phaseHud(c,h,w,height)}
+  const ui=h.uiScale??1;
+  if(!h.frozen&&!h.chase){
+    c.save();c.scale(ui,ui);header(c,h,w/ui);c.restore();
+  }
+  if(h.port&&!h.frozen){
+    c.save();c.translate(w*(1-ui),0);c.scale(ui,ui);
+    portHud(c,h,w,height);
+    c.restore();phaseHud(c,h,w,height);
+  }
   if(h.prompt&&!h.touch&&!h.frozen){
     panel(c,w/2-80,55,160,29,mint);
     text(c,h.prompt,w/2,70,15,mint,146);
@@ -657,7 +665,7 @@ export function arenaHud(c,h,w,height){
   if(!h.frozen){
     if(!h.chase)bar(c,h,w,height);
     if(!h.touch){
-      const y=musicPanelY(w,height);
+      const y=musicPanelY(w,height,ui);
       const over=h.crosshair.x>=12 && h.crosshair.x<=134 && h.crosshair.y>=y && h.crosshair.y<=y+32;
       if(over){
         panel(c,12,y,122,32);

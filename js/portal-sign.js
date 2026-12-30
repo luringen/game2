@@ -3,25 +3,23 @@ import {mappedLabel} from "./controls.js";
 
 const gate=HUB_MAPS[0];
 
-// A reversible fade. Re-entering the radius while leaving never restarts it.
-export function portalFade(progress,visible,dt){
-  return Math.max(0,Math.min(1,progress+dt*(visible?5.5:-7)));
-}
-
 export function portalSign(c,g,view){
-  const u=g.portalFade;
-  if(!u||g.place!=="hub"||g.frozen||g.invite||g.menuOpen||g.consoleOpen||g.chatOpen)return;
+  if(g.place!=="hub")return;
   // Project the capstone with the actual game view. Keep the letters in
   // screen space so the camera pitch never squeezes the type.
   const scale=Math.min(1.13,Math.max(.79,view.scale));
-  const x=g.cssW*.5+(gate.x+gate.w*.5-view.camX)*view.scale;
-  const top=g.cssH*.5+(gate.y-198-view.camY)*view.scale*g.pitchScale;
+  const center=g.cssW*.5+(gate.x+gate.w*.5-view.camX)*view.scale;
+  const half=gate.w*.5*view.scale,sy=view.scale*g.pitchScale;
+  const top=g.cssH*.5+(gate.y-198-view.camY)*sy;
+  // Keep the entire label legible while any part of the opening is in view.
+  // Interaction range is handled separately by nearbyMap.
+  if(center+half<0||center-half>g.cssW||top>g.cssH||top+(198+gate.h)*sy<0)return;
+  const margin=105*scale;
+  const x=Math.max(margin,Math.min(g.cssW-margin,center));
   const y=Math.max(24*scale,top-30*scale);
-  if(top<0||x<0||x>g.cssW)return;
   c.save();
   c.translate(Math.round(x),Math.round(y));
   c.scale(scale,scale);
-  c.globalAlpha*=u*u*(3-2*u);
   const gold=c.createLinearGradient(0,-17,0,17);
   for(const [at,color] of [[0,"#ffeab2"],[.28,"#bc8742"],[.58,"#91612d"],[1,"#e8c27e"]])gold.addColorStop(at,color);
   c.lineJoin="round";

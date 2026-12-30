@@ -190,6 +190,10 @@
     <label><input id="calm" type="checkbox"> Reduce lighting effects</label>
     </section>
     <section id="general" hidden>
+    <fieldset>
+      <legend>Interface</legend>
+      <label>UI Scale <input data-camera="scale" type="range" min="75" max="150" step="5"><output></output></label>
+    </fieldset>
     <fieldset id="camera-settings">
       <legend>Combat camera · F7</legend>
       <label>Camera mode
@@ -201,7 +205,6 @@
       </label>
       <label>Sensitivity <input data-camera="sensitivity" type="range" min="50" max="175" step="5"><output></output></label>
       <label>Smoothing <input data-camera="smoothing" type="range" min="60" max="300" step="10"><output></output></label>
-      <label>Ability HUD scale <input data-camera="scale" type="range" min="75" max="150" step="5"><output></output></label>
       <label>Camera shake <input data-camera="shake" type="range" min="0" max="100" step="5"><output></output></label>
       <small>Locked stays centered. Adaptive follows your aim. Dynamic looks farther ahead and reacts faster.</small>
     </fieldset>

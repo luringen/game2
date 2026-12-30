@@ -1,3 +1,5 @@
+import {movement} from "./movement.js";
+
 // Python and the browser read the same JSON. Slot = [power by rank, cooldown in seconds, reach].
 // Power is per projectile, slash or tick.
 export const combat = {
@@ -5,7 +7,7 @@ export const combat = {
   "gates":{"a":[1,6,7,10],"s":[1,6,7,10],"q":[2,6,7,10],"e":[3,6,7,10],"r":[5,9,13]},
   "shiftLevel":4,
   "groundHook":600,
-  "eclipseStep":{"roll":0.30,"dash":0.26,"split":0.4},
+  "eclipseStep":{"hops":2,"dodgeLengths":1.2,"delay":0.04,"gap":0.18},
   "surf":{"duration":0.58,"recast":2},
   "respawnBoost":{"speed":1.4,"duration":3},
   "start":{"a":1,"s":1,"q":0,"e":0,"r":0},
@@ -39,7 +41,7 @@ export const combat = {
     "siren":{"hp":118,"a":[[0,0,0,0],[0,0,0,0],0],"s":[[40,40,40,40],[2,2,2,2],1150],
       "q":[[31,31,31,31],[5.5,5.5,5.5,5.5],740],"e":[[5,5,5,5],[10,10,10,10],645],"r":[[24,24,24],[32,32,32],680],"move":[[0,0,0,0],[8,8,8,8],800]},
     "shadowgem":{"hp":118,"a":[[0,0,0,0],[0,0,0,0],0],"s":[[40,40,40,40],[2,2,2,2],1150],
-      "q":[[31,31,31,31],[5.5,5.5,5.5,5.5],835],"e":[[5,5,5,5],[10,10,10,10],662],"r":[[18,18,18],[33,33,33],760],"move":[[0,0,0,0],[8,8,8,8],520]},
+      "q":[[31,31,31,31],[5.5,5.5,5.5,5.5],835],"e":[[5,5,5,5],[10,10,10,10],662],"r":[[18,18,18],[33,33,33],760],"move":[[0,0,0,0],[8,8,8,8],null]},
     "jarl":{"hp":118,"a":[[0,0,0,0],[0,0,0,0],0],"s":[[40,40,40,40],[2,2,2,2],1150],
       "q":[[5,5,5,5],[7,6.7,6.4,6.1],710],"e":[[25,25,25,25],[6,5.7,5.4,5.1],670],"r":[[10,10,10],[34,31,28],960]},
     "wick":{"hp":118,"a":[[0,0,0,0],[0,0,0,0],0],"s":[[40,40,40,40],[2,2,2,2],1150],
@@ -54,6 +56,10 @@ export const combat = {
       "q":[[25,25,25,25],[5.5,5.2,4.9,4.6],670],"e":[[5,5,5,5],[9,8.6,8.2,7.8],350],"r":[[10,10,10],[38,35,32],960]}
   }
 };
+
+// Keep the full ability reach tied to the same Space distance as combat.py.
+combat.kits.shadowgem.move[2]=movement.bot.dodge*movement.player.dodgeTime*
+  combat.eclipseStep.dodgeLengths*combat.eclipseStep.hops;
 
 // Gameplay tables are shared by reference. Events and art keep the actor ID.
 for(const [hero,base] of Object.entries(combat.variants)){

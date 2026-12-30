@@ -47,7 +47,7 @@ import { rewards, unlocks, drawOrbits, WALL_TIME, WALL_CD, CHASE_HOOK_CD, POWER_
 import { drawVictory, lobbyParty } from "./celebration.js";
 import { drawOffshore } from "./scenery.js";
 import {banner,crews,vaultFoam,tideMark} from "./forts.js";
-import {portalFade,portalSign} from "./portal-sign.js";
+import {portalSign} from "./portal-sign.js";
 import { deckSeats, freeSeat, wideDeck, WORLD_W, WORLD_H, WALL, PACK_SPOTS, SPAWNS, HUB_ARCADES, PLATEAUS, itemPoint, crateBoxes, shotBlocks, hubBlocks, boundsFor, inLagoon, inPalm, LAGOONS, PALMS, HUB_W, HUB_H, HUB_MAPS, nearbyMap, HUB_DUMMY, INNER_X, INNER_R } from "./map.js";
 import { sfx } from "./audio.js";
 import {
@@ -88,7 +88,7 @@ function pitContact(x,y,r,actor){
 const respawnDelay = mode => isVoyage(mode) ? campaign.rift.respawn : mode === "hill" ? 5 : RESPAWN_DELAY;
 const CAMERA_HEIGHT = 620;
 const dashSpeed = f => f.hero ? movement.bot.dodge : f.level>=5 ? 815 : 740;
-const DODGE_TIME = 0.17;
+const DODGE_TIME = movement.player.dodgeTime;
 function dashDistance(f,dt){
   // Integrate a front-loaded speed curve. Its area is exactly the original dash.
   const remaining=Math.max(0,f.dodgeT),span=Math.min(dt,remaining);
@@ -360,7 +360,6 @@ export class Game {
     this.bombs = [];
     this.flags = [];
     this.prompt = "";
-    this.portalFade = 0;
     this.result = null;
     this.victory = null;
     this.partyUntil = 0;
@@ -393,6 +392,10 @@ export class Game {
     this.cssH = window.innerHeight;
     this.canvas.width = Math.floor(this.cssW * this.dpr);
     this.canvas.height = Math.floor(this.cssH * this.dpr);
+  }
+
+  get uiScale(){
+    return (this.uiScalePreview??this.combatCamera?.scale??100)/100;
   }
 
   get combatZoom(){
@@ -667,7 +670,6 @@ export class Game {
       else fighter.surf = 0;
     }
     this.prompt = this.promptText();
-    this.portalFade = this.place==="hub"?portalFade(this.portalFade,this.prompt===HUB_MAPS[0].label,realDt):0;
     this.expireUlt();
     const damping=Math.pow(.9,60*dt);
     let aliveParticles=0;
@@ -865,7 +867,7 @@ export class Game {
     }
     if(f.root>0){
       if(f.hero?.vortex){
-        if(hook&&!f.hookLock&&!f.grappleCd&&!f.grapple)this.fireGrapple(f);
+        if(hook&&!f.hookLock&&!f.grappleCd&&!f.grapple)this.fireGrapple(f,mx,my);
         f.hookLock=!!hook;
         if(f.grapple)this.pullGrapple(f,dt);
       }
@@ -900,7 +902,7 @@ export class Game {
       // queue an early press to teleport when the initial half-second ends.
       if(f.hero?.stepLeft||f.hero?.surfLeft>this.time-f.heroAt){
         f.hookIntent=0;
-        if(!f.grapple&&this.phaseName!=="podium")this.fireGrapple(f);
+        if(!f.grapple&&this.phaseName!=="podium")this.fireGrapple(f,mx,my);
       }else f.hookIntent=this.time+.11;
     }
     if(f.dashIntent>this.time&&!f.grapple&&!f.dodgeT&&(f.dodgeCharges??2)>0){
@@ -911,7 +913,7 @@ export class Game {
     f.spaceLock = dash;
     if(f.hookIntent>this.time&&!f.grappleCd&&!f.grapple&&this.phaseName!=="podium"&&!(f.look.key==="rift"&&f.dodgeT>0)){
       f.hookIntent=0;
-      this.fireGrapple(f);
+      this.fireGrapple(f,mx,my);
     }
     f.hookLock = !!hook;
     if(this.online){
@@ -2164,11 +2166,8 @@ export class Game {
           const tint="#52ecde";
           this.spark(f.x,f.y,tint,14);this.spark(p.x,p.y,tint,21);
           if(f.isPlayer){
-            this.sentStates.length=0;sfx.chime([294,440,659]);
-            if(msg.match.port.carriedBank){
-              sfx.brush(.32,175,4200,.29);sfx.brush(.67,3900,260,.23,.17);
-              sfx.thump(174,49,.46,.24);
-            }
+            this.sentStates.length=0;
+            sfx.playEffect("portal",.8);
           }
         }
         f.life=p.life;
@@ -2185,9 +2184,16 @@ export class Game {
         }
         f.dodgeT=f.dashIntent=f.hookIntent=f.paceX=f.paceY=0;
       }
+      const blink=p.look==="shadowgem"&&(p.hero?.legendTravel||f.hero?.legendTravel||
+        (p.hero?.legendStep!=null&&p.hero.legendStep!==f.hero?.legendStep));
       if(msg.match?.port?.locked){
         // Do not reconcile pre-storm movement against a frozen scene.
         f.x=f.tx=p.x;f.y=f.ty=p.y;f.angle=f.ta=p.a;f.moving=false;
+      }else if(blink){
+        // Even a blink shortened by cover is a discontinuity for both viewers.
+        f.segment=f.legendBrake=f.rangerRoll=null;
+        f.x=f.tx=p.x;f.y=f.ty=p.y;f.ta=p.a;
+        if(f.isPlayer)this.sentStates.length=0;
       }else if(f.isPlayer&&(p.hero?.disoriented||f.hero?.disoriented||p.hero?.legendTravel||f.hero?.legendTravel||
                (p.hero?.legendStep!=null&&p.hero.legendStep!==f.hero?.legendStep))){
         if(p.hero?.disoriented||p.hero?.legendTravel)sampleRemote(f,p,this.time,!f.hero?.disoriented&&!f.hero?.legendTravel);
@@ -2348,7 +2354,7 @@ export class Game {
           f.announced = false;
         }
       } else {
-        sampleRemote(f,p,this.time,transition||portalHop||!p.hp);
+        sampleRemote(f,p,this.time,transition||portalHop||blink||!p.hp);
         f.invuln=p.safe||0;
         f.dodgeT=p.dodge ? .12 : 0;
         if(p.knife&&!f.wasKnife){
@@ -3144,14 +3150,16 @@ export class Game {
     if (this.online && this.net) this.net.send({ t: "shield" });
   }
 
-  fireGrapple(f) {
+  fireGrapple(f,mx=0,my=0) {
     if(shiftLocked(f))return;
     const legend=combat.kits[f.look.key]?.move;
     if(legend||f.look.key==="king"||f.look.key==="rogue"){
       if(f.dodgeT>0)return;
       const {mouse,touch}=this.input;
-      const point=touch?null:this.screenToWorld(mouse.cssX,mouse.cssY);
-      const a=point?Math.atan2(point.y-f.y,point.x-f.x):f.angle;
+      // Like Space, prefer movement and fall back to the current aim.
+      const moving=f.look.key==="shadowgem"&&(mx||my);
+      const point=touch||moving?null:this.screenToWorld(mouse.cssX,mouse.cssY);
+      const a=moving?Math.atan2(my,mx):point?Math.atan2(point.y-f.y,point.x-f.x):f.angle;
       const d=point?Math.hypot(point.x-f.x,point.y-f.y):legend?.[2]??(f.look.key==="rogue"?combat.flashRange:310);
       if(this.stateAcc>=.033){this.stateAcc=.05;this.sendState(0)}
       this.net?.send({t:"cast",slot:"move",a,d:Math.round(d),
@@ -3825,7 +3833,7 @@ export class Game {
       else {
         f.loungeShadow=this.grounded;
         prepareActorLight(this,f);
-        carryTreasure(f,this.port,this.time,this.calm);
+        carryTreasure(f,this.model?null:this.port,this.time,this.calm);
         f.unarmed= ["versus","triumph","outro"].includes(this.phaseName) || f.wall>0 || f.gold;
         const cushion=this.place==="hub"&&deckSeats[f.seat];
         if(cushion){
@@ -3950,7 +3958,7 @@ export class Game {
     const {mouse,touch} = this.input;
     const feet={x:(this.player.x-view.camX)*view.scale+this.cssW/2,
       y:(this.player.y-(this.model?.height(this.player.x,this.player.y)??0)-view.camY)*view.scale*this.pitchScale+this.cssH/2,radius:36*view.scale*this.pitchScale};
-    const hud = {feet,abilityScale:(this.combatCamera?.scale??100)/100,calm:this.calm,chart:this.input.keys.has("KeyM")&&!this.chatOpen&&!this.port?.locked&&!this.port?.stage,port:this.port,layout:this.layout,
+    const hud = {feet,uiScale:this.uiScale,calm:this.calm,chart:this.input.keys.has("KeyM")&&!this.chatOpen&&!this.port?.locked&&!this.port?.stage,port:this.port,layout:this.layout,
       collisionOverlay:this.collisionOverlay,
       harborHint:this.harborHint,
       selected:this.selectedMonster, touch: !!touch, remaining:this.remaining, chase:this.chase,  frozen:this.frozen, linked:!this.linkLost,

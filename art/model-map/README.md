@@ -67,7 +67,7 @@ Paths end at a stair, a portal or another lane. Both data maps use linear RGBA8 
 | glade + rime + loam + indigo | four 1254 × 1254 | 4096 × 4096 | Indigo harbour, frost, autumn and amethyst |
 | leaves | 1254 × 1254 | 4096 × 4096 | Ivy, flowers, planter, rope and amethyst foliage |
 | orrery | 1254 × 1254 | 4096 × 4096 | Globe, pendant lantern, both wrecks and mooring |
-| crest + smuggler + portal + Emerald_Palms + sedge | 1448 × 1086 + 1983 × 793 + three 1254 × 1254 | 4096 × 4096 | Pirate insignia, pennant fence, portal fittings, palms and meadow grass |
+| crest + windrose + portal + Emerald_Palms + sedge | 1448 × 1086 + 2206 × 713 + three 1254 × 1254 | 4096 × 4096 | Pirate insignia, compass drape, portal fittings, palms and meadow grass |
 | haven | 627 × 485 + painted cells | 4096 × 4096 | Lantern ropes, foliage, marble and anchors |
 | basalt-blocks, basalt-crowns, basalt-carving | 4096 × 4096 per channel | 4096 × 4096 each | Courses, piers, coping, steps, scrolls and weathering |
 | basalt-mineral | 2 × 1254 × 1254 brushes and 4096 × 4096 drawings | 4096 × 4096 | Native-scale stone, fasteners and crystals |
@@ -86,11 +86,17 @@ The admiralty atlas contains a
 a 148 × 124 cap (483 × 406) and a 1179 × 621 timber panel (3850 × 2028).
 The globe and lantern in orrery use 418 × 745 and 261 × 702 regions
 (836 × 1490 and 522 × 1404 in-game). The crest
-and fence measure 2896 × 2172 and 3966 × 1586 in the game. Each side
+and compass drape measure 2896 × 2172 and 4096 × 1324 in the game.
+The two northern bases share the transparent [windrose painting](windrose.png)
+generated from the player's reference. The bake packs it at 2048 × 662
+before the learned 2× reconstruction. Each side
 of the atlas holds four 268 × 268 cells before super-resolution and 536 × 536
 each after. Each source crop is 627 × 627 except for the second right slot,
 which uses the entire 1254 × 1254 sedge sheet. The cask occupies
-2508 × 2508 pixels in cooper. Haven retains a 627 × 297
+2508 × 2508 pixels in cooper. The same atlas holds two pieces of the
+[1774 × 887 tidefire painting](tidefire.png). The 920 × 636 brazier and
+712 × 562 relief occupy 1840 × 1272 and 1424 × 1124 pixels after the
+same 2× reconstruction. Haven retains a 627 × 297
 pennant (1254 × 594 in-game).
 Dimensions are rounded from UV bounds. The packed wall, coast and court
 regions are listed in [meridian.md](meridian.md).

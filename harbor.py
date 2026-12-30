@@ -67,15 +67,18 @@ PORTAL_FRONT=(10*SCALE,2*SCALE,2*SCALE,2*SCALE)
 PORTAL_BACK=23*SCALE
 PORTAL_HALF_WIDTH=(20*SCALE,24*SCALE,24*SCALE,24*SCALE)
 
-def portal_crossing(start,end,runes=RUNES):
+def portal_crossing(start,end,runes=RUNES,fronts=PORTAL_FRONT):
     """Sweep accepted movement across the opening, even between packets."""
     for i,((x,y),(nx,ny)) in enumerate(zip(runes,PORTAL_AXES)):
         a=(start[0]-x)*nx+(start[1]-y)*ny
         b=(end[0]-x)*nx+(end[1]-y)*ny
-        front,width=PORTAL_FRONT[i],PORTAL_HALF_WIDTH[i]
+        front,width=fronts[i],PORTAL_HALF_WIDTH[i]
         if max(a,b)<front or min(a,b)>PORTAL_BACK:continue
         u=(start[0]-x)*ny-(start[1]-y)*nx
         v=(end[0]-x)*ny-(end[1]-y)*nx
+        # A portal extending onto the pad has a separate landing. Catch
+        # feet already inside when a roll or a stun ends, even at rest.
+        if front<=0 and front<=b<=PORTAL_BACK and abs(v)<=width:return i
         if a<front<=b or a>PORTAL_BACK>=b:
             edge=front if a<front else PORTAL_BACK
             if abs(u+(v-u)*(edge-a)/(b-a))<=width:return i
@@ -300,10 +303,10 @@ def crosses_cliff(a,b):
     # Blinks can clear low cover, but cannot bypass the stair gates.
     return bool(nav.sweep(a,b,.01,flying=True,coast=False))
 
-def portal_zones(runes):
+def portal_zones(runes,fronts=PORTAL_FRONT):
     return [[(x+nx*d-ny*w,y+ny*d+nx*w) for d,w in (
     (front,-width),(PORTAL_BACK,-width),(PORTAL_BACK,width),(front,width))]
-    for (x,y),(nx,ny),front,width in zip(runes,PORTAL_AXES,PORTAL_FRONT,PORTAL_HALF_WIDTH)]
+    for (x,y),(nx,ny),front,width in zip(runes,PORTAL_AXES,fronts,PORTAL_HALF_WIDTH)]
 
 PORTAL_ZONES=portal_zones(RUNES)
 
@@ -362,11 +365,12 @@ IDENTITY=("session","writer","pump","queue","party","special","lobby_look","bot"
 PACIFIC=SimpleNamespace(name="harbor",size=SIZE,center=CENTER,rim=FOREST,area=AREAS[0],
     ports=PORTS,bases=BASES,walls=WALLS,cover=COVER,cliffs=CLIFFS,arena=ARENA_COVER,
     camps=CAMPS,gates=GATES,routes=ROUTES,heals=ISLAND_HEALS,runes=RUNES,
-    nav=nav,gate_nav=gate_nav,zones=PORTAL_ZONES)
+    nav=nav,gate_nav=gate_nav,zones=PORTAL_ZONES,portal_front=PORTAL_FRONT)
 
 
 def challenge(chart):
     chart.area=prepare(chart.rim)
+    chart.portal_front=PORTAL_FRONT
     chart.zones=portal_zones(chart.runes)
     solids=json.loads(Path(__file__).with_name(chart.name+"-colliders.json").read_text())
     chart.nav=Field(chart.rim,solids,step=round(5*SCALE))
@@ -380,7 +384,10 @@ def model_chart(values):
     span=tuple(max(axis)-min(axis) for axis in zip(*HERO_CHART.rim))
     chart=model_terrain.build(HERO_CHART.size,span,values,heroes.CAMPAIGN["packRespawn"])
     chart.area=prepare(chart.rim)
-    chart.zones=portal_zones(chart.runes)
+    # The south-facing pool projects in front of the lintel. Start at its
+    # visible swirl, leaving the arrival point 15 map units up the lane.
+    chart.portal_front=(*PORTAL_FRONT[:2],-3*chart.model["sy"],PORTAL_FRONT[3])
+    chart.zones=portal_zones(chart.runes,chart.portal_front)
     return chart
 
 
@@ -710,7 +717,7 @@ class Harbor:
         if previous is None:
             source=next((i for i,pt in enumerate(self.chart.runes) if dist(origin,pt)<=PORTAL_REACH),None)
         else:
-            source=portal_crossing(previous,origin,self.chart.runes)
+            source=portal_crossing(previous,origin,self.chart.runes,self.chart.portal_front)
         if source is None:return
         if (p.get("stun_end",0)>now or p.get("root",0)>now or p.get("caught")
                 or p.get("hook_until",0)>now or p.get("dash_end",0)>now
@@ -719,6 +726,9 @@ class Harbor:
         destination=LINKS[source]
         tx,ty=self.chart.runes[destination]
         nx,ny=PORTAL_AXES[destination]
+        if self.model and destination==2:
+            # Land ahead of the south lintel, on the lane side of the pool.
+            ty-=18*self.chart.model["sy"]
         battle=self.room["battle"]
         if battle.magic.crossed(origin,self.chart.runes[source],19):return
         # Reserve a separate spot for each arrival, always on the island

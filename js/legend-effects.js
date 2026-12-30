@@ -1,5 +1,4 @@
 import {legends} from "./legends.js";
-import {combat} from "./combat-rules.js";
 import {drawEffects} from "./spell-vfx.js";
 import {geyser,splash,surf} from "./water-magic.js";
 import {sfx} from "./audio.js";
@@ -142,13 +141,22 @@ export function beginLegend(g,f,m){
   if(f){
     f.legendSlot=m.slot;f.legendAt=g.time;
     if(m.slot==="move")f.legendBrake=null;
-    if(m.look==="shadowgem"&&m.slot==="move"){
-      f.rangerRoll={at:g.time,a:m.a,x:m.x,y:m.y,duration:m.delay,roll:combat.eclipseStep.roll};
-    }
   }
   const list=g.legendSpells??=[];
   if(list.length>=48)list.shift();
-  const tail=water?.59:m.shape==="dash"?.14:.4;
+  if(m.look==="shadowgem"&&m.slot==="move"){
+    if(m.shape!=="blink")return;
+    const height=(x,y)=>g.model?.height(x,y)??0;
+    list.push({...m,start:g.time,life:.34,actor:f,
+      y:m.y-height(m.x,m.y),ty:m.ty-height(m.tx,m.ty)});
+    // The sample peaks at 260 ms. Start just before that transient so it
+    // lands on the flash. Leave a longer, lower tail on the second hop.
+    if(f?.isPlayer)sfx.playEffect("portal",m.hop?.64:.52,{
+      offset:.202,rate:m.hop?1.22:1.46,fadeAt:m.hop?.22:.075
+    });
+    return;
+  }
+  const tail=water?.59:.4;
   list.push({...m,start:g.time,life:m.delay+(m.count-1)*m.gap+tail,actor:f});
   if(!f?.isPlayer)return;
   const big=m.slot==="r",rush=m.slot==="move";
@@ -159,7 +167,6 @@ export function beginLegend(g,f,m){
     return;
   }
   if(m.look!=="shadowgem")return;
-  if(rush)return sfx.playEffect("shadowgem-roll",.78);
   if(m.slot==="q")return sfx.playEffect("shadowgem-starflight",.85);
   if(m.slot==="e"){
     sfx.playEffect("shadowgem-snare",.7);
@@ -236,6 +243,60 @@ function lane(c,m,u,p){
   c.restore();
 }
 
+function eclipse(c,m,age,p,calm){
+  const u=age/m.life,fade=(1-u)**2,burst=1-(1-u)**3;
+  const dx=m.tx-m.x,dy=m.ty-m.y;
+  c.save();
+  c.globalCompositeOperation="lighter";
+  if(!calm&&u<.55){
+    // Fine strands collapse into the landing. The actor never slides
+    // along the trail, even when the second hop stops short of a wall.
+    c.save();c.translate(m.x,m.y-43);c.rotate(Math.atan2(dy,dx));
+    const span=Math.hypot(dx,dy),left=span*burst*.8;
+    c.globalAlpha*=.72*(1-u/.55);
+    const stream=c.createLinearGradient(left,0,span,0);
+    stream.addColorStop(0,"#8235fc00");
+    stream.addColorStop(.46,"#9633ff88");
+    stream.addColorStop(.9,p.rim);
+    stream.addColorStop(1,white);
+    const width=Math.min(1,span/150);
+    for(const side of [-1,1]){
+      const arc=side*width;
+      c.beginPath();c.moveTo(left,arc*24);
+      c.bezierCurveTo(left+(span-left)*.29,arc*8,span-(span-left)*.36,-arc*27,span,0);
+      stroke(c,stream,1.6);
+      c.globalAlpha*=.24;stroke(c,stream,10);c.globalAlpha/=.24;
+    }
+    for(let i=0;i<12;i++){
+      const t=(i*.618+u*.58)%1,x=left+t*(span-left);
+      const y=width*Math.sin(i*31.7+m.hop)*28*(1-t);
+      lens(c,x,y,3+t*10,1.2,0,stream);
+    }
+    c.restore();
+  }
+  for(const arrival of [false,true]){
+    c.save();c.translate(arrival?m.tx:m.x,arrival?m.ty:m.y);
+    const r=arrival?36+burst*45:54-32*burst;
+    c.globalAlpha*=fade*(arrival?1:.74)*(calm?.52:1);
+    halo(c,0,-38,r*1.6,"#9332ffd9");
+    c.beginPath();c.ellipse(0,0,r,r*.44,0,0,tau);
+    stroke(c,p.accent,5);stroke(c,p.rim,1.6);
+    if(!calm){
+      for(let j=0;j<10;j++){
+        const a=tau*j/10+burst*(arrival?.89:-.7)+m.hop;
+        const x=Math.cos(a)*r,y=Math.sin(a)*r*.44-(j%3+1)*burst*36;
+        lens(c,x,y,2.7,5+j%4*2,Math.cos(a)*.38,j%2?p.rim:p.accent);
+      }
+      const height=arrival?49:38;
+      lens(c,0,-height,12,height+36*burst,0,p.accent);
+      lens(c,0,-height,4,height+14*burst,0,white);
+      lens(c,0,-height,46,2,0,p.rim);
+    }
+    c.restore();
+  }
+  c.restore();
+}
+
 export function legendFields(c,g,view,visible){
   const list=g.legendSpells;
   if(!list?.length)return;
@@ -244,44 +305,17 @@ export function legendFields(c,g,view,visible){
     const m=list[n],age=g.time-m.start,p=legends[m.look],f=m.actor;
     if(age<0||age>=m.life||g.port?.locked||f?.down||f?.respawn){list.splice(n,1);continue}
     if(!visible(view,m.x,m.y,m.reach+260))continue;
+    if(m.shape==="blink"){
+      eclipse(c,m,age,p,g.calm);
+      continue;
+    }
     if(m.look==="siren"){
       waterField(c,m,age,g.calm,water,!f?.isPlayer);
       continue;
     }
     const t=g.calm?0:age;
     c.save();c.globalCompositeOperation="lighter";
-    if(m.shape==="dash"&&f){
-      // Pin the wake to the cast ray. Turning after braking cannot drag it.
-      const step=f.rangerRoll;
-      if(!step?.roll||step.at!==m.start||step.stop!=null)m.life=Math.min(m.life,age+.12);
-      else if(age<=m.delay){
-        const along=(f.x-m.x)*Math.cos(m.a)+(f.y-m.y)*Math.sin(m.a);
-        m.distance=Math.max(m.distance||0,Math.min(m.reach,along));
-      }
-      const d=m.distance||0,burst=clamp((age-combat.eclipseStep.roll+.03)/.1);
-      const length=Math.min(d,62+burst*145);
-      c.translate(m.x,m.y);c.rotate(m.a);c.translate(d,0);
-      c.globalAlpha*=clamp((m.life-age)/.14)*(.31+.69*burst);
-      if(length>1){
-        const streak=c.createLinearGradient(-length,0,0,0);
-        streak.addColorStop(0,p.accent+"00");
-        streak.addColorStop(.55,p.accent+"8a");
-        streak.addColorStop(1,p.rim+"00");
-        c.beginPath();c.moveTo(-length,0);c.lineTo(0,0);
-        stroke(c,streak,2.6);
-        c.globalAlpha*=.74;
-        for(const sign of [-1,1]){
-          const bend=sign*(6+10*burst);
-          c.beginPath();c.moveTo(-length,-bend*.5);
-          c.bezierCurveTo(-length*.62,bend,-length*.2,bend,0,0);
-          stroke(c,streak,4);
-        }
-      }
-      if(!g.calm)for(let i=0;i<12;i++){
-        const w=(i/12+t*1.6)%1;
-        lens(c,-length*w,Math.sin(i*17)*(9+w*22),(.8+burst*14)*(1-w),1.6,0,p.rim);
-      }
-    }else for(let i=0;i<m.count;i++){
+    for(let i=0;i<m.count;i++){
       const u=age-m.delay-m.gap*i;
       if(u< -m.delay||u>=.4)continue;
       if(m.shape==="line")lane(c,m,u,p);

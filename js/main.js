@@ -99,17 +99,27 @@ let musicDrag = false;
 
 function overMusicButton(event) {
   const point = pointerOnCanvas(event);
-  return hitBox(point, musicButtonRect(point.h));
+  return hitBox(point, musicButtonRect(point.h,game.uiScale));
 }
 
 function volumeFromPointer(event) {
   const point = pointerOnCanvas(event);
-  const box = musicVolumeRect(point.h);
+  const box = musicVolumeRect(point.h,game.uiScale);
   if (!hitBox(point, box) && !musicDrag) return null;
   return Math.max(0, Math.min(1, (point.x - box.x) / box.w));
 }
 
 const actionFor=physical=>resolveKey(game.player?.look.key,physical);
+function matchSettings(){
+  game.menuOpen=true;
+  input.clear();
+  preferences.classList.add("in-match");
+  preferences.addEventListener("close",()=>{
+    preferences.classList.remove("in-match");
+    game.menuOpen=false;input.clear();canvas.focus();
+  },{once:true});
+  settings("general");
+}
 function release(physical){
   const action=actionFor(physical);
   if(action==="Mouse1")input.mouse.down=false;
@@ -118,9 +128,10 @@ function release(physical){
 function press(code,event){
   if(!code||game.menuOpen||game.consoleOpen||game.chatOpen)return;
   if(code==="Escape"){
-    if(game.phaseName==="hub"&&!game.invite&&!event.repeat){
-      event.preventDefault();document.getElementById("port-key").click();
-    }
+    if(event.defaultPrevented||event.repeat||game.invite)return;
+    event.preventDefault();
+    if(game.phaseName==="hub")document.getElementById("port-key").click();
+    else if(game.phase==="play")matchSettings();
     return;
   }
   if(code==="Mouse1"||code==="Mouse2"){
@@ -249,12 +260,7 @@ window.addEventListener("keydown", (event) => {
   if(preferences.open||port.open()||game.consoleOpen)return;
   if(event.code==="F7"&&!event.repeat&&!game.menuOpen&&!game.consoleOpen&&!game.chatOpen&&!game.victory){
     event.preventDefault();
-    game.menuOpen=true;
-    input.clear();
-    preferences.addEventListener("close",()=>{
-      game.menuOpen=false;input.clear();canvas.focus();
-    },{once:true});
-    settings("general");
+    matchSettings();
     return;
   }
   if(game.model&&!game.chatOpen&&event.code==="F6"){

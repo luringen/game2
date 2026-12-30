@@ -33,8 +33,11 @@
   #build-panel>div>div {padding:4px 0}
 }
 @media(pointer:fine){
-  #training {left:min(19vw,43vh,428px);bottom:min(10.5vw,15vh,156px)}
-  #build-panel {left:max(-18vw,-40vh,-410px);max-height:calc(79dvh - 40px)}
+  #training {
+    --dock-unit:min(100vw / 1190,min(1.22px,100vh / 865,100vw / 1200) * var(--ui-scale,1));
+    left:calc(275 * var(--dock-unit));bottom:calc(123 * var(--dock-unit));
+  }
+  #build-panel {left:calc(10px - 275 * var(--dock-unit));max-height:calc(100dvh - 123 * var(--dock-unit) - 48px)}
   #training:not(.earned) #build-toggle[aria-expanded="false"]:not(:hover,:focus-visible) {opacity:0}
 }
 @media(pointer:coarse){

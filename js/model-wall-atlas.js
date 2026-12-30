@@ -26,6 +26,8 @@ export const walls={
     bud:["gemgarden",[909,924,312,186],[830,1665,312,186]]
   },
   cooper:{
+    brazier:["tidefire",[42,96,920,636],[12,1270,920,636]],
+    fireRelief:["tidefire",[1006,162,712,562],[950,1270,712,562]],
     spring:["greenbank",[61,584,473,670],[1270,10,365,520]],
     fernBank:["greenbank",[23,13,575,543],[1649,10,384,363]],
     flatBank:["greenbank",[630,94,624,382],[1649,385,384,235]],
@@ -33,7 +35,7 @@ export const walls={
     geode:["geode",[0,0,1122,1402],[1270,544,365,456]]
   },
   haven:{
-    // The source garland still occupies the middle of the first row.
+    // Keep the original haven gutter clear above the marble floor.
     arena:["marble",[0,0,1254,1254],[12,502,870,870]],
     elder:["starbloom",[15,149,610,374],[1265,458,610,374]],
     aster:["starbloom",[632,174,613,343],[1215,849,613,343]],

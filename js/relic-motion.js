@@ -90,13 +90,9 @@ export function rangerRig(anchors,sk){
     const gait=ease(f.gait||0),phase=(f.stride||0)/(2*pi),breath=Math.sin(2.42*t);
     const slot=f.legendSlot,age=t-(f.legendAt??-10),shot=t-(f.firedAt??-10);
     const rollState=f.rangerRoll;
-    const shift=rollState?.roll,elapsed=rollState?t-rollState.at:0;
-    const u=rollState?elapsed/(shift||rollState.duration):2;
-    const recovery=rollState?.stop==null?1:1-ease((t-rollState.stop)/.085);
-    const dash=shift?(elapsed-shift)/(rollState.duration-shift):0;
-    const tuck=shift?ease(u/.16)*(1-ease((u-.86)/.23))*recovery:ease(u/.17)*(1-ease((u-.83)/.17));
-    const launch=shift?ease((u-.82)/.2)*(1-ease((dash-.61)/.39))*recovery:0;
-    const action=tuck+(1-tuck)*launch;
+    const u=rollState?(t-rollState.at)/rollState.duration:2;
+    const tuck=ease(u/.17)*(1-ease((u-.83)/.17));
+    const action=tuck;
     const fire=slot==="move"?shot:Math.min(age,shot);
     const cast=ease(fire/.12)*(1-ease((fire-.26)/.30)),release=ease((fire-.133)/.075);
     const draw=cast*(1-release)*(1-action),power=cast*(.74+.26*release)+.3*action;
@@ -126,21 +122,12 @@ export function rangerRig(anchors,sk){
     const drive=running*(1-cast)*(1-action);
     turn(local.rot[id.Spine],-pivot*.58,.135*drive,.045*(f.bank||0)*drive);
     turn(local.rot[id.Spine1],-pivot*.27,0,0);
-    if(launch){
-      // Uncoil directly into the long stride of Run_03. Keep the bow low
-      // and the upper body pitched into the burst until the braking step.
-      sample(local,sprint,(8+5*ease(dash))/(sprint.length-1),launch,false);
-      turn(local.rot[0],0,.21*launch,0);
-      turn(local.rot[id.Spine],0,.11*launch,0);
-      turn(local.rot[id.Head],0,-.24*launch,0);
-    }
     if(tuck){
       // The short dodge travels diagonally in the source clip. Rotate
       // the hips back onto the authoritative dash ray before blending.
       const fast=rollState.dash;
       sample(local,fast?dodge:roll,fast?(3+42*u)/49:(11+38*u)/55,tuck,false);
-      const heading=shift?Math.atan2(Math.sin(rollState.a)/.484,Math.cos(rollState.a)):rollState.a;
-      const offset=a-heading-(fast?pi/4:.09);
+      const offset=a-rollState.a-(fast?pi/4:.09);
       turn(local.rot[0],Math.atan2(Math.sin(offset),Math.cos(offset))*tuck,0,0);
     }
     // Never double the distance by applying the FBX/GLB root translation.

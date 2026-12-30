@@ -595,7 +595,7 @@ function treasureTrails(c,g,f,bag){
     }
     if(age>.46&&!b.arrived){
       b.arrived=true;
-      f.pack.bump=now;
+      if(f.pack)f.pack.bump=now;
     }
     if(age>.46){
       c.save();c.globalAlpha=Math.min(1,(1.45-age)*4);
@@ -627,9 +627,10 @@ function treasureTrails(c,g,f,bag){
 }
 
 export function backpack(c,g,f){
-  if(f.pack&&(f.lootFlights?.length||f.deposit||f.plunder?.length)){
-    const [u,v]=f.pack.screen||[];
-    const point=f.pack.target&&u!=null?c.getTransform().inverse().transformPoint({x:u,y:v}):{x:f.x,y:f.y-57};
+  // Model Map has no worn pack. Keep loot feedback aimed at the fighter.
+  if((f.pack||g.model)&&(f.lootFlights?.length||f.deposit||f.plunder?.length)){
+    const [u,v]=f.pack?.screen||[];
+    const point=f.pack?.target&&u!=null?c.getTransform().inverse().transformPoint({x:u,y:v}):{x:f.x,y:f.y-57};
     c.save();
     treasureTrails(c,g,f,point);
     f.lootFlights=f.lootFlights?.filter(b=>{
@@ -956,19 +957,21 @@ export function phaseHud(c,h,w,height){
     hint(p.carriedBank?"Carry 10,000 gold to win   ·   Lose 10% on death   ·   Gates in "+seconds+"s":"Bank "+rules.goal.toLocaleString("en-US")+" gold to win   ·   Gates open in "+seconds+"s",ice,102,16);
   }else if(phase==="islands"){
     const rune=!f.down?nearPortal(world,f):-1;
+    // Leave room beneath the scaled clock for the first hint.
+    const offset=Math.max(0,43*(h.uiScale??1)-44);
     if(p.huntIn!=null){
       const left=Math.max(1,Math.ceil(p.huntIn-(performance.now()-p.received)/1000));
-      hint("Treasure chest in "+left+(left===1?" second":" seconds"),left<=5?gold:ice,68,16);
+      hint("Treasure chest in "+left+(left===1?" second":" seconds"),left<=5?gold:ice,68+offset,16);
     }else if(p.hunt!=null){
-      hint("TREASURE HUNT    ◆    "+campaign.rift.huntGold+" GOLD",gold,68,16);
+      hint("TREASURE HUNT    ◆    "+campaign.rift.huntGold+" GOLD",gold,68+offset,16);
       if(home.progress>0){
         const span=Math.min(300,w*.52);
         plate(c,mid-span/2,height*.65,span,21);
         c.fillStyle="#ecae38";c.fillRect(mid-span/2+3,height*.65+3,(span-6)*home.progress,15);
         label(c,"Hold the circle   ·   "+Math.ceil((1-home.progress)*campaign.rift.huntHold)+"s",mid,height*.65+10,15,"#fff");
-      }else if(p.hunt<5)hint("A treasure has appeared at the center!",ice,114,16);
-    }else if(p.taken)hint((find(p.taken)?.name||"Pirate")+" claimed the treasure!",gold,68);
-    const at=p.hunt!=null&&p.hunt<5?159:p.huntIn!=null||p.hunt!=null||p.taken?115:70;
+      }else if(p.hunt<5)hint("A treasure has appeared at the center!",ice,114+offset,16);
+    }else if(p.taken)hint((find(p.taken)?.name||"Pirate")+" claimed the treasure!",gold,68+offset);
+    const at=offset+(p.hunt!=null&&p.hunt<5?159:p.huntIn!=null||p.hunt!=null||p.taken?115:70);
     if(rune>=0)hint("Walk through  →  "+directions[world.links[rune]],rune%2?"#dfbaff":ice,at);
     else if(h.harborHint?.end>h.time)hint(h.harborHint.text,gold,at);
     else if(!p.carriedBank&&!f.down&&distance(f,...world.bases[home.port].chest)<=rules.bank)

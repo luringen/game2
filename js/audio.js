@@ -41,7 +41,7 @@ const heroClips={
   rogue:["bolt","phantom","repulse","clone","swap","ambush","execute","flash"],
   dreadbeard:["shot"],
   siren:["tide-lance","q","e","r","move"],
-  shadowgem:["arrow","starflight","snare","bind","meteor-rain","meteor","roll","blink"],
+  shadowgem:["arrow","starflight","snare","bind","meteor-rain","meteor"],
   amora:["kiss","spiral","heartfall","bloom","soulmates","rush"]
 };
 
@@ -467,6 +467,7 @@ export class Sfx {
       ];
       // The practice range on the ship still needs casts and hit feedback.
       for(const [i,path] of [
+        ["portal","portal.mp3"],
         ["oak","update/OakTap.wav"],["brass","update/HelmClick.wav"],
         [33,"update/Wick-Triple.wav"],
         [34,"update/Dash1-solo.wav"],[35,"update/Star-Tide.wav"],

@@ -136,7 +136,7 @@ export class ModelMap {
     const world=layout[7];
     this.planes=world.model.planes;
     if(world.model.settings.monsters)loadWatch();
-    this.footprints=null;
+    this.footprints=this.silhouettes=null;
     this.panel.refresh(world.model.settings);
     this.renderer.upload(layout);
     this.chart=null;this.camZ=null;this.grid=null;
@@ -266,6 +266,11 @@ export class ModelMap {
     }
     if(this.collisions){
       const data=this.g.portCollision[0].data;
+      // Light red marks the projected obstacle. The darker outlines below
+      // retain the exact collision polygons used for walking at ground level.
+      this.silhouettes??=this.renderer.obstacles.reduce((p,points)=>path(points,p),new Path2D());
+      c.fillStyle="#e42a5052";c.fill(this.silhouettes);
+      c.strokeStyle="#ee355acc";c.lineWidth=2.5;c.stroke(this.silhouettes);
       c.strokeStyle="#b91b43";c.lineWidth=5;c.fillStyle="#9f113358";
       this.footprints??=data.solids.map((solid,i)=>{
         const z=this.layout[7].model.floors[i];

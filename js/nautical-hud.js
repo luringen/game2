@@ -198,12 +198,12 @@ function orbPanel(c,h,w,height,art,scale){
   c.restore();
 }
 
-export function captainHud(c,h,w,height,art,dock){
+export function captainHud(c,h,w,height,art,dock,bottom=height){
   const f=h.player,s=f.hero,mine=h.port?.ships.find(row=>row.id===f.id);
-  const scale=Math.min(1.12,w/(w<650?755:980),height/850);
+  const scale=Math.min(1.12,w/(w<650?755:980),height/850)*(h.uiScale??1);
   const cap=s.cap||100,goal=h.port&&h.layout[7].rules.goal;
   const active=dock>0&&orbs.complete&&orbs.naturalWidth>0;
-  if(active)orbPanel(c,h,w,height,art,dock);
+  if(active)orbPanel(c,h,w,bottom,art,dock);
   c.save();c.translate(h.touch&&h.lounge?46:10,6);c.scale(scale,scale);
   if(!active)ribbon(c,59,7,356,49);
   const xpHeight=h.xpLabel?26:0;

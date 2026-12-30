@@ -18,6 +18,12 @@ export function preferencesFor(game,panel,choices,onApply){
   const scope=el("binding-scope"),list=el("bind-list"),notice=el("bind-status");
   const tabs=[...panel.querySelectorAll("[data-page]")];
   const fields=[...panel.querySelectorAll("[data-camera],#quality,#calm,#show-fps,#blood-intensity")];
+  const scale=panel.querySelector('[data-camera="scale"]');
+  function previewScale(value){
+    game.uiScalePreview=value;
+    document.documentElement.style.setProperty("--ui-scale",game.uiScale);
+  }
+  previewScale(null);
   const read=input=>input.type==="checkbox"?input.checked:input.value;
   const write=(input,value)=>{if(input.type==="checkbox")input.checked=value;else input.value=value};
   const get=id=>el(id).value;
@@ -77,6 +83,7 @@ export function preferencesFor(game,panel,choices,onApply){
   },true);
   panel.oncontextmenu=e=>e.preventDefault();
   function preview(){
+    previewScale(scale.valueAsNumber);
     const sight=draft.sight;
     for(const k of Object.keys(standardSight)){
       const field=el("aim-"+k);
@@ -148,6 +155,7 @@ export function preferencesFor(game,panel,choices,onApply){
   };
   panel.addEventListener("close",()=>{
     if(draft)fields.forEach((field,i)=>write(field,old[i]));
+    previewScale(null);
     pending=draft=null;
   });
   return (selectedPage="bindings")=>{
