@@ -24,7 +24,7 @@ const profiles={
   rogue:{ready:rogueReady,face:"rogue",accent:"#b45aff",rim:"#68eedf",scale:7.18,ground:26,angle:1.45},
   amora:{ready:amoraReady,face:"amora",accent:"#ff548c",rim:"#ffc187",scale:7.55,ground:29,angle:1.55},
   siren:{ready:sirenReady,face:"siren",accent:"#22dbea",rim:"#38eaff",scale:6.95,ground:26,angle:1.55},
-  king:{ready:loadKing,face:"shadowform",accent:"#40ddef",rim:"#817ce9",scale:7.48,ground:26,angle:1.54}
+  king:{ready:loadKing,face:"shadowform",accent:"#39e7a9",rim:"#62d6ab",scale:7.48,ground:26,angle:1.54}
 };
 
 // Art direction for the close crops. X/Y are the image's focal position

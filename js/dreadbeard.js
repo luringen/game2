@@ -51,10 +51,10 @@ void main(){
   float core=exp(-18.*abs(r-.28+.15*(.75-f)))*(1.-rise)*hands;
   float aura=exp(-8.*r*r)*hands;
   ${focused?`float pulse=.92+.10*sin(2.2*t)+.48*clock.y;
-  vec3 violet=vec3(.44,.07,.95),lilac=vec3(.42,.93,1.);
+  vec3 jade=vec3(.035,.88,.55),mint=vec3(.58,1.,.85);
   float spark=trail*.74+core*.95+aura*.38;
-  vec3 fire=mix(vec3(.018,.012,.05),violet*.35,f*max(.12,1.-y))*smoke;
-  fire+=(violet*min(spark,.79)+lilac*max(0.,spark-.79))*pulse;
+  vec3 fire=mix(vec3(.01,.038,.033),jade*.35,f*max(.12,1.-y))*smoke;
+  fire+=(jade*min(spark,.79)+mint*max(0.,spark-.79))*pulse;
   float alpha=max(smoke*.64,min(1.,spark*.74));`:`vec3 violet=vec3(.54,.034,1.25);
   vec3 fire=mix(vec3(.015,.002,.025),vec3(.19,.012,.33),f*max(.12,1.-y)*.8)*smoke;
   float spark=trail*(1.+clock.z)+core*(1.08+clock.y)+.32*aura;
@@ -83,7 +83,7 @@ void main(){
 
 export function sparks(c,tip,t,glide,lift,preview,focused=false){
   c.save();
-  if(preview)violetRing(c,0,20,17.4,t);
+  if(preview)jadeRing(c,0,20,17.4,t);
   const opacity=c.globalAlpha;
   const count=focused?8+Math.round(8*tip.cast):28;
   for(let i=0;i<count;i++){
@@ -91,7 +91,7 @@ export function sparks(c,tip,t,glide,lift,preview,focused=false){
     const p=!focused&&i<8?tip.shoulders[i%2]:i%2?tip.hand:tip.offhand;
     const x=p.x/1.2+6*sin(27*i+4*u)+(i%2?1:-1)*u*3;
     c.globalAlpha=opacity*Math.sin(u*PI)*(focused?.8*tip.cast:.89);
-    c.fillStyle=focused?(i%3?"#9768ff":"#83efff"):i%3?"#c34bff":"#f8cfff";
+    c.fillStyle=focused?(i%3?"#34e49b":"#9dffe2"):i%3?"#c34bff":"#f8cfff";
     c.beginPath();c.ellipse(x,p.y/1.2-(i<8?11:19)*u,.19,.38,i,0,2*PI);c.fill();
   }
   if(glide){
@@ -110,13 +110,13 @@ function glow(c,x,y,r,color){
   c.fillStyle=g;
   c.fillRect(x-r,y-r,2*r,2*r);
 }
-export function violetRing(c,x,y,r,t){
+export function jadeRing(c,x,y,r,t){
   c.save();c.translate(x,y);c.scale(r,r*.49);
   const halo=c.createRadialGradient(0,0,.84,0,0,1.14);
-  halo.addColorStop(0,"#7958f000");halo.addColorStop(.53,"#7958f04d");halo.addColorStop(1,"#7958f000");
+  halo.addColorStop(0,"#23ce9100");halo.addColorStop(.53,"#23ce914d");halo.addColorStop(1,"#23ce9100");
   c.fillStyle=halo;c.fillRect(-1.14,-1.14,2.28,2.28);
   const edge=c.createLinearGradient(-1,-.4,1,.4);
-  edge.addColorStop(0,"#90acff");edge.addColorStop(.55,"#ab7cef");edge.addColorStop(1,"#63cfff");
+  edge.addColorStop(0,"#9bfadd");edge.addColorStop(.55,"#1bb887");edge.addColorStop(1,"#59ffc2");
   c.lineWidth=.024;c.strokeStyle=edge;
   c.globalAlpha*=.73+.065*sin(t*3);
   c.beginPath();c.arc(0,0,1,0,2*PI);c.stroke();

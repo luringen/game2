@@ -462,7 +462,7 @@ function castShadow(c,canvas,size,lounge,lift,field,deck){
 }
 // A new UV layout needs a new cache key for the whole set, including
 // the menu portrait. test_captains checks the revision against the files.
-const revisions={amora:"e67e8b60312d",moonclaw:"4e98128cf2a9",shadowform:"e9c666a56503",siren:"cefd1e62d58e"};
+const revisions={amora:"e67e8b60312d",moonclaw:"4e98128cf2a9",shadowform:"58c6f49eb265",siren:"cefd1e62d58e"};
 export function captainAsset(hero,file){
   const url=new URL("../img/"+file,import.meta.url);
   if(revisions[hero])url.searchParams.set("v",revisions[hero]);

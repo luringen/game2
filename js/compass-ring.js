@@ -1,5 +1,5 @@
 import {roseRing} from "./heart-magic.js";
-import {violetRing} from "./dreadbeard.js";
+import {jadeRing} from "./dreadbeard.js";
 import {linkAsync} from "./captain-pass.js";
 
 // Opposite highlights repeat every half turn. Keep the original 24 unique
@@ -100,7 +100,7 @@ export function compass(c,x,y,local,time,hero){
   const first=hero==="rift"?24:hero==="jarl"?36:0;
   const r=local?56:46,h=r*(first?.52:.575);
   if(hero==="amora")roseRing(c,r*.72,time);
-  else if(hero==="king")violetRing(c,0,0,r*.72,time);
+  else if(hero==="king")jadeRing(c,0,0,r*.72,time);
   else if(sheet){
     const i=first?first+Math.floor(time*6)%12:Math.floor(time*12)%24;
     c.drawImage(sheet,i%6*168,Math.floor(i/6)*144,168,144,-r,-h,r*2,h*2);

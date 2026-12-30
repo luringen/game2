@@ -13,7 +13,7 @@ vec3 eclipseSurface(vec3 pigment,vec3 N,float key,float rim,inout vec2 rm){
   float x=abs(rest.x),y=rest.y,z=rest.z;
   float tone=dot(pigment,vec3(.27,.53,.2));
   float warm=pigment.r-pigment.b;
-  float gold=smoothstep(.018,.105,warm+.05*rm.y)*smoothstep(.15,.43,tone);
+  float gold=smoothstep(.009,.079,warm+.061*rm.y)*smoothstep(.105,.32,tone);
   float cold=smoothstep(.012,.065,-warm);
   float mane=(1.-smoothstep(.19,.278,x))*smoothstep(.46,.61,z);
   float snout=(1.-smoothstep(.153,.215,x))*(1.-smoothstep(-.32,-.235,y))*smoothstep(.34,.48,z);
@@ -23,8 +23,8 @@ vec3 eclipseSurface(vec3 pigment,vec3 N,float key,float rim,inout vec2 rm){
   float ruby=clamp(.17+.71*leather-.56*obsidian+.29*smoothstep(-.23,-.14,z),0.,1.);
   vec3 armor=mix(vec3(19,17,22),vec3(66,13,25),ruby);
   armor=mix(armor,vec3(120,22,39),ruby*smoothstep(.08,.38,tone));
-  armor=armor*(.38+1.57*tone)+vec3(69,60,74)*tone*tone;
-  vec3 trim=mix(vec3(152,97,70),vec3(241,209,173),smoothstep(.22,.82,tone));
+  armor=armor*(.59+1.73*tone)+vec3(79,66,74)*tone*tone;
+  vec3 trim=mix(vec3(177,113,80),vec3(253,222,189),smoothstep(.22,.82,tone));
   vec3 dye=mix(armor,trim,gold);
   float strands=smoothstep(.018,.192,tone);
   vec3 snow=mix(vec3(119,116,131),vec3(200,197,206),strands);
@@ -49,9 +49,11 @@ vec3 eclipseSurface(vec3 pigment,vec3 N,float key,float rim,inout vec2 rm){
   float shine=pow(max(0.,dot(N,normalize(vec3(-.32,.44,1.)))),mix(38.,9.,rm.x));
   vec3 lit=mix(dye,snow,hair)/255.*(.61+.52*smoothstep(-.58,.81,key));
   lit+=mix(vec3(.29,.25,.32),vec3(.44,.33,.23),gold)*(shine*(1.-rm.x)*.74+rim*.52);
+  // Warm bounce keeps the pauldrons and red leather readable on a shaded deck.
+  lit+=vec3(.113,.066,.048)*(1.-hair)*(.48+rim+.44*gold);
   float pulse=.9+.1*sin(storm.x*3.4);
   lit=mix(lit,vec3(.25,.012,.044)*(.54+pigment.b),blade);
-  lit+=vec3(1.,.092,.17)*(pulse+.65*eclipsePower)*(crescent+eyes*1.35+tip+.16*aura+.075*paw);
+  lit+=vec3(1.,.092,.17)*(pulse+.65*eclipsePower)*(crescent*1.48+eyes*1.35+tip+.29*aura+.075*paw);
   lit+=vec3(1.,.43,.30)*(smoothstep(.59,.98,tip)*(.74+eclipsePower)+.58*crescent+.23*eyes+tip*eclipsePower);
   return lit;
 }
