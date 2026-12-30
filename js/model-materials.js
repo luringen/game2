@@ -646,7 +646,7 @@ export async function uploadMaterials(gl,program,signal){
   }
   signal.onabort=()=>worker?.terminate();
   try{
-    const versions={cooper:5,biomes:4,routes:3,crest:2,orrery:3,haven:2,lumen:2};
+    const versions={cooper:5,biomes:4,routes:4,crest:2,orrery:3,haven:2,lumen:2};
     // Fetch compressed bytes together, decode only one 4K bitmap at a time.
     const files=await Promise.all(assets.map(async name=>{
       const file=name==="routes"?"routes.png":name==="reliefMap"?"relief.webp":name+".webp";

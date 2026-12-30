@@ -14,15 +14,17 @@ function routes(){
   network.push([27,[...loop,...loop.slice(1,-1).reverse().map(([x,y])=>[-x,y]),loop[0]]]);
   for(const south of [false,true]){
     const sign=south?1:-1;
-    const cross=south?215:201, arch=south?417:416;
+    const cross=south?215:201, arch=south?419:415;
     const inner=south?109:87, high=south?342:321;
     const lane=[[0,high+35],[61,high+2],[130,high-3],[205,high-12],
                 [250,high-62],[298,cross+3],[360,cross-3],[402,161],
                 [405,inner],[406,30],[371,-1],[301,-1]];
     const map=([x,y])=>[x,sign*y-1.5];
-    const branch=[[0,arch],[0,high+35],[south?7:13,high-9],[south?32:-3,cross+53],[south?56:-31,cross-4]];
+    // Both portals face the midline. Continue straight across the ring
+    // road to the upper landing of each new stair (rows 451 and 798).
+    const branch=[[0,arch],[0,high+35],[0,cross],[0,south?193:154]];
     network.push([23,[...lane.slice(1).reverse().map(([x,y])=>[-x,y]),...lane].map(map)]);
-    network.push([24,branch.map(map)]);
+    network.push([32,branch.map(map)]);
     for(const side of [-1,1]){
       const stroke=(w,pts)=>network.push([w,pts.map(([x,y])=>map([side*x,y]))]);
       // Keep the lane on the open side of the battery end posts.

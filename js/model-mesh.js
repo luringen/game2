@@ -309,8 +309,18 @@ export function terrainMesh(layout){
       const rail=rect(...start,...end,k*5.2);
       const lip=rail.map(t=>at(t,h(t)+k*5));
       const base=rail.map(t=>at(t,Math.min(h(p),h(q))-k*5));
+      surface=mat.brass;
       belt(base,lip,.55,1);
-      quad(...lip,1.24);
+      if(b&&p[0]<mid&&s[0]>mid){
+        // Frame the portal-facing stairs in the same timber and brass as
+        // the adjacent walls. Keep both caps within the solid cheek.
+        face(...lip,mat.rail);
+        const inset=k*2.6/Math.abs(end[1]-start[1]);
+        for(const t of [inset,1-inset]){
+          const foot=mix(start,end,t);
+          block(chamfer(...foot,k*5.2,k*.52),h(foot)-k*3,k*12,k*.35,1,mat.post);
+        }
+      }else quad(...lip,1.24);
     }
     surface=mat.floor;
   }
@@ -640,23 +650,18 @@ export function terrainMesh(layout){
       dressWall(x,y,u,v);
       continue;
     }
-    const length=Math.hypot(u-x,v-y)/k;
     block(shape,z,h,k*.81,.96,shelf&&z===0?mat.emblem:mat.plain);
-    if(z===depth&&y===v&&length>245){
-      // Three independent insets follow the post spacing. Only the north
-      // fascia extends down into the pit on the camera-facing side.
-      const span=y<mid?62:78,outer=length*.5;
+    if(z===depth&&y===v){
+      // Each half-wall runs from its outer corner to the stair post.
+      // Only the north fascia is visible down to the pit floor.
+      const sign=Math.sign(x-mid),end=u+sign*18*k,cx=(x+end)*.5;
       const front=y+w*.5+.7,base=y<mid?depth+.7:.7,high=h+depth-base-k;
-      prop(mid,front,base,(span*2-14)*k,high,mat.frieze);
-      for(const sign of [-1,1]){
-        const cx=mid+sign*(outer+span)*.5*k;
-        prop(cx,front,base,sign*(outer-span-9)*k,high,mat.scroll);
-        if(y<mid){
-          prop(cx+sign*7*k,front+1,base+high-k*23,sign*34*k,26*k,mat.ivy);
-          prop(mid+sign*(outer-11)*k,front+1,base+high-k*22,-sign*13*k,25*k,mat.rope);
-        }
+      prop(cx,front,base,x-end,high,y<mid?mat.frieze:mat.scroll);
+      if(y<mid){
+        prop(cx+sign*21*k,front+1,base+high-k*23,sign*34*k,26*k,mat.ivy);
+        prop(x-sign*11*k,front+1,base+high-k*22,-sign*13*k,25*k,mat.rope);
       }
-      for(const a of [-1,0,1])lamps.push([mid+span*a*1.35*k,front,base,-1/(k*38)]);
+      lamps.push([cx,front,base,-1/(k*38)]);
     }
     // The exposed timber return in the violet quarter still carries its casks.
     if(shelf&&z===0&&x>mid&&Math.abs(y-mid)>300*m.sy){

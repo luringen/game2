@@ -33,7 +33,7 @@ class TestModelMap(unittest.TestCase):
                    life=self.actor.get("life",0))
         asyncio.run(server.on_state(self.room, self.actor, msg))
 
-    def test_six_ramps_in_both_directions(self):
+    def test_eight_ramps_in_both_directions(self):
         self.assertEqual(self.chart.size, harbor.HERO_CHART.size)
         for actual, expected in zip(zip(*self.chart.rim),zip(*harbor.HERO_CHART.rim)):
             self.assertEqual((min(actual),max(actual)),(min(expected),max(expected)))
@@ -60,7 +60,22 @@ class TestModelMap(unittest.TestCase):
                         x,y = spot(min(1,max(0,i/20)))
                         z = self.game.snapshot(self.now)["ships"][0]["z"]
                         self.assertAlmostEqual(z,a*x+b*y+c,places=1)
-        self.assertEqual(count,6)
+        self.assertEqual(count,8)
+
+    def test_portal_to_portal_through_arena(self):
+        for values in ({}, {"depth":205, "run":75, "width":75}, {"run":145, "width":135}):
+            with self.subTest(values=values):
+                self.game.change_model(values)
+                c = self.game.chart
+                north, _, south, _ = c.runes
+                self.assertTrue(c.nav.clear(north,south))
+                self.assertTrue(c.nav.clear(south,north))
+                self.assertTrue(server.clear_shot(self.room,north,south))
+                self.assertEqual(c.nav.height(*c.center),-c.model["settings"]["depth"])
+                for row in (470,754):
+                    self.assertTrue(c.nav.walk(*point(c,642,row)))
+                    for dx in (-90,90):
+                        self.assertFalse(c.nav.walk(*point(c,642+dx,row)))
 
     def test_stair_tuning_and_connectivity(self):
         for extreme in (1,2):
@@ -88,7 +103,7 @@ class TestModelMap(unittest.TestCase):
     def test_walls_stop_motion_blink_and_shots(self):
         c = self.chart
         for start,end in [((506,320),(506,384)),((280,116),(280,164)),
-                          ((639,435),(639,505)),((460,695),(408,763))]:
+                          ((552,435),(552,505)),((732,790),(732,720)),((460,695),(408,763))]:
             x,y = point(c,*start)
             u,v = point(c,*end)
             with self.subTest(start=start):

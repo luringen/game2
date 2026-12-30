@@ -87,7 +87,7 @@ assert(gate.vertices.some((v,i)=>i%13===11&&v===14),"missing lobby whirlpool");
 
 const layouts=JSON.parse(execFileSync("python",["-B","-c",[
   "import harbor, json, model_terrain",
-  "variants = [{}, *({k:v[i] for k,v in model_terrain.CONTROLS.items()} for i in [1,2])]",
+  "variants = [{}, *({k:v[i] for k,v in model_terrain.CONTROLS.items()} for i in [1,2]), dict(depth=205,run=75)]",
   "print(json.dumps([harbor.layout(chart=harbor.model_chart(v)) for v in variants]))"
 ].join("\n")],{encoding:"utf8",windowsHide:true,cwd:new URL("../",import.meta.url)}));
 
@@ -127,6 +127,13 @@ for(const layout of layouts){
   // a portal or a stair. Check the actual server collision polygons.
   const chartPoint=([x,y])=>[(x-mid)/world.model.k,(y-mid)/world.model.sy];
   const gates=world.runes.map(chartPoint);
+  for(const [x,y] of [gates[0],gates[2]]){
+    const road=paths.find(line=>Math.hypot(line[0][0]-x,line[0][1]-y)<2);
+    assert(road?.every(([u])=>Math.abs(u-x)<.01),"portal road must stay on the arena axis");
+    const landing=planes.find(([[p,,,s],a,b])=>b&&(p[0]+s[0])/2===mid&&(p[1]-mid)*y>0);
+    assert(landing,"missing stair facing the portal");
+    if(layout===layouts[0])assert(Math.abs(chartPoint(landing[0][0])[1]-road.at(-1)[1])<.01);
+  }
   for(const [ring,a,b] of planes){
     if(!a&&!b)continue;
     // The projected footpath can end partway up a longer F6 ramp.
@@ -288,6 +295,6 @@ for(const layout of layouts){
       assert(Math.abs(unproject(planes,x,y-z)-y)<.01);
     }
   }
-  assert.equal(stairs,6);
+  assert.equal(stairs,8);
 }
 console.log("Model Map mesh, walkability and aiming passed at default and both slider limits.");

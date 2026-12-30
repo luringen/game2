@@ -110,6 +110,7 @@ def build(size, span, values, respawn):
             top, end = y+sign*dy, v+sign*dy
             block([(l-ox,top-oy),(r-ox,end-oy),(r+ox,end+oy),(l+ox,top+oy)],
                   [z0,z1,z1,z0])
+        return ring
 
     bottom = 1026+55*run
     low_width = 37*width
@@ -133,8 +134,6 @@ def build(size, span, values, respawn):
             smooth.append(tuple(a*prev[d]+(1-a-b)*p[d]+b*nxt[d] for d in (0,1)))
     rim_half = smooth
     rim = polygon(rim_half + [(642,1110)] + reflect(rim_half[1:]))
-    arena = [(499,470),(785,470),(870,539),(870,681),
-             (805,754),(479,754),(414,681),(414,539)]
     for right in (False, True):
         def side(x):
             return 1284-x if right else x
@@ -207,25 +206,42 @@ def build(size, span, values, respawn):
             curves.append([polygon(arc),10*k,wall*.78])
             for p,q in zip(arc,arc[1:]):
                 rail(p,q,10,wall*.78,arc=True)
-        # Recessed arena. Close both diagonals and every vertical edge
-        # except the two staircase mouths.
+        # Recessed arena. Keep the two side entrances between the diagonals.
         wide = 29*width
         for p,q in [((499,470),(414,539)),((414,539),(414,600-wide)),
                     ((414,600+wide),(414,681)),((414,681),(479,754))]:
             rail(point(*p),point(*q),15,wall+depth,-depth)
-        for x,y in ((580,470),(564,754),(467,496),(470,744),(414,539),
+        for x,y in ((467,496),(470,744),(414,539),
                     (414,600-wide),(414,600+wide),(414,681)):
             post(side(x),y,20,wall*1.31+depth,-depth)
         stairs(point(414,600),point(414+65*run,600),wide,0,-depth)
         post(side(613),613,32,wall*1.44,-depth)
         for x,y in ((514,518),(521,663)):
             rings.append(pt(side(x),y))
-    for y, x in ((470,499),(754,479)):
-        rail((x,y),(1284-x,y),14,wall+depth,-depth)
+
+    def arena_entry(row, corner, start, end):
+        half = 40*width
+        for sign, x in ((-1,corner),(1,1284-corner)):
+            edge = 642+sign*half
+            rail((x,row),(edge,row),14,wall+depth,-depth)
+            post(edge+sign*10,row,20,wall*1.31+depth,-depth)
+        # Share the landing vertices with the pit floor. Each stair crosses
+        # the rim, so both the upper paving and the recessed floor need a cut.
+        _, left, right, _ = stairs((642,start),(642,end),half,0,-depth)
+        west, east = pt(corner,row), pt(1284-corner,row)
+        return [west,(left[0],west[1]),left,right,(right[0],east[1]),east]
+
+    north = arena_entry(470,499,470-19*run,470+27*run)
+    # Keep the southern lip clear of the ring road. The run recedes from
+    # the camera, so y - z must stay monotone even at maximum depth.
+    south_start = 754+min(44*run,48)
+    south = arena_entry(754,479,south_start,south_start-max(69*run,depth/sy+25))
+    arena = (north + polygon([(870,539),(870,681)]) +
+             south[::-1] + polygon([(414,681),(414,539)]))
     post(642,154,16,wall)
     post(642,1060,19,wall)
     # Ramps precede the underlying arena in both height samplers.
-    plane(arena,-depth)
+    surfaces.append([arena,0,0,-depth])
     runes = polygon([(642,190),(1086,608),(642,1024),(198,608)])
     ports = polygon([(230,238),(1054,238),(1054,974),(230,974)])
     nav = TerrainField(rim, solids, step=42)
