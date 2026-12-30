@@ -129,18 +129,26 @@ export function terrainMesh(layout){
       const length=Math.hypot(u-a,v-b);
       return [(b-v)/length,(u-a)/length];
     });
-    function out(i,f){
+    // At concave bends two foam strips can cover the same pixel. Give
+    // both shoulders the same depth profile and keep y-z unchanged so
+    // the stronger part of the wave wins without moving the shoreline.
+    function out(i,f,lift=1){
       const [x,y]=edge[i],[a,b]=normals[i];
-      return [x+a*f*k,y+b*f*k,z+1];
+      return [x+a*f*k,y+b*f*k+lift,z+lift];
     }
     for(let i=0;i<edge.length;i++){
       const j=(i+1)%edge.length;
-      face(out(i,-36),out(j,-36),out(j,66),out(i,66),mat.surf);
+      const a=out(i,-9,k*2),b=out(j,-9,k*2);
+      face(b,a,out(i,-36),out(j,-36),mat.surf);
+      face(a,b,out(j,66),out(i,66),mat.surf);
     }
     // Project the waterline in chart space. Recess each foot into
     // the cliff so the exposed rock stays behind the playable deck.
-    function strand(kind,x,y,width,height,sink){
-      prop(mid+x*k,mid+y*m.sy-sink*k,-sink*k,width*k,height*k,kind);
+    function strand(kind,x,y,width,height,sink,crest=sink-height){
+      // Recess the crest independently when it passes below a platform.
+      // Moving Y with Z preserves the painted silhouette in the game camera.
+      const ledge=(u,v,d)=>[mid+(x+u*width)*k,mid+y*m.sy-(v*height+d)*k,-d*k];
+      face(ledge(-.5,1,crest),ledge(.5,1,crest),ledge(.5,0,sink),ledge(-.5,0,sink),kind);
     }
     // Broad slate shelves follow the north and west shores of the garden.
     // Survey coordinates mark the centre of each waterline. Negative
@@ -154,7 +162,7 @@ export function terrainMesh(layout){
       [lily,-3,546,105],[fern,43,605,104],[flat,50,614,96]
     ]){
       const h=Math.abs(w)*(kind===fern?1.05:kind===lily?.84:.68);
-      strand(kind,col-642,row-606.5,w,h,row<160?22:14);
+      strand(kind,col-642,row-606.5,w,h,row<160?67:14);
     }
     strand(mat.spring,fountain.x,fountain.y,fountain.width,fountain.height,2);
     // The thin cliff strips turn with the shore. Interpolate the outer
@@ -180,11 +188,16 @@ export function terrainMesh(layout){
     // Inland edge of the ember cliffs. Lay the strip on the exposed deck
     // above the breakers, just outside the long wall of the western camp.
     rim(mat.emberBank,91,[[50,619],[36,680],[43,763],[42,840],[45,896]],-5);
-    rim(mat.lilacRim,105,[[1252,555],[1234,604],[1249,649],[1276,683],[1290,789]],4);
-    rim(mat.lilacRim,118,[[1291,803],[1273,880],[1244,927],[1230,973],[1191,1038],[1160,1085]],4);
+    rim(mat.lilacRim,105,[[1225,549],[1229,621],[1242,649],[1258,683],[1264,815]],4);
+    rim(mat.lilacRim,110,[[1260,781],[1252,880],[1238,927],[1230,973],[1191,1038],[1160,1074]],4);
     rim(mat.iceRim,105,[[1167,54],[1190,137],[1213,210],[1237,322]],3);
-    rim(mat.iceSpur,116,[[1230,306],[1266,412],[1278,456],[1261,527],[1241,555],[1222,574],[1215,624]],3);
-    strand(mat.iceShoal,590,-34,100,48,4);
+    rim(mat.iceSpur,116,[[1230,306],[1252,412],[1261,456],[1271,527],[1258,555],[1222,574],[1215,624]],3);
+    // Fit the inland shelves between the curtain and the breakers. They
+    // follow the deck so the edge of the boards cannot slice a shelf in half.
+    rim(mat.iceRim,94,[[1247,323],[1246,376],[1248,460],[1259,538],[1233,591]],-3);
+    rim(mat.lilacRim,91,[[1231,619],[1238,678],[1248,780],[1246,868],[1223,918]],-3);
+    strand(mat.iceShoal,596,-18,143,58,8);
+    strand(mat.bloomLedge,579,36,119,79,6);
     strand(mat.iceShelf,83,-459,178,86,19);
     strand(mat.iceShoal,204,-449,-177,66,21);
     strand(mat.iceShelf,493,-450,114,64,23);
@@ -195,8 +208,9 @@ export function terrainMesh(layout){
     const tide=landing+drop;
     // End just below each deck's coping. Use a short crop on the outer
     // returns so the rocks keep the same proportions as their neighbours.
-    rim(mat.mapleRim,111,[[64,997],[86,1031],[105,landing],[84,tide+32],[99,tide+59]],8,.61);
-    rim(mat.lilacRim,101,[[1191,989],[1168,landing],[1201,tide+21],[1187,tide+57]],8,.65);
+    const belowDeck=drop*m.sy/k+8;
+    rim(mat.mapleRim,111,[[64,997],[86,1031],[105,landing],[84,tide+32],[99,tide+59]],belowDeck,.61);
+    rim(mat.lilacRim,101,[[1191,989],[1168,landing],[1201,tide+21],[1187,tide+57]],belowDeck,.65);
     const waterline=510-bottom/m.sy;
     for(const sign of [-1,1]){
       const west=sign<0,outer=west?mat.mapleShoal:mat.lilacShoal;
@@ -206,10 +220,12 @@ export function terrainMesh(layout){
       // Keep the high cliff above the waterline free of breaker sprites.
       const flank=412-37*m.settings.width/100-42;
       strand(west?mat.maple:mat.elder,sign*flank,440,west?-62:62,43,3);
-      // A low rock toe below the two timber decks.
-      strand(outer,sign*411,tide-512,west?196:-196,35,drop+19);
-      strand(inner,sign*217,waterline-16,west?177:-181,rise*.77,13);
-      strand(outer,sign*223,waterline+6,west?-174:172,rise*.89,3);
+      // Recess separate rock toes under the ends of the deck. Their
+      // crests disappear behind the fascia, leaving only the waterline.
+      strand(outer,sign*466,tide-513,west?118:-114,38,belowDeck+5,belowDeck-4);
+      strand(inner,sign*370,tide-516,west?-124:120,36,belowDeck+4,belowDeck-4);
+      strand(inner,sign*216,waterline-16,west?174:-175,rise*.77,13);
+      strand(outer,sign*217,waterline+6,west?-174:173,rise*.89,3);
       strand(outer,sign*86,waterline-29,west?196:-188,rise*.93,12);
       strand(inner,sign*81,waterline+4,west?181:179,rise*.87,4);
     }
@@ -217,18 +233,18 @@ export function terrainMesh(layout){
     strand(mat.bloomLedge,636,231,102,90,27);
     strand(mat.bloomLedge,635,318,103,91,23);
     strand(mat.geode,grotto.x,grotto.y,grotto.width,grotto.height,3);
-    strand(mat.snowLedge,588,-300,125,106,0);
-    strand(mat.mooring,616,-261,142,62,0);
+    strand(mat.snowLedge,585,-298,125,106,0);
+    strand(mat.mooring,607,-258,142,62,0);
     strand(mat.anchorWreck,-567,439,84,163,0);
     strand(mat.bloomLedge,582,458,136,119,10);
     strand(mat.dragon,wreck.x,wreck.y,wreck.width,wreck.height,13);
-    for(const [x,y,w] of [[-255,561,180],[-107,564,-164],[-563,386,117],[-634,202,126],[-621,119,-105]]){
+    for(const [x,y,w] of [[-225,561,156],[-107,564,-164],[-563,386,117],[-625,202,121],[-611,119,-105]]){
       strand(mat.lava,x,y,w,Math.abs(w)*.51,7);
     }
-    for(const [x,y,w] of [[96,563,213],[231,554,-171],[603,158,112],[562,396,-110]]){
+    for(const [x,y,w] of [[96,563,213],[220,554,-166],[603,158,112],[562,396,-110]]){
       strand(mat.basaltVein,x,y,w,Math.abs(w)*.47,6);
     }
-    for(const [x,y,w] of [[164,-460,156],[588,-366,128],[647,-241,113],[636,-88,99]]){
+    for(const [x,y,w] of [[164,-460,156],[580,-366,128],[599,-113,90]]){
       strand(mat.iceTeeth,x,y,w,Math.abs(w)*.56,6);
     }
   }
@@ -429,6 +445,9 @@ export function terrainMesh(layout){
       continue;
     }
     const a=abut([x,y],[u,v],z),b=abut([u,v],[x,y],z);
+    // Reserve the last five units for the jamb instead of drawing two
+    // copings and two end faces in the same plane.
+    if(campEnds.has(i))b[0]-=Math.sign(u-x)*5*k;
     const n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/(k*71)));
     const shape=rect(...a,...b,w);
     const top=z+h;
@@ -453,24 +472,24 @@ export function terrainMesh(layout){
     if(campEnds.has(i)){
       // Finish the exposed end with a narrow stone jamb and bronze collars.
       const dir=Math.sign(u-x);
-      const jamb=rect(u-dir*5*k,v,u,v,w+.48*k);
+      const jamb=rect(...b,u,v,w+.48*k);
       block(jamb,z,h,.5*k,1.14,mat.pitStone,false);
       for(const row of [z+2*k,top-5*k,top-k]){
-        block(rect(u-dir*5.5*k,v,u,v,w+k),row,1.6*k,.4*k,1.06,mat.gilt,false);
+        block(rect(u-dir*5.5*k,v,u+dir*.5*k,v,w+k),row,1.6*k,.4*k,1.06,mat.gilt,false);
       }
     }
     if(!court&&y===v&&Math.abs(u-x)>62*k){
       const x0=(x+u)/2;
-      prop(x0,y+w*.51,top-10*k,k*11,k*18,mat.flame);
+      prop(x0,y+w*.51,top-8*k,k*10,k*16,mat.flame);
     }
     occlusion(shape,z,13*k,.48);
     if(court){
       if(x!==u&&y!==v){
         const [px,py]=mix([x,y],[u,v],.5);
-        const upright=chamfer(px,py,k*10,k*1.5);
+        const upright=chamfer(px,py,w+2*k,k*2);
         block(upright,0,h+4*k,k*.45,1.3,mat.pitTorch);
-        for(const z of [k*2,h-2*k])
-          block(chamfer(px,py,k*11,k*2),z,k*1.6,k*.42,1.2,mat.gilt,false);
+        for(const z of [k*2,h-2*k,h+2*k])
+          block(chamfer(px,py,w+3*k,k*2),z,k*1.6,k*.42,1.2,mat.gilt,false);
       }
       for(const row of [k*4,h-k*5]){
         block(rect(...a,...b,w+.9*k),row,k*1.35,k*.35,1,mat.gilt,false);
@@ -549,6 +568,7 @@ export function terrainMesh(layout){
       block(segment,0,Math.max(wallHeight,originalHeight),k*.9,1,mat.grey);
     }
   }
+  const landings=m.planes.filter(([,,slope])=>slope!==0).flatMap(([poly])=>poly);
   for(const [i,[x,y,w,h,z]] of m.posts.entries()){
     const d=Math.abs(x-mid)/k;
     if(z===0){
@@ -586,7 +606,11 @@ export function terrainMesh(layout){
         lamps.push([x,y+w*.55,z+Math.min(k*21,h*.46),1/(k*scale)]);
       }
       // Inward sconces light the floor even when the post faces east.
-      const offset=Math.sign(mid-x);
+      // The posts flanking the outer staircases face their own opening.
+      // Both lanterns used to face the centre of the island, burying one
+      // of them in the adjoining wall.
+      const jamb=landings.find(([u,v])=>Math.abs(y-v)<.01&&Math.abs(Math.abs(u-x)-5*k)<.01);
+      const offset=Math.sign((jamb?.[0]??mid)-x);
       if(sideGate)continue;
       if(dividerLights.has(i)){
         // One high sconce on the road face leaves both approaches clear.
@@ -613,23 +637,37 @@ export function terrainMesh(layout){
     block(chamfer(x,y,w,w*.1),z,h,k*1.35,1.04,lamp?mat.lamp:mat.post);
     if(lamp)lamps.push([x,y+w*.5,z+h*.39,1/(k*45)]);
   }
+  const firstGardenShadow=shadow.length/8;
   for(const [poly,h] of m.spires){
     const center=mix(poly[0],poly[2],.5);
     const ring=poly.map(p=>at(p,k*6)),peak=poly.map(p=>at(mix(p,center,.56),k*13));
     surface=mat.grey;
     belt(poly.map(p=>at(p,0)),ring,.43,.84);belt(ring,peak,.82,1.09);
     belt(peak,poly.map(()=>at(center,k*15)),1.28);
-    occlusion(poly,0,k*13,.69);
-    const side=Math.sign(center[0]-mid),north=center[1]<mid;
-    const accent=north?(side<0?mat.elder:mat.snowberry):(side<0?mat.maple:mat.elder);
-    const [x,y]=center;
-    prop(x+side*k*8,y+k*7,.3,k*59,k*46,accent);
-    prop(x-side*k*17,y+k*9,.3,k*28,k*17,north?mat.aster:side<0?mat.fern:mat.bud);
-    prop(x,y+k*19,.4,k*29,k*30,mat.chimney);
-    if(Math.abs(y-mid)<k*151||north&&side>0)vapor.push([x,y+k*19,k*24]);
-    else prop(x+side*k*20,y+k*6,.4,k*12,k*25,mat.flame);
+    const side=Math.sign(center[0]-mid),north=center[1]<mid,west=side<0;
+    const court=Math.abs(center[1]-mid)>200*m.sy;
+    // Keep the rear foliage and vent together inside the kerb, including
+    // the tighter turn between the southern diamond and the camp.
+    const x=center[0]-side*k*(court?4:12);
+    const y=center[1]+(court?(north?19:-15):0)*m.sy;
+    if(court){
+      const rim=chamfer(x,y,47*k,10*k).map(([a,b])=>[a,y+(b-y)*.77]);
+      for(const [i,p] of rim.entries()){
+        const q=rim.at(i-1),a=mix(p,[x,y],.08),b=mix(q,[x,y],.08);
+        face(at(q,4*k),at(p,4*k),at(p,0),at(q,0),mat.pitStone,.8);
+        face(at(a,4*k),at(b,4*k),at(q,4*k),at(p,4*k),mat.gilt);
+      }
+      occlusion(rim,0,k*7,.51);
+    }
+    const accent=north?(west?mat.elder:mat.snowberry):(west?mat.maple:mat.elder);
+    const width=court?37:43;
+    prop(x+side*k*5,y+k*4,.3,side*k*width,k*width*(north&&!west?.87:.73),accent);
+    prop(x-side*k*12,y+k*9,.3,k*24,k*15,north?mat.aster:west?mat.fern:mat.bud);
+    prop(x,y+k*13,.4,k*24,k*26,mat.chimney);
+    plantShadow(x,y+k*7,k*23,k*14,.69);
+    if(!court||north&&!west)vapor.push([x,y+k*13,k*21]);
+    else prop(x-side*k*16,y+k*6,.4,k*10,k*20,mat.flame);
   }
-  const firstGardenShadow=shadow.length/8;
   // Unlike masonry, the painted leaves don't hide the centre of their
   // footprint. Fade a filled ellipse out from the roots.
   function plantShadow(x,y,rx,ry,strength){
@@ -747,9 +785,9 @@ export function terrainMesh(layout){
       [443,divider+end*5,21],[443,divider+end*24,18],[520,217,27],[479,235,41],
       [507,240,29],[538,228,28],[544,195,31],[546,134,37],
       [106,245+delta,18],[124,242+delta,24],[157,244+delta,26],
-      [330,98,26],[352,149,25],[355,164,22],
-      [326,126,21],[358,56,24],[312,103,23],[339,44+delta*.5,22],
-      [349,52+delta*.5,24],[352,119,27],[362,155+delta*.5,32],
+      [319,99,23],[352,149,25],[327,164,22],
+      [326,126,21],[347,63,21],[312,103,23],[327,53+delta*.5,22],
+      [333,73+delta*.5,21],[352,119,27],[358,177,23],
       [108,364+delta,19],[91,404+delta,29],[204,352+delta,21],
       [170,449+delta,21],[224,381+delta,26],[550,175,27],
       [496,245+delta*.5,25],[524,102+delta*.5,31],
@@ -776,7 +814,7 @@ export function terrainMesh(layout){
     for(const [i,[col,row,size]] of [[529,343,39],[523,301,52],[495,275,37],[538,69,55],
         [491,82,42],[538,31,37],[514,16,30],[302,408,54],[341,425,57],[206,461,49],
         [134,455,44],[105,413,37],[118,363,32],[215,376,25],[219,175,35],
-        [148,187,45],[117,219,35],[96,239,28],[196,135,36],[242,64,26]].entries()){
+        [148,187,45],[117,219,35],[96,239,28],[196,135,36],[232,75,18]].entries()){
       const [x,y]=pos(col,row+(north?0:col<240?16:0));
       prop(x,y,.4,side*k*size,size*k*(i%3===0?.73:.62),i%3===0?leaves:spray);
       plantShadow(x,y-k*4,size*k*.41,size*k*.29,.48);
@@ -789,9 +827,9 @@ export function terrainMesh(layout){
       [495,63,38],[479,45,33],[583,108,52],[584,175,63],[569,262,54],
       [285,431,54],[259,423,45],[216,451,45],[94,439,41],[73,389,39],
       [121,362,31],[206,364,31],[198,159,49],[209,133,37],[218,112,42],
-      [112,241,29],[167,248,23],[102,164,33],[144,163,29],
-      [130,174,42],[103,179,34],[97,240,26],[308,72,35],[318,115,27],
-      [359,155,28],[361,119,38],[300,185,31],[357,195,32]
+      [112,241,29],[164,248,21],[102,164,33],[144,163,29],
+      [130,174,42],[103,179,34],[97,240,26],[313,83,27],[318,119,26],
+      [354,155,28],[355,123,26],[311,182,23],[353,196,26]
     ].entries()){
       const [x,y]=pos(col,row+(north?0:col<260?20:0));
       const art=i%4<2?leaves:i%4===2?spray:fringeArt;
@@ -825,7 +863,7 @@ export function terrainMesh(layout){
     }
     for(const [i,[col,row,size]] of [[488,near+19,40],[536,near+26,47],[536,far-15,45],
       [470,far-17,37],[199,433+delta,41],[127,424+delta,36],[97,374+delta,33],
-      [216,374+delta,48],[529,161,39],[316,77,32],[348,431,33],[104,243+delta,36]].entries()){
+      [216,374+delta,48],[529,161,39],[323,63,25],[348,431,33],[104,243+delta,36]].entries()){
       const [x,y]=pos(col,row);
       const kind=bloom?[mat.aster,mat.elder,mat.bluefern,mat.cluster][i%4]:
         !north&&!west?[mat.plume,mat.bud,mat.wisp][i%3]:i%2?mat.flowers:mat.fern;
@@ -834,7 +872,7 @@ export function terrainMesh(layout){
     }
     if(bloom){
       for(const [col,row,width] of [[111,211,42],[100,285,58],[67,344,53],[51,408,57],
-        [50,477,45],[63,535,51],[109,571,33],[396,136,35],[318,273,31],[278,321,33]]){
+        [50,477,45],[63,535,51],[109,571,33],[396,136,35],[356,243,31]]){
         prop(mid+(col-642)*k,chartY(row),.4,k*width,k*width*.61,row%2?mat.elder:mat.aster);
       }
       for(const [x,y] of [[107,291],[126,304],[102,526]]){
@@ -855,9 +893,8 @@ export function terrainMesh(layout){
   // Anchored to visible masonry and the crystal footprints. Narrow plant
   // silhouettes and small contact shadows keep the paving readable.
   for(const [x,y,w,kind] of [[539,340,61,mat.palm],[515,101,56,mat.palm],
-      [360,325,33,mat.thicket],[212,425,29,mat.thicket],[158,232,32,mat.thicket],
-      [305,365,39,mat.thicket],[373,93,39,mat.thicket],[508,195,32,mat.thicket],
-      [328,318,32,mat.thicket]]){
+      [212,425,29,mat.thicket],[151,232,28,mat.thicket],
+      [294,365,39,mat.thicket],[339,161,27,mat.thicket],[508,195,32,mat.thicket]]){
     const u=mid-x*k,v=mid-y*m.sy;
     prop(u,v,.41,k*w,k*w,kind);
     const root=[u-k*w*.21,v-k*4];
@@ -895,6 +932,27 @@ export function terrainMesh(layout){
     face(place(0,0),place(1,0),place(1,1),place(0,1),kind);
   }
   bank(mat.tidalGarden,120,664,91,136,2);
+  // The eastern portal sits at the join between frost and amethyst.
+  // Leave the two smoking vents and the face of the gate clear.
+  bank(mat.cluster,1167,632,82,55,2);
+  bank(mat.snowberry,1188,570,-47,43,2);
+  bank(mat.aster,1184,606,55,37,4);
+  bank(mat.plume,1179,656,62,32,2);
+  bank(mat.bud,1146,647,-39,23,3);
+  bank(mat.elder,1222,688,-47,34,3);
+  // Root the upper beds at the foot of the raised decks. Stop short
+  // of the stair cheeks even at the widest landing setting.
+  for(const [col,row,width] of [[121,194,41],[144,182,34],[176,174,31],
+      [284,174,36],[309,172,46],[355,166,35],[427,141,54],[496,140,38]]){
+    bank(col%2?mat.elder:mat.aster,col,row,width,width*.61,2);
+    bank(mat.snowberry,1284-col,row,-width,width*.88,2);
+  }
+  for(const [col,row,w,kind] of [
+    [61,236,48,mat.aster],[19,337,47,mat.bluefern],[12,396,37,mat.elder],
+    [108,190,43,mat.bluefern],[1168,189,42,mat.snowberry],
+    [1227,372,45,mat.snowberry],[1217,468,40,mat.snowberry],
+    [1199,875,48,mat.plume],[1170,939,42,mat.bud],[122,1002,41,mat.maple]
+  ])bank(kind,col,row,w,w*(kind===mat.snowberry?.89:kind===mat.maple?.81:.59),3);
   // A continuous skirt behind both southern camps and the portal.
   bank(mat.emberBank,359,1108,42,130,1);
   bank(mat.emberBank,539,1109,-31,96,1);
@@ -917,7 +975,7 @@ export function terrainMesh(layout){
     if(y!==v||z<=0||Math.abs(x-u)<200*k)continue;
     const cx=mid+Math.sign(x-mid)*382*k;
     prop(cx,y+20*k,z+h*.32,134*k,39*k,mat.garland);
-    lamps.push([cx,y+4*k,z+6*k,1/(47*k)]);
+    for(const dx of [-45,0,45])lamps.push([cx+dx*k,y+16*k,z+10*k,1/(40*k)]);
   }
   function torus(p,r,z,w,n=48){
     // Rounded profile, open centre.

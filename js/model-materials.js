@@ -92,25 +92,27 @@ vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone,out float shoulde
   vec2 zone=smoothstep(vec2(-85.),vec2(85.),loc);
   vec4 plan=textureGrad(routes,loc/1280.+.5,dx/1280.,dy/1280.);
   float edge=(.5-plan.a)*32.;
-  mat2 rotate=mat2(.7071,.7071,-.7071,.7071)/94.;
+  mat2 rotate=mat2(.7071,.7071,-.7071,.7071)/64.;
   vec2 lane=rotate*loc;
   vec3 slab=textureGrad(slate,lane,rotate*dx,rotate*dy).rgb;
   vec3 relief=textureGrad(reliefMap,lane,rotate*dx,rotate*dy).rgb;
-  vec2 n=transpose(rotate)*(relief.rg-.5)*53.;
+  vec2 n=transpose(rotate)*(relief.rg-.5)*36.;
   float grain=slab.g*(.93+dot(n,vec2(-.54,-.58)));
-  vec2 joint=abs(fract(lane*4.+.5)-.5)*23.5;
-  grain*=1.-.33*rimLine(min(joint.x,joint.y),.37,aa);
-  vec3 paving=vec3(.76,.76,.98)*grain+vec3(.019,.016,.028);
+  vec2 joint=abs(fract(lane*4.+.5)-.5)*16.;
+  grain*=1.-.24*rimLine(min(joint.x,joint.y),.24,aa);
+  vec3 paving=vec3(.81,.85,1.08)*grain+vec3(.021,.019,.036);
   vec3 base=mix(mix(vec3(.39,.65,1.04),vec3(.78,1.55,1.85),zone.x),
                 mix(vec3(1.48,.65,.59),vec3(.94,.56,1.39),zone.x),zone.y);
-  vec2 gardenUV=.5-.38*cos(loc*.024+vec2(noise2(loc*.021),noise2(loc.yx*.035)));
+  // Reflect the central area of the paintings at a constant texel density.
+  // The perimeter plants belong to the beds, never to the paving joints.
+  vec2 gardenUV=.19+1.24*abs(fract(loc/288.+vec2(.07,.18))-.5);
   vec2 quadrant=step(vec2(0.),loc);
-  vec4 meadow=textureGrad(biomes,(quadrant+gardenUV)*.5,dx/195.,dy/195.);
+  vec4 meadow=textureGrad(biomes,(quadrant+gardenUV)*.5,dx/465.,dy/465.);
   float ground=mix(.055,meadow.g,smoothstep(.15,.83,meadow.a));
   float noise=noise2(loc*.07)*.28+noise2(loc*.28)*.18;
-  vec3 field=base*(.021+.54*ground+.15*grain)*(.94+noise);
+  vec3 field=base*(.026+.37*ground)*(.94+noise);
   float hall=max(a.x-525.,min(a.y-429.,a.x-300.));
-  field=mix(field,oak*base*.72,smoothstep(-aa,aa,hall));
+  field=mix(field,oak*base*.45,smoothstep(-7.,28.,hall));
   vec3 brass=mix(vec3(.78,.385,.119),vec3(.61,.57,.45),zone.x*(1.-zone.y)*.65);
   brass*=.72+1.3*grain;
   // Circular spawn courts and four portal sills. Work in the same plan
@@ -140,7 +142,7 @@ vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone,out float shoulde
     path*=1.-.39*rimLine(radial,.56,aa)*step(20.,r)*step(r,62.);
     metalMask=max(metalMask,ring+step(29.,r)*step(r,62.)*rimLine(radial,.38,aa));
     path=mix(path,vec3(.008,.045,.086),1.-smoothstep(19.,21.,diamond));
-    metalMask+=rimLine(diamond-21.,1.16,aa)+rimLine(r-19.,.46,aa);
+    metalMask+=rimLine(diamond-21.,1.16,aa)+rimLine(diamond-16.,.48,aa);
     float gem=1.-smoothstep(8.-aa,8.+aa,diamond);
     vec3 team=loc.y<0.?(loc.x<0.?vec3(.01,.87,.94):vec3(1.,.026,.018)):
                        (loc.x<0.?vec3(1.,.34,.009):vec3(.81,.021,1.));
@@ -156,8 +158,9 @@ vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone,out float shoulde
     }else if(!northGate){
       // Terminate the brass fan at the inlay, with no second ring
       // showing behind the lintel where the two districts meet.
-      float fan=(1.-smoothstep(27.,29.,abs(gate.x)))*step(45.,gate.y);
-      metalMask=metalMask*apron+fan*rimLine(spokes(gate,28.),.56,aa)*(1.-smoothstep(76.,98.,rg));
+      float fan=step(45.,rg)*step(0.,gate.y)*step(abs(gate.x),.34*gate.y);
+      float rays=rimLine(spokes(gate,60.),.55,aa)*step(gate.y,78.);
+      metalMask=metalMask*apron+fan*max(rays,rimLine(gate.y-78.,.72,aa));
       path*=1.-.52*apron*exp(-abs(rg-48.)*.32);
     }
   }
@@ -281,14 +284,14 @@ vec3 floorLight(vec3 wood,float relief,vec4 stone){
     if(kind==${surface.floor}||kind==${surface.bed}||kind==${surface.arena}){
       vec2 lamp=(source.xy-chart.x)/vec2(unit,chart.y);
       bool warm=source.w>0.&&!violet;
-      float power=warm?1.+.046*sin(clock*3.7+lamp.y*.12+sin(clock*4.9+lamp.x)):.97;
-      if(warm&&lamp.x< -72.&&lamp.y>80.)power*=1.53;
+      float power=warm?1.22+.055*sin(clock*3.7+lamp.y*.12+sin(clock*4.9+lamp.x)):.97;
+      if(warm&&lamp.x< -72.&&lamp.y>80.)power*=1.19;
       vec3 l=normalize(vec3(-d.xy,max(.22,-d.z)));
       float gleam=reflection(n,l,stone.z);
       // Leaf shade absorbs the outer penumbra in the western grove.
       float rim=fall*power*(.6+.4*fall)*mix(1.,fall*(warm?1.24:.96),shade);
       diffuse+=hue*rim*(min(wood,vec3(.19))*(1.+1.2*max(dot(l,n),0.))+vec3(.032));
-      spec+=hue*rim*mix(.017,min(.82,gleam*10.1),stone.w)*(warm?1.:.52);
+      spec+=hue*rim*mix(.017,min(.88,gleam*11.2),stone.w)*(warm?1.:.52);
     }else{
       diffuse+=hue*fall*fall*(min(wood,vec3(.19))*2.4+vec3(.038));
       d.y-=.26;
@@ -431,12 +434,6 @@ void main(){
       }
       box/=2048.;
       texel=textureGrad(haven,box.xy+box.zw*clamp(t,.003,.997),su*box.zw,sv*box.zw);
-      if(kind==${surface.pitStone}&&loc.x>252.&&loc.y>53.){
-        vec4 slab=vec4(${walls.haven.gemWall[2]})/2048.;
-        vec2 size=slab.zw*vec2(.84,.6);
-        vec3 quartz=textureGrad(haven,slab.xy+slab.zw*vec2(.08,.27)+uv*size,su*size,sv*size).rgb;
-        texel.rgb=mix(texel.rgb,quartz,step(.32,uv.y)*step(uv.y,.82));
-      }
     }
     else if(beacon)texel=vec4(1.);
     else if(detail){
@@ -466,6 +463,9 @@ void main(){
       else if(shore||reef||harbor||kind==${surface.emberFern})texel=textureGrad(reefs,cell,su*box.zw,sv*box.zw);
       else if(purplePlants)texel=textureGrad(leaves,cell,su*box.zw,sv*box.zw);
       else texel=textureGrad(lumen,cell,su*box.zw,sv*box.zw);
+      // The lower right of the frost painting includes isolated pixels
+      // from the next ice spur. Preserve the wide crest at the top.
+      if(kind==${surface.iceRim}&&q.y>.32&&q.x>.88)texel.a=0.;
     }
     else if(kind==${surface.outcrop})texel=textureGrad(slate,p,dx,dy);
     else if(kind==${surface.tuft}){
@@ -531,7 +531,7 @@ void main(){
         texel.rgb+=vec3(.11,.71,.64)*foam*3.6;
       }
       if(kind==${surface.surf}){
-        float foam=(1.-smoothstep(.17,.95,uv.y))*(.66+.34*sin(uv.y*17.+clock*1.4+q.x*22.));
+        float foam=(1.-smoothstep(0.,.95,uv.y))*(.66+.34*sin(uv.y*13.+clock*1.4+q.x*22.));
         texel.rgb+=foam*vec3(.23,.94,.87)*(.004+1.88*breakwater.g);
       }
     }else texel=textureGrad(admiralty,p,dx,dy);
@@ -609,10 +609,14 @@ void main(){
         float band=rimLine(edge-.032,.019,.016);
         metalMask=max(metalMask,band);
         pigment=mix(wood*1.26,vec3(.8,.42,.18),band*.63);
-        if(frost)pigment+=smoothstep(.08,.39,noise2(loc*.127)+.4*noise2(loc*.44))*vec3(.26,.39,.49);
+        if(frost){
+          float drift=noise2(loc*.106)+.31*noise2(loc*.49);
+          float snow=smoothstep(.16,.43,drift)*smoothstep(.025,.11,edge);
+          pigment+=snow*vec3(.14,.21,.27);
+        }
       }
-      vec3 dielectric=frost?vec3(.82,1.23,1.51):ember?vec3(.74,.58,.52):
-                      quartz?vec3(1.35,.59,1.51):vec3(.90,.89,.97);
+      vec3 dielectric=frost?vec3(.92,1.14,1.34):ember?vec3(.94,.83,.80):
+                      quartz?vec3(1.04,.89,1.25):vec3(.97,.98,1.08);
       vec3 bronze=pigment*(ember?vec3(1.,.76,.70):vec3(1.,1.24,1.22));
       if(frost&&kind!=${surface.pitTorch})bronze=mix(bronze,vec3(.57,.72,.95)*(.18+1.8*grain),.26*(1.-glass));
       pigment=mix(pigment*dielectric,bronze,metalMask);
@@ -644,7 +648,6 @@ void main(){
       if(kind==${surface.pitTorch})rgb+=wood*vec3(.69,.21,.03)*metalMask;
       rgb+=vec3(2.07,.75,.03)*glass*(1.+.055*sin(clock*4.25+loc.x));
       if(ember)rgb+=vec3(.15,.021,.002)*smoothstep(.8,1.,uv.y)*metalMask;
-      if(quartz)rgb+=wood*vec3(.43,.11,.73)*smoothstep(.2,.6,wood.b-wood.g);
     }
     else if(harbor){
       rgb=wood*vec3(.68,.74,.72);
@@ -738,7 +741,12 @@ void main(){
     else if(kind==${surface.brass})rgb=alloy*.68;
 
     else if(kind==${surface.rail})rgb=min(uv.y,1.-uv.y)<.052?alloy*.63:wood*1.9+vec3(.006,.011,.016);
-    else if(kind==${surface.skirt})rgb=wood*vec3(.16,.27,.39)*(.32+light.x);
+    else if(kind==${surface.skirt}){
+      // Neutral basalt below both tiers. The foundation darkens near
+      // the water instead of turning solid black behind the stair runs.
+      float rise=smoothstep(-72.,12.,world.z/unit);
+      rgb=wood.g*vec3(.64,.77,1.08)*(.53+light.x)*mix(.58,1.,rise);
+    }
 
     else{
       float y=min(uv.y,1.-uv.y);

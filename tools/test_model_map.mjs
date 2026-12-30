@@ -1,7 +1,7 @@
 // Consume a real wire layout so prediction, targeting and geometry stay aligned.
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
-import {CampaignField} from "../js/harbor-collision.js";
+import {CampaignField,inside} from "../js/harbor-collision.js";
 import {elevation,unproject} from "../js/model-map.js";
 import {terrainMesh} from "../js/model-mesh.js";
 import {readFileSync} from "node:fs";
@@ -173,7 +173,9 @@ for(const layout of layouts){
     }
   }
   const {settings,k,sy}=world.model;
-  const coping=[],caps=[],supports=[],types=new Map();
+  const coping=[],caps=[],supports=[],sconces=[],types=new Map();
+  const decks=planes.filter(([,a,b,c])=>!a&&!b&&c<0);
+  assert.equal(decks.length,2);
   for(const sign of [-1,1]){
     const at=(x,y)=>[mid+sign*(642-x)*k,mid+(y-606.5)*sy];
     assert(field.walk(...at(350,248)),"stair shelf still blocks movement");
@@ -201,6 +203,12 @@ for(const layout of layouts){
     if(kind===surface.pitRail)coping.push([x,y,z]);
     if(kind===surface.pitCap)caps.push([x,y,z]);
     if(kind===surface.grey)supports.push([x,y,z]);
+    if(kind===surface.sconce)sconces.push([x,y]);
+    if(kind===surface.chimney){
+      // Check the silhouette in the same overhead projection as the inlay.
+      const col=Math.abs(x-mid)/k,row=Math.abs(y-z-mid)/sy;
+      if(row>200)assert(Math.hypot(col-412,row-368)>73,"vent overlaps court trim");
+    }
     if(details.has(kind)){
       if((kind>=surface.mapleRim&&kind<=surface.iceShoal)||kind===surface.basaltVein){
         const zone=details.get(kind);
@@ -208,6 +216,12 @@ for(const layout of layouts){
         assert(zone===2?x<mid+23*k:x>mid-23*k,"wrong coast");
         assert(zone===1?y<mid+48*sy:y>mid-64*sy,"wrong coast "+kind);
       }else assert.equal((x>mid?1:0)+(y>mid?2:0),details.get(kind),"detail quadrant "+kind);
+      if(kind===surface.lava||kind===surface.basaltVein||
+         (kind>=surface.mapleRim&&kind<=surface.lilacShoal)){
+        for(const [ring,,,deckZ] of decks){
+          assert(z<deckZ||!inside(x,y-z+deckZ,ring),"coastal shelf over timber deck");
+        }
+      }
       // Keep the new cascades outside the two timber walkways.
       if(kind===surface.geode)assert((x-mid)/k>600,"grotto covers the eastern path");
       if(kind===surface.spring)assert((mid-x)/k>595,"spring covers the western path");
@@ -216,6 +230,18 @@ for(const layout of layouts){
         assert(Math.abs(x-mid)/k>412+37*settings.width/100,"clear stair approach");
       }
       continue;
+    }
+  }
+  // Both lamps must extend into the opening at the street end of each
+  // outer stair, even when the stair width and run change.
+  for(const [poly,,slope,c] of stairs){
+    if(!slope)continue;
+    const cx=(poly[0][0]+poly[2][0])/2;
+    for(const [edge,row] of poly){
+      if(Math.abs(slope*row+c)>.01)continue;
+      const inward=Math.sign(cx-edge);
+      assert(sconces.some(([x,y])=>y>row&&y<row+12*k&&
+        (x-edge)*inward>k&&(x-edge)*inward<13*k),"hidden stair lantern at "+[edge,row]);
     }
   }
   // Check GPU positions against the actual collision span, including
@@ -250,7 +276,7 @@ for(const layout of layouts){
     }
   }
   for(const [name,id] of Object.entries(surface)){
-    // gemWall is a subregion of the shared pitStone material.
+    // The old amethyst panel remains in the atlas only.
     if(id!==surface.gemWall&&id!==surface.pitAnchor)assert(types.has(id),name+" missing from terrain");
   }
   assert(!types.has(surface.pitAnchor),"obsolete objective pillars");
