@@ -8,7 +8,7 @@ import {tempestForms} from "./tempest-forms.js";
 import {legends} from "./legends.js";
 import {monkReady} from "./monk.js";
 import {monkMoves} from "./monk-motion.js";
-import {legendModels,loadKing,amoraReady,sirenReady,rogueReady,emberReady,wickReady,riftReady} from "./rift.js";
+import {legendModels,loadKing,amoraReady,sirenReady,rogueReady,emberReady,wickReady,riftReady,suncoilFace} from "./rift.js";
 import {stormIconsReady} from "./storm-assets.js";
 import {menuLoop,still} from "./portraits.js";
 import {eclipseFang} from "./eclipse-fang.js";
@@ -16,7 +16,7 @@ export {eclipseFang};
 const skinsByHero={
   rift:{...eclipseFang,storage:"sea-bloodfang-skin"},
   rogue:{hero:"rogue",id:"suncoil",name:"Suncoil",storage:"sea-phantom-skin",accent:"#ffb637",
-    rim:[1,.73,.32],face:"img/entry/citadel/suncoil-face.webp"}
+    rim:[1,.73,.32],face:suncoilFace}
 };
 
 // Same rigs, equipment, ability art and idle states as in the match. These
