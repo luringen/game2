@@ -188,6 +188,7 @@ export function terrainMesh(layout){
   }
   function block(poly,z,h,bevel=k*.94,t=1,style=mat.plain){
     const post=poly.length===8,rail=poly.length===4;
+    const start=materials.length;
     const lo=poly.map(p=>at(p,z)),upper=poly.map(p=>at(p,z+h-bevel));
     const top=poly.map(([x,y],i)=>{
       const [a,b]=poly[(i+1)%poly.length],[c,d]=poly.at(i-1);
@@ -213,7 +214,17 @@ export function terrainMesh(layout){
       const uv=top.map(([x,y])=>[(x-left)/w,(y-north)/d]);
       for(let i=2;i<top.length;i++)tri(top[0],top[i-1],top[i],t*1.1,null,[uv[0],uv[i-1],uv[i]]);
     }
-    surface=mat.floor;occlusion(poly,z);
+    if(style===mat.grey){
+      for(let i=start+2;i<materials.length;i+=3)materials[i]=style;
+    }
+    surface=mat.floor;
+    if(style===mat.grey){
+      // Painted silhouettes expose parts of the old square footprints.
+      // Soften the contact all the way through to the wall's centre.
+      const centre=at(mix(poly[0],poly[poly.length/2],.5),z+.12);
+      for(let i=0;i<poly.length;i++)tri(centre,at(poly[i],z+.12),at(poly.at(i-1),z+.12),0,[.48,.21,.21]);
+      occlusion(poly,z,k*11,.21);
+    }else occlusion(poly,z);
   }
   const cuts=[boundary],inner=[arena[0]];
   for(const [poly,a,b,c] of m.planes.slice(0,-1)){
@@ -295,17 +306,180 @@ export function terrainMesh(layout){
     }
     return corners;
   });
-  for(const [i,[x,y,u,v,w,h,z]] of m.rails.entries()){
-    const shape=shapes[i];
-    const length=Math.hypot(u-x,v-y)/k;
-    const crest=y===v&&length>=60&&length<150&&z===0;
-    block(shape,z,h,k*.81,.96,crest?mat.emblem:mat.plain);
-    if(crest&&length>100){
-      const sign=Math.sign(u-x),lip=y+w/2+.5;
-      prop(x+sign*16*k,lip,h-24*k,sign*27*k,27*k,mat.ivy);
-      prop(u-sign*15*k,lip,h-21*k,-sign*24*k,23*k,mat.ivy);
-      if(y<mid)prop(u-sign*14*k,lip+k,1,26*k,26*k,mat.planter);
+  // Use the surveyed ground-level barricades, mirrored on the east.
+  // Leave the central arena, portal frames and upper/lower decks intact.
+  const districtWall=(x,y,z)=>z===0&&Math.abs(x-mid)>k*35&&Math.abs(y-mid)>80*m.sy&&
+    !(x>mid&&x<mid+100*k&&y>mid); // The timber shelf at the south portal
+  const chartY=row=>mid+(row-606.5)*m.sy;
+  const wallHeight=m.settings.wall*m.settings.scale/100;
+  const posts=new Map(m.posts.map(p=>[[p[0],p[1]].join(),p]));
+  // Each row in a profile gives world Y, elevation and UV along
+  // a folded fascia. Optional cross cuts preserve inset proportions.
+  function clad(kind,a,b,points,cuts=[[0,0],[1,1]]){
+    surface=kind;
+    for(let i=1;i<points.length;i++){
+      const [rear,high,j]=points[i-1],[front,low,f]=points[i];
+      for(let c=1;c<cuts.length;c++){
+        const [s,us]=cuts[c-1],[t,ut]=cuts[c];
+        const h=a+(b-a)*s,g=a+(b-a)*t;
+        const p=[h,rear,high],q=[g,rear,high],m=[g,front,low],n=[h,front,low];
+        tri(p,q,m,1,null,[[us,j],[ut,j],[ut,f]]);
+        tri(p,m,n,1,null,[[us,j],[ut,f],[us,f]]);
+      }
     }
+  }
+  function dressWall(x,y,u,v){
+    const column=Math.round(642-Math.abs(x-mid)/k),row=Math.round((y-mid)/m.sy+606.5);
+    const north=y<mid,ice=x>mid&&north,violet=x>mid&&!north;
+    const post=posts.get([x,y].join())||posts.get([u,v].join());
+    const height=wallHeight*1.38;
+    const returns=y===v&&Math.abs(Math.abs(u-x)/k-36)<.01;
+    const thickness=returns?k*13:post?.[2]??k*20;
+    // Keep the post cap, front face and ground contact at the exact
+    // elevations of the original barrier, including after F6 adjustments.
+    function arch(kind,left,right,flip=false,start=0,end=1){
+      const a=Math.min(x,u)-left*k,b=Math.max(x,u)+right*k;
+      const base=y+(ice&&row===194?2*k:thickness*.5);
+      const points=[[base-thickness,height,0],[base,height,thickness/(height+thickness)],[base,0,1]];
+      const cuts=[[0,flip?end:start]];
+      // Preserve round gun ports on the short stair panel.
+      if(kind===mat.frostGun&&row===194)cuts.push([.36,.448],[.685,.718]);
+      cuts.push([1,flip?start:end]);
+      clad(kind,a,b,points,cuts);
+      // Match the irregular painted foot with a narrow, feathered shadow.
+      const centre=(a+b)*.5;
+      const foot=circle([0,0],1,20).map(([dx,dy])=>[centre+dx*(b-a)*.52,base+k*(dy*10-3),.2]);
+      for(let i=0;i<foot.length;i++)tri([centre,base-k*3,.2],foot[i],foot.at(i-1),0,[.61,0,0]);
+      if(ice){
+        if(kind===mat.frostGun)lamps.push([a+(b-a)*(row===194?.52:.58),base,height*.68,1/(k*54)]);
+        if(row===194)prop(b-k*18,base+2*k,.5,k*21,k*16,mat.tuft);
+        return;
+      }
+      if(violet){
+        lamps.push([a+(b-a)*.35,base,k*11,1+1/(k*48)]);
+        return;
+      }
+      if(returns)return;
+      if(kind===mat.emberWall||kind===mat.rootWall){
+        for(const lx of [x,u])lamps.push([lx,base,height*.35,1/(k*56)]);
+      }else{
+        const at=kind===mat.anchorRoot?.31:kind===mat.lanternRoot?.709:.574;
+        lamps.push([a+(b-a)*at,base,height*.25,1/(k*51)]);
+      }
+    }
+    // A pitched ridge above the north/south footprint. Its sides roll
+    // down to the ground so the bark and fern overhangs have real depth.
+    function spine(kind,width,flip=false){
+      const shoulder=violet&&column!==84;
+      const top=y-height-thickness*.5-(shoulder?10*k:0);
+      const base=shoulder?chartY(1026)+8*k:v+thickness*.5;
+      const ridge=kind===mat.redBank?base-height*.87:kind===mat.bellRoot?base-height*.99:base;
+      const cx=x;
+      const strip=(t,f)=>[0,.5,1].map(s=>{
+        const z=height*f*(s===.5 ? 1 : (ice||shoulder) ? .985 : .78);
+        return [cx+(s-.5)*width*k,top+(ridge-top)*t+z,z];
+      });
+      const f=height/(ridge-top);
+      // Map collars and lanterns independently of shaft length. Split
+      // again at the actual front edge so the pier covers its return.
+      const bands=ice&&column!==84
+        ?[[0,0],[.224,.143],[.389,.40],[.551,.49],[.714,.80],[1,1]]
+        :shoulder?[[0,0],[.56,.45],[.686,.76],[1,1]]:[[0,0],[1,1]];
+      const lip=1-(ice||shoulder?f:Math.min(.48,f));
+      const cut=bands.findIndex(([t])=>t>=lip);
+      if(cut>0){
+        const [p,j]=bands[cut-1],[q,l]=bands[cut];
+        bands.splice(cut,0,[lip,j+(l-j)*(lip-p)/(q-p)]);
+      }
+      surface=kind;
+      for(let i=1;i<bands.length;i++){
+        const [p,t]=bands[i-1],[q,s]=bands[i];
+        const a=strip(p,Math.min(1,(1-p)/(1-lip))),b=strip(q,Math.min(1,(1-q)/(1-lip)));
+        for(let j=0;j<2;j++){
+          const l=flip?1-j*.5:j*.5,r=l+(flip?-.5:.5);
+          tri(a[j],a[j+1],b[j+1],1,null,[[l,t],[r,t],[r,s]]);
+          tri(a[j],b[j+1],b[j],1,null,[[l,t],[r,s],[l,s]]);
+        }
+      }
+      if(ice){
+        const lamp=top+(ridge-top)*.46;
+        lamps.push([cx,lamp,k*18,1/(k*39)]);
+        if(column!==84)prop(cx+7*k,base+k,.3,k*25,k*16,mat.tuft);
+      }
+      if(kind===mat.tideRoot)lamps.push([x,top+(ridge-top)*.71,k*8,1/(k*39)]);
+      if(violet)lamps.push([cx,base,k*14,1+1/(k*46)]);
+      else if(!north){
+        const lamp=kind===mat.redBank?.80:.85;
+        lamps.push([x,top+(ridge-top)*lamp+k*7,k*8,1/(k*44)]);
+      }
+    }
+    // The snow flows across the mitre. Share the corner seam and
+    // fold the two painted faces down from the same world elevation.
+    function snowCorner(){
+      const side=mid+(642-145)*k;
+      const a=u-k*3,b=side-11*k,c=side+11*k;
+      const front=y+k*4,rear=front-k*13,toe=chartY(288)+10*k;
+      clad(mat.frostPanel,a,b,[[rear,height,0],[front,height,.21],[front,0,1]]);
+      snowyPier(b,c,rear,toe,front);
+      occlusion([[a,front-8*k],[b,front-8*k],[b,front],[a,front]],0,12*k,.30);
+    }
+    function snowyPier(a,b,rear,toe,mitre){
+      const cover=mitre?[[rear,height,0],[mitre,height,.21*658/1700]]:[[rear,height,.09]];
+      clad(mat.frostReturn,a,b,[...cover,[toe,height,.56],
+        [toe,height*.87,.61],[toe,height*.52,.72],[toe,0,1]]);
+      prop(a,toe+k,.4,-20*k,14*k,mat.tuft);
+      prop(b,toe+k,.4,18*k,12*k,mat.tuft);
+      lamps.push([(a+b)/2,toe,height*.7,1/(k*55)]);
+    }
+    if(violet){
+      if(x===u)spine(column===332?mat.gemPier:mat.gemGate,column===84?41:35,column!==332);
+      else arch(row===876?mat.gemVault:mat.gemWall,15,15,row===708);
+    }else if(returns){
+      // Clad the 36-unit corner returns under the adjoining end posts.
+      if(ice){
+        const edge=row===248?10:12;
+        clad(mat.frostPanel,u-k,x-edge*k,[[y-6*k,height,0],[y+6*k,height,.21],[y+6*k,0,1]]);
+      }
+      else if(north)arch(mat.lanternRoot,6,6,true,0,.48);
+      else arch(mat.emberWall,6,5,true,0,.38);
+    }else if(ice){
+      if(x===u){
+        if(column===326)snowyPier(x-10*k,x+11*k,y-2*k,v+6*k);
+        else if(column===562)spine(mat.frostWest,41);
+        else if(column!==145)spine(mat.frostEast,36); // 145 shares the corner above
+      }else if(row===194){
+        if(column===158)snowCorner();
+        else arch(mat.frostGun,21,5);
+      }else arch(row===350&&column===84?mat.frostGun:mat.frostChain,14,14,row===518);
+    }else if(!north){
+      if(x===u){
+        if(column===84)spine(mat.redBank,54);
+        else if(column===145)spine(mat.redPier,33);
+        else spine(mat.redGate,34,column===562);
+      }else arch(mat.emberWall,15,15,row===708||row===1102);
+    }else if(x===u){
+      if(column===84)spine(mat.bellRoot,36);
+      else if(column===562)spine(mat.tideRoot,35);
+      else spine(mat.vineRoot,35,column===326);
+    }else if(row===143)arch(mat.anchorRoot,16,14);
+    else if(row===194){
+      if(column===158)arch(mat.archRoot,21,5);
+      else arch(mat.lanternRoot,5,11);
+    }else if(column===475)arch(mat.archRoot,20,19);
+    else arch(mat.rootWall,16,16,row===350);
+    surface=mat.floor;
+  }
+  for(const [i,[x,y,u,v,w,originalHeight,z]] of m.rails.entries()){
+    const shape=shapes[i];
+    const h=z===0?Math.max(wallHeight,originalHeight):originalHeight;
+    const shelf=y===v&&Math.abs(Math.abs(u-x)/k-36)<.01;
+    if(districtWall(x,y,z)){
+      block(shape,z,h,k*.81,.96,mat.grey);
+      dressWall(x,y,u,v);
+      continue;
+    }
+    const length=Math.hypot(u-x,v-y)/k;
+    block(shape,z,h,k*.81,.96,shelf&&z===0?mat.emblem:mat.plain);
     if(z===depth&&y===v&&length>245){
       // Three independent insets follow the post spacing. Only the north
       // fascia extends down into the pit on the camera-facing side.
@@ -322,9 +496,8 @@ export function terrainMesh(layout){
       }
       for(const a of [-1,0,1])lamps.push([mid+span*a*1.35*k,front,base,-1/(k*38)]);
     }
-    // Stand the small casks on the two existing low shelves. Neither
-    // their bases nor their shadows extend into a walkable corridor.
-    if(y===v&&Math.abs(length-36)<.01&&z===0&&Math.abs(y-layout[2]/2)>300*m.sy){
+    // The exposed timber return in the violet quarter still carries its casks.
+    if(shelf&&z===0&&x>mid&&Math.abs(y-mid)>300*m.sy){
       const sign=Math.sign(u-x);
       for(const [offset,width] of [[17,15],[29,12]]){
         const bx=x+offset*k*sign;
@@ -333,7 +506,23 @@ export function terrainMesh(layout){
     }
     if(z===depth)occlusion(shape,0,k*14,.45);
   }
-  for(const [arc,w,h] of m.curves){
+  // Face the existing cliff shoulders up to the two landing posts.
+  // The posts track the F6 stair width. Keep the opening between them clear.
+  for(const [x,y,w,,z] of m.posts){
+    if(z!==0||x<mid||Math.abs(y-chartY(1026))>.01)continue;
+    const left=x<mid+412*k;
+    const pier=mid+(642-(left?332:145))*k;
+    const end=x+(left?-1:1)*w*.40;
+    const a=left?pier:end,b=left?end:pier;
+    const foot=y+8*k,h=wallHeight;
+    const l=left?.06:.85,r=left?.85:.06;
+    clad(mat.gemWall,a,b,[[foot-10*k,h,0],[foot,h,.20],[foot,0,1]],[[0,l],[1,r]]);
+    occlusion([[a,foot-9*k],[b,foot-9*k],[b,foot],[a,foot]],0,9*k,.58);
+    lamps.push([(a+b)/2,foot,k*8,1+1/(k*36)]);
+    surface=mat.floor;
+  }
+  for(const [arc,w,originalHeight] of m.curves){
+    const h=Math.max(wallHeight,originalHeight);
     const edge=(i,u,z)=>{
       const [x,y]=arc[i],[a,b]=arc[Math.max(0,i-1)],[c,d]=arc[Math.min(arc.length-1,i+1)];
       const s=u/Math.hypot(c-a,d-b);
@@ -358,8 +547,14 @@ export function terrainMesh(layout){
       occlusion(rect(...arc[i-1],...arc[i],w),0,w*.7,.42);
     }
   }
-  for(const [x,y,w,h,z] of m.posts){
-    const lamp=(h>m.settings.wall*m.settings.scale/100&&w<k*30&&z<=0&&w>=k*17)||
+  for(const [x,y,w,originalHeight,z] of m.posts){
+    const h=z===0?Math.max(wallHeight,originalHeight):originalHeight;
+    if(districtWall(x,y,z)&&(y<mid||w>=16*k)){
+      block(chamfer(x,y,w,w*.1),z,h,k*1.35,1.04,mat.grey);
+      continue;
+    }
+    const lowerPost=x<mid&&Math.abs(y-mid-419.5*m.sy)<.01&&w<k*15;
+    const lamp=lowerPost||(h>m.settings.wall*m.settings.scale/100&&w<k*30&&z<=0&&w>=k*17)||
       (z>0&&w>=k*16)||(z<0&&w<k*16);
     const d=Math.abs(x-layout[2]/2)/k;
     const region=x>mid&&d>200&&Math.abs(y-mid)>m.sy*158;
@@ -431,43 +626,52 @@ export function terrainMesh(layout){
       }
     }
     // Local details sit on the wall returns, outside the entrance paths.
-    const [postX,postY]=pos(558,end<0?177:173);
+    const [postX,postY]=pos(558,end<0?177:130);
     const north=end<0,west=side<0;
-    const decor=north?(west?mat.queen:mat.globe):(west?mat.desk:mat.helm);
-    const size=decor===mat.globe?34:49,top=m.settings.wall*m.settings.scale/100;
-    const hangingY=postY+k*38;
-    const lip=postY+k*6,span=k*(size-.5),cap=top+k*8;
-    prop(postX,lip,top+.3,span,k*8,mat.shelf);
-    face([postX-span/2,lip-k*14,cap],[postX+span/2,lip-k*14,cap],
-         [postX+span/2,lip,cap],[postX-span/2,lip,cap],mat.shelf);
-    prop(postX,lip,cap+.2,side*-size*k,(decor===mat.globe?67:56)*k,decor);
-    prop(postX-side*11*k,lip+k,cap,k*23,k*19,mat.tuft);
-    prop(postX,hangingY,top+.6,14*k,33*k,mat.pendant);
-    lamps.push([postX,hangingY,top*.43,1/(k*56)]);
-    prop(...pos(503,124),2*k,27*k,28*k,mat.tuft);
+    const top=m.settings.wall*m.settings.scale/100;
+    if(north&&west){
+      // The bell is mounted on the long root itself. Keep the existing
+      // pennant fence behind the anchor on the northern return.
+      const [x,y]=pos(181,459);
+      prop(x,y,top+.5,k*100,k*45,mat.smuggler);
+      prop(x+47*k,y+10*k,.5,k*22,k*21,mat.planter);
+      lamps.push([x+38*k,y,top*.54,1/(k*41)]);
+    }else if(!west){
+      const decor=north?mat.globe:mat.helm;
+      const size=decor===mat.globe?34:37;
+      const hangingY=postY+k*38;
+      const lip=postY+k*6,span=k*(size-.5),cap=top+k*8;
+      prop(postX,lip,top+.3,span,k*8,mat.shelf);
+      face([postX-span/2,lip-k*14,cap],[postX+span/2,lip-k*14,cap],
+           [postX+span/2,lip,cap],[postX-span/2,lip,cap],mat.shelf);
+      prop(postX,lip,cap+.2,side*-size*k,(decor===mat.globe?67:56)*k,decor);
+      prop(postX-side*11*k,lip+k,cap,k*23,k*19,mat.tuft);
+      prop(postX,hangingY,top+.6,14*k,33*k,mat.pendant);
+      lamps.push([postX,hangingY,top*.43,1/(k*56)]);
+    }
+    if(!west)prop(...pos(503,124),2*k,27*k,28*k,mat.tuft);
+    if(west&&!north){
+      // Extend the dark shoreline just below the southern outcrop.
+      for(const [x,y,size] of [[288,514,71],[240,525,85],[271,537,66],[216,541,69]]){
+        prop(...pos(x,y),-k*28,-k*size,k*size*.86,mat.crag);
+      }
+    }
     prop(...pos(395,308),1,side*27*k,26*k,mat.tuft);
     if(north){
       const upper=m.settings.upper*m.settings.scale/100;
       const seal=Math.min(upper*1.12,k*61);
       prop(...pos(349,462),.8+(upper*.52-seal*.38),seal,seal*.76,mat.badge);
-      if(west){
-        // The small supply cache sits on the existing wall, not in the lane.
-        const [x,y]=pos(181,459);
-        prop(x,y,top+.5,k*100,k*45,mat.smuggler);
-        prop(...pos(458,407),top*.14,k*20,top*.78,mat.rope);
-        prop(...pos(474,406),top*.46,k*23,top*.58,mat.ivy);
-        lamps.push([x+38*k,y,top*.54,1/(k*48)]);
-      }else prop(...pos(497,343),k*8,18*k,31*k,mat.rope);
     }else{
       const drop=m.settings.lower*m.settings.scale/100;
       const seal=Math.min(drop,42*k);
       prop(...pos(342,450),-seal,seal,seal*.76,mat.badge);
-      prop(...pos(315,411),k*6,20*k,36*k,mat.rope);
+      if(!west)prop(...pos(315,411),k*6,20*k,36*k,mat.rope);
     }
     for(const [x,y,w,kind] of [[224,400,40,mat.fern],[199,397,27,mat.flowers],
         [109,395,37,mat.flowers],[462,243,38,mat.fern],[491,243,41,mat.flowers],
         [466,117,43,mat.fern],[451,119,23,mat.flowers],[132,246,30,mat.flowers],
         [166,246,22,mat.tuft],[103,245,21,mat.tuft],[231,400,29,mat.tuft]]){
+      if((west||north)&&y<260)continue;
       const offset=end===1&&y===246?22:0;
       prop(layout[2]/2+x*k*side,layout[2]/2+(y+offset)*end*m.sy,.6,w*k*side,w*k*.71,kind);
     }
@@ -475,7 +679,7 @@ export function terrainMesh(layout){
   // Anchored to visible masonry and the crystal footprints. Narrow plant
   // silhouettes and small contact shadows keep the paving readable.
   for(const [x,y,w,kind] of [[532,324,64,mat.palm],[477,105,66,mat.palm],
-      [368,313,39,mat.thicket],[212,425,57,mat.palm],[158,262,32,mat.thicket],
+      [368,313,39,mat.thicket],[212,425,29,mat.thicket],[158,262,32,mat.thicket],
       [318,371,39,mat.thicket],[373,93,39,mat.thicket],[494,149,40,mat.thicket],
       [392,260,32,mat.thicket]]){
     const u=mid-x*k,v=mid-y*m.sy;
@@ -491,8 +695,9 @@ export function terrainMesh(layout){
   }
   const lastGardenShadow=shadow.length/8;
   // Existing portal shelves carry their chains on the front edge.
-  for(const [x,y,u,v,w,h,z] of m.rails){
-    if(z!==0||Math.abs(x-mid)>100*k)continue;
+  for(const [x,y,u,v,w,originalHeight,z] of m.rails){
+    if(z!==0||Math.abs(x-mid)>100*k||districtWall(x,y,z))continue;
+    const h=Math.max(wallHeight,originalHeight);
     if(x===u&&Math.abs(Math.abs(x-mid)/k-80)<.01){
       const a=x-k*9,b=x+k*9,start=y+14*k,end=Math.min(v-14*k,start+k*31);
       face([a,start,h+.32],[b,start,h+.32],[b,end,h+.32],[a,end,h+.32],mat.ensign);

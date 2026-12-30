@@ -84,12 +84,41 @@ async function surfaceMap(src){
   try{
     if(process.argv.length===2||process.argv.slice(2).includes("routes"))require("./model_routes.cjs").writePlan();
     const assets=["parquet","admiralty","lumen","cooper","basalt","salon","biomes","reefs","ocean","leaves","slate","orrery","crest","haven"];
+    const {walls}=await import("../js/model-wall-atlas.js");
     for(const name of assets){
       if(process.argv.length>2&&!process.argv.slice(2).includes(name))continue;
       const p=await browser.newPage();
       const painting=name==="slate"?"flagstone":name;
       const png=fs.readFileSync("art/model-map/"+painting+".png");
       let src="data:image/png;base64,"+png.toString("base64"),n=png.readUInt32BE(16);
+      if(walls[name]){
+        // Retain the original art at source resolution. Keep the spines
+        // on the right and the crosspieces below the original.
+        n=2048;
+        const cells=Object.values(walls[name]);
+        const pictures={[name]:src};
+        for(const [id] of cells){
+          pictures[id]??="data:image/png;base64,"+fs.readFileSync("art/model-map/"+id+".png").toString("base64");
+        }
+        src=await p.evaluate(async ({name,n,cells,pictures})=>{
+          const c=document.createElement("canvas");c.width=c.height=n;
+          const ctx=c.getContext("2d");ctx.imageSmoothingQuality="high";
+          for(const [id,url] of Object.entries(pictures)){
+            const im=new Image();im.src=url;await im.decode();
+            if(id===name){
+              if(im.width!==1254||im.height!==1254)throw Error("Invalid Model Map source size");
+              const x=name==="haven"?627:0;
+              ctx.drawImage(im,x,0,1254-x,1254,x,0,1254-x,1254);
+            }
+            for(const [source,crop,target] of cells){
+              if(source!==id)continue;
+              if(crop[0]+crop[2]>im.width||crop[1]+crop[3]>im.height)throw Error("Invalid crop for "+id);
+              ctx.drawImage(im,...crop,...target);
+            }
+          }
+          return c.toDataURL();
+        },{name,n,cells,pictures});
+      }
       if(name==="crest"){
         // Keep both original paintings at 1:1 in the master atlas.
         n=2048;

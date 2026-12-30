@@ -6,6 +6,7 @@ import {elevation,unproject} from "../js/model-map.js";
 import {terrainMesh} from "../js/model-mesh.js";
 import {readFileSync} from "node:fs";
 import {surface,assets,maxLights} from "../js/model-materials.js";
+import {walls} from "../js/model-wall-atlas.js";
 import {routes,spline} from "./model_routes.cjs";
 import {portalFrames} from "../js/model-portal.js";
 import {buildQuay} from "../js/quay-geometry.js";
@@ -42,6 +43,26 @@ for(const name of assets){
   assert.equal(file.readUIntLE(24,3)+1,4096,name+" width");
   assert.equal(file.readUIntLE(27,3)+1,4096,name+" height");
   assert.equal(!!(file[20]&16),["lumen","cooper","reefs","biomes","leaves","orrery","crest","haven"].includes(name),name+" alpha");
+}
+// The baker and shader must agree on every crop, including the two
+// adjoining patches of the snow-covered wall. Leave space for mip filtering.
+const districts=new Map();
+for(const [atlas,cells] of Object.entries(walls)){
+  assert(assets.includes(atlas));
+  const retained=atlas==="haven"?627:0;
+  const occupied=[[retained,0,1254-retained,1254]];
+  for(const [name,[art,[sx,sy,sw,sh],rect]] of Object.entries(cells)){
+    const png=readFileSync(new URL("../art/model-map/"+art+".png",import.meta.url));
+    assert(sx>=0&&sy>=0&&sx+sw<=png.readUInt32BE(16)&&sy+sh<=png.readUInt32BE(20),name+" crop");
+    const [x,y,w,h]=rect;
+    assert(x>=0&&y>=0&&w>0&&h>0&&x+w<=2048&&y+h<=2048,name+" atlas bounds");
+    for(const [u,v,p,q] of occupied){
+      assert(x+w+8<=u||u+p+8<=x||y+h+8<=v||v+q+8<=y,name+" atlas bleed");
+    }
+    occupied.push(rect);
+    assert(Number.isInteger(surface[name])&&!districts.has(surface[name]),name);
+    districts.set(surface[name],atlas==="cooper"?0:atlas==="lumen"?2:art.startsWith("gem")?3:1);
+  }
 }
 const network=routes().flatMap(([width,points])=>{
   const line=spline(points);
@@ -91,6 +112,21 @@ for(const layout of layouts){
   for(const [x,y] of [...layout[3],...world.runes]){
     const u=(x-mid)/world.model.k,v=(y-mid)/world.model.sy;
     assert(network.some(([a,b])=>Math.hypot(u-a,v-b)<12),"missing portal or spawn path");
+  }
+  // Every district's walls must reach the high post caps without
+  // spilling into another district or across a landing.
+  const peaks=new Map(),{settings,k,sy}=world.model;
+  for(let i=0;i<count;i++){
+    const [x,y,z]=buffer.subarray(i*8,i*8+3),kind=attributes[3*i+2];
+    if(!districts.has(kind))continue;
+    assert.equal((x>mid?1:0)+(y>mid?2:0),districts.get(kind));
+    peaks.set(kind,Math.max(peaks.get(kind)??0,z));
+    const col=642-Math.abs(x-mid)/k,row=(y-mid)/sy+606.5;
+    if(Math.abs(row-194)<20)assert(Math.abs(col-227)>=20*settings.width/100-1.1);
+    if(Math.abs(row-1026)<18)assert(Math.abs(col-230)>=37*settings.width/100-.01);
+  }
+  for(const id of districts.keys()){
+    assert(Math.abs(peaks.get(id)-settings.wall*settings.scale/100*1.38)<.01,"wall height "+id);
   }
   const types=new Set();
   for(let i=2;i<count*3;i+=3)types.add(attributes[i]);

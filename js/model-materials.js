@@ -1,12 +1,21 @@
+import {walls} from "./model-wall-atlas.js";
+
 // Model Map only. The texture samplers decode sRGB; all lighting is linear.
 export const surface={
   floor:0,plain:1,emblem:2,lamp:3,cap:4,brass:5,terrace:6,
   prism:7,barrel:8,rail:9,tread:10,skirt:11,post:12,ring:13,grey:14,arena:15,
   reef:16,crag:17,fern:18,flowers:19,ocean:20,surf:21,amethyst:22,tideLamp:23,
   outcrop:24,bed:25,ivy:26,tuft:27,planter:28,rope:29,badge:30,globe:31,
-  pendant:32,frieze:33,scroll:34,desk:35,garland:36,queen:37,helm:38,shelf:39,smuggler:40,
-  palm:41,thicket:42,chain:43,ensign:44,emberFern:45
+  pendant:32,frieze:33,scroll:34,garland:36,helm:38,shelf:39,smuggler:40,
+  palm:41,thicket:42,chain:43,ensign:44,emberFern:45,
+  anchorRoot:46,lanternRoot:47,archRoot:48,bellRoot:49,tideRoot:50,vineRoot:51,
+  rootWall:52,redBank:53,redPier:54,redGate:55,emberWall:56,
+  frostGun:57,frostChain:58,frostWest:59,frostEast:60,frostPanel:61,frostReturn:62,
+  gemPier:63,gemGate:64,gemVault:65,gemWall:66
 };
+const cells=Object.entries({...walls.cooper,...walls.lumen,...walls.haven});
+const wallRects=cells.map(([name,[,,box]])=>
+  `if(kind==${surface[name]})box=vec4(${box});`).join("\n      ");
 export const maxLights=112;
 export const fragment=`#version 300 es
 precision highp float;
@@ -189,6 +198,7 @@ vec3 floorLight(vec3 wood,float relief,vec4 stone){
       vec2 lamp=(source.xy-chart.x)/vec2(unit,chart.y);
       bool warm=source.w>0.&&!violet;
       float power=warm?1.+.046*sin(clock*3.7+lamp.y*.12+sin(clock*4.9+lamp.x)):.97;
+      if(warm&&lamp.x< -72.&&lamp.y>80.)power*=1.53;
       vec3 l=normalize(vec3(-d.xy,max(.22,-d.z)));
       float gleam=reflection(n,l,stone.z);
       // Leaf shade absorbs the outer penumbra in the western grove.
@@ -229,6 +239,10 @@ void main(){
   bool lantern=kind==${surface.lamp}||kind==${surface.tideLamp}||kind==${surface.amethyst};
   bool reef=kind>=${surface.reef}&&kind<=${surface.flowers};
   bool sea=kind==${surface.ocean}||kind==${surface.surf};
+  bool root=kind>=${surface.anchorRoot}&&kind<=${surface.rootWall};
+  bool autumnWall=kind>=${surface.redBank}&&kind<=${surface.emberWall};
+  bool iceWall=kind>=${surface.frostGun}&&kind<=${surface.frostReturn};
+  bool gem=kind>=${surface.gemPier}&&kind<=${surface.gemWall};
   vec4 texel=vec4(1.);
   if(painted){
     if(paving||kind==${surface.terrace}){
@@ -251,6 +265,12 @@ void main(){
         coverage=max(coverage,scatter*(.51+cracks*.49)*(1.-smoothstep(.8,.99,radius)));
         soil*=.9+.3*noise2(loc*.035);
         if(cell.x+cell.y==0.)soil*=vec3(.47,.67,.67);
+        // Keep the darker earth and scattered gold leaves legible
+        // inside the crystal beds. Reserve red loam for the outer camps.
+        if(cell.y>cell.x){
+          float camp=smoothstep(417.,470.,-loc.x)+smoothstep(363.,418.,loc.y);
+          soil*=mix(vec3(.83,.88,.92),vec3(1.13,.85,.82),min(1.,camp));
+        }
         float shade=1.-.33*exp(-abs(radius+.42*fringe-.79)*14.);
         coverage*=1.-smoothstep(.46,.498,max(abs(q.x),abs(q.y)));
         texel.rgb=mix(texel.rgb,soil,coverage)*shade;
@@ -263,8 +283,27 @@ void main(){
       }
     }else if(kind==${surface.arena})texel.rgb=pitFloor(loc,du,dv,stone);
     else if(kind==${surface.skirt})texel=textureGrad(basalt,p,dx,dy);
-    else if(kind==${surface.prism})texel=textureGrad(lumen,p,dx,dy);
-    else if(kind==${surface.barrel})texel=textureGrad(cooper,p,dx,dy);
+    else if(kind==${surface.prism}||kind==${surface.barrel}){
+      float scale=1254./2048.;
+      texel=kind==${surface.prism}?textureGrad(lumen,p*scale,dx*scale,dy*scale):
+                                      textureGrad(cooper,p*scale,dx*scale,dy*scale);
+    }
+    else if(root||autumnWall||iceWall||gem){
+      vec4 box=vec4(0.);
+      ${wallRects}
+      box/=2048.;
+      vec2 q=uv;
+      if(kind==${surface.vineRoot}){
+        // Use the lower half of the long stem on short stair returns.
+        box.y+=box.w*.48;
+        box.w*=.52;
+      }
+      if(root||autumnWall)q.x+=.003*sin(clock*1.72+loc.x*.071)*(1.-smoothstep(.0,.32,q.y));
+      vec2 cell=box.xy+box.zw*clamp(q,.005,.995);
+      if(iceWall||gem)texel=textureGrad(haven,cell,su*box.zw,sv*box.zw);
+      else if(root)texel=textureGrad(cooper,cell,su*box.zw,sv*box.zw);
+      else texel=textureGrad(lumen,cell,su*box.zw,sv*box.zw);
+    }
     else if(kind==${surface.outcrop})texel=textureGrad(slate,p,dx,dy);
     else if(kind>=${surface.ivy}&&kind<=${surface.rope}){
       int slot=kind-${surface.ivy};
@@ -299,15 +338,16 @@ void main(){
                kind==${surface.frieze}?vec4(.016,.599,.968,.163):vec4(.016,.806,.968,.151);
       texel=textureGrad(orrery,box.xy+box.zw*uv,su*box.zw,sv*box.zw);
     }
-    else if(kind>=${surface.desk}&&kind<=${surface.helm}){
-      int slot=kind-${surface.desk};
+    else if(kind==${surface.garland}||kind==${surface.helm}){
+      bool flags=kind==${surface.garland};
       vec2 q=uv;
-      if(slot==1)q.x+=.007*sin(clock*1.26+loc.x*.03)*uv.y;
-      q.y=slot>=2?.477+.523*q.y:slot==1?.135+.237*q.y:.477*q.y;
-      texel=textureGrad(haven,q*vec2(.5,1.)+vec2(float(slot%2)*.5,0.),su*.5,sv*.5);
+      if(flags)q.x+=.007*sin(clock*1.26+loc.x*.03)*uv.y;
+      vec2 dim=vec2(.5,flags?.237:.523);
+      float scale=1254./2048.;
+      texel=textureGrad(haven,(q*dim+vec2(.5,flags?.135:.477))*scale,su*dim*scale,sv*dim*scale);
       // Reject the neutral, faint fringe in the painted negative spaces.
-      if(slot!=0&&texel.b>.24&&texel.b>texel.r*.46&&
-          !(slot==1&&uv.y>.56&&texel.r>.81))texel.a=0.;
+      if(texel.b>.24&&texel.b>texel.r*.46&&
+          !(flags&&uv.y>.56&&texel.r>.81))texel.a=0.;
     }
     else if(reef){
       int slot=kind-${surface.reef};
@@ -333,7 +373,7 @@ void main(){
   vec3 rgb=vec3(light.x);
   float opacity=light.y;
   bool cutout=kind>=${surface.outcrop}||reef||sea||kind==${surface.prism}||kind==${surface.barrel};
-  if((!painted&&cutout)||(painted&&(kind==${surface.grey}||texel.a<(kind==${surface.garland}?.59:kind>=${surface.desk}&&kind<=${surface.helm}?.92:.45))))discard;
+  if((!painted&&cutout)||(painted&&(kind==${surface.grey}||texel.a<(kind==${surface.garland}?.59:kind==${surface.helm}?.92:.45))))discard;
 
   if(painted){
     vec3 wood=texel.rgb,alloy=metal(wood);
@@ -367,6 +407,31 @@ void main(){
       }
       float core=max(0.,1.-length(pin*vec2(16.,6.)));
       rgb=wood*vec3(.96,.91,.86)+vec3(1.,.51,.083)*core*core*(.84+.07*sin(clock*4.2+loc.x));
+    }
+    else if(gem){
+      // Bright mineral seams breathe slowly. Preserve the bronze chain and coins.
+      float violet=smoothstep(.04,.3,wood.b-wood.g)*smoothstep(.17,.61,wood.r);
+      float pulse=.93+.07*sin(clock*1.85+loc.x*.051);
+      rgb=wood*vec3(.76,.80,.93)*(.82+.26*light.x);
+      rgb+=vec3(.22,.045,.36)*pulse*violet;
+    }
+    else if(iceWall){
+      // A cold steel skylight, with a warm flicker confined to lamp glass.
+      float core=smoothstep(.64,.99,wood.r)*smoothstep(.24,.57,wood.r-wood.b);
+      float pulse=.95+.05*sin(clock*4.1+loc.x*.062+sin(clock*6.6));
+      rgb=wood*vec3(.76,.85,.96)*(.87+.25*light.x)+vec3(.003,.006,.010);
+      rgb=mix(rgb,(wood*vec3(1.16,1.08,.94)+vec3(.25,.07,.004))*pulse,core);
+    }
+    else if(root||autumnWall){
+      float warm=smoothstep(.35,.91,wood.r)*smoothstep(.045,.35,wood.g);
+      float cyan=smoothstep(.032,.21,wood.g-wood.r)*smoothstep(.038,.19,wood.b);
+      float fire=.93+.07*sin(clock*3.65+world.x/unit*.025+sin(clock*6.1));
+      float breath=.94+.06*sin(clock*2.+world.y/unit*.035);
+      vec3 ambient=wood*(autumnWall?vec3(1.04,.96,.96):vec3(.64,.62,.59))*(.82+.30*light.x);
+      rgb=mix(ambient,wood*vec3(1.47,1.21,.93)*fire,warm);
+      rgb=mix(rgb,wood*vec3(.53,.98,.89)*breath,cyan);
+      rgb+=vec3(.31,.089,.009)*warm*fire;
+      rgb+=vec3(.004,.056,.075)*cyan*breath;
     }
     else if(kind==${surface.palm}||kind==${surface.thicket}){
       float glow=exp(-length((uv-vec2(.55,.78))*vec2(9.,10.)));
@@ -441,7 +506,9 @@ export async function uploadMaterials(gl,program,signal){
     // Fetch compressed bytes together, decode only one 4K bitmap at a time.
     const files=await Promise.all(assets.map(async name=>{
       const file=name==="routes"?"routes.png":name==="reliefMap"?"relief.webp":name+".webp";
-      const response=await fetch(new URL("../img/model-map/"+file,import.meta.url),{signal});
+      const url=new URL("../img/model-map/"+file,import.meta.url);
+      if(walls[name])url.search="?walls=1";
+      const response=await fetch(url,{signal});
       if(!response.ok)throw Error("Missing "+name);
       return response.blob();
     }));

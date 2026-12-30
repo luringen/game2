@@ -1,7 +1,8 @@
 # Model Map materials
 
-The active artwork includes fifteen 1254 × 1254 sources, the 1448 × 1086
-crest and the 1983 × 793 smuggler fence. The palms come from
+The active artwork includes twenty 1254 × 1254 sources, two 1774 × 887
+and four 887 × 1774 paintings, the 1448 × 1086 crest and the 1983 × 793
+smuggler fence. The palms come from
 `img/harbor/Emerald_Palms.png`. The other originals live here. The runtime
 colour images in `img/model-map` use learned super-resolution to reach
 4096 × 4096. The lobby portal retains its own mesh, animated procedural
@@ -11,8 +12,9 @@ Run `node tools/bake_model_map.cjs` from the repository root with
 `playwright-core` and Chrome available. Pass one or more asset names to
 rebuild only those outputs. The bake matches opposite edges on repeating
 materials, then learns two sets of prediction filters per image with an
-intermediate lossless PNG. The combined 2048 × 2048 crest atlas uses one
+intermediate lossless PNG. The combined 2048 × 2048 masters use one
 learned 2× pass. Pass `crest` for all four paintings in that atlas.
+Use `cooper haven lumen` for the [district walls and original prompts](walls.md).
 
 The `slate` bake reads `flagstone.png` and also rebuilds `relief`. The latter
 encodes tangent-space normal XY and roughness in RGB from three scales of
@@ -27,8 +29,8 @@ stone at junctions. Both data maps use linear RGBA8 and bypass BC7.
 | --- | --- | --- | --- |
 | parquet | 1052 × 1049 | 4096 × 4096 | Indoor galleries and corner terraces |
 | admiralty | 1254 × 1254 | 4096 × 4096 | Panel, lamp, cap, timber and stair atlas |
-| cooper | 1254 × 1254 | 4096 × 4096 | Transparent cask |
-| lumen | 1254 × 1254 | 4096 × 4096 | Transparent obelisk |
+| cooper | 1254 × 1254 | 4096 × 4096 | Cask and mangrove walls |
+| lumen | 1254 × 1254 | 4096 × 4096 | Obelisk and autumn slate walls |
 | routes (PNG) | 4096 × 4096 | 4096 × 4096 | Spline coordinates and width mask |
 | slate (flagstone.png) | 1147 × 1074 | 4096 × 4096 | Roads, arena, courtyards and portal steps |
 | relief | 4096 × 4096 | 4096 × 4096 | Normals and roughness from slate |
@@ -36,7 +38,7 @@ stone at junctions. Both data maps use linear RGBA8 and bypass BC7.
 | leaves | 1254 × 1254 | 4096 × 4096 | Ivy, flowers, planter and rope |
 | orrery | 1254 × 1254 | 4096 × 4096 | Globe, pendant lantern and both inset arena friezes |
 | crest + smuggler + portal + Emerald_Palms | 1448 × 1086 + 1983 × 793 + two 1254 × 1254 | 4096 × 4096 | Pirate insignia, pennant fence, portal fittings and palm foliage |
-| haven | 1254 × 1254 | 4096 × 4096 | Chart table, lantern ropes and two statues |
+| haven | 627 × 1254 | 4096 × 4096 | Lantern ropes, helm statue, frost and amethyst walls |
 | basalt | 1148 × 1064 | 4096 × 4096 | Exposed cliffs |
 | salon | 1254 × 1254 | 4096 × 4096 | Terrace rugs |
 | reefs | 1254 × 1254 | 4096 × 4096 | Two rocks, ferns and wildflowers |
@@ -50,15 +52,17 @@ The orrery uses 418 × 745, 261 × 702, 1214 × 204 and 1214 × 189 regions
 (1364 × 2433, 852 × 2294, 3965 × 668 and 3965 × 618). The crest
 and fence measure 2896 × 2172 and 3966 × 1586 in the game. Each side
 of the atlas holds four 627 × 627 cells packed at 268 × 268 each before
-super-resolution and 536 × 536 each after. Haven uses
-627 × 598, 627 × 297 and two 627 × 656 regions (2048 × 1954, 2048 × 971
-and two 2048 × 2142). Dimensions are rounded from UV bounds.
+super-resolution and 536 × 536 each after. The cask and obelisk each occupy
+2508 × 2508 pixels in their respective atlases. Haven retains a 627 × 297
+pennant and a 627 × 656 statue (1254 × 594 and 1254 × 1312 in-game).
+Dimensions are rounded from UV bounds. Each of the 21 additional wall
+regions is listed separately in [walls.md](walls.md).
 
 The renderer reads color in sRGB, shades in linear light and encodes once
 for the display. Each texture has 13 mip levels and up to 8× anisotropy.
 A worker compresses colour and cutout alpha to BC7 on compatible devices.
 It prioritises coverage along cutout edges and alpha-weights the mip colours.
 The fallback uses SRGB8_ALPHA8. The 16 textures total approximately
-39.6 MiB on the wire and 469 MiB of GPU memory with BC7, including mipmaps.
+43.6 MiB on the wire and 469 MiB of GPU memory with BC7, including mipmaps.
 The uncompressed GPU fallback needs about 1365 MiB. The F6 panel
 can switch to grey geometry. No surface affects the physics or map data.
