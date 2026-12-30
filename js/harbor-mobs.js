@@ -58,21 +58,39 @@ function sparks(c,f,u,color){
   c.restore();
 }
 
-export function shotGlow(c,{x,y,a,r,color:tint,source,speed}){
-  const radius=Math.min(63,31+r);
-  c.save();
-  c.translate(x,y);c.rotate(a);
-  c.globalCompositeOperation="lighter";
+function paintGlow(c,radius,tint,tail){
   const light=c.createRadialGradient(0,0,1,0,0,radius);
   light.addColorStop(0,tint);light.addColorStop(1,"transparent");
   c.globalAlpha*=.38;c.fillStyle=light;
   c.fillRect(-radius,-radius,2*radius,2*radius);
-  if(!source){
-    const tail=Math.min(42,speed*.08);
+  if(tail){
     const wake=c.createLinearGradient(-tail,0,0,0);
     wake.addColorStop(0,"transparent");wake.addColorStop(1,tint);
     c.fillStyle=wake;c.fillRect(-tail,-2,tail,4);
   }
+}
+
+let arrowGlow;
+export function shotGlow(c,{x,y,a,r,color:tint,source,speed,slot}){
+  const radius=Math.min(63,31+r),tail=source?0:Math.min(42,speed*.08);
+  c.save();
+  c.translate(x,y);c.rotate(a);
+  c.globalCompositeOperation="lighter";
+  if(slot==="seeker"){
+    // Both archer rigs share this glow. Rotate a small sprite instead of
+    // compiling a rotated gradient on the full effect surface at first fire.
+    if(arrowGlow?.radius!==radius||arrowGlow.tint!==tint||arrowGlow.tail!==tail){
+      const tile=document.createElement("canvas"),half=Math.ceil(Math.max(radius,tail))+1;
+      tile.width=tile.height=4*half;
+      const pen=tile.getContext("2d",{willReadFrequently:true});
+      pen.setTransform(2,0,0,2,2*half,2*half);
+      pen.globalCompositeOperation="lighter";
+      paintGlow(pen,radius,tint,tail);
+      arrowGlow={tile,half,radius,tint,tail};
+    }
+    const {tile,half}=arrowGlow;
+    c.drawImage(tile,-half,-half,half*2,half*2);
+  }else paintGlow(c,radius,tint,tail);
   c.restore();
 }
 
