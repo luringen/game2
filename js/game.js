@@ -1023,7 +1023,7 @@ export class Game {
         life: 0.22,
         max: 0.22,
         s: 3 + Math.random() * 3,
-        color: i % 2 ? "#fffaf0" : f.look.accent,
+        color: i % 2 ? "#fffaf0" : f.skin==="suncoil"?"#ffb637":f.look.accent,
         kind: "spark",
         rot: Math.random() * 6,
       });
@@ -2643,6 +2643,9 @@ export class Game {
     if (typeof msg.shield === "number") victim.shield = msg.shield;
     victim.hp = Math.max(0, msg.hp);
     if (msg.hp <= 0) {
+      if(!victim.down&&msg.attacker!==victim.id&&this.fighters.some(f=>f.id===msg.attacker&&f.skin==="suncoil")){
+        (this.veils??=[]).push({kind:"sunBreak",solar:true,x:victim.x,y:victim.y-19,at:this.time});
+      }
       if(this.mode==="dm"&&this.phaseName==="play"&&msg.rivalry==="revenge"&&msg.attacker===this.netId){
         this.spark(victim.x,victim.y,"#ffcc61",18);
       }
@@ -3533,7 +3536,7 @@ export class Game {
     this.result = msg.result || null;
     if(this.result?.rows){
       for(const row of this.result.rows){
-        if(row.look==="rift")row.skin=this.fighters.find(f=>f.id===row.id)?.skin;
+        if(row.look==="rift"||row.look==="rogue")row.skin=this.fighters.find(f=>f.id===row.id)?.skin;
       }
     }
     this.waiting = msg.waiting || 0;

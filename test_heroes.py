@@ -419,7 +419,7 @@ class PausedSkills(TestCase):
             for _ in range(2):
                 for slot in ("a","s","q","e","r"):sim.cast(p,slot,0)
                 sim.now+=.1
-            self.assertEqual(len(sim.shots)-shots,18)  # Two M2, two fans and hooks.
+            self.assertEqual(len(sim.shots)-shots,17)  # One M2, two fans and hooks.
             self.assertEqual(heroes.public(p,sim.now)["cds"],[0]*4)
             self.assertEqual(len(sim.zones)-zones,2)
             with patch.object(sim,"blocked",return_value=True):
@@ -441,7 +441,7 @@ class PausedSkills(TestCase):
             sim.now+=.2
             sim.tick(.2,sim.now)
             state=heroes.public(p,sim.now)
-            self.assertEqual(state["sniper"],0)
+            self.assertGreater(state["sniper"],0)
             self.assertEqual((state["cds"],state["dash"],state["hook"]),([0]*4,[],0))
         server._setup_match(room,"dm",sim.now)
         match=room["battle"]
@@ -451,22 +451,31 @@ class PausedSkills(TestCase):
         self.assertEqual(len(match.shots),7)
         self.assertEqual(heroes.public(p,match.now)["cds"][1],7)
 
-    def test_practice_basic_recasts_without_cooldown(self):
-        for look,slot in (("ember","s"),("rift","s")):
-            with self.subTest(look=look):
+    def test_practice_basic_attacks_keep_match_cooldowns(self):
+        attacks=[(look,"s") for look in heroes.combat.KITS]+[("monk","a")]
+        for look,slot in attacks:
+            with self.subTest(look=look,slot=slot):
                 room=server.fresh_room()
                 room.update(phase="hub",place="hub")
                 p=server.new_player(room,"one","one",(3100,502),look=look)
                 room["players"][p["id"]]=p
                 sim=heroes.Arena(server,room,True)
                 sim.now=100
+                sim.units[0].update(x=p["x"]+60,y=p["y"],safe=0)
+                delay=heroes.spec(p,slot)[1]
+                ready=sim.now+delay
                 sim.cast(p,slot,0)
-                self.assertNotIn(slot,p["cd"])
+                self.assertEqual(p["cd"][slot],ready)
+                state=heroes.public(p,sim.now)
+                self.assertEqual(state["sniper"] if slot=="s" else state["cds"][0],delay)
                 count=len(sim.shots)
                 sim.now+=.1
                 sim.cast(p,slot,0)
-                self.assertGreater(len(sim.shots),count)
-                self.assertNotIn(slot,p["cd"])
+                self.assertEqual(len(sim.shots),count)
+                self.assertEqual(p["cd"][slot],ready)
+                sim.now=ready+.01
+                sim.cast(p,slot,0)
+                self.assertEqual(p["cd"][slot],sim.now+delay)
 
     def test_practice_movement_and_scoped_rounds(self):
         room=server.fresh_room()
@@ -488,7 +497,7 @@ class PausedSkills(TestCase):
                 sim.cast(p,"round",0)
             self.assertFalse(heroes.scoped(p,sim.now))
         self.assertEqual(len(sim.shots),6)
-        self.assertFalse(p["cd"])
+        self.assertEqual(p["cd"],{"a":sim.now+.7})
 
     def test_storm_spiral_combo(self):
         room=server.fresh_room()

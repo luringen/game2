@@ -13,6 +13,11 @@ import {stormIconsReady} from "./storm-assets.js";
 import {menuLoop,still} from "./portraits.js";
 import {eclipseFang} from "./eclipse-fang.js";
 export {eclipseFang};
+const skinsByHero={
+  rift:{...eclipseFang,storage:"sea-bloodfang-skin"},
+  rogue:{hero:"rogue",id:"suncoil",name:"Suncoil",storage:"sea-phantom-skin",accent:"#ffb637",
+    rim:[1,.73,.32],face:"img/entry/citadel/suncoil-face.webp"}
+};
 
 // Same rigs, equipment, ability art and idle states as in the match. These
 // offsets register each rig's support plane to the platform, in preview pixels.
@@ -42,7 +47,7 @@ const illustration=key=>"img/entry/citadel/"+artwork[key][0]+".webp";
 
 export function captainFace(key,skin){
   if(key==="monk")return "img/entry/citadel/monk-face.webp";
-  if(key===eclipseFang.hero&&skin===eclipseFang.id)return eclipseFang.face;
+  if(skin&&skin===skinsByHero[key]?.id)return skinsByHero[key].face;
   const p=profiles[key]??profiles.jarl;
   return captainAsset(p.face,(p.portrait??p.face)+"-face.png");
 }
@@ -180,8 +185,11 @@ export function createShowcase(picker,lobby,calm,guide){
   const skins=picker.querySelector("#fang-skins");
   const original=skins.querySelector("#fang-original"),legendary=skins.querySelector("#fang-skin");
   // Keep the choice in memory as well, even with site storage disabled.
-  let chosen=eclipseFang.id;
-  try{chosen=localStorage.getItem("sea-bloodfang-skin")??chosen}catch{}
+  const chosen={rift:eclipseFang.id,rogue:""};
+  for(const [key,item] of Object.entries(skinsByHero)){
+    try{chosen[key]=localStorage.getItem(item.storage)??chosen[key]}catch{}
+  }
+  const accentFor=()=>f.skin?skinsByHero[f.look.key].accent:profiles[f.look.key].accent;
   function setPortrait(button,key,skin){
     if(key==="monk")skin={face:captainFace(key),accent:profiles[key].accent};
     const [,x,y,size]=artwork[key];
@@ -193,36 +201,46 @@ export function createShowcase(picker,lobby,calm,guide){
   }
   function dress(id){
     const key=f.look.key,profile=profiles[key];
-    const skin=id===eclipseFang.id&&key===eclipseFang.hero?eclipseFang:null;
+    const option=skinsByHero[key];
+    const skin=id===option?.id?option:null;
     f.skin=skin?.id||"";
     picker.dataset.skin=f.skin;
-    skins.hidden=key!==eclipseFang.hero;
-    if(!skins.hidden){
+    skins.hidden=!option;
+    if(option){
+      skins.setAttribute("aria-label",f.look.name+" skins");
+      for(const [button,label,url] of [[original,f.look.name,captainFace(key)],[legendary,option.name,option.face]]){
+        button.querySelector("span").lastChild.nodeValue=label;
+        button.querySelector("img").src=url;
+      }
+      if(key==="rogue"){
+        f.previewPitch=skin?[.981,.19]:undefined;
+        f.angle=skin?1.32:profile.angle;
+      }
       original.setAttribute("aria-pressed",String(!skin));
       legendary.setAttribute("aria-pressed",String(!!skin));
-      setPortrait(grid.querySelector('[data-pirate="rift"]'),key,skin);
+      setPortrait(grid.querySelector('[data-pirate="'+key+'"]'),key,skin);
       f.previewRim=skin?.rim??profile.rim.match(/[a-f0-9]{2}/gi).map(v=>parseInt(v,16)/255);
     }
     activate(key);
     picker.style.setProperty("--aura",skin?.accent??profile.accent);
   }
   function equip(id){
-    if(!f||f.look.key!==eclipseFang.hero||f.skin===id||picker.inert||picker.querySelector("#play").disabled)return;
-    chosen=id;
-    try{localStorage.setItem("sea-bloodfang-skin",chosen)}catch{}
-    dress(chosen);
+    if(!f||!skinsByHero[f.look.key]||f.skin===id||picker.inert||picker.querySelector("#play").disabled)return;
+    chosen[f.look.key]=id;
+    try{localStorage.setItem(skinsByHero[f.look.key].storage,id)}catch{}
+    dress(id);
     sfx.fighterSelect();
     present();
   }
   original.onclick=()=>equip("");
-  legendary.onclick=()=>equip(eclipseFang.id);
+  legendary.onclick=()=>equip(skinsByHero[f.look.key].id);
   for(const button of choices){
     const key=button.dataset.pirate;
     const label=document.createElement("span"),face=document.createElement("i");
     label.textContent=button.textContent;
     face.className="portrait";
     button.replaceChildren(face,label);
-    setPortrait(button,key,key===eclipseFang.hero&&chosen===eclipseFang.id?eclipseFang:null);
+    setPortrait(button,key,chosen[key]===skinsByHero[key]?.id?skinsByHero[key]:null);
     button.onpointerenter=e=>{
       if(e.pointerType==="mouse"&&button.getAttribute("aria-pressed")!=="true")sfx.fighterHover();
     };
@@ -258,7 +276,7 @@ export function createShowcase(picker,lobby,calm,guide){
     if(id!==selection||!model)return;
     if(!ready){
       // The lobby is still usable if WebGL cannot allocate a preview context.
-      if(missingArt!==current.look.key){
+      if(missingArt!==current.look.key&&current.skin!=="suncoil"){
         model=false;
         present();
       }else{
@@ -284,6 +302,8 @@ export function createShowcase(picker,lobby,calm,guide){
     sync();
   };
   function present(){
+    toggle.hidden=f.skin==="suncoil";
+    if(toggle.hidden)model=true;
     moves.hidden=!model||f.look.key!=="monk";
     if(!moves.hidden)moves.value=f.previewClip||monkMoves[0];
     const id=++selection;
@@ -304,7 +324,7 @@ export function createShowcase(picker,lobby,calm,guide){
     }
     release();
     missingArt=null;
-    hero.src=f.skin?eclipseFang.art:illustration(f.look.key);
+    hero.src=f.skin?skinsByHero[f.look.key].art:illustration(f.look.key);
     hero.decode().then(()=>{
       if(id!==selection)return;
       hero.hidden=false;
@@ -350,7 +370,7 @@ export function createShowcase(picker,lobby,calm,guide){
           if(data.error){console.warn(data.error);fallback();return}
           if(data.id===selection&&visible()){
             ctx.clearRect(0,0,canvas.width,canvas.height);
-            stage(ctx,f.look.key,f.skin?eclipseFang.accent:profiles[f.look.key].accent,data.t,data.quiet);
+            stage(ctx,f.look.key,accentFor(),data.t,data.quiet);
             ctx.drawImage(data.frame,150,0,700,800);
             reveal();
           }
@@ -367,9 +387,9 @@ export function createShowcase(picker,lobby,calm,guide){
   }
   function paint(t,quiet){
     fit();
-    const key=f.look.key,{accent,scale,ground}=profiles[key];
+    const key=f.look.key,{scale,ground}=profiles[key];
     ctx.clearRect(0,0,canvas.width,canvas.height);
-    stage(ctx,key,f.skin?eclipseFang.accent:accent,t,quiet);
+    stage(ctx,key,accentFor(),t,quiet);
     if(!model)return;
     ctx.save();
     ctx.translate(500,715-ground*scale);
@@ -425,7 +445,7 @@ export function createShowcase(picker,lobby,calm,guide){
     slash.textContent=" / ";
     picker.querySelector("#hero-style").replaceChildren(role,slash,type);
     picker.dataset.active=look.key;
-    dress(chosen);
+    dress(chosen[look.key]);
     paintSkills(current,details,guide);
     present();
   }};

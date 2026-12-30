@@ -50,6 +50,8 @@ export function drawCorsair(c,f,t,flash){
 }
 export const roguePortrait=new Image();
 roguePortrait.src="img/rogue-face.png";
+export const suncoilPortrait=new Image();
+suncoilPortrait.src="img/entry/citadel/suncoil-face.webp";
 let rogue,rogueLoad;
 export const rogueReady=()=>rogueLoad??=makeCaptain("rogue",{}).then(fn=>rogue=fn).catch(console.warn);
 export function drawRogue(c,f,t,flash){

@@ -875,7 +875,7 @@ def public_player(room, p, ult=False):
         "id": p["id"],
         "name": p["name"],
         "look": p["look"],
-        "skin": p.get("skin","") if p["look"]=="rift" else "",
+        "skin": selected_skin(p),
         "hero":heroes.public(p,now),
         **({"party":sorted(p["party"])} if room["phase"]=="hub" and p.get("party") else {}),
         "ack":p.get("state_ack",0),
@@ -1360,8 +1360,13 @@ def hub_spawn(room):
     return HUB_SPAWNS[len(players)%len(HUB_SPAWNS)]
 
 
+HERO_SKINS = {"rift":"eclipse_fang", "rogue":"suncoil"}
+
+
 def selected_skin(msg):
-    return "eclipse_fang" if msg.get("look")=="rift" and msg.get("skin")=="eclipse_fang" else ""
+    look = msg.get("look")
+    skin = HERO_SKINS.get(look) if isinstance(look,str) else None
+    return skin if skin and msg.get("skin")==skin else ""
 
 
 async def on_hello(session, writer, msg, host):

@@ -132,6 +132,7 @@ export function rogueRig(anchors,{parents,clips}){
     const palm=rotate(rot[hand],[hand===id.LeftHand?.04:-.04,-.025,-.08]);
     const [x,y,z]=pos[hand].map((v,i)=>v+palm[i]);
     const tip={x:37.44*(s*x-c*y),y:-37.44*(.484*(c*x+s*y)+.875*(z+lift))-9.6};
+    if(f.skin==="suncoil")tip.headroom=5+23*flight+20*(slot==="q"?power:0);
     return {pose,tip,power,dissolve,leap:0};
   };
 }

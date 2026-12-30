@@ -566,8 +566,9 @@ class Arena:
                      quick_until=0)
 
     def start_cooldown(self,p,slot,delay):
-        # Lounge and its practice range share the same practice arena.
-        if not self.practice:p["cd"][slot]=self.now+delay
+        # Basic attacks retain the match cadence in the lobby and range.
+        if not self.practice or slot in ("a","s"):
+            p["cd"][slot]=self.now+delay
 
     def switch_form(self,p,form):
         # Forms share one timer in matches. A switch never
@@ -1116,7 +1117,7 @@ class Arena:
         # auto-pokes on approach, outside combat or after losing the target.
         p["fang_ready"]=self.in_fang_range(p,p["a"])
         if (p["fang_ready"] and self.now<p.get("fang_hold",0)
-                and self.now>=(p.get("fang_next",0) if self.practice else min(p.get("fang_next",0),p["cd"].get("s",0)))):
+                and self.now>=min(p.get("fang_next",0),p["cd"].get("s",0))):
             self.cast(p,"s",p["a"])
 
     def rift_cast(self,p,slot,a,d):

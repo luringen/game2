@@ -2,7 +2,7 @@ import {detail,slots,shiftLocked} from "./build.js";
 import {combat,stormMage} from "./combat-rules.js";
 import {inPractice} from "./map.js";
 import {monkFace} from "./monk.js";
-import {legendModels,amoraPortrait,sirenPortrait,kingPortrait,roguePortrait,corsairPortrait,emberPortrait,wickPortrait,bloodfangFace} from "./rift.js";
+import {legendModels,amoraPortrait,sirenPortrait,kingPortrait,roguePortrait,suncoilPortrait,corsairPortrait,emberPortrait,wickPortrait,bloodfangFace} from "./rift.js";
 import {stormIcon,stormSlots} from "./storm-assets.js";
 import {tempestForm,formCooldown} from "./tempest-forms.js";
 import {stormRenderer} from "./graphics.js";
@@ -88,6 +88,7 @@ const tempestPortrait=new Image();
 tempestPortrait.src="img/tempest-face.png";
 export function portraitArt(r){
   if(r.look.key==="monk"&&monkFace.naturalWidth)return monkFace;
+  if(r.look.key==="rogue"&&r.skin==="suncoil"&&suncoilPortrait.naturalWidth)return suncoilPortrait;
   if(r.look.key==="rogue"&&roguePortrait.naturalWidth)return roguePortrait;
   if(legendModels[r.look.key]?.portrait.naturalWidth)return legendModels[r.look.key].portrait;
   if(r.look.key==="amora"&&amoraPortrait.naturalWidth)return amoraPortrait;

@@ -66,6 +66,8 @@
   text-align:left;text-transform:uppercase;background:#657883;transition:background .16s,translate .16s;
 }
 #fang-skins #fang-skin {--edge:#ffcf80;--tone:#7e1526}
+[data-active="rogue"] #fang-skins #fang-skin {--edge:#ffcd63;--tone:#8c4618}
+[data-skin="suncoil"] #show-model {display:none}
 #fang-skins button::before {
   content:"";position:absolute;inset:1px;z-index:-1;clip-path:var(--cut);
   background:linear-gradient(115deg,var(--tone),#0b1824 48%,#040c16);

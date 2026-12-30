@@ -53,11 +53,13 @@ precision highp int;
 uniform sampler2D plasma;
 uniform vec4 clock;
 uniform int surface,kind;
+uniform bool solar;
 in vec2 st;
 in float opacity;
 out vec4 result;
-const vec3 amethyst=vec3(.69,.17,1.43), ice=vec3(.04,1.48,1.14);
 void main(){
+  vec3 amethyst=solar?vec3(1.63,.546,.052):vec3(.69,.17,1.43);
+  vec3 ice=solar?vec3(1.75,1.33,.68):vec3(.04,1.48,1.14);
   float life=clock.x,t=clock.y,fade=1.-smoothstep(.32,1.,life);
   vec2 p=2.*st-1.;
   vec3 energy=vec3(0.);
@@ -87,6 +89,13 @@ void main(){
     alpha=.98*(1.-smoothstep(.71,1.18,d))+.82*wake+.5*smoke*exp(-abs(y)*.44)*back*(1.-back);
     energy=ice*edge*(.66+ink)+amethyst*(.23*exp(-2.*d)+wake*(.54+2.8*ink));
     energy+=ice*(.5+.5*sin(p.x*27.-t*17.))*wake*.57;
+    if(solar){
+      alpha*=.54;
+      energy+=ice*1.72*exp(-2.2*d);
+      float point=abs(y)*.12+.92*p.x;
+      energy+=ice*2.7*exp(-42.*abs(point-.21)-abs(y)*1.6);
+      energy+=amethyst*1.6*exp(-15.*abs(y+.33*sin(15.*back-t*11.)))*wake;
+    }
   }else{
     // Five front-to-back slices through advection-warped, lit shadow smoke.
     vec2 q=p;
@@ -128,17 +137,25 @@ void main(){
     // Absorbing black smoke underneath the bright edge of the veil.
     if(kind==4){
       alpha*=clock.w;
-      energy+=vec3(.014,.007,.035)*fog*strength+amethyst*rim*.38*strength;
+      energy+=(solar?vec3(.035,.015,.006):vec3(.014,.007,.035))*fog*strength+amethyst*rim*.38*strength;
     }else energy+=(amethyst*fog*(.18+.9*rim)+ice*rim*.77)*strength;
     if(kind==1)energy+=ice*exp(-10.*length(p))*(.36+1.4*life);
-    else if(kind!=4)energy+=vec3(.68,.46,1.)*exp(-8.*length(p)-10.*life)*3.;
+    else if(kind!=4)energy+=(solar?ice:vec3(.68,.46,1.))*exp(-8.*length(p)-10.*life)*3.;
+    if(solar&&kind==6){alpha*=.34;energy*=.65;}
+    if(solar&&kind==3){
+      float a=atan(q.y,q.x);
+      float rimDist=length(q)-size*.79-.016*sin(19.*a);
+      float border=exp(-32.*abs(rimDist))*fade;
+      alpha=max(alpha,border);
+      energy=energy*(1.-border)+border*ice*(.23+2.6*pow(abs(sin(a*9.+rimDist*22.)),27.));
+    }
   }
   result=vec4(.25*energy*clock.w,clamp(alpha,0.,1.));
 }`;
 
 export async function makeVeilEmitter(gl){
   const program=await linkAsync(gl,vertex,fragment);
-  const [surface,kind,clock]=["surface","kind","clock"].map(k=>gl.getUniformLocation(program,k));
+  const [surface,kind,clock,solar]=["surface","kind","clock","solar"].map(k=>gl.getUniformLocation(program,k));
   const plane=gridMesh(gl,1,1,()=>[0,0,0]),slash=gridMesh(gl,54,6,()=>[0,0,0]);
   return (fx,detail,calm,count)=>{
     gl.useProgram(program);
@@ -146,6 +163,7 @@ export async function makeVeilEmitter(gl){
     gl.disable(gl.BLEND);
     gl.uniform4f(clock,fx.u,fx.clock,fx.seed,fx.strength);
     gl.uniform1i(kind,fx.veil);
+    gl.uniform1i(solar,!!fx.solar);
     gl.uniform1i(surface,0);plane(1);
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
     if(fx.veil===3||fx.veil===5){

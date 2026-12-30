@@ -240,7 +240,7 @@ function positionShot([id,owner,key,slot,x,y,a,r,speed],g){
       }
     }
   }
-  return {x,y,id,owner,key,slot,a,r,speed,special,color,source,muzzle};
+  return {x,y,id,owner,key,slot,a,r,speed,special,color:source?.skin==="suncoil"?"#ffb637":color,source,muzzle};
 }
 
 export function prepareBattle(g,view){

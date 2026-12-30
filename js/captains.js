@@ -8,6 +8,7 @@ import {makeMatterOrb,shadowPool,submersion} from "./dark-matter.js";
 import {mantleSkin,voidSurface} from "./void-mantle.js";
 import {shadowFlames,sparks} from "./dreadbeard.js";
 import {fireGauntlets,lavaMaterial} from "./fire-gauntlets.js";
+import {createSuncoil,suncoilDye} from "./suncoil.js";
 import {ascended} from "./ascended.js";
 import {stormCurrent} from "./tempest-current.js?v=tide2";
 import {tempestForm} from "./tempest-forms.js";
@@ -75,7 +76,7 @@ void main(){
   world=q;n=cam*norm;tex=uv;
 }`;
 import {eclipseMaterial,eclipseVeil,eclipseClaws} from "./eclipse-fang.js";
-const fragment=(fire,titan,colossus,shadow,legend,fortune,moonclaw)=>`#version 300 es
+const fragment=(fire,titan,colossus,shadow,legend,fortune,moonclaw,rogue)=>`#version 300 es
 precision highp float;
 in vec3 n;
 in vec2 tex;
@@ -84,7 +85,7 @@ in vec3 rest;
 in float handWeight;
 ${shadow?"in float panel;":""}
 uniform vec2 storm;
-uniform vec2 veil;
+uniform vec3 veil;
 uniform bool materials,phased;
 uniform float surge;
 uniform int tempestForm;
@@ -103,6 +104,7 @@ ${fire?lavaMaterial:""}
 ${titan?bloodfangMaterial:""}
 ${moonclaw?eclipseMaterial:""}
 ${tempestMaterial}
+${rogue?suncoilDye:""}
 void main(){
   vec3 N=normalize(n);
   ${fortune?"if(storm.y==11.&&!gl_FrontFacing)N=-N;":""}
@@ -174,15 +176,20 @@ void main(){
     float pulse=.84+.14*sin(2.78*t+4.*rest.z)+.34*field+.55*light.y;
     lit+=cyan*rune*(.38+.56*value)*pulse;
     lit+=vec3(.59,.29,1.12)*rim*(.19*smoothstep(-.4,.75,key)+.34*light.y+.13*field);
+    ${rogue?`if(veil.z>0.){
+      cyan=vec3(1.41,.84,.19);iris=vec3(1.07,.42,.056);
+      lit=suncoilDye(base,rest,key,glint,rim,pulse,veil.z-1.);
+    }`:""}
     vec3 shadow=vec3(.048,.019,.106)+iris*(value*.67+rim*(.64+field*.54))+.39*cyan*pow(rim,3.);
     lit=mix(lit,shadow+.36*lit+.29*rune*cyan,veil.x);
     vec2 eye=vec2(abs(rest.x)-.041,rest.z-.6555);
     eye.y-=eye.x*.24;
     float lens=dot(eye*vec2(53.,121.),eye*vec2(53.,121.));
+    if(veil.z>0.)lens*=1.8;
     float front=(1.-smoothstep(-.134,-.109,rest.y))*smoothstep(.006,.021,abs(rest.x));
     float irisMask=front*exp(-lens*.59);
-    lit=mix(lit,vec3(.035,1.68,1.31)*pulse,irisMask);
-    lit+=front*pulse*(exp(-lens)*vec3(.035,.67,.55)+.23*iris*exp(-.24*lens));
+    lit=mix(lit,(veil.z>0.?vec3(2.,1.02,.08):vec3(.035,1.68,1.31))*pulse,irisMask);
+    lit+=front*pulse*(exp(-lens)*(veil.z>0.?vec3(.86,.31,.05):vec3(.035,.67,.55))+.23*iris*exp(-.24*lens));
     if(veil.y>0.)lit+=mix(iris,cyan,field)*(1.-smoothstep(.0,.082,field-veil.y));
   }else if(storm.y==1.){
     // The exported mask is packed into the chroma of the colour atlas.
@@ -498,7 +505,7 @@ export async function makeCaptain(hero,game){
   const large=skin8||profile.monk||profile.warlord||profile.rogue||profile.mage;
   const dark=profile.pistol||profile.shadow;
   const program=await linkAsync(gl,vertex(large,profile.casting,profile.colossus,profile.shadow,skin8,profile.fortune),
-    fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow,profile.legend,profile.fortune,profile.moonclaw));
+    fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow,profile.legend,profile.fortune,profile.moonclaw,profile.rogue));
   // Share the skinning palette with the hammer ribbons. The largest rig
   // fits in one 9.94 KiB block even at WebGL2's minimum limit.
   const palette=large?gl.createBuffer():null;
@@ -605,7 +612,7 @@ export async function makeCaptain(hero,game){
   }
   const trainingFrames=new WeakMap();
   let pack;
-  let replacement;
+  let replacement,suncoil;
   canvas.addEventListener("webglcontextlost",e=>e.preventDefault());
   canvas.addEventListener("webglcontextrestored",async()=>{replacement=await makeCaptain(hero,game)});
   return (c,f,t,sky,flash)=>{
@@ -624,7 +631,8 @@ export async function makeCaptain(hero,game){
     let model=canvas;
     // Spend more of the existing framebuffer on the idle pose. Undo this
     // crop at composite time so that hand effects and feet stay registered.
-    const zoom=f.previewRim?(profile.warlord?1.34:1.625):profile.warlord?.94:1;
+    const solar=profile.rogue&&f.skin==="suncoil";
+    const zoom=f.previewRim?(solar?1.57:profile.warlord?1.34:1.625):profile.warlord?.94:1;
     const idle=f.restingDummy&&!flash&&!leap&&!f.gait;
     const form=hero==="tempest"?(f.previewForm||tempestForm(f)):null;
     const phase=idle?(String(f.id).at(-1)?.charCodeAt(0)||0)*.618:0;
@@ -654,7 +662,7 @@ export async function makeCaptain(hero,game){
         const age=f.riftCast?.slot==="r"?t-f.riftCast.time:2;
         gl.uniform1f(eclipsePower,f.skin==="eclipse_fang"?Math.max(0,Math.min(1,age*4,(1.13-age)*2.5)):-1);
       }
-      if(veil)gl.uniform2f(veil,f.echo?1:0,motion.dissolve);
+      if(veil)gl.uniform3f(veil,f.echo?1:0,motion.dissolve,solar?1+Math.max(power,f.double?.34:0):0);
       if(form){
         gl.uniform1i(fieldLocation,!!f.hero?.harbor);
         gl.uniform1i(formLocation,form.id);
@@ -681,6 +689,10 @@ export async function makeCaptain(hero,game){
         if(p.skirt)p.skirt(f,motion,game.calm?0:t,a);
         paint(p,t,f);
       }
+      if(solar){
+        suncoil??=createSuncoil(gl,data.anchors,program);
+        suncoil(f,motion,t,a,game.calm);
+      }
       if(f.pack&&!f.echo&&!f.ambush&&!black&&!f.previewRim){
         pack??=preparePack(gl,hero,data.anchors,program);
         pack?.(f.pack,motion,a,game.calm?0:t,field,drop,flash,f.matterLight);
@@ -691,7 +703,7 @@ export async function makeCaptain(hero,game){
         if(fire&&!f.fallen)fire.draw();
         if(current&&!f.fallen)current(f,motion,a,game.calm);
         if(enchant&&!f.unarmed)enchant(f,motion,a,t,game.calm);
-        if(aura&&!f.fallen&&!f.fallPhase)aura(f,t,a,power,game.calm);
+        if(aura&&!solar&&!f.fallen&&!f.fallPhase)aura(f,t,a,power,game.calm);
       }
       if(orb&&!black&&!f.fallen&&!f.trialDepth&&depth<.47&&(tip.strike??tip.cast)>.01)
         orb(tip,game.calm?0:t,drop,game.calm?1:t-(f.voidAt??-1));

@@ -37,6 +37,16 @@ class Shadowstep(TestCase):
             self.sim.tick(dt,self.now)
             seconds-=dt
 
+    def test_suncoil_is_optional_and_only_equips_on_phantom(self):
+        self.assertEqual(server.selected_skin({"look":"rogue"}),"")
+        self.assertEqual(server.selected_skin({"look":"rogue","skin":"eclipse_fang"}),"")
+        self.assertEqual(server.selected_skin({"look":"rift","skin":"suncoil"}),"")
+        self.assertEqual(server.selected_skin({"look":"rift","skin":"eclipse_fang"}),"eclipse_fang")
+        original=server.public_player(self.room,self.p)
+        self.p["skin"]="suncoil"
+        solar=server.public_player(self.room,self.p)
+        self.assertEqual(solar,{**original,"skin":"suncoil"})
+
     def test_mobile_release_and_cooldown(self):
         p=self.p
         self.sim.cast(p,"s",0)

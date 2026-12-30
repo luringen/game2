@@ -18,7 +18,7 @@ function start(f,cue,at){
 export function syncVeil(g,f,p,prev){
   const h=p.hero;
   if(!p.hp||!prev||prev.veilStep==null){
-    f.veilCast=f.double=f.veilPalm=f.queuedVeil=null;
+    f.veilCast=f.double=f.veilPalm=f.queuedVeil=f.sunBlink=null;
   }
   if(h.veilStep!==prev?.veilStep&&prev?.veilStep!=null)snap(g,f,p.x,p.y);
   if(h.double){
@@ -44,7 +44,7 @@ export function veilEvent(g,f,m){
     if(f)start(f,m,at);
     return;
   }
-  const fx={...m,at};
+  const fx={...m,at,solar:f?.skin==="suncoil"};
   if(f){
     if(m.kind==="veilHit"&&m.slot==="r"&&f.veilCast?.slot==="r"){
       // Reconcile the landing of all three figures with the same impact.
@@ -61,6 +61,7 @@ export function veilEvent(g,f,m){
       f.double=null;
     }
     if(m.kind==="veilBlink"){
+      if(fx.solar)f.sunBlink={at};
       fx.ghost={echo:true,x:m.x,y:m.y,angle:f.visualAim??m.a,stride:f.stride,
         gait:f.gait,runWeight:f.runWeight,legYaw:f.legYaw};
       f.veilCast=f.veilPalm=f.queuedVeil=null;
@@ -74,6 +75,7 @@ export function veilEvent(g,f,m){
       }
     }
   }
+  if(fx.ghost)fx.ghost.skin=f?.skin;
   const events=g.veils??=[];
   if(events.length>=72)events.shift();
   events.push(fx);
