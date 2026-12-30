@@ -10,6 +10,12 @@ Krysset och **Minimera** döljer fönstret. Klicka på ankaret vid klockan för 
 
 Låt datorn vara vaken och ansluten till internet. Undvik stora uppladdningar under matcher. Om **Tillåt spel via dreadwake.cloud** är avmarkerad körs bara den lokala anslutningen. Valet sparas till nästa start. **Starta minimerad** styr bara fönstret när du öppnar programmet.
 
+## Redigera Model Map
+
+**Spela lokalt** öppnar den delade världen på port 8736. Välj **F6 → Open local editor** i Model Map eller öppna [redigeringskartan](http://127.0.0.1:8734/#model-editor) direkt. Den öppnas som gäst i den separata utvecklingsservern. Om port 8734 inte svarar startar du `python -B server.py --local` i projektmappen.
+
+Under **Walkability** väljer du **Block** eller **Open** och drar en rektangel. Högerklicka för att testa. **Save** skriver till `model_zones.json` som läses när en ny Model Map startar. Den pågående delade matchen behåller sina kollisioner.
+
 ## Konton och ranking
 
 Spelare skapar sitt konto i inloggningsrutan. Spel på den separata utvecklingsservern på port 8734 påverkar aldrig världens ranking. Minst två mänskliga deltagare måste slutföra matchen. Segrare får 30 SR och övriga får 10 SR. Gäster sparar inga poäng. Oavgjorda matcher ger inga poäng. K/D räknar dödanden mellan konton.

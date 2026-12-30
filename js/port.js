@@ -200,7 +200,7 @@ export function portMenu(game,social,options){
   el("sign-out").onclick=()=>{hide();options.signOut(live)};
   el("social").addEventListener("close",()=>{if(root.open)friends()});
   return {
-    login(label,isGuest){
+    login(label,isGuest,{skipMenu=false}={}){
       guest=isGuest;name=label;lastRecords=null;
       social.account(name,guest,friends);
       refresh=watchBriefing(({crew,records})=>{
@@ -208,7 +208,8 @@ export function portMenu(game,social,options){
         if(records){update(records);options.update(records)}
         if(root.open)friends();
       },()=>{clearInterval(timer);options.lost()},game.contacts);
-      update();show(false);
+      update();
+      if(!skipMenu)show(false);
     },
     back:()=>show(false),
     pause:()=>show(true),

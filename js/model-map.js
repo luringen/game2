@@ -2,7 +2,7 @@ import {ModelRenderer} from "./model-mesh.js";
 import {panRaster} from "./world-raster.js";
 import {loadWatch} from "./tidebound.js";
 import {inside,CampaignField} from "./harbor-collision.js";
-import {zoneEditor} from "./model-zones.js";
+import {zoneEditor,localEditorLink,editorEntry} from "./model-zones.js";
 
 function path(points,shape=new Path2D()){
   shape.moveTo(...points[0]);
@@ -118,7 +118,19 @@ function panel(g,scene){
     line.firstChild.onchange=e=>{scene[key]=e.target.checked;scene.chart=null};
     content.append(line);
   }
-  if(g.layout[7].editable&&m&&g.layout[7].zoneState)scene.editor=zoneEditor(scene,root,content);
+  const editorLink=localEditorLink(location);
+  if(g.layout[7].editable&&g.layout[7].zoneState){
+    scene.editor=zoneEditor(scene,root,content);
+    if(editorEntry(location))root.open=true;
+  }else if(editorLink){
+    const launch=document.createElement("div");
+    launch.className="zone-tools";
+    launch.innerHTML=`<header>Walkability <span>Shared world</span></header>
+      <a target="_blank" rel="noopener noreferrer">Open local editor ↗</a>
+      <p>Edit a separate map as a guest in a new tab.</p>`;
+    launch.querySelector("a").href=editorLink;
+    content.prepend(launch);
+  }
   root.addEventListener("toggle",()=>{if(!root.open)g.canvas.focus({preventScroll:true})});
   for(const type of ["pointerdown","click","mousedown","wheel"])root.addEventListener(type,e=>e.stopPropagation());
   root.addEventListener("keydown",e=>{

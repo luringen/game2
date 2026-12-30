@@ -1,4 +1,5 @@
 import {training} from "./training.js";
+import {editorEntry} from "./model-zones.js";
 import {matchReport} from "./match-report.js";
 import {graphics} from "./graphics.js";
 import {movement} from "./movement.js";
@@ -464,6 +465,7 @@ Promise.all([fetch("/storage",{priority:"high",signal:AbortSignal.timeout(15000)
   accountsEnabled=!!data.accounts;
   if(accountsEnabled){
     restoreName();
+    if(editorEntry(location))openEditor();
     return;
   }
   form.classList.add("guest-only");
@@ -475,7 +477,24 @@ Promise.all([fetch("/storage",{priority:"high",signal:AbortSignal.timeout(15000)
   nameInput.minLength=0;
   nameInput.autocomplete="off";
   error.textContent="Guest mode · Accounts unavailable";
+  if(editorEntry(location))openEditor();
 });
+
+async function openEditor(){
+  form.inert=true;
+  error.textContent="Opening local editor…";
+  try{
+    const name=await authenticate("","",false,true);
+    guest=true;
+    form.hidden=true;
+    port.login(name,true,{skipMenu:true});
+    showPicker(true);
+    await playSelected();
+  }catch(err){
+    form.hidden=false;
+    error.textContent=err.message;
+  }finally{form.inert=false}
+}
 
 async function signIn(event){
   event.preventDefault();
@@ -560,7 +579,7 @@ function returnToLogin(){
   nameInput.focus();
 }
 const skills=document.querySelector("#skills"),ready=document.querySelector("#ready"),records=document.querySelector("#records");
-document.querySelector("#play").onclick=async()=>{
+async function playSelected(){
   if(picker.inert)return;
   picker.inert=true;
   setStatus("Loading game…",true);
@@ -571,7 +590,8 @@ document.querySelector("#play").onclick=async()=>{
   }finally{
     picker.inert=false;
   }
-};
+}
+document.querySelector("#play").onclick=playSelected;
 for(const el of [ready,records]) el.onpointerdown=e=>e.stopPropagation();
 const modes=document.getElementById("modes");
 const modeNames={deck:"Deathmatch",trial:"The Demon’s Trial",harbor:"Campaign",...challenges};

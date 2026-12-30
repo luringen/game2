@@ -1,3 +1,13 @@
+// The Windows panel opens the shared world over loopback. Keep the actual
+// editing session on the development server, with no account handoff.
+const localHost=url=>url.protocol==="http:"&&["127.0.0.1","localhost"].includes(url.hostname);
+export function localEditorLink(url){
+  return localHost(url)&&url.port==="8736"?"http://127.0.0.1:8734/#model-editor":null;
+}
+export function editorEntry(url){
+  return localHost(url)&&url.port==="8734"&&url.hash==="#model-editor";
+}
+
 // The server clips the real collision polygons. Only the drag preview is local.
 export function zoneEditor(scene,root,content){
   const g=scene.g,canvas=g.canvas,tools=document.createElement("div");

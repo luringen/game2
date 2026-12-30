@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {CampaignField,inside} from "../js/harbor-collision.js";
 import {elevation,unproject} from "../js/model-map.js";
+import {editorEntry,localEditorLink} from "../js/model-zones.js";
 import {terrainMesh} from "../js/model-mesh.js";
 import {reachSync} from "../js/maelstrom.js";
 import {readFileSync} from "node:fs";
@@ -13,6 +14,19 @@ import {portalFrames,portalLayers,gatePart} from "../js/model-portal.js";
 import {buildQuay} from "../js/quay-geometry.js";
 import {panRaster} from "../js/world-raster.js";
 import {compressColor} from "../js/coast-bc7.js";
+
+for(const host of ["127.0.0.1","localhost"]){
+  const shared=new URL("http://"+host+":8736/");
+  const editor=new URL(localEditorLink(shared));
+  assert.equal(editorEntry(editor),true);
+  assert.equal(editorEntry(new URL("http://"+host+":8734/")),false);
+  assert.equal(localEditorLink(editor),null);
+}
+for(const origin of ["https://dreadwake.cloud","https://www.dreadwake.cloud","http://127.0.0.1:8736"]){
+  const url=new URL("/#model-editor",origin);
+  assert.equal(editorEntry(url),false);
+  if(url.protocol==="https:")assert.equal(localEditorLink(url),null);
+}
 
 {
   const view=panRaster(null,-5.1,1.9,800,400,1600,800);
