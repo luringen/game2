@@ -390,7 +390,7 @@ class PausedSkills(TestCase):
             with self.subTest(key=key):
                 p.update(look=key)
                 heroes.reset(p,True)
-                locked={"king":"","rift":"","wick":"","jarl":"e","siren":"","amora":"e","corsair":"qe","ember":"","rogue":"","shadowgem":""}.get(key,"qer")
+                locked={"king":"","rift":"","wick":"","jarl":"e","siren":"","amora":"e","corsair":"qe","ember":"","rogue":"","shadowgem":"","monk":""}.get(key,"qer")
                 self.assertEqual(heroes.public(p,sim.now)["skillsPaused"],"r" in locked)
                 before=sim.snapshot()
                 with patch.object(sim,"emit") as emit:
@@ -401,7 +401,7 @@ class PausedSkills(TestCase):
                 self.assertEqual(sim.snapshot(),before)
                 self.assertFalse(p["cd"])
                 for slot in ("a","s","dash","move","hook"):
-                    self.assertEqual(bool(heroes.rank(p,slot)),slot!="a" or key not in heroes.combat.KITS)
+                    self.assertEqual(bool(heroes.rank(p,slot)),slot!="a" or key=="monk" or key not in heroes.combat.KITS)
 
 
     def test_lobby_and_range_recasts_stop_at_match_start(self):
@@ -1028,6 +1028,7 @@ class Deathmatch(TestCase):
             p=self.wick
             p.update(look=key)
             heroes.reset(p)
+            if key=="monk":self.rook["x"]=p["x"]+50
             self.sim.cast(p,"s",0)
             hud=heroes.public(p,self.now)
             self.assertEqual(hud["sniper"],heroes.spec(p,"s")[1])
@@ -1298,8 +1299,8 @@ class Deathmatch(TestCase):
 
     def test_playable_roster(self):
         expected={"wick","rook","hex","pearl","brine","dredge","jarl","jet","astra","echo","riptide","tick"}
-        self.assertEqual(server.LOOKS, ("jarl","rift","wick","ember","king","rogue","siren","shadowgem"))
-        expected.update(("rift","ember","corsair","king","rogue","siren","shadowgem","amora"))
+        self.assertEqual(server.LOOKS, ("jarl","rift","wick","ember","king","rogue","siren","shadowgem","monk"))
+        expected.update(("rift","ember","corsair","king","rogue","siren","shadowgem","amora","monk"))
         self.assertEqual(set(heroes.KITS),expected)
 
     def test_ranged_primary_never_queues_a_volley_or_delays_m2(self):
@@ -1309,6 +1310,11 @@ class Deathmatch(TestCase):
                 self.sim.shots.clear()
                 p.update(look=key,dodge=False)
                 heroes.reset(p)
+                if key=="monk":
+                    self.sim.cast(p,"a",.3)
+                    self.sim.cast(p,"a",-.1)
+                    self.assertEqual([b["slot"] for b in self.sim.shots],["jadePalm"])
+                    continue
                 with patch.object(self.sim,"emit") as emit:
                     self.sim.cast(p,"a",.3)
                     self.sim.cast(p,"a",-.1)
@@ -1417,7 +1423,7 @@ class Deathmatch(TestCase):
         v.update(x=1640,dodge=False)
         self.hex.update(x=1390,dodge=False)
         self.sim.cast(p,"e",0,240)
-        self.assertEqual(p["cd"]["e"],self.now+9)
+        self.assertEqual(p["cd"]["e"],self.now+10)
         self.assertEqual(self.hex["brine"],self.now+1)
         self.assertFalse(self.hex.get("stun_end",0)>self.now)
         for other in (p,self.pearl,v):self.assertLessEqual(other.get("brine",0),self.now)
@@ -1734,7 +1740,7 @@ class Deathmatch(TestCase):
             for slot in ("a","s","q","e","r"):
                 with self.subTest(key=key,slot=slot):
                     self.wick.update(look=key,root=0,x=1100,y=1220,alive=True)
-                    self.rook.update(alive=True,x=1180,y=1220)
+                    self.rook.update(alive=True,x=1150 if key=="monk" else 1180,y=1220)
                     self.sim=heroes.Arena(server,self.room)
                     self.sim.now=self.now
                     self.sim.cast(self.wick,slot,0,100)
@@ -2237,15 +2243,17 @@ class Deathmatch(TestCase):
             p.update(look=key)
             heroes.reset(p)
             count=len(self.sim.shots)
-            self.sim.request_cast(p,"s",.46,200,.46)
+            slot=heroes.combat.basic_attack(key)
+            self.sim.request_cast(p,slot,.46,200,.46)
             self.assertEqual(len(self.sim.shots),count+1)
             self.assertAlmostEqual(self.sim.shots[-1]["a"],.46)
-            self.assertAlmostEqual(p["cd"]["s"],self.sim.now+2)
-            self.sim.request_cast(p,"s",0,200,0)
+            self.assertAlmostEqual(p["cd"][slot],self.sim.now+2)
+            self.sim.request_cast(p,slot,0,200,0)
             self.assertEqual(len(self.sim.shots),count+1)
             shot=self.sim.shots[-1]
             self.assertGreater(shot["speed"],heroes.BASIC_SPEED)
-            self.assertGreater(shot["damage"],heroes.spec(p,"a")[0])
+            if key=="monk":self.assertEqual(shot["damage"],40)
+            else:self.assertGreater(shot["damage"],heroes.spec(p,"a")[0])
 
     def test_thunder(self):
         sim=heroes.Arena(server,self.room,True)

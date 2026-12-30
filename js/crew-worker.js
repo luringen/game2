@@ -10,6 +10,10 @@ let actor,selection;
 self.onmessage=async({data:{id,hero,f,t,scale,ground,quiet,density}})=>{
   try{
     if(selection!==id){actor=f;selection=id}
+    else if(hero==="monk"){
+      actor.previewClip=f.previewClip;
+      actor.previewStart=f.previewStart;
+    }
     if(!models.has(hero))models.set(hero,makeCaptain(hero,game));
     const render=await models.get(hero);
     game.calm=quiet;

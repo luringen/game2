@@ -15,12 +15,12 @@
 #picker h2::after {content:"";position:absolute;inset:37% 0 0;background:var(--aqua);
   clip-path:polygon(0 60%,4% 0,5% 0,1% 60%,0 60%,6% 60%,12% 94%,88% 94%,95% 0,96% 0,89% 100%,11% 100%,6% 60%,95% 0,98% 0,94% 60%,93% 60%,97% 0,95% 0,6% 60%)}
 #pirate-choice {
-  position:absolute;right:calc(50% + 23.55em);top:49%;translate:0 -50%;width:32.3em;height:23.5em;padding:1.1em 2.82em 1.08em 3.03em;
-  display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr);gap:1.03em 1.02em;
+  position:absolute;right:calc(50% + 23.55em);top:49%;translate:0 -50%;width:32.3em;height:31em;padding:1.1em 2.82em 1.08em 3.03em;
+  display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:.78em 1.02em;
 }
 #pirate-choice::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(104deg,#071523de,#06111bef);border:var(--px) solid #668293;clip-path:polygon(11.5% 0,100% 0,88.5% 100%,0 100%)}
-#pirate-choice button:nth-child(-n+4) {translate:.84em}
-#pirate-choice button:nth-child(n+5) {translate:-.84em}
+#pirate-choice button:nth-child(-n+3) {translate:1.25em}
+#pirate-choice button:nth-child(n+7) {translate:-1.25em}
 #pirate-choice button {
   min-width:0;overflow:hidden;transform:skewX(-10deg);border:var(--px) solid #89939d;background:radial-gradient(ellipse at 50% 65%,color-mix(in srgb,var(--gem) 46%,#15192b),#060c19 72%);
   border-radius:.18em;transition:scale .18s,margin .18s,filter .2s,box-shadow .18s,border-color .2s;
@@ -47,6 +47,14 @@
 #picker[data-active=wick] #hero-art {height:44%;bottom:22.9%}
 #picker[data-active=rift] #hero-art {height:41%;bottom:23.85%}
 #picker[data-active=ember] #hero-art {height:39.6%;bottom:24.35%}
+#monk-moves {
+  position:absolute;top:17.4%;left:50%;translate:-50% -50%;width:min(27em,42vw);
+  border:1px solid #65d8be9c;border-bottom:2px solid #39ebb9;
+  background:#061824f2;color:#fff4d8;font:600 1.25em var(--heading);
+  padding:.48em .92em;letter-spacing:.035em;text-transform:uppercase;cursor:pointer;
+  box-shadow:0 .4em 1em #020d1966;
+}
+#monk-moves:focus-visible {outline:2px solid #92ffdf;outline-offset:3px}
 #fang-skins:not([hidden]) {
   position:absolute;top:17.4%;left:50%;translate:-50% -50%;
   display:flex;gap:.62em;filter:drop-shadow(0 .3em .42em #010812a6);
@@ -97,6 +105,11 @@
 #details button:hover canvas,#details button:focus-visible canvas {scale:1.1;border-color:var(--aqua);box-shadow:0 0 1em var(--aura)}
 #details small {font:700 .97em/1 Gauge,sans-serif;letter-spacing:.035em;text-wrap:balance;overflow-wrap:anywhere}
 #details kbd {max-width:100%;font-size:1em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#picker[data-active=monk] #details small {font-size:.84em;letter-spacing:0}
+#picker[data-active=monk] #details kbd {font-size:.95em}
+#picker[data-active=monk] #details button:nth-child(6) kbd {
+  max-width:110%;padding-inline:.16em;font-size:.81em;letter-spacing:0;
+}
 #skill-tip {
   position:absolute;bottom:69%;left:6%;right:2%;z-index:5;pointer-events:none;animation:surface-in .12s;
   padding:1.12em 1.35em;background:#040f19fa;border:1px solid #4e727b;border-left:.23em solid var(--aura);box-shadow:0 .75em 1.8em #000a;

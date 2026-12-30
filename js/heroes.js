@@ -48,6 +48,8 @@ kits.corsair={color:"#70ebff",gun:"pistol",basic:"Azure Shot",secondary:"Piercin
     [salvo,scopeHelp,0,0,scopeCd,scopeIcon]]};
 kits.ember={color:"#ff631a",gun:"pistol",basic:"Fireball",secondary:"Inferno Lance",hz:148,
   move:arsenal.ember[3],skills:arsenal.ember.slice(0,3).map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
+kits.monk={color:"#22e59a",gun:"pistol",basic:"Jade Palm",secondary:"Eightfold Barrage",hz:262,
+  move:arsenal.monk[3],skills:arsenal.monk.slice(0,3).map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
 kits.rift={color:crew.rift.body,gun:"axe",basic:"Unbound",secondary:"Shockwave",hz:122,
   move:arsenal.rift[3],skills:arsenal.rift.slice(0,3).map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
 // The guide, quick bar and practice panel start from the same rank-one values.
@@ -86,6 +88,7 @@ export const beamDuration=2.8,beamLive=2.4;
 
 export function syncHero(g,f,p,phase,port=g.port){
   if(!p.hero?.cap)return;
+  if(p.look==="monk")syncMonk(g,f,p);
   const prev=f.hero;
   if(p.look==="siren"&&f.surfAt!=null&&f.surfStop==null&&!p.hero.legendTravel&&
      (prev?.legendTravel||p.stun||!p.hp||p.hero.legendStep!==prev?.legendStep)){
@@ -234,6 +237,14 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     g.net.send(msg);
   };
   if(h.diveLeft)return;
+  if(key==="monk"){
+    const cancel=h.monkAction==="s"?"s":h.monkAction==="q"?"q":null;
+    if(cancel==="s"&&mouse.secondaryTap||cancel==="q"&&pressed("KeyQ")&&!f.heldq){
+      send("cancel");
+      f.heldq=pressed("KeyQ");
+      return;
+    }
+  }
   if(stormMage(key)){
     for(let i=1;i<=3;i++){
       const down=!!(pressed("Digit"+i)||pressed("Numpad"+i));
@@ -241,15 +252,15 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
       f["heldForm"+i]=down;
     }
   }
-  // Both buttons drive the same shot. Keep the tap's world-space aim, but
+  // Monk has an independent primary. Keep the tap's world-space aim, but
   // track the live cursor on reload. Melee chains already run on the server.
-  const sharedShot=!!combat.kits[key];
+  const sharedShot=!!combat.kits[key]&&key!=="monk";
   const tap=mouse.shotTap||(touch?.firing&&!f.wasFiring);
   f.wasFiring=!!firing;
   const elapsed=Math.max(0,g.time-(f.heroAt??g.time));
   const ready=(h.cds[0]||0)<=elapsed;
   const clicked=!!(mouse.secondaryTap||touch?.taps.has("Mouse2")||(sharedShot&&mouse.shotTap));
-  const held=sharedShot&&!touch&&(mouse.down||mouse.right);
+  const held=!touch&&(sharedShot&&(mouse.down||mouse.right)||key==="monk"&&mouse.right&&!h.monkAction);
   const repeat=held&&!clicked&&!h.scope&&!f.stun&&!f.down&&!f.vector&&
     !(key==="rift"&&h.fangReady)&&h.ranks?.s!==0&&
     (h.sniper??0)<=elapsed&&(h.recovery??0)<=elapsed&&g.time>=(f.shotRetry??0)&&
@@ -287,7 +298,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
       f.primaryRetry=g.time+.085;
     }
   }
-  if(!sharedShot&&!prioritise&&(tap||(firing&&!h.scope&&ready&&!(h.recovery>g.time-f.heroAt)&&g.time>=(f.primaryRetry??0)))){
+  if(!sharedShot&&!prioritise&&(!h.monkAction||h.monkAction==="q")&&(tap||(firing&&!h.scope&&ready&&!(h.recovery>g.time-f.heroAt)&&g.time>=(f.primaryRetry??0)))){
     const point=touch?null:tap?mouse.targetPoint:cursor;
     const angle=point?Math.atan2(point.y-f.y,point.x-f.x):f.angle;
     const range=point?Math.hypot(point.y-f.y,point.x-f.x):d;
@@ -380,9 +391,11 @@ function combatCue(g,f,m){
   if(!g.calm)g.spark(x,y,color,9);
 }
 
+import {syncMonk,monkEvent} from "./monk.js";
 export function heroEvent(g,m){
   const f=g.fighters.find(f=>f.id===m.id),k=kits[m.look]||kits[f?.look.key];
   if(f&&!f.isPlayer)nearbyCast(g,f,m);
+  if(m.kind?.startsWith("monk"))return monkEvent(g,f,m,sfx);
   if(m.kind==="legend")return beginLegend(g,f,m);
   if(["prime","finish","interrupt","evade"].includes(m.kind))return combatCue(g,f,m);
   if(m.kind?.startsWith("veil")){

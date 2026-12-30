@@ -39,11 +39,11 @@ TUNNEL = HOSTED or (__name__ == "__main__" and "--tunnel" in sys.argv)
 if (LOCAL_ONLY and TUNNEL) or (HOSTED and "--tunnel" in sys.argv):
     raise SystemExit("Choose one of --local, --tunnel or --hosted.")
 PORT = home_host.PORT if HOSTED else 8735 if TUNNEL else 8734
-HERO_PROTOCOL = 69
+HERO_PROTOCOL = 70
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-LOOKS = ("jarl","rift","wick","ember","king","rogue","siren","shadowgem")
+LOOKS = ("jarl","rift","wick","ember","king","rogue","siren","shadowgem","monk")
 SPAWNS = ((420, 330), (2020, 1014), (2020, 330), (420, 1014), (1220, 152), (1220, 1192), (320, 672), (2120, 672))
 PACK_SPOTS = ((322, 148), (2118, 1196), (2118, 148), (322, 1196))
 HUB_CODE = "02"
@@ -1441,6 +1441,11 @@ async def on_state(room, player, msg):
         return
     now=combat_time(room,now)
     if player.get("root",0)>now or heroes.disoriented(player,now):return
+    if player["look"]=="monk":
+        action=player.get("monk",{}).get("cast")
+        if action and action["slot"] in ("s","q") and msg.get("monkMove") is True:
+            heroes.monk.interrupt(room["battle"],player)
+        if player.get("monk_step",0)!=msg.get("legendStep",0) or action:return
     # Ignore stale movement in transit from before a server-driven leap or blink.
     if player["look"] in heroes.legends.HEROES:
         if player.get("legend_until",0)>now or player.get("legend_step",0)!=msg.get("legendStep",0):return
@@ -1766,6 +1771,8 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
     if knife and heroes.active(victim,"echo",combat_time(room)):return
     if victim.get("look") in combat.STORM_MAGES and heroes.active(victim,victim["look"],combat_time(room)):amount=max(1,round(amount*.65))
     now=combat_time(room)
+    if victim.get("look")=="monk" and heroes.monk.active(victim,now)=="q" and now>=victim.get("stun_end",0):
+        amount=max(1,round(amount*.2)) if amount>0 else 0
     before=victim["hp"]
     soaked = absorb(victim, amount)
     if (attacker and attacker is not victim and victim.get("learning") and attacker.get("learning")
@@ -2588,6 +2595,7 @@ def tick_bots(room, dt, now):
                 priority=("r","e","q","s","a")
             elif bot["look"]=="corsair":
                 priority=("round",) if heroes.scoped(bot,now) else ("r","s","a")
+            elif bot["look"]=="monk":priority=("q","s","r","e","move","a") if bot["hp"]<60 else ("s","r","e","move","a")
             elif bot["look"]=="rift":priority=("move","r","q","e","s")
             for slot in priority:
                 if bot["look"]=="rift" and slot=="move" and (d<=100 or bot["dodge"]):continue
@@ -2595,9 +2603,10 @@ def tick_bots(room, dt, now):
                 if slot in ("r","round") and d>heroes.spec(bot,slot)[2]:continue
                 if slot=="thunder" and (bot["look"] not in combat.STORM_MAGES or d>heroes.spec(bot,slot)[2]):continue
                 if slot=="a" and d>heroes.spec(bot,"a")[2]:continue
-                if slot=="q" and bot["look"]!="king" and d>heroes.spec(bot,"q")[2]:continue
+                if slot=="q" and bot["look"] not in ("king","monk") and d>heroes.spec(bot,"q")[2]:continue
                 if slot=="e" and bot["look"]=="rogue" and bot.get("double"):continue
                 if slot=="e" and bot["look"] in ("ember","king") and d>heroes.spec(bot,"e")[2]:continue
+                if bot["look"]=="monk" and slot in ("s","e","move") and d>heroes.spec(bot,slot)[2]+(60 if slot=="move" else 0):continue
                 if bot["look"]=="wick":
                     if slot=="e" and not 125<d<=heroes.spec(bot,"e")[2]:continue
                     hook_age=now-(bot["cd"].get("e",0)-heroes.spec(bot,"e")[1])

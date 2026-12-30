@@ -6,6 +6,8 @@ import {kits} from "./heroes.js";
 import {tempestReady} from "./graphics.js";
 import {tempestForms} from "./tempest-forms.js";
 import {legends} from "./legends.js";
+import {monkReady} from "./monk.js";
+import {monkMoves} from "./monk-motion.js";
 import {legendModels,loadKing,amoraReady,sirenReady,rogueReady,emberReady,wickReady,riftReady} from "./rift.js";
 import {stormIconsReady} from "./storm-assets.js";
 import {menuLoop,still} from "./portraits.js";
@@ -21,6 +23,7 @@ const profiles={
   rift:{ready:()=>riftReady(),face:"moonclaw",accent:"#59caff",rim:"#5db9ff",scale:4.94,ground:32,angle:.70},
   wick:{ready:()=>wickReady(),face:"wick",portrait:"juggernaut",accent:"#00d9a2",rim:"#45ffad",scale:5.85,ground:30,angle:.99},
   ember:{ready:()=>emberReady(),face:"ember",accent:"#f07932",rim:"#f2b688",scale:7.94,ground:28,angle:1.4},
+  monk:{ready:monkReady,face:"monk",accent:"#22e59a",rim:"#57ffc3",scale:7.45,ground:26,angle:1.32},
   rogue:{ready:rogueReady,face:"rogue",accent:"#b45aff",rim:"#68eedf",scale:7.18,ground:26,angle:1.45},
   amora:{ready:amoraReady,face:"amora",accent:"#ff548c",rim:"#ffc187",scale:7.55,ground:29,angle:1.55},
   siren:{ready:sirenReady,face:"siren",accent:"#22dbea",rim:"#38eaff",scale:6.95,ground:26,angle:1.55},
@@ -32,12 +35,13 @@ const profiles={
 const artwork={
   jarl:["tempest",54,1,362],rift:["bloodfang",80,9,244],
   wick:["soulkeeper",53,5,275],ember:["inferna",51,1,326],
-  king:["dreadbeard",64,0,351],rogue:["phantom",55,1,322],
+  monk:["monk",50,0,295],king:["dreadbeard",64,0,351],rogue:["phantom",55,1,322],
   siren:["siren",52,1,336],shadowgem:["shadowgem",47,0,325]
 };
 const illustration=key=>"img/entry/citadel/"+artwork[key][0]+".webp";
 
 export function captainFace(key,skin){
+  if(key==="monk")return "img/entry/citadel/monk-face.webp";
   if(key===eclipseFang.hero&&skin===eclipseFang.id)return eclipseFang.face;
   const p=profiles[key]??profiles.jarl;
   return captainAsset(p.face,(p.portrait??p.face)+"-face.png");
@@ -46,7 +50,7 @@ export function captainFace(key,skin){
 const roles={
   jarl:"Storm mage · Control",rift:"Brawler · Dive",wick:"Warden · Control",
   ember:"Fire mage · Burst",king:"Shadow mage · Burst",rogue:"Assassin · Illusion",
-  siren:"Tide mage · Mobility",shadowgem:"Archer · Precision"
+  monk:"Martial artist · Control",siren:"Tide mage · Mobility",shadowgem:"Archer · Precision"
 };
 function paintSkills(f,details,guide){
   const look=f.look,summary=guide.querySelector("#hero-guide");
@@ -179,6 +183,7 @@ export function createShowcase(picker,lobby,calm,guide){
   let chosen=eclipseFang.id;
   try{chosen=localStorage.getItem("sea-bloodfang-skin")??chosen}catch{}
   function setPortrait(button,key,skin){
+    if(key==="monk")skin={face:captainFace(key),accent:profiles[key].accent};
     const [,x,y,size]=artwork[key];
     const face=button.querySelector(".portrait");
     face.style.backgroundImage='url("'+(skin?.face??illustration(key))+'")';
@@ -228,7 +233,7 @@ export function createShowcase(picker,lobby,calm,guide){
     if(i<0||!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(event.key))return;
     event.preventDefault();
     const next=event.key==="Home"?0:event.key==="End"?choices.length-1:
-      (i+({ArrowRight:1,ArrowLeft:-1,ArrowUp:-4,ArrowDown:4})[event.key]+choices.length)%choices.length;
+      (i+({ArrowRight:1,ArrowLeft:-1,ArrowUp:-3,ArrowDown:3})[event.key]+choices.length)%choices.length;
     choices[next].focus();choices[next].click();
   });
 
@@ -267,7 +272,20 @@ export function createShowcase(picker,lobby,calm,guide){
   }
   // A static cutout stays at the device pixel density. The transparent
   // canvas animates light, motes and ground contact independently of it.
+  const moves=picker.querySelector("#monk-moves");
+  for(const [i,name] of monkMoves.entries()){
+    const label=name.replace(/^Monk_/,"").replaceAll("_"," ").replace(/([a-z])([A-Z])/g,"$1 $2");
+    moves.add(new Option(String(i+1).padStart(2,"0")+"  ·  "+label,name));
+  }
+  moves.onchange=()=>{
+    if(!model||f?.look.key!=="monk")return;
+    f.previewClip=moves.selectedIndex?moves.value:null;
+    f.previewStart=performance.now()/1000;
+    sync();
+  };
   function present(){
+    moves.hidden=!model||f.look.key!=="monk";
+    if(!moves.hidden)moves.value=f.previewClip||monkMoves[0];
     const id=++selection;
     stop?.();
     fade?.cancel();

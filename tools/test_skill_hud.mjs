@@ -12,7 +12,7 @@ globalThis.Image=class {
   naturalHeight=png.readUInt32BE(20);
   set src(value){
     this.url=String(value);
-    if(/\/hud\/(siren|amora|shadowgem)\.png$/.test(this.url)){
+    if(this.url.endsWith("/monk-icons.png")||/\/hud\/(siren|amora|shadowgem)\.png$/.test(this.url)){
       const atlas=readFileSync(new URL(value));
       this.naturalWidth=atlas.readUInt32BE(16);
       this.naturalHeight=atlas.readUInt32BE(20);
@@ -36,7 +36,7 @@ function state(key,extra={}){
 }
 const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 const captains=[...html.matchAll(/data-pirate="(\w+)"/g)].map(m=>m[1]);
-assert.deepEqual(captains,["jarl","rift","wick","ember","king","rogue","siren","shadowgem"]);
+assert.deepEqual(captains,["jarl","rift","wick","ember","king","rogue","siren","shadowgem","monk"]);
 assert.deepEqual([...html.matchAll(/data-mode="(\w+)"/g)].map(m=>m[1]),["hero","model","trial"]);
 assert.deepEqual([...html.matchAll(/data-mode="(\w+)" disabled/g)].map(m=>m[1]),["trial"]);
 assert.match(html,/Dreadwake 4 FFA<br>Hero Challenge/);
@@ -48,6 +48,13 @@ assert.equal(flurry[4].cd,1.75);
 for(const key of captains){
   const list=abilities(state(key));
   const dock=dockSkills(state(key,{sniper:1.75}));
+  if(key==="monk"){
+    assert.deepEqual(dock.map(a=>a.binding),["M1","Q","E","R","M2","SHIFT+SPACE","SPACE"]);
+    assert.equal(dock[0].cd,0);
+    assert.equal(dock[4].cd,1.75);
+    list.forEach((a,i)=>assert.equal(paintedSkill(pen,key,i-1,0,0,96),i<=5));
+    continue;
+  }
   assert.deepEqual(dock.map(a=>a.binding),["M1","Q","E","R","M2","SHIFT","SPACE"]);
   assert.equal(dock[0].cd,dock[4].cd);
   assert.equal(dock[0].timer,dock[4].timer);
@@ -56,7 +63,7 @@ for(const key of captains){
   assert.equal(abilities({...state(key),touch:true})[4].key,"M2");
   list.forEach((a,i)=>assert.equal(paintedSkill(pen,key,i-1,0,0,96),i>=1&&i<=5));
 }
-assert.equal(cells.size,captains.length*5);
+assert.equal(cells.size,captains.length*5+1);
 
 const compare=key=>abilities(state(key,{cds:[0,2,0,6],thunder:1,sniper:3})).map(({timer,fill,key,locked})=>[timer,fill,key,locked]);
 assert.deepEqual(compare("amora"),compare("jarl"));
@@ -68,7 +75,7 @@ wave.time+=1;
 wave.player.grappleCd=14;
 assert.equal(abilities(wave)[5].recast,undefined);
 assert.equal(abilities(wave)[5].timer,14);
-for(const key of captains)assert.equal(abilities(state(key))[5].max,15,key);
+for(const key of captains)assert.equal(abilities(state(key))[5].max,key==="monk"?9:15,key);
 const storm=state("jarl",{cds:[0,2,0,6],thunder:1,sniper:3});
 storm.time+=.75;
 assert.deepEqual(abilities(storm).slice(1,5).map(a=>a.timer),[2,"0.3",6,3]);

@@ -1,6 +1,7 @@
 import {detail,slots,shiftLocked} from "./build.js";
 import {combat,stormMage} from "./combat-rules.js";
 import {inPractice} from "./map.js";
+import {monkFace} from "./monk.js";
 import {legendModels,amoraPortrait,sirenPortrait,kingPortrait,roguePortrait,corsairPortrait,emberPortrait,wickPortrait,bloodfangFace} from "./rift.js";
 import {stormIcon,stormSlots} from "./storm-assets.js";
 import {tempestForm,formCooldown} from "./tempest-forms.js";
@@ -86,6 +87,7 @@ for(const image of portraitSources)image.addEventListener("load",()=>portraits.c
 const tempestPortrait=new Image();
 tempestPortrait.src="img/tempest-face.png";
 export function portraitArt(r){
+  if(r.look.key==="monk"&&monkFace.naturalWidth)return monkFace;
   if(r.look.key==="rogue"&&roguePortrait.naturalWidth)return roguePortrait;
   if(legendModels[r.look.key]?.portrait.naturalWidth)return legendModels[r.look.key].portrait;
   if(r.look.key==="amora"&&amoraPortrait.naturalWidth)return amoraPortrait;
@@ -216,6 +218,10 @@ export function abilities(h){
     const left=Math.max(0,state.diveLeft-elapsed);
     Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/.4});
   }
+  if(f.look.key==="monk"&&state?.beads){
+    list[0].on=state.beads===2;
+    list[0].timer||=state.beads===2?"◆◆":"◆";
+  }
   if(rift)list.at(-1).on=f.leap?.cast.slot==="move";
   if(shiftLocked(f)){
     Object.assign(list.at(-1),{locked:true,on:false,timer:"L"+combat.shiftLevel,
@@ -244,6 +250,7 @@ export function abilities(h){
   }
   if(!h.touch)for(const item of list){
     item.binding=item.action==="Mouse2"?shotKeys(h):mappedLabel(f.look.key,item.action,item.key);
+    if(f.look.key==="monk"&&item.action==="ShiftLeft")item.binding+="+"+mappedLabel("monk","Space","SPACE");
   }
   return list;
 }
@@ -257,9 +264,9 @@ const skillRows=["ember","rift","jarl","wick","king","rogue"];
 const sheet=new Image();
 sheet.src=new URL("../img/hud/abilities.png",import.meta.url);
 const extraSheets=new Map();
-for(const key of [...Object.keys(combat.variants),"siren","shadowgem"]){
+for(const key of [...Object.keys(combat.variants),"siren","shadowgem","monk"]){
   const image=new Image();
-  image.src=new URL("../img/hud/"+key+".png",import.meta.url);
+  image.src=new URL(key==="monk"?"../img/monk-icons.png":"../img/hud/"+key+".png",import.meta.url);
   extraSheets.set(key,image);
 }
 export const skillSheetReady=Promise.allSettled([sheet,...extraSheets.values()].map(image=>image.decode()));
@@ -287,6 +294,11 @@ function kingTiles(row,w,h){
 }
 export function paintedSkill(c,hero,i,x,y,size){
   const image=extraSheets.get(hero)??sheet;
+  if(hero==="monk"&&i>=-1&&i<=4&&image.naturalWidth&&image.complete){
+    const tile=[0,3,2,4,1,5][i+1];
+    c.drawImage(image,tile%3*512+5,Math.floor(tile/3)*512+5,502,502,x,y,size,size);
+    return true;
+  }
   const row=image===sheet?skillRows.indexOf(hero):0;
   if(row<0||i<0||i>=5||!image.naturalWidth||!image.complete)return false;
   if(hero==="shadowgem"||hero==="amora"){
@@ -413,6 +425,7 @@ function skillTip(c,a,y){
   label(c,a.name,0,top+17,17,gold);
 }
 function shotKeys(h){
+  if(h.player.look.key==="monk")return mappedLabel("monk","Mouse2","M2");
   return !h.touch&&combat.kits[h.player.look.key]?shotLabel(h.player.look.key):"M2";
 }
 // Keep the physical labels separate when both mouse buttons use the same

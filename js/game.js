@@ -827,10 +827,14 @@ export class Game {
     }
     const {keys, touch, mouse} = this.input;
     const pressed = code => keys.has(code) || this.input.buffer?.has(code) || touch?.taps.has(code);
-    const hook = !shiftLocked(f)&&(pressed("ShiftLeft")||pressed("ShiftRight"));
-    const dash = pressed("Space");
+    const monk=f.look.key==="monk";
+    const modifier=pressed("ShiftLeft")||pressed("ShiftRight");
+    const space=pressed("Space");
+    const slam=monk&&modifier&&space;
+    const hook = !shiftLocked(f)&&(monk?slam:modifier);
+    const dash = space&&!slam;
     const secondaryTap=mouse.secondaryTap||touch?.taps.has("Mouse2");
-    const firing = mouse.shotTap || ((!f.hero||!combat.kits[f.look.key]) &&
+    const firing = mouse.shotTap || ((monk||!f.hero||!combat.kits[f.look.key]) &&
       (mouse.down || touch?.firing));
     if(f.hero?.diveLeft){
       f.spaceLock=!!dash;f.hookLock=!!hook;
@@ -897,7 +901,8 @@ export class Game {
     }
     // Buffer a fresh press for 110 ms. Holding a key never repeats it.
     if(dash&&!f.spaceLock&&this.port?.phase!=="gate")f.dashIntent=this.time+.11;
-    if(hook&&!f.hookLock){
+    if(slam)f.dashIntent=0;
+    if(hook&&!f.hookLock&&(!monk||!f.spaceLock)){
       // Recasts use a fresh press and the cursor at that instant. Never
       // queue an early press to teleport when the initial half-second ends.
       if(f.hero?.stepLeft){
@@ -910,7 +915,7 @@ export class Game {
       this.startDodge(f,mx,my);
       this.stateAcc=.05;
     }
-    f.spaceLock = dash;
+    f.spaceLock = space;
     if(f.hookIntent>this.time&&!f.grappleCd&&!f.grapple&&this.phaseName!=="podium"&&!(f.look.key==="rift"&&f.dodgeT>0)){
       f.hookIntent=0;
       this.fireGrapple(f,mx,my);
@@ -921,7 +926,7 @@ export class Game {
       else if(f.dodgeT>0){
         const step=dashStep||dashDistance(f,dt);
         this.moveEntity(f,f.dodgeVx*step,f.dodgeVy*step);
-      }else run(this,f,mx,my,speed,dt);
+      }else if(!f.hero?.monkAction)run(this,f,mx,my,speed,dt);
       this.pendingControls=pressed;
       this.pendingFire=firing;
       return;
@@ -1968,6 +1973,8 @@ export class Game {
     this.net.send({
       t: "state",seq, life:p.life,voyage:this.port?.revision,veilStep:p.hero?.veilStep,legendStep:p.hero?.legendStep,
       x,y,echoAim:p.double?.angle,
+      monkMove:p.hero?.monkAction&&!this.menuOpen&&!this.chatOpen&&
+        ["KeyW","KeyA","KeyS","KeyD"].some(k=>this.input.keys.has(k))||undefined,
       fangHeld:p.look.key==="rift"&&!this.chatOpen&&!this.menuOpen&&!this.consoleOpen&&
         (this.input.mouse.down||this.input.mouse.right)||undefined,
       a: Math.round(p.angle * 1000) / 1000,

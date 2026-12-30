@@ -15,7 +15,7 @@ DT = .05
 COMBOS = {
     "jarl": "esqr", "siren": "esqr", "amora": "esqr", "wick": "erqs", "king": "eqsr", "ember": "qesr",
     "rift": "eqsr", "rogue": "esrq",
-    "shadowgem":"eqsr"
+    "shadowgem":"eqsr","monk":"eras"
 }
 
 
@@ -105,7 +105,7 @@ def run(key, opponent=None, level=15, order="asqer", camp="small", moving=False,
             if moving and max(v.get("root",0),v.get("stun_end",0))<=now and not heroes.disoriented(v,now):
                 dy = max(-14,min(14,y+105*math.sin(2.7*i*DT)-v["y"]))
                 if port.nav.clear(heroes.pos(v),(v["x"],v["y"]+dy)):v["y"]+=dy
-            if key=="rift" and dist>105 and max(p.get("root",0),p.get("stun_end",0))<=now:
+            if ((key=="rift" and dist>105) or (key=="monk" and dist>60 and not heroes.monk.active(p,now))) and max(p.get("root",0),p.get("stun_end",0))<=now:
                 pt=heroes.arcana.point(heroes.pos(p),aim,14)
                 if port.nav.clear(heroes.pos(p),pt):
                     p.update(x=pt[0],y=pt[1])

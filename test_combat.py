@@ -71,11 +71,11 @@ class Combat(unittest.TestCase):
                     p["level"]=level
                     combat.auto_train(p)
                     self.assertEqual(heroes.cap(p),118)
-                    self.assertEqual(heroes.spec(p,"s")[1],2)
+                    self.assertEqual(heroes.spec(p,combat.basic_attack(key))[1],2 if key!="monk" else combat.spec(p,"a")[1])
                     self.assertEqual(bool(heroes.rank(p,"hook")),level>=4)
                     for slot,gate in zip("asqer",(1,1,2,3,5)):
                         wire="thunder" if key in combat.STORM_MAGES and slot=="e" else slot
-                        self.assertEqual(bool(heroes.rank(p,wire)),level>=gate and slot!="a")
+                        self.assertEqual(bool(heroes.rank(p,wire)),level>=gate and (slot!="a" or key=="monk"))
                     self.assertEqual(combat.points(p),0)
                     self.assertEqual(p["ranks"]["r"],sum(level>=gate for gate in combat.GATES["r"]))
                     for slot,gates in combat.GATES.items():
@@ -84,18 +84,18 @@ class Combat(unittest.TestCase):
                         self.assertEqual(len(gates),len(power))
                         self.assertLessEqual(combat.rank(p,slot),sum(level>=gate for gate in gates))
                 combat.reset(p)
-                self.assertEqual(p["ranks"],{s:int(s!="a") for s in combat.GATES})
+                self.assertEqual(p["ranks"],{s:int(s!="a" or key=="monk") for s in combat.GATES})
                 self.assertFalse(combat.train(p,"q",1))
                 p["practice"]=True
                 for slot,gates in combat.GATES.items():
-                    if slot=="a":
+                    if slot=="a" and key!="monk":
                         self.assertFalse(combat.train(p,slot,0))
                         continue
                     for rank in range(1,len(gates)):self.assertTrue(combat.train(p,slot,rank))
                     self.assertFalse(combat.train(p,slot,len(gates)))
                     for rank in range(len(gates),combat.RULES["start"][slot],-1):
                         self.assertTrue(combat.train(p,slot,rank,-1))
-                self.assertEqual(p["ranks"],dict(combat.RULES["start"],a=0))
+                self.assertEqual(p["ranks"],dict(combat.RULES["start"],a=int(key=="monk")))
 
     def test_reject_invalid_spends_and_restore_build(self):
         self.play()
@@ -232,9 +232,10 @@ class Combat(unittest.TestCase):
                     pack=self.ranged_lane(key,level,extended=True)
                     self.assertEqual(self.a["level"],level)
                     self.assertFalse(combat.train(self.a,"a",0))
-                    self.assertFalse(self.fire_once("a"))
-                    self.assertNotIn("a",self.a["cd"])
-                    self.assertEqual(len(self.fire_once()),2 if level>=6 else 1)
+                    if key!="monk":
+                        self.assertFalse(self.fire_once("a"))
+                        self.assertNotIn("a",self.a["cd"])
+                    self.assertEqual(len(self.fire_once(combat.basic_attack(key))),2 if level>=6 else 1)
                     self.assertEqual([u["hp"] for u in pack],
                                      [80,80,120,80,120,120] if level>=6 else [80,80,120,120,120,120])
                     for pirate in (self.b,self.d):self.assertEqual(pirate["hp"],heroes.cap(pirate))
@@ -245,7 +246,7 @@ class Combat(unittest.TestCase):
             with self.subTest(key=key):
                 pack=self.ranged_lane(key,6)
                 with patch.object(server,"broadcast") as wire:
-                    self.fire_once()
+                    self.fire_once(combat.basic_attack(key))
                 hits=[c.args[1] for c in wire.call_args_list if c.args[1].get("kind")=="impact"]
                 self.assertEqual([m["target"] for m in hits],[pack[i]["id"] for i in (0,1,3)])
                 for m in hits:
@@ -380,7 +381,7 @@ class Combat(unittest.TestCase):
                 self.b.update(hp=heroes.cap(self.b))
                 self.port.move(self.a,(first["x"]-400,first["y"]))
                 self.port.move(self.b,(first["x"]-100,first["y"]))
-                self.assertFalse(self.fire_once())
+                self.assertFalse(self.fire_once(combat.basic_attack(key)))
                 self.assertEqual(self.b["hp"],heroes.cap(self.b)-40)
                 self.assertTrue(all(u["hp"]==u["cap"] for u in self.sim.units))
 
@@ -511,7 +512,43 @@ class Combat(unittest.TestCase):
             for rank in range(1,5):
                 self.assertEqual(combat.stats(key,combat.basic_attack(key),rank)[2],reach,key)
 
-    def test_every_captain_has_the_same_shift_cooldown(self):
+    def test_monk_reserves_heroes_before_closer_mobs(self):
+        self.play()
+        pack=self.ranged_lane("monk",5)
+        x,y=harbor.CENTER
+        self.port.move(self.a,(x-70,y))
+        with patch.object(self.sim,"emit",wraps=self.sim.emit) as wire,patch.object(self.sim,"npcs"):
+            self.sim.cast(self.a,"r",0,120)
+            for _ in range(7):
+                self.now+=.05
+                self.sim.tick(.05,self.now)
+            wave=next(c.kwargs for c in wire.call_args_list if c.args[0]=="monkWave")
+            self.assertEqual(wave["points"],[heroes.pos(self.b),heroes.pos(self.d)])
+            self.assertNotIn(heroes.pos(pack[0]),wave["points"])
+
+    def test_monk_kick_and_slam_on_arena_stairs(self):
+        self.a["look"]="monk"
+        server.begin_match(self.room,"hero",self.now)
+        self.port=self.room["portgame"]
+        self.sim=self.room["battle"]
+        self.play()
+        self.a["level"]=5
+        combat.unlock(self.a)
+        chart=self.port.chart
+        for slot,index in zip(("e","move"),chart.model["arena"]["entries"].values()):
+            with self.subTest(slot=slot):
+                ring=chart.nav.planes[index][0]
+                x,y=((a+b)/2 for a,b in zip(ring[0],ring[2]))
+                self.port.move(self.a,(x,y-50))
+                self.sim.cast(self.a,slot,math.pi/2,100)
+                self.assertTrue(heroes.public(self.a,self.now)["legendTravel"])
+                for _ in range(12):
+                    self.now+=.05
+                    self.sim.tick(.05,self.now)
+                self.assertAlmostEqual(self.a["y"],y+50,places=3)
+                self.assertFalse(heroes.public(self.a,self.now)["legendTravel"])
+
+    def test_standard_shift_and_monk_slam_cooldowns(self):
         self.play()
         for key in combat.PROFILES.keys() | heroes.arcana.KITS.keys():
             with self.subTest(key=key):
@@ -519,11 +556,12 @@ class Combat(unittest.TestCase):
                 p["look"]=key
                 heroes.reset(p)
                 p["level"]=5
-                self.assertEqual(heroes.public(p,self.now)["hookMax"],15)
+                expected=9 if key=="monk" else 15
+                self.assertEqual(heroes.public(p,self.now)["hookMax"],expected)
                 if heroes.arcana.skill(key,"move"):
-                    self.assertEqual(heroes.spec(p,"move")[1],15)
+                    self.assertEqual(heroes.spec(p,"move")[1],expected)
                 if "move" in combat.KITS.get(key,{}):
-                    self.assertEqual(set(combat.KITS[key]["move"][1]),{15})
+                    self.assertEqual(set(combat.KITS[key]["move"][1]),{expected})
 
     def test_siren_one_surf_per_cooldown(self):
         self.play()
@@ -673,14 +711,15 @@ class Combat(unittest.TestCase):
                         body.update(look=look,safe=0,shield=0)
                         heroes.reset(body)
                         self.port.move(body,(x+dx,y))
-                    sim.cast(p,"s",0,310)
+                    sim.cast(p,combat.basic_attack(key),0,310)
                     for i in range(10):
                         self.now+=.05
                         sim.tick(.05,self.now)
                     maximum=heroes.cap(v)
                     self.assertEqual(maximum,118)
                     self.assertEqual(maximum-v["hp"],40)
-                    self.assertEqual(heroes.public(p,self.now)["sniper"],1.5)
+                    hud=heroes.public(p,self.now)
+                    self.assertEqual(hud["cds"][0] if key=="monk" else hud["sniper"],1.5)
 
     def test_m2_rank_and_damage_under_pressure(self):
         self.play()

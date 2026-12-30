@@ -55,6 +55,15 @@ for(const key of Object.keys(combat.kits)){
   const f={look:{key},hero:{cds:[0,0,0,0]},x:0,y:0,heroAt:1,angle:0};
   const frame=(down,shotTap,x)=>controls(game,f,()=>false,down||shotTap,null,{down,shotTap,cssX:x,cssY:0},false);
   frame(false,true,70);
+  if(key==="monk"){
+    assert.deepEqual(events.map(m=>m.slot),["a"]);
+    controls(game,f,()=>false,false,null,{secondaryTap:true,cssX:35,cssY:20},false);
+    assert.deepEqual(events.map(m=>m.slot),["a","s"]);
+    f.hero.monkAction="s";
+    controls(game,f,()=>false,false,null,{secondaryTap:true,cssX:35,cssY:20},false);
+    assert.equal(events.at(-1).slot,"cancel");
+    continue;
+  }
   assert.deepEqual(events.map(m=>m.slot),["s"]);
   frame(false,false,70);
   game.time+=.4;frame(false,false,-70);
@@ -91,17 +100,17 @@ for(const key of Object.keys(combat.kits)){
 for(const [key,kit] of Object.entries(combat.kits)){
   const player={look:{key},level:1,hero:{learning:true,cds:[0,0,0,0],buff:[],ranks:{...combat.start}}};
   const get=()=>abilities({player,port:{},calm:true,time:0});
-  assert.deepEqual(get().slice(0,5).map(a=>!!a.locked),[true,true,true,true,false],key);
+  assert.deepEqual(get().slice(0,5).map(a=>!!a.locked),[key!=="monk",true,true,true,false],key);
   assert.equal(get().find(a=>a.key==="SPACE").max,4);
   for(let n=1;n<=5;n++){
     player.level=n;
-    assert.match(get()[4].desc,/40 damage.*2 PvE targets/);
+    assert.match(get()[key==="monk"?0:4].desc,/40 damage.*2 PvE targets/);
     assert.equal(!!get()[5].locked,n<4,key);
-    assert.equal(!!get()[0].unbound,true,key);
+    assert.equal(!!get()[0].unbound,key!=="monk",key);
   }
   player.level=15;
   for(const [i,s] of slots.entries()){
-    if(s==="a"){
+    if(s==="a"&&key!=="monk"){
       assert.ok(get()[0].unbound);
       continue;
     }
@@ -113,8 +122,8 @@ for(const [key,kit] of Object.entries(combat.kits)){
       assert.equal(a.damage,kit[s][0][n-1]);
       assert.equal(a.max,kit[s][1][n-1]);
       assert.ok(a.desc.includes(a.max+"s CD"));
-      if(s==="s"){
-        assert.equal(a.max,2);
+      if(s===(key==="monk"?"a":"s")){
+        if(key!=="monk")assert.equal(a.max,2);
         assert.match(a.desc,/40 damage.*3 PvE targets/);
       }
     }

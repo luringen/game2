@@ -30,7 +30,7 @@ for(const [hero,profile] of Object.entries(profiles)){
     }
   }
   const joints=Object.keys(anchors).length;
-  assert.equal(parts.length,hero==="tempest"||profile.colossus||profile.moonclaw||profile.rogue||profile.casting||profile.fortune||profile.rifle?1:2);
+  assert.equal(parts.length,hero==="tempest"||profile.colossus||profile.moonclaw||profile.monk||profile.rogue||profile.casting||profile.fortune||profile.rifle?1:2);
   for(const part of parts){
     const vertices=Buffer.from(part.vertices,"base64"),indices=Buffer.from(part.indices,"base64");
     const stride=part.floatWeights?36:24;
@@ -698,6 +698,26 @@ for(const [hero,profile] of Object.entries(profiles)){
       const {pose,socket,tip}=move({firedAt:Math.floor(t),walkX:1,gait:1,stride:t*12},t,t*3);
       assert.ok(pose.every(Number.isFinite)&&Number.isFinite(tip.x+tip.y));
       assert.ok(dist(socket,point(pose,index("RightHandMiddle1"),anchors.RightHandMiddle1))<1e-5);
+    }
+    console.log(hero,"OK");
+    continue;
+  }
+  if(profile.monk){
+    const {monkMoves}=await import("../js/monk-motion.js");
+    assert.equal(monkMoves.length,28);
+    assert.deepEqual(new Set(Object.keys(skeleton.clips)),new Set(monkMoves));
+    for(const [name,clip] of Object.entries(skeleton.clips)){
+      const times=skeleton.times[name];
+      assert.equal(decode(clip,joints).length,times.length);
+      assert.ok(times.every((t,i)=>!i||t>times[i-1]));
+    }
+    for(const slot of ["a","s","q","e","move","r","kick","punch"]){
+      for(let i=0;i<190;i++){
+        const f={monkCast:{at:0,slot,left:i%2===0},gait:.18,stride:i*.1};
+        const {pose,tip}=move(f,i/60,i*.067);
+        assert.ok(pose.every(Number.isFinite)&&tip.monk.length===6);
+        for(const p of tip.monk)assert.ok(Number.isFinite(p.x+p.y));
+      }
     }
     console.log(hero,"OK");
     continue;

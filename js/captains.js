@@ -382,6 +382,15 @@ void main(){
   ${fortune?skirtSurface:""}
   ${moonclaw?"if(eclipsePower>=0.)lit=eclipseSurface(base,N,key,rim,rm);":""}
   lit=paintLight(lit,N,rm,key,rim);
+  if(storm.y>=12.){
+    float stone=smoothstep(.04,.31,base.g-max(base.r,base.b*.79));
+    lit+=stone*vec3(.024,.31,.16)*(.82+.16*sin(storm.x*3.2)+.32*surge);
+    if(storm.y>12.){
+      vec3 hue=storm.y==13.?vec3(1.,.04,.10):vec3(.035,.78,1.);
+      float luma=dot(lit,vec3(.21,.68,.11));
+      lit=hue*(.22+luma*.95+rim*.52)+vec3(luma*luma*.57);
+    }
+  }
   if(shadowform>0.){
     float gleam=dot(lit,vec3(.25,.55,.2));
     vec3 shade=vec3(.013,.009,.023)+gleam*vec3(.38,.31,.52)+vec3(.34,.21,.56)*rim*rim;
@@ -486,7 +495,7 @@ export async function makeCaptain(hero,game){
   const gl=canvas.getContext("webgl2",{antialias:false,alpha:true});
   if(!gl)throw Error("WebGL2 unavailable");
   const skin8=!!data.parts[0].skin8;
-  const large=skin8||profile.warlord||profile.rogue||profile.mage;
+  const large=skin8||profile.monk||profile.warlord||profile.rogue||profile.mage;
   const dark=profile.pistol||profile.shadow;
   const program=await linkAsync(gl,vertex(large,profile.casting,profile.colossus,profile.shadow,skin8,profile.fortune),
     fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow,profile.legend,profile.fortune,profile.moonclaw));
@@ -583,8 +592,8 @@ export async function makeCaptain(hero,game){
   const detail=gl.getUniformLocation(program,"sceneDetail");
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
-  function paint(p,t){
-    gl.uniform2f(storm,game.calm?0:t,p.skirt?11:profile.moonclaw?10:profile.water?8:profile.shadow?-2:profile.rogue?7:profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):1);
+  function paint(p,t,f){
+    gl.uniform2f(storm,game.calm?0:t,profile.monk?12+(f.monkSpirit||0):p.skirt?11:profile.moonclaw?10:profile.water?8:profile.shadow?-2:profile.rogue?7:profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):1);
     gl.uniform1i(materials,p.textures.length>=3);
     gl.bindVertexArray(p.vao);
     for(let i=0;i<Math.max(3,p.textures.length);i++){
@@ -602,7 +611,7 @@ export async function makeCaptain(hero,game){
   return (c,f,t,sky,flash)=>{
     if(replacement)return replacement(c,f,t,sky,flash);
     const heading=hero==="tempest"||hero==="shadowgem"||profile.colossus||profile.fortune||profile.water||profile.shadow?f.archonFacing:undefined;
-    const a=heading??f.visualAim??f.angle;
+    const a=profile.monk&&f.monkCast&&t-f.monkCast.at<(f.monkCast.duration??.25)?f.monkCast.a:heading??f.visualAim??f.angle;
     const motion=move(f,t,a);
     const {pose,power,tip,leap,glide=0}=motion;
     const hover=glide?motion.hover:0,lift=hover*.875*31.2;
@@ -670,7 +679,7 @@ export async function makeCaptain(hero,game){
       for(const p of parts){
         if(p.weapon&&(f.unarmed||(profile.water||profile.shadow)&&f.fallen||profile.pistol&&!motion.armed))continue;
         if(p.skirt)p.skirt(f,motion,game.calm?0:t,a);
-        paint(p,t);
+        paint(p,t,f);
       }
       if(f.pack&&!f.echo&&!f.ambush&&!black&&!f.previewRim){
         pack??=preparePack(gl,hero,data.anchors,program);

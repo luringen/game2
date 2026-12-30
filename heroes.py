@@ -1,7 +1,7 @@
 """Server-owned combat simulation. Positions are in deck units, clocks in seconds."""
 import json
 import random
-import spells, arcana, hitboxes, rogue, combat, legends
+import spells, arcana, hitboxes, rogue, combat, legends, monk
 from combat import TEMPO, CC, FARM, SHOTS, auto_train
 from locomotion import CREW, PLAYER, Neighbours, advance, turn
 from collections import deque
@@ -27,6 +27,7 @@ STORM={name.lower():(form,effect,cd) for name,gun,spell,color,form,effect,cd,pro
        json.loads(_catalog.split("=",1)[1].strip().rstrip(";"))}
 KITS.update({key:(118,"pistol",9) for key in legends.HEROES})
 KITS.update({key:(116,"pistol",cd) for key,(_,_,cd) in STORM.items()})
+KITS["monk"] = (118,"pistol",11)
 KITS["rift"] = (148,"axe",8)
 for variant, base in combat.RULES["variants"].items():KITS[variant] = KITS[base]
 # Damage, cooldown, reach. The landing radius is independent of leap distance.
@@ -89,6 +90,7 @@ def rewind_wait(p,now):
     return max(0,history[0][0]+REWIND_SECONDS-now) if history else REWIND_SECONDS
 
 def clear_darkness(p):
+    monk.clear(p)
     rogue.clear(p)
     combat.clear_fangs(p)
     p.pop("repelled",None)
@@ -129,7 +131,7 @@ def cap(p):
 
 
 # Add pirate keys here as their Q/E/R kits are approved again.
-ACTIVE_KITS = legends.HEROES | {"rift","wick","king","rogue","ember"}
+ACTIVE_KITS = legends.HEROES | {"rift","wick","king","rogue","ember","monk"}
 
 def rank(p,slot):
     if p["look"] in combat.KITS:
@@ -167,6 +169,7 @@ def spec(p,slot):
         if slot in ("q","e"):return 0,0,0
         if slot=="r":return 0,arcana.skill("corsair","r")[2],SCOPE_RANGE
         if slot=="round":return 0,SCOPE_DELAY,SCOPE_RANGE
+    if key=="monk" and slot=="move":return combat.spec(p,slot)
     if key=="rift" and slot=="move":return RIFT["move"]
     if slot=="thunder":return combat.spec(p,"e")
     skill=arcana.skill(p["look"],slot)
@@ -207,11 +210,13 @@ def draining(p,now):
     return now<p.get("drain_end",0)
 
 def stationary(p,now):
+    if p.get("monk",{}).get("cast"):return True
     jump=p.get("veil_action")
     return bool(p.get("dive") or (jump and jump["cue"]["travel"]) or scoped(p,now)
                 or channeling(p,now) or in_shadowform(p,now))
 
 def slow_factor(p,now):
+    if p.get("monk_slow",0)>now:return .70
     if p.get("rift_slow",0)>now:return TEMPO["shockSlow"]
     return TEMPO["exitSpeed"] if p.get("exit_slow",0)>now else 1
 
@@ -244,6 +249,7 @@ def public(p,now):
     scope=dict(scope=left(p["scope_end"]),rounds=p["rounds"],roundCd=left(p["cd"].get("round",0)),
                roundMax=SCOPE_DELAY) if scoped(p,now) else {}
     darkness=rogue.public(p,now) if p["look"]=="rogue" else {}
+    if p["look"]=="monk":darkness=monk.public(p,now)
     if p["look"]=="rift":
         darkness=dict(fangReady=bool(p.get("fang_ready")),fangCd=left(p.get("fang_next",0)))
     if p["look"] in legends.HEROES:
@@ -517,9 +523,9 @@ class Arena:
         self.shots.append(dict(id=self.seq,p=p,a=a,slot=slot,damage=damage,x=p["x"],y=p["y"],
                                left=length,speed=speed,r=radius,hits=set(),back=False))
         shot=self.shots[-1]
-        # All M2 variants chain on island crews, independently of the M1 type.
+        # Basic shots chain on island crews. The Monk echo is a separate hit.
         if (self.port and self.port.phase=="islands" and p.get("learning")
-                and combat.slot_of(slot)=="s" and p["look"] in combat.KITS):
+                and (combat.slot_of(slot)=="s" or slot=="jadePalm") and p["look"] in combat.KITS):
             targets=FARM["upgradedTargets"] if p["level"]>=FARM["upgradeLevel"] else FARM["rangedTargets"]
             shot["bounces"]=targets-1
         return shot
@@ -549,6 +555,7 @@ class Arena:
             for name in ("tap","dive","salvo","soul_push","hook_combo","scorched","exit_slow","primary_burst","disorient","pull","step_end","wick_hook","legend_until","surf_until"):
                 p.pop(name,None)
             rogue.clear(p)
+            monk.clear(p)
             combat.clear_fangs(p)
             p.pop("repelled",None)
             if p.get("timeline") is not None:p["timeline"].clear()
@@ -764,7 +771,8 @@ class Arena:
             self._cast(p,slot,a,d,drag,fire_view=fire_view)
             if p["cd"].get(slot,0)>before and (p["look"],attack)!=("rogue","e"):
                 p["last_attack"]=attack
-                p["recover_at"]=self.now+TEMPO["recovery"][attack]
+                delay=monk.CHANNELS["r"] if p["look"]=="monk" and attack=="r" else TEMPO["recovery"][attack]
+                p["recover_at"]=self.now+delay
             return
         # Instant swept steps (including Rogue's Flash) move entirely
         # inside the cast, before the next accepted movement packet.
@@ -793,6 +801,7 @@ class Arena:
             if p.get("stun_end",0)>now:return
             return self.switch_form(p,TEMPEST_FORMS[slot])
         if slot=="a" and (p["dodge"] or p.get("stun_end",0)>now):return
+        if key=="monk" and not monk.cast(self,p,slot,a,d):return
         if slot not in ("a","s","thunder","round","q","e","r","dash","hook","move"):return
         if scoped(p,now)!=(slot=="round"):return
         if key in combat.STORM_MAGES and slot=="r" and (p["dodge"] or p.get("caught")):return
@@ -1388,6 +1397,9 @@ class Arena:
                     damage=(health*7+5)//10
                 landed=self.hit(p,v,damage,b["slot"],a,
                                 contact=hitboxes.surface_point(strike_shape,hit_x,hit_y))
+                if landed and "palm" in b:monk.rhythm(p,b["palm"],self.now)
+                if landed and b["slot"] in ("jadePalm","jadeEcho"):
+                    self.emit("monkHit",id=p["id"],slot="a",x=x,y=y,a=a)
                 if landed and b["slot"] in ("shadebolt","phantom"):
                     self.emit("veilHit",id=p["id"],slot=b["slot"],x=x,y=y,a=a)
                 if landed and b["slot"]=="arc":
@@ -1624,6 +1636,7 @@ class Arena:
                 until,slot,a,d,drag,view=p.pop("tap")
                 if now<=until:self.cast(p,slot,a,d,drag,fire_view=view)
             if "primary_burst" in p:self.primary_burst(p)
+            if p["look"]=="monk":monk.tick(self,p)
             if p["look"]=="rift":self.fang_tick(p)
             if p["look"]=="rogue":rogue.tick(self,p,cap,disoriented)
             if p["look"]=="king":self.king_tick(p)

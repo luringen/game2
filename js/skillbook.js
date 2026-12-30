@@ -3,20 +3,25 @@ export const arsenal = {
   "rogue":[
     ["Shadow Repulsion","Push a foe up to 260 away. Wall hits stun for up to 1.5s including knockback. Backflip 185 away.",8,"repulse"],
     ["Shadow Clone","Form a double for 8s. It echoes 50% of your shot. Recast to swap.",14,"double"],
-    ["Phantom Ambush","Aim near an enemy to dive. Dash away from the marked strike to evade.",32,"ambush"],
+    ["Phantom Ambush","Aim near an enemy to dive. Dash away from the marked strike to evade.",8,"ambush"],
     ["Shadow Flash","Blink to the cursor up to 550 units away. Stops at cover.",15,"flash"]
   ],
   "king":[
-    ["Undertow","A stepped wave of shadow hands. Each target is hit once. Cover breaks the wave.",16,"shade"],
-    ["Black Vortex","Slow by 37% for 1s. Pull and stun for 1.5s total.",9,"singularity"],
-    ["Shadowform","Three spectral pistols fire twice, pause, then fire together again. Each bullet pierces enemies and cover.",36,"darkfall"],
+    ["Undertow","A stepped wave of shadow hands. Each target is hit once. Cover breaks the wave.",6,"shade"],
+    ["Black Vortex","Slow by 37% for 1s. Pull and stun for 1.5s total.",10,"singularity"],
+    ["Shadowform","Three spectral pistols fire twice, pause, then fire together again. Each bullet pierces enemies and cover.",34,"darkfall"],
     ["Shadowstep","Become invulnerable for up to 2s. After 0.5s press Shift again to teleport up to 720 away.",15,"vortex"]],
   "corsair":[null,null,["Midnight Salvo","Stand still for up to 6s. Aim and click M1 for each of 3 shots, dealing 70% of max HP per hit. Cover blocks shots.",50,"scope"]],
-  "ember":[["Cinderfall","Strike the marked area after 1s.",5.5,"eruption"],["Dragon's Breath","Disorient enemies for 1.5s in a 100° cone and mark each for +5 on your next meteor.",9,"breath"],["Inferno Beam","Charge for 0.4s, then steer a jet of fire for 2.4s.",38,"twister"],["Blaze Run","Run 100% faster for 2 seconds, leaving a fiery trail.",15,"jet"]],
+  "ember":[["Cinderfall","Strike the marked area after 1s.",5.5,"eruption"],["Dragon's Breath","Disorient enemies for 1.5s in a 100° cone and mark each for +5 on your next meteor.",9,"breath"],["Inferno Beam","Charge for 0.4s, then steer a jet of fire for 2.4s.",30,"twister"],["Blaze Run","Run 100% faster for 2 seconds, leaving a fiery trail.",15,"jet"]],
   "hex":[
     ["Singularity","Q again to collapse the orb and pull enemies in.",7,"vortex"],
     ["Rift Needle","Pierce a line. Each successive target takes 50% more damage.",5,"pierce"],
     ["Gravity Rift","Hold R and drag. After 0.6s the rift pulls to its midpoint, then erupts.",25,"vortex"]],
+  "monk":[
+    ["Tranquility","Meditate for 3s. Take 80% less damage and heal 3% every 0.5s. Move or attack to cancel.",20,"lotus"],
+    ["Thunderkick","Leap up to 200. Stun nearby enemies for 0.6s on landing.",11,"kick"],
+    ["Spirit Trinity","Two spirits strike twice each. Stay within 240 to mark targets. Up to 30 damage against a lone target.",45,"trinity"],
+    ["Breaker Slam","Hold Shift and press Space. Rush up to 160 and strike a forward cone for 8. Slow enemies by 30% for 0.7s.",9,"slam"]],
   "rift":[
     ["Upheaval","Immune to stuns until impact. Cleave and launch nearby enemies.",7.5,"vortex"],
     ["Groundbreaker","Immune to stuns in flight. Stun enemies within 130 on landing.",8,"anchor"],
@@ -34,7 +39,7 @@ export const arsenal = {
     ["Heart Rush","Sprint 100% faster for 2 seconds in a trail of petals.",15,"jet"]],
   "siren":[
     ["Geyser","Burst from below with a column of seawater.",5.5,"eruption"],
-    ["Riptide","Freeze enemies in a line for 1.5s.",10,"wave"],
+    ["Riptide","Freeze enemies in a line for 1.5s.",7,"wave"],
     ["Tidal Surge","Send three overlapping breakers toward your aim.",32,"barrage"],
     ["Surf","Ride a wave 800 units toward your aim. Stops at cover.",15,"jet"]],
   "jarl":[

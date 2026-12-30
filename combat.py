@@ -20,14 +20,14 @@ TEMPO = RULES["tempo"]
 PROFILES = RULES["profiles"]
 
 # A shot's internal tag names its visual effect. M2 is historically called "r".
-IMPACTS = {"legend_ultimate":"r","r":"s","shockwave":"s","phantom":"s","buck":"q","magic":"q",
+IMPACTS = {"jadePalm":"a","jadeEcho":"a","legend_ultimate":"r","r":"s","shockwave":"s","phantom":"s","buck":"q","magic":"q",
            "repulsion":"q","cinderfall":"q","shadebolt":"a",
            "thunder":"e","beam":"r","prison":"r","escape":"r","twister":"r",
            "salvo":"r","undertow":"q","ambush":"r"}
 
 
 def slot_of(effect):
-    return IMPACTS.get(effect,effect.removeprefix("rift_"))
+    return IMPACTS.get(effect,effect.removeprefix("rift_").removeprefix("monk_"))
 
 
 def clear_fangs(p):

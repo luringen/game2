@@ -6,6 +6,7 @@ import {sentinelRig} from "./sentinel.js";
 import {rogueRig} from "./rogue-motion.js";
 import {sovereignRig} from "./sovereign.js";
 import {coralActions} from "./coralbeard.js";
+import {monkRig} from "./monk-motion.js";
 import {kingRun,kingBank} from "./coral-tracks.js";
 import {moonclawRig} from "./moonclaw.js";
 import {titanRig} from "./titan.js";
@@ -82,6 +83,7 @@ export const profiles={
   amora:{locomotion:"ground",fortune:true},
   siren:{locomotion:"ground",mage:true,water:true},
   shadowform:{locomotion:"ground",mage:true,shadow:true},
+  monk:{locomotion:"monk",monk:true},
   rogue:{locomotion:"rogue",rogue:true},
   king:{locomotion:"ground",pistol:true,asset:"dreadbeard"},
   corsair:{locomotion:"ground",rifle:true},
@@ -219,6 +221,7 @@ export function rigFor(anchors,profile,skeleton){
   if(profile.fortune)return fortuneRig(anchors,skeleton);
   if(profile.mage)return mageRig(anchors,skeleton,shadowGlide,profile);
   if(profile.casting)return sentinelRig(anchors,skeleton);
+  if(profile.monk)return monkRig(anchors,skeleton);
   if(profile.rogue)return rogueRig(anchors,skeleton);
   if(profile.moonclaw)return moonclawRig(anchors,skeleton,profile.bodyScale);
   if(profile.warlord)return titanRig(anchors,skeleton,profile.dualBlades);
