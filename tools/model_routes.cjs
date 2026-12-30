@@ -23,8 +23,9 @@ function routes(){
       line(22,[235,y-22],[235,shoulder],[268,shoulder-33]);
     }
   }
-  for(const side of [-1,1])
-    network.push([28,[[444*side,1.5],[365*side,1.5],[310*side,-6.5],[268*side,0]]]);
+  // The eastern sill sits higher between the two coastal camps.
+  for(const [side,row] of [[-1,1.5],[1,-11.5]])
+    network.push([28,[[444*side,row],[365*side,1.5],[310*side,-6.5],[268*side,0]]]);
   return network;
 }
 

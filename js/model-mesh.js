@@ -1219,8 +1219,8 @@ export class ModelRenderer {
     this.bakeCoast=true;
     gl.uniform2f(this.uniform.chart,layout[2]/2,layout[7].model.sy);
     const {k,sy,arena}=layout[7].model;
-    const [north,,south]=layout[7].runes,mid=layout[2]/2;
-    gl.uniform2f(this.uniform.portalRows,(north[1]-mid)/sy,(south[1]-mid)/sy);
+    const mid=layout[2]/2;
+    gl.uniform4fv(this.uniform.portalRows,layout[7].runes.map(([,y])=>(y-mid)/sy));
     gl.uniform1f(this.uniform.unit,k);
     gl.uniform1f(this.uniform.pierOffset,Math.abs(arena.wings[0][0]-layout[2]/2)/k+gatePierOffset);
     gl.uniform2fv(this.uniform["ringCenters[0]"],layout[7].model.rings.flat());

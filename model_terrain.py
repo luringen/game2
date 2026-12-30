@@ -140,7 +140,7 @@ def build(size, span, values, respawn, zones=(), *, ffa=False):
             smooth.append(tuple(a*prev[d]+(1-a-b)*p[d]+b*nxt[d] for d in (0,1)))
     rim_half = smooth
     rim = polygon(rim_half + [(642,1110)] + reflect(rim_half[1:]))
-    north_portal, south_portal = 202, 1012
+    north_portal, east_portal, south_portal, west_portal = 202, 595, 1012, 608
     for right in (False, True):
         def side(x):
             return 1284-x if right else x
@@ -284,7 +284,7 @@ def build(size, span, values, respawn, zones=(), *, ffa=False):
             block([(edge,back),(a[0],back),(a[0],front),(edge,front)])
             court["wings"].append([edge,a[0],a[1],b[1]])
     surfaces.append([polygon([local(*p) for p in outline]),0,0,0])
-    runes = polygon([(642,north_portal),(1086,608),(642,south_portal),(198,608)])
+    runes = polygon([(642,north_portal),(1086,east_portal),(642,south_portal),(198,west_portal)])
     ports = polygon([(230,166),(1054,166),(1054,1046),(230,1046)])
     # Keep the same clockwise order as the respawn diamonds. Only the
     # initial FFA countdown starts on the carpets, in line with the stairs.

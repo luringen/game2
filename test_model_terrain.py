@@ -412,6 +412,22 @@ class TestModelMap(unittest.TestCase):
                     self.assertTrue(route)
                     self.assertLess(math.dist(route[-1],goal),80)
 
+    def test_eastern_portal_tracks_raised_pad(self):
+        zones = harbor.model_zones.load()
+        for ffa in (False, True):
+            c = harbor.model_chart({}, zones, ffa=ffa)
+            for index,col,row in ((1,1086,595),(3,198,608)):
+                self.assertEqual(c.runes[index], tuple(round(v,3) for v in point(c,col,row)))
+                self.assertTrue(c.nav.walk(*c.runes[index]))
+            x,y = c.runes[1]
+            width = harbor.PORTAL_HALF_WIDTH[1]
+            self.assertAlmostEqual(c.zones[1][0][1], y-width)
+            # The north edge now triggers while the old south edge is clear.
+            for offset,expected in ((-width+1,1),(width+1,None)):
+                a,b = (x-20,y+offset),(x+20,y+offset)
+                self.assertTrue(c.nav.clear(a,b))
+                self.assertEqual(harbor.portal_crossing(a,b,c.runes,c.portal_front),expected)
+
     def test_portals_and_routes(self):
         c = self.chart
         for i,((x,y),(nx,ny)) in enumerate(zip(c.runes,harbor.PORTAL_AXES)):

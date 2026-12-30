@@ -45,7 +45,8 @@ uniform bool painted,coastMask;
 uniform sampler2D parquet,admiralty,lumen,cooper,biomes,basalt,reefs,ocean,salon;
 uniform highp sampler2DArray routes;
 uniform sampler2D slate,reliefMap,leaves,orrery,crest,haven;
-uniform vec2 chart,portalRows;
+uniform vec2 chart;
+uniform vec4 portalRows; // north, east, south, west
 uniform float clock,claim;
 
 uniform float unit,pierOffset;
@@ -98,6 +99,7 @@ float spokes(vec2 p,float count){
   float arc=6.2831853/count;
   return length(p)*abs(sin(mod(atan(p.y,p.x+.00001)+arc*.5,arc)-arc*.5));
 }
+const vec3 emberTint=vec3(1.13,.91,.86);
 vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone,out float shoulder,out vec3 emission){
   float aa=clamp(.62*max(length(dx),length(dy)),.075,1.35);
   vec2 a=abs(loc);
@@ -145,8 +147,8 @@ vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone,out float shoulde
   edge=min(edge,max(max(court.x,court.y),.7071*(court.x+court.y+12.)));
   vec2 plaza=vec2(a.x-412.,abs(loc.y+.5)-440.);
   float r=length(plaza);
-  vec2 gate=a.x>310.?vec2(loc.y-1.5,444.-a.x):
-            vec2(loc.x,loc.y-(loc.y<0.?portalRows.x:portalRows.y));
+  vec2 gate=a.x>310.?vec2(loc.y-(loc.x>0.?portalRows.y:portalRows.w),444.-a.x):
+            vec2(loc.x,loc.y-(north?portalRows.x:portalRows.z));
   float rg=length(gate);
   float border=min(min(r-73.,rg-54.),edge);
   // Cut the grass after joining the road and diamond so the round
@@ -171,12 +173,16 @@ vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone,out float shoulde
     vec2 t=abs(p-vec2(112.,61.))-vec2(44.,61.);
     float d=max(max(t.x,t.y),.7071*(t.x+t.y+11.));
     border=max(border,-d);
-    vec3 season=mix(mix(vec3(.13,1.2,.89),vec3(.39,.98,1.04),zone.x),
-                    mix(vec3(1.05,.51,.22),vec3(.63,.53,1.23),zone.x),zone.y);
     vec2 blades=vec2(.51,.42)+(p-vec2(119.,55.5))/210.;
     vec4 turf=textureGrad(biomes,(quadrant+blades)*.5,dx/420.,dy/420.);
-    float grass=mix(.69*ground,1.58*dot(turf.rgb,vec3(.39,.5,.11)),smoothstep(.15,.80,turf.a));
-    vec3 lawn=season*(.12+grass)*(.94+noise+.11*noise2(loc*.4));
+    vec3 lawn;
+    // Keep the painted red soil of the neighbouring Ember camp.
+    if(!north&&loc.x<0.)lawn=turf.rgb*emberTint*(.96+.19*noise2(loc*.035));
+    else{
+      vec3 season=north?mix(vec3(.13,1.2,.89),vec3(.39,.98,1.04),zone.x):vec3(.63,.53,1.23);
+      float grass=mix(.69*ground,1.58*dot(turf.rgb,vec3(.39,.5,.11)),smoothstep(.15,.80,turf.a));
+      lawn=season*(.12+grass)*(.94+noise+.11*noise2(loc*.4));
+    }
     field=mix(field,lawn,1.-smoothstep(-2.,8.,d));
   }
   shoulder=border;
@@ -538,7 +544,7 @@ void main(){
           soil*=.9+.34*dust;
           soil+=vec3(.044,.094,.105)*drift;
         }
-        else if(cell.y>cell.x)soil*=vec3(1.13,.91,.86);
+        else if(cell.y>cell.x)soil*=emberTint;
         else soil*=vec3(.98,.94,1.1);
         soil*=.96+.19*noise2(loc*.035);
         coverage*=smoothstep(.06,.91,paint.a);
@@ -943,7 +949,7 @@ export async function uploadMaterials(gl,program,signal){
   }
   signal.onabort=()=>worker?.terminate();
   try{
-    const versions={cooper:7,biomes:4,routes:9,crest:3,orrery:4,haven:8,lumen:6,slate:3,reliefMap:3,leaves:4,reefs:4};
+    const versions={cooper:7,biomes:4,routes:10,crest:3,orrery:4,haven:8,lumen:6,slate:3,reliefMap:3,leaves:4,reefs:4};
     // Fetch compressed bytes together, decode only one bitmap at a time.
     const names=[...assets,...portalAssets];
     const files=await Promise.all([...names,...wallLayers].map(async name=>{
