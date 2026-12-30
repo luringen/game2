@@ -5,7 +5,7 @@ import {rankOf,ranks} from "./ranks.js";
 const badges=[];
 export async function loadRanks(){
   const sheet=new Image();
-  sheet.src="img/rank-crests.png";
+  sheet.src="img/rank-crests-v2.webp";
   await sheet.decode();
   const cell=sheet.naturalWidth/3;
   for(let i=0;i<ranks.length;i++){

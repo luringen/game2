@@ -58,7 +58,7 @@
 #port-menu[data-tier="none"] .badge,#rank-result[data-tier="none"] .insignia {display:none}
 #rank-result[data-tier]:not([data-tier="none"]) .insignia,
 #records td[data-tier]:not([data-tier="none"]) i, #port-menu[data-tier] .badge {
-  background:url("../img/rank-crests.png") var(--crest) / 300% 200% no-repeat;
+  background:url("../img/rank-crests-v2.webp") var(--crest) / 300% 200% no-repeat;
   aspect-ratio:1;
   clip-path:none;
   mask-image:none;
@@ -69,7 +69,7 @@
 #rank-result[data-tier]:not([data-tier="none"]) .insignia {
   width:17em;top:19%;
   background:var(--regalia) center / contain no-repeat,
-             url("../img/rank-crests.png") var(--crest) / 300% 200% no-repeat;
+             url("../img/rank-crests-v2.webp") var(--crest) / 300% 200% no-repeat;
 }
 #records td[data-tier] i, #port-menu .badge {
   --x:721;--y:173;--w:230;--h:275;
