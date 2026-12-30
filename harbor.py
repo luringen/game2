@@ -474,7 +474,7 @@ class Harbor:
         self.spots=TRIAL_SPAWNS
         self.set_phase("loading",now,RULES["loadTimeout"])
         for i,p in enumerate(self.players.values()):
-            x,y=(MUSTER if self.standalone else self.chart.ports)[i]
+            x,y=self.start_position(i)
             p.update(port=i,maelstrom=self.carried,x=x,y=y,harbor=True,brine=0,gems=0,quick_until=0,
                      lobby_look=p["look"],respawn_at=0,bank_after=0)
 
@@ -588,6 +588,10 @@ class Harbor:
     def walk(self,x,y):
         return self.nav.walkable(x,y)
 
+    def start_position(self,port):
+        if self.standalone:return MUSTER[port]
+        return getattr(self.chart,"starts",self.chart.ports)[port]
+
     def spawn(self,p):
         spot=(self.spots if self.boarded else self.chart.ports)[p["port"]]
         if self.model:
@@ -634,7 +638,7 @@ class Harbor:
         self.revision+=1
         self.set_phase("gate",now,GATE_TIME)
         self.room["started"]=self.until
-        for p in self.players.values():self.move(p,self.chart.ports[p["port"]])
+        for p in self.players.values():self.move(p,self.start_position(p["port"]))
 
     def start_forest(self,now):
         self.start=self.room["started"]=now
@@ -984,7 +988,7 @@ class Harbor:
                 if q is not p:counts[q["port"]]+=1
         i=counts.index(min(counts))
         p.update(port=i,maelstrom=self.carried,life=0,harbor=True,gems=0,quick_until=0,lobby_look=p["look"],respawn_at=0,bank_after=0)
-        self.move(p,self.chart.ports[i])
+        self.move(p,self.start_position(i) if self.phase in ("loading","gate") else self.chart.ports[i])
         heroes.reset(p)
         if self.frozen_at is not None:
             self.saved[p["id"]]={k:v for k,v in p.items() if k not in IDENTITY}

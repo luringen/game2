@@ -172,29 +172,28 @@ def build(size, span, values, respawn, zones=(), *, ffa=False):
             post(side(x),-8,16,112*ratio,upper)
         for x in (154,354,227-h,227+h):
             post(side(x),63,14,66*ratio,upper)
-        stairs(point(227,63),point(227,63+50*run),h,upper,0)
+        landing = 63+50*run
+        north_stair = stairs(point(227,63),point(227,landing),h,upper,0)
 
         low = [(146,bottom),(122,bottom+17),(122,bottom+45),(160,bottom+65),
                (300,bottom+65),(337,bottom+45),(337,bottom+17),(310,bottom),
                (230+low_width,bottom),(230-low_width,bottom)]
         terrace([point(*p) for p in low],-lower,{8})
-        stairs(point(230,1106),point(230,bottom),low_width,0,-lower)
+        south_stair = stairs(point(230,1106),point(230,bottom),low_width,0,-lower)
         for x in (230-low_width,230+low_width):
             post(side(x),bottom,15,134*ratio,-lower)
 
         # The four landings open out onto their diamond courts. Keep the
         # cut to the coast open between these arms and the side camps.
-        landing = 63+50*run
         alcove(288,-1,(227-h-5,landing))
         curtain([(227+h+5,landing),(326,landing+10),(326,248)], {0:16})
         alcove(949,1,(230-low_width-5,1106))
         curtain([(230+low_width+5,1106),(332,1106),(332,973)], {0:16})
         if ffa:
-            # Join the open ends of each spawn court only during preparation.
-            for line in ([(145,288),(282,288),(326,248)],
-                         [(145,949),(184,925),(284,925),(332,973)]):
-                points = [pt(side(x),y) for x,y in line]
-                gates.extend(zip(points,points[1:]))
+            # The grille and its collision share the ground-level edge
+            # of each ramp, between the lanterns on the courtyard side.
+            gates.append((north_stair[1], north_stair[2]))
+            gates.append((south_stair[0], south_stair[3]))
         # Join the rear walls directly to the portal jambs. Each camp
         # has one continuous back and just one post at each turn.
         for tip, back, lip in ((192,149,north_portal+17), (1042,1096,south_portal+28)):
@@ -287,6 +286,9 @@ def build(size, span, values, respawn, zones=(), *, ffa=False):
     surfaces.append([polygon([local(*p) for p in outline]),0,0,0])
     runes = polygon([(642,north_portal),(1086,608),(642,south_portal),(198,608)])
     ports = polygon([(230,166),(1054,166),(1054,1046),(230,1046)])
+    # Keep the same clockwise order as the respawn diamonds. Only the
+    # initial FFA countdown starts on the carpets, in line with the stairs.
+    decks = polygon([(227,25),(1057,25),(1054,bottom+32.5),(230,bottom+32.5)])
     if zones:
         def height(x,y):
             return next((a*x+b*y+c for ring,a,b,c in surfaces if inside(x,y,ring)),0)
@@ -356,7 +358,7 @@ def build(size, span, values, respawn, zones=(), *, ffa=False):
                           mechanics=["gunner","swabbie","gunner"],difficulty=1,
                           aggro=210,leash=500,reset=600,respawn=respawn,loot=["xp","coins"]))
     if zones:
-        landings = [*ports,*runes,(runes[2][0],runes[2][1]-18*sy)]
+        landings = [*ports,*decks,*runes,(runes[2][0],runes[2][1]-18*sy)]
         if any(not nav.walk(*p) for p in landings):
             raise ValueError("Keep bases and portals clear")
         if any(not nav.walk(*p) for camp in camps for p in camp["spawns"]):
@@ -365,6 +367,7 @@ def build(size, span, values, respawn, zones=(), *, ffa=False):
                  floors=floors, arena=court, stairs=stair_ids, sy=sy, curves=curves,
                  sideCamps=side_camps, spires=spires, rings=rings, k=k)
     return SimpleNamespace(name="hero" if ffa else "model", size=size, rim=rim, nav=nav, gate_nav=gate_nav, model=model,
-                           walls=[], ports=ports, center=(size/2,size/2), runes=runes, camps=camps if cfg["monsters"] else [],
+                           walls=[], ports=ports, starts=decks if ffa else ports,
+                           center=(size/2,size/2), runes=runes, camps=camps if cfg["monsters"] else [],
                            bases=[dict(chest=p,court=p,color=("#10f9df","#ff6250","#cf83ff","#ffb728")[i],name=f"Base {i+1}") for i,p in enumerate(ports)],
                            gates=gates, routes=[], heals=[], cover=[], cliffs=[], arena=[])

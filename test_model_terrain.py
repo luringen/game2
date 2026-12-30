@@ -464,7 +464,8 @@ class TestModelMap(unittest.TestCase):
                     self.assertLess(math.dist(start,at(230,1046 if south else 166)),.001)
                     self.assertGreater(math.dist(start,camp["center"]),camp["aggro"])
                     deck = at(230,1190) if south else at(227,29)
-                    self.assertTrue(chart.gate_nav.clear(start,deck))
+                    self.assertFalse(chart.gate_nav.clear(start,deck))
+                    self.assertTrue(chart.nav.clear(start,deck))
                     for spawn in camp["spawns"]:
                         self.assertTrue(chart.gate_nav.clear(start,spawn))
                     for x,y in [(83,995 if south else 212),(118,949 if south else 166),
@@ -474,6 +475,30 @@ class TestModelMap(unittest.TestCase):
                     # The former stair walls must not leave invisible obstacles.
                     row = 1003 if south else 166
                     self.assertTrue(chart.nav.clear(at(166,row),at(296,row)))
+
+    def test_ship_gates_follow_the_ffa_stair_openings(self):
+        zones = harbor.model_zones.load()
+        for values in ({}, {"width":75,"run":75}, {"width":135,"run":145}):
+            c = harbor.model_chart(values,zones,ffa=True)
+            free = harbor.model_chart(values,zones)
+            self.assertEqual(free.starts,free.ports)
+            self.assertEqual(free.gates,[])
+            self.assertIs(free.gate_nav,free.nav)
+            self.assertEqual(len(c.gates),4)
+            for deck,diamond in zip(c.starts,c.ports):
+                with self.subTest(settings=values,deck=deck):
+                    a,b = min(c.gates,key=lambda gate: math.dist(deck,gate[0]))
+                    self.assertAlmostEqual((a[0]+b[0])/2,deck[0],places=2)
+                    self.assertEqual(a[1],b[1])
+                    self.assertTrue(c.nav.clear(deck,diamond))
+                    self.assertFalse(c.gate_nav.clear(deck,diamond))
+                    self.assertTrue(free.nav.clear(deck,diamond))
+                    for t in (.35,.5,.65):
+                        x = a[0]+(b[0]-a[0])*t
+                        before,after = (x,a[1]-30),(x,a[1]+30)
+                        self.assertTrue(c.nav.clear(before,after))
+                        self.assertFalse(c.gate_nav.clear(before,after))
+                        self.assertFalse(c.gate_nav.clear(after,before))
 
     def test_watch_formations(self):
         for scale in (80,100,125):

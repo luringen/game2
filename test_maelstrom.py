@@ -340,7 +340,8 @@ class HeroChallengeTests(ChallengeRules,unittest.TestCase):
         self.assertNotIn("zoneState",world)
         self.assertFalse(g.model or g.tried or self.room.get("edit_model"))
         self.assertEqual(len(self.room["battle"].units),112)
-        self.assertEqual([server.position(p) for p in g.players.values()],list(saved.ports))
+        self.assertEqual([server.position(p) for p in g.players.values()],g.chart.starts)
+        self.assertEqual(g.layout()[3],saved.ports)
         for p in g.players.values():
             self.assertEqual(p["level"],1)
             self.assertTrue(g.chart.gate_nav.walk(*server.position(p)))
@@ -350,6 +351,38 @@ class HeroChallengeTests(ChallengeRules,unittest.TestCase):
         g.cross_portal(self.a,self.now)
         x,y=g.chart.runes[2]
         self.assertEqual(server.position(self.a),(x,y-18*g.chart.model["sy"]))
+
+    def test_ship_countdown_then_diamond_respawns(self):
+        g=self.game
+        g.preparation(self.now)
+        self.assertEqual(g.phase,"gate")
+        self.assertEqual(g.layout()[7]["gates"],g.chart.gates)
+        for p in g.players.values():
+            i=p["port"]
+            deck,diamond=server.position(p),g.chart.ports[i]
+            self.assertEqual(deck,g.chart.starts[i])
+            self.assertEqual(g.ship(p,self.now)["z"],192 if i<2 else -192)
+            self.assertFalse(g.nav.clear(deck,diamond))
+            self.assertFalse(server.clear_shot(self.room,deck,diamond))
+        g.tick(g.until-.01)
+        self.assertIs(g.nav,g.chart.gate_nav)
+        self.now=g.until
+        g.tick(self.now)
+        self.assertEqual(g.phase,"islands")
+        for p in g.players.values():
+            i=p["port"]
+            self.assertEqual(server.position(p),g.chart.starts[i])
+            self.assertTrue(g.nav.clear(server.position(p),g.chart.ports[i]))
+            self.assertTrue(server.clear_shot(self.room,server.position(p),g.chart.ports[i]))
+            g.move(p,g.chart.center)
+            server.kill_player(self.room,p,None)
+            self.assertFalse(p["alive"])
+        self.now+=harbor.RESPAWN+.01
+        g.tick(self.now)
+        for p in g.players.values():
+            self.assertTrue(p["alive"])
+            self.assertEqual(server.position(p),g.chart.bases[p["port"]]["court"])
+            self.assertEqual(g.ship(p,self.now)["z"],0)
 
 
 class LegacyHeroIslandTests(ChallengeRules,LegacyGeometry,unittest.TestCase):
