@@ -138,18 +138,82 @@ function purse(c,x,y){
   c.bezierCurveTo(19,11,7,13,0,13);c.bezierCurveTo(-15,13,-13,4,-4,-6);c.fill();c.stroke();
   c.fillStyle=gold;c.fillRect(-5,-6,10,2);c.restore();
 }
-export function captainHud(c,h,w,height,art){
+// Two transparent, unlabelled paintings. Only the flat centre of each
+// tray stretches. Keep the glass, waves and scroll ends at native aspect.
+const orbs=new Image();
+orbs.src=new URL("../img/hud/tide-orbs.png",import.meta.url);
+function glass(c,x,y,ratio,trail,blue){
+  const radius=72;
+  const level=v=>radius-2*radius*Math.min(1,Math.max(0,v));
+  const top=level(ratio);
+  if(top<=-radius)return;
+  c.save();c.translate(x,y);
+  c.beginPath();c.arc(0,0,radius,0,Math.PI*2);c.clip();
+  // Keep the crest of the foreground wave above the liquid.
+  c.save();if(blue)c.scale(-1,1);
+  c.beginPath();c.moveTo(-74,-74);c.lineTo(74,-74);c.lineTo(74,74);
+  c.lineTo(-8,74);c.bezierCurveTo(-31,61,-22,35,-27,34);
+  c.quadraticCurveTo(-42,14,-73,25);c.closePath();c.clip();
+  c.fillStyle=blue?"#01173083":"#170612dc";
+  c.fillRect(-74,-74,148,top+74);
+  if(trail>ratio){
+    c.fillStyle="#fb993999";c.fillRect(-74,level(trail),148,top-level(trail));
+  }
+  if(top<radius){
+    c.fillStyle=gradient(c,top-5,10,blue?["#60dcff00","#85f9ff","#209bff00"]:
+      ["#ed070000","#ffaf91","#ff170000"]);
+    c.fillRect(-74,top-5,148,10);
+  }
+  c.restore();c.restore();
+}
+
+function orbPanel(c,h,w,height,art,scale){
+  const f=h.player,cap=f.hero.cap||100;
+  const hp=h.port&&!h.port.stage?healthFill(f,h.time):f.hp;
+  const trail=h.calm?hp:trailHp(f,hp,h.time);
+  c.save();c.translate(0,height);c.scale(scale,scale);
+  c.drawImage(orbs,382,6,516,354,0,-181,258,177);
+  c.drawImage(orbs,898,6,714,354,258,-181,274,177);
+  glass(c,119,-94,hp/cap,trail/cap,false);
+  c.shadowBlur=5;c.shadowColor="#000";
+  text(c,f.hp+" / "+cap,119,-92,25,"#fff8e9",126);
+  if(f.shield)text(c,"+"+f.shield,119,-64,17,mint);
+  c.shadowBlur=0;
+  frame(c,211,-110,90,90,45);
+  c.save();c.beginPath();c.arc(256,-65,41,0,Math.PI*2);c.clip();
+  c.drawImage(art(f),215,-106,82,82);c.restore();
+  text(c,"LV "+(f.level||1),340,-46,21,ivory,68);
+  c.fillStyle="#AD8551";c.fillRect(381,-58,1,24);
+  const bag=bagDisplay(f,h.time);
+  coins(c,406,-47);
+  text(c,String(f.hero.wallet??bag.value??0),451,-46,21+bag.pulse*2,ivory,65);
+  c.translate(w/scale,0);
+  c.drawImage(orbs,360,363,938,357,-622,-182,364,178.5);
+  c.drawImage(orbs,1298,363,516,357,-258,-182,258,178.5);
+  glass(c,-118,-94,h.xpRatio??1,0,true);
+  const over=h.crosshair&&Math.hypot((h.crosshair.x-w)/scale+118,(h.crosshair.y-height)/scale+94)<75;
+  c.shadowBlur=5;c.shadowColor="#000";
+  text(c,"XP",-118,over?-104:-92,26,"#eefaff");
+  if(over&&h.xpLabel)text(c,h.xpLabel,-118,-76,17,"#ddf5ff",119);
+  c.restore();
+}
+
+export function captainHud(c,h,w,height,art,dock){
   const f=h.player,s=f.hero,mine=h.port?.ships.find(row=>row.id===f.id);
   const scale=Math.min(1.12,w/(w<650?755:980),height/850);
   const cap=s.cap||100,goal=h.port&&h.layout[7].rules.goal;
+  const active=dock>0&&orbs.complete&&orbs.naturalWidth>0;
+  if(active)orbPanel(c,h,w,height,art,dock);
   c.save();c.translate(h.touch&&h.lounge?46:10,6);c.scale(scale,scale);
-  ribbon(c,59,7,356,49);
+  if(!active)ribbon(c,59,7,356,49);
   const xpHeight=h.xpLabel?26:0;
   c.save();
-  c.translate(0,xpHeight);
+  c.translate(active?-70:0,active?Math.max(0,77*dock/scale-68):xpHeight);
   if(mine&&h.layout[7].model){
-    ribbon(c,82,70,260,32);
-    text(c,"MODEL MAP     /     Z "+Math.round(mine.z??0),211,87,14,ivory);
+    if(!active){
+      ribbon(c,82,70,260,32);
+      text(c,"MODEL MAP     /     Z "+Math.round(mine.z??0),211,87,14,ivory);
+    }
   }else if(mine&&h.port.carriedBank){
     const bag=bagDisplay(f,h.time),loss=f.goldLoss&&h.time-f.goldLoss.at<1.6;
     ribbon(c,82,70,332,78);
@@ -183,19 +247,24 @@ export function captainHud(c,h,w,height,art){
     text(c,score(f,h.mode),201,90,14,ivory,177);
   }
   c.restore();
-  if(h.xpLabel)experienceBar(c,h.xpLabel,h.xpRatio);
-  const display=h.port&&!h.port.stage?healthFill(f,h.time):f.hp;
-  health(c,display/cap,h.port?trailHp(f,display,h.time)/cap:f.hp/cap);
-  c.textAlign="left";
-  text(c,"LV "+(f.level||1),134,28,18,gold,57);
-  text(c,f.name.toUpperCase(),200,28,19,ivory,156);
-  c.textAlign="center";
-  c.shadowBlur=3;c.shadowColor="#000";
-  text(c,f.hp+" / "+cap+(f.shield?"  +"+f.shield:""),268,63,18,"white",231);
-  c.shadowBlur=0;
-  bust(c,f,64,57,art);
+  if(!active){
+    if(h.xpLabel)experienceBar(c,h.xpLabel,h.xpRatio);
+    const display=h.port&&!h.port.stage?healthFill(f,h.time):f.hp;
+    health(c,display/cap,h.port?trailHp(f,display,h.time)/cap:f.hp/cap);
+    c.textAlign="left";
+    text(c,"LV "+(f.level||1),134,28,18,gold,57);
+    text(c,f.name.toUpperCase(),200,28,19,ivory,156);
+    c.textAlign="center";
+    c.shadowBlur=3;c.shadowColor="#000";
+    text(c,f.hp+" / "+cap+(f.shield?"  +"+f.shield:""),268,63,18,"white",231);
+    c.shadowBlur=0;
+    bust(c,f,64,57,art);
+  }
   if(h.port?.stage){c.restore();return}
-  let y=mine?187+xpHeight:h.lounge?Math.max(189,55/scale+120):143+xpHeight;
+  const model=h.layout?.[7]?.model;
+  const scoreHeight=mine&&!model?115:h.lounge||model?35:70;
+  let y=active?77*dock/scale+scoreHeight:
+    mine?187+xpHeight:h.lounge?Math.max(189,55/scale+120):143+xpHeight;
   for(const r of h.rows.filter(r=>!r.isPlayer&&(!h.lounge||f.party?.includes(r.id))).slice(0,3)){
     ribbon(c,58,y-21,324,41);
     bust(c,r,59,y,art,true);

@@ -389,9 +389,10 @@ function skillTile(c,a,i,x,y,hero,color){
     cutCorners(c,-48,-48,96,96,8);
     c.strokeStyle=a.flash?"#fff1a7":mint;c.lineWidth=3;c.stroke();
   }
-  const key=a.binding??a.key,w=key.length>=5?78:66;
-  plaque(c,-w/2,42,w,26,10);
-  label(c,key,0,56,19,a.locked||waiting?"#b2b9bc":lit?mint:"#fff9ee",w-10);
+  const key=a.binding??a.key,mouse=i===-1||i===3;
+  const w=mouse?79:key.length>=5?90:60;
+  keyBadge(c,key,0,mouse?46:57,w,mouse?45:37,mouse?29:25,
+    a.locked||waiting?"#dccdaf":lit?mint:"#fff2cf");
   c.restore();
 }
 function skillTip(c,a,y){
@@ -413,37 +414,42 @@ function skillTip(c,a,y){
 function shotKeys(h){
   return !h.touch&&combat.kits[h.player.look.key]?shotLabel(h.player.look.key):"M2";
 }
-// Use CSS pixels at the projected feet, independent of world zoom and pitch.
-export function reloadMeter(c,feet,remaining,duration,locked,scale,keys="M2"){
-  const progress=Math.max(0,1-remaining/duration);
-  const ready=!locked&&remaining<=0;
-  c.save();
-  c.translate(Math.round(feet.x),Math.round(feet.y+Math.max(20,feet.radius)+26));
-  const size=Math.max(.82,Math.min(1.2,scale));
-  c.scale(size,size);
-  const extra=Math.max(0,keys.length-2)*3.67;
-  plaque(c,-68-extra,-10,136+2*extra,20,7);
-  c.translate(extra,0);
-  cutCorners(c,-40,-5,74,10,3);c.fillStyle="#041416";c.fill();
-  c.lineWidth=1;c.strokeStyle=ready?"#a7f6d4":"#70573c";c.stroke();
-  c.save();c.clip();
-  const grad=c.createLinearGradient(0,-5,0,5);
-  grad.addColorStop(0,ready?"#cdfffc":"#fff0ad");
-  grad.addColorStop(.35,ready?"#29efce":"#ffba43");
-  grad.addColorStop(1,ready?"#02857d":"#b44b12");
-  c.fillStyle=locked?"#505969":grad;c.fillRect(-40,-5,74*progress,10);
-  if(!locked){
-    c.fillStyle="#ffffffcc";c.fillRect(-42+74*progress,-5,2,10);
-    c.fillStyle="#09252785";
-    for(let i=1;i<4;i++)c.fillRect(-40+i*18.5,-5,1,4);
-  }
-  c.restore();
-  c.font="bold 11px Georgia,serif";c.textAlign="center";c.textBaseline="middle";
-  c.fillStyle="#f8d494";c.fillText(keys,-54-extra,1);
-  c.font="bold 11px Arial,sans-serif";c.fillStyle=ready?"#82ffde":"#fff2ca";
-  c.fillText(remaining>0?(Math.ceil(remaining*10)/10).toFixed(1):locked?"—":"RDY",49,1);
-  c.restore();
+// Keep the physical labels separate when both mouse buttons use the same
+// shot. Each reads the same live cooldown, including rebound controls.
+export function dockSkills(h){
+  const list=abilities(h),hero=h.player.look.key;
+  const primary=list[0],secondary=list[4];
+  if(primary.unbound)list[0]={...secondary,icon:primary.icon};
+  list[0].binding=mappedLabel(hero,"Mouse1","M1");
+  secondary.binding=mappedLabel(hero,"Mouse2","M2");
+  return list;
 }
+
+function keyBadge(c,key,x,y,w,height,size,ink){
+  c.beginPath();c.roundRect(x-w/2,y-height/2,w,height,height*.47);
+  c.fillStyle="#0d0a07f7";c.fill();
+  c.lineWidth=5;c.strokeStyle="#070502";c.stroke();
+  const gold=c.createLinearGradient(0,y-height/2,0,y+height/2);
+  gold.addColorStop(0,"#ffebbc");gold.addColorStop(.33,"#9c652a");
+  gold.addColorStop(.7,"#61401c");gold.addColorStop(1,"#eab15c");
+  c.lineWidth=2;c.strokeStyle=gold;c.stroke();
+  label(c,key,x,y+1,size,ink,w-8);
+}
+
+function cooldownTiles(c,list,hero,color){
+  let x=51;
+  for(const i of [1,2,3,5,6]){
+    const a=list[i];
+    if(a.locked||!a.cd)continue;
+    c.save();c.translate(x,36);
+    plaque(c,-27,-27,54,54,7);
+    c.save();c.clip();c.scale(.69,.69);skillArt(c,a,i-1,0,0,hero,color);c.restore();
+    const seconds=Math.ceil(a.cd);
+    keyBadge(c,Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"),0,22,44,27,16,"#fff4d8");
+    c.restore();x+=65;
+  }
+}
+
 function bar(c,h,w,height){
   const f=h.player,hero=f.look.key,k=kits[hero],level=f.level||1,s=f.hero;
   if(!k||!s)return;
@@ -455,42 +461,46 @@ function bar(c,h,w,height){
     h.xpRatio=maxed?1:h.port?xpFill(f,h.time):
       ((s.xp??0)-xp[level-1])/(xp[level]-xp[level-1]);
   }
-  captainHud(c,h,w,height,portraitArt);
-  if(f.hp>0&&!f.down&&!(f.respawn>0)&&h.feet){
-    const elapsed=Math.max(0,h.time-(f.heroAt??h.time));
-    const remaining=Math.max(0,(s.sniper||0)-elapsed);
-    const locked=!!(s.wrath||s.shade||s.scope);
-    reloadMeter(c,h.feet,remaining,s.m2Max||2,locked,h.abilityScale??1,shotKeys(h));
-  }
-  // The touchscreen keeps its own tappable skill buttons.
+  // Touch has its own aiming pad and actionable buttons in both corners.
+  const scale=Math.min(1.22,height/865,w/1200)*Math.min(1.16,Math.max(.78,h.abilityScale??1));
+  const dock=Math.min(scale,w/1190);
+  captainHud(c,h,w,height,portraitArt,h.touch?0:dock);
   if(h.touch)return;
-  const base=Math.min(1.16,w/(w<650?735:900),height/865);
-  const barScale=Math.min(.75*(h.abilityScale??1),w/(640*base));
-  const scale=base*barScale,bottom=height-28*scale;
-  c.save();c.translate(w/2,bottom);c.scale(scale,scale);
-  const y=-61;
-  const fade=c.createLinearGradient(-318,0,318,0);
-  for(const [at,col] of [[0,"#00000000"],[.11,"#020708d6"],[.89,"#020708d6"],[1,"#00000000"]])fade.addColorStop(at,col);
-  c.fillStyle=fade;c.fillRect(-318,y-45,636,113);
-  for(const d of [-1,1]){
-    c.save();c.translate(d*290,y+12);c.scale(d,1);
-    c.beginPath();c.moveTo(0,-29);c.quadraticCurveTo(10,-8,28,0);
-    c.quadraticCurveTo(10,8,0,29);c.lineTo(15,0);c.closePath();
-    c.strokeStyle="#af905c";c.lineWidth=1.2;c.fillStyle="#060b0f";c.fill();c.stroke();c.restore();
+  const list=dockSkills(h);
+  c.save();c.scale(dock,dock);
+  cooldownTiles(c,list,hero,k.color);
+  c.restore();
+
+  c.save();c.translate(w,height);c.scale(dock,dock);
+  // Follow the curve of the XP bezel and keep the curls on the tray visible.
+  c.beginPath();
+  c.moveTo(-575,-42);c.lineTo(-575,-76);c.quadraticCurveTo(-575,-105,-545,-105);
+  c.lineTo(-388,-105);c.bezierCurveTo(-328,-105,-381,-165,-320,-166);
+  c.lineTo(-221,-166);c.quadraticCurveTo(-206,-166,-204,-157);
+  c.quadraticCurveTo(-224,-90,-201,-26);c.lineTo(-548,-26);
+  c.quadraticCurveTo(-575,-26,-575,-42);
+  c.fillStyle="#120e0bf7";c.fill();c.lineJoin="round";
+  for(const [width,col] of [[9,"#080604"],[6,"#b58550"],[4,"#352315"],[1,"#ffdc96"]]){
+    c.strokeStyle=col;c.lineWidth=width;c.stroke();
   }
   let hover;
-  const list=abilities(h);
-  for(const [column,i] of [0,1,2,4,5].entries()){
-    const a=list[i+1],x=(column-2)*112;
-    skillTile(c,a,i,x,y,hero,k.color);
-    if(Math.abs((h.crosshair?.x-w/2)/scale-x)<49&&Math.abs((h.crosshair.y-bottom)/scale-y-9)<59)hover=a;
-  }
-  // Context-only feedback for passives and stance changes.
+  const button=(i,x,y,s)=>{
+    c.save();c.translate(x,y);c.scale(s,s);
+    skillTile(c,list[i],i-1,0,0,hero,k.color);
+    c.restore();
+    if(h.crosshair&&Math.abs((h.crosshair.x-w)/dock-x)<50*s&&
+       Math.abs((h.crosshair.y-height)/dock-y-9*s)<59*s)hover=list[i];
+  };
+  button(0,-311,-138,.51);
+  button(4,-250,-138,.51);
+  for(const [column,i] of [1,2,3,5,6].entries())button(i,-531+column*70,-64,.64);
   if(hover){
-    c.scale(1/barScale,1/barScale);
-    skillTip(c,hover,(y-58)*barScale);
+    const size=Math.max(1,Math.min(1/dock,w/(490*dock)));
+    c.translate(-Math.min(w/(2*dock),Math.max(414,248*size)),-185);
+    c.scale(size,size);
+    skillTip(c,hover,0);
   }else if(formCooldown(f,h.time)>0){
-    plaque(c,-88,y-83,176,24);label(c,tempestForm(f).bonus,0,y-70,14,mint);
+    plaque(c,-550,-151,176,24);label(c,tempestForm(f).bonus,-462,-138,14,mint);
   }
   c.restore();
 }

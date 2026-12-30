@@ -32,6 +32,11 @@
   #build-panel canvas {display:none}
   #build-panel>div>div {padding:4px 0}
 }
+@media(pointer:fine){
+  #training {left:min(19vw,43vh,428px);bottom:min(10.5vw,15vh,156px)}
+  #build-panel {left:max(-18vw,-40vh,-410px);max-height:calc(79dvh - 40px)}
+  #training:not(.earned) #build-toggle[aria-expanded="false"]:not(:hover,:focus-visible) {opacity:0}
+}
 @media(pointer:coarse){
   #training {left:50%;bottom:8%;transform:translateX(-50%)}
   #build-panel {left:50%;transform:translateX(-50%)}

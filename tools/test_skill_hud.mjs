@@ -23,7 +23,7 @@ globalThis.Image=class {
   async decode(){}
 };
 globalThis.Path2D=class {moveTo(){} lineTo(){} closePath(){} addPath(){}};
-const {abilities,paintedSkill}=await import("../js/hud.js");
+const {abilities,paintedSkill,dockSkills}=await import("../js/hud.js");
 const cells=new Set();
 const pen={drawImage(img,x,y,w,h){
   assert.ok(x>=0&&y>=0&&x+w<=img.naturalWidth&&y+h<=img.naturalHeight);
@@ -40,6 +40,11 @@ assert.deepEqual(captains,["jarl","rift","wick","ember","king","rogue","siren","
 assert.deepEqual([...html.matchAll(/data-mode="(\w+)"/g)].map(m=>m[1]),["hero","model","trial"]);
 for(const key of captains){
   const list=abilities(state(key));
+  const dock=dockSkills(state(key,{sniper:1.75}));
+  assert.deepEqual(dock.map(a=>a.binding),["M1","Q","E","R","M2","SHIFT","SPACE"]);
+  assert.equal(dock[0].cd,dock[4].cd);
+  assert.equal(dock[0].timer,dock[4].timer);
+  assert.ok(dock[0].cd>0&&!dock[0].unbound);
   assert.deepEqual(list.map(a=>a.key),["M1","Q","E","R","M1/M2","SHIFT","SPACE"]);
   assert.equal(abilities({...state(key),touch:true})[4].key,"M2");
   list.forEach((a,i)=>assert.equal(paintedSkill(pen,key,i-1,0,0,96),i>=1&&i<=5));

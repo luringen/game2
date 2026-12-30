@@ -2918,7 +2918,8 @@ function roundBox(ctx, x, y, w, h, r) {
   ctx.roundRect(x, y, w, h, r);
 }
 
-export function musicPanelY(w,h){return h-(w<860?Math.min(180,h*.35):43)}
+// Reserve the health globe's maximum height for both drawing and hit testing.
+export function musicPanelY(w,h){return h-38-Math.min(258,h*.245,w*.154)}
 export function musicButtonRect(h) { return {x:12,y:musicPanelY(window.innerWidth,h),w:34,h:32}; }
 export function musicVolumeRect(h) { return {x:51,y:musicPanelY(window.innerWidth,h),w:83,h:32}; }
 
