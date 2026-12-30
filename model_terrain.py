@@ -336,10 +336,10 @@ def build(size, span, values, respawn, zones=(), *, ffa=False):
         dx,dy = (-1 if right else 1),(-1 if south else 1)
         def column(x):
             return 1284-x if right else x
-        # One group below the lintel, the other in the clearing towards
-        # the road. The southern walls project upwards into the clearing.
-        watch(i,"ridge",[(column(460 if south else 462),1024 if south else 188,0,dy,24),
-                         (column(377 if south else 374),976 if south else 229,.22*dx,dy,20)])
+        # Line up the two packs across each clearing, leaving the middle open.
+        row = 996 if south else 186
+        watch(i,"ridge",[(column(511),row,0,dy,24),
+                         (column(376),row,.22*dx,dy,20)])
         start = 680 if south else 350
         watch(i,"coast",[(column(142),start+40,.32*dx,1,22),
                          (column(146),start+121,.32*dx,-1,22)])
