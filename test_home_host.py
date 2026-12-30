@@ -101,7 +101,8 @@ class HomeServer(unittest.IsolatedAsyncioTestCase):
         room = server.fresh_room()
         for key in ("jarl","rift")[:len(sessions)]:
             room["players"][key] = server.new_player(room, key, key, (0,0))
-        server.begin_match(room, mode, time.monotonic())
+        # Exercise result persistence even for modes closed during alpha.
+        server._setup_match(room, mode, time.monotonic())
         for player, session in zip(room["players"].values(), sessions):
             player["session"] = session
         return room

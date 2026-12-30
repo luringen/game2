@@ -23,8 +23,8 @@ class ChallengeChecks:
             p=server.new_player(room,key,key,(0,0))
             p.update(look=key)
             room["players"][key]=p
-        # Keep exercising shared terrain and economy on the archived small island.
-        if self.mode=="maelstrom":
+        # Exercise both islands internally while their lobby launches are closed.
+        if self.mode in ("maelstrom","hero"):
             self.assertNotIn(self.mode,server.MODES)
             server.begin_match(room,self.mode,self.now)
             self.assertNotEqual(room["mode"],self.mode)

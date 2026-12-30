@@ -51,6 +51,11 @@ def trial(i):
     # inside the south perimeter and outside the north perimeter.
     height=m["arena"]["wingHeight"]
     a=at(d-24*m["k"]-height)
+    # Player radius stays constant when the map shrinks. Back off the
+    # southern corners until the entire starting circle clears the masonry.
+    for extra in range(25,49):
+        if nav.walk(*a):break
+        a=at(d-extra*m["k"]-height)
     b=at(d+23*m["k"])
     for extra in range(24,93+math.ceil(height*1.5/m["k"])):
         if nav.walk(*b):break

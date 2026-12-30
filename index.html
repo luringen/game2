@@ -26,7 +26,7 @@
   <link rel="stylesheet" href="css/crew.css?v=voyage1" />
   <link rel="stylesheet" href="css/social.css?v=summit1" />
   <link rel="stylesheet" href="css/training.css" />
-  <link rel="stylesheet" href="css/modes.css?v=voyage1" />
+  <link rel="stylesheet" href="css/modes.css?v=alpha1" />
   <link rel="stylesheet" href="css/match-report.css?v=summit1" />
   <link rel="stylesheet" href="css/records.css?v=voyage1" />
   <link rel="stylesheet" href="css/preferences.css?v=voyage1" />
@@ -155,6 +155,12 @@
       <footer><button type="button" data-close>Back</button><button type="submit">Create account</button></footer>
     </form>
   </dialog>
+  <dialog id="model-menu" class="sea-menu" aria-labelledby="model-menu-title">
+    <h2 id="model-menu-title">Model Map</h2>
+    <button type="button" data-close autofocus>Resume Game</button>
+    <button type="button" id="model-settings">Settings</button>
+    <button type="button" id="leave-game">Leave Game</button>
+  </dialog>
   <dialog id="preferences" class="sea-menu" aria-label="Settings">
     <div class="vista" aria-hidden="true"></div>
     <div class="wordmark" role="img" aria-label="Dreadwake"></div>
@@ -266,10 +272,10 @@
       <button type="button" aria-label="Close">×</button>
     </header>
     <div class="mode-list">
-      <button type="button" data-mode="hero">
+      <button type="button" data-mode="hero" disabled>
         <span class="mode-icon" aria-hidden="true"></span>
         <span class="mode-name">Dreadwake 4v4<br>Hero Challenge</span>
-        <span class="mode-play">Play</span>
+        <span class="mode-play">Unavailable</span>
       </button>
       <button type="button" data-mode="model">
         <svg viewBox="0 0 120 106" width="72%" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -278,10 +284,10 @@
         <span class="mode-name">Model<br>Map</span>
         <span class="mode-play">Play</span>
       </button>
-      <button type="button" data-mode="trial">
+      <button type="button" data-mode="trial" disabled>
         <span class="mode-icon" aria-hidden="true"></span>
         <span class="mode-name">The Demon’s<br>Trial</span>
-        <span class="mode-play">Play</span>
+        <span class="mode-play">Unavailable</span>
       </button>
     </div>
   </dialog>
@@ -356,7 +362,7 @@
     if(document.documentElement.classList.contains("pc-only")){
       document.body.replaceChildren(document.getElementById("pc-only"));
     }else{
-      await import("./js/main.js?v=voyage2");
+      await import("./js/main.js?v=alpha1");
     }
   </script>
 </body>

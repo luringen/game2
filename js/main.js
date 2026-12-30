@@ -110,13 +110,23 @@ function volumeFromPointer(event) {
 }
 
 const actionFor=physical=>resolveKey(game.player?.look.key,physical);
+const modelMenu=document.getElementById("model-menu");
+modelMenu.onclose=()=>{
+  game.menuOpen=false;input.clear();canvas.focus();
+};
+document.getElementById("model-settings").onclick=()=>matchSettings();
+document.getElementById("leave-game").onclick=()=>{
+  if(game.model)game.net.send({t:"leave_harbor"});
+  modelMenu.close();
+};
 function matchSettings(){
   game.menuOpen=true;
   input.clear();
   preferences.classList.add("in-match");
   preferences.addEventListener("close",()=>{
     preferences.classList.remove("in-match");
-    game.menuOpen=false;input.clear();canvas.focus();
+    game.menuOpen=modelMenu.open;input.clear();
+    if(!game.menuOpen)canvas.focus();
   },{once:true});
   settings("general");
 }
@@ -131,6 +141,9 @@ function press(code,event){
     if(event.defaultPrevented||event.repeat||game.invite)return;
     event.preventDefault();
     if(game.phaseName==="hub")port.pause();
+    else if(game.phase==="play"&&game.model){
+      game.menuOpen=true;input.clear();modelMenu.showModal();
+    }
     else if(game.phase==="play")matchSettings();
     return;
   }
@@ -257,7 +270,7 @@ function closeChat() {
 
 window.addEventListener("keydown", (event) => {
   if (modes.open || records.open || !lobby.classList.contains("hidden")) return;
-  if(preferences.open||port.open()||game.consoleOpen)return;
+  if(preferences.open||modelMenu.open||port.open()||game.consoleOpen)return;
   if(event.code==="F7"&&!event.repeat&&!game.menuOpen&&!game.consoleOpen&&!game.chatOpen&&!game.victory){
     event.preventDefault();
     matchSettings();
@@ -561,7 +574,7 @@ for(const el of [ready,records]) el.onpointerdown=e=>e.stopPropagation();
 const modes=document.getElementById("modes");
 const modeNames={deck:"Deathmatch",trial:"The Demon’s Trial",harbor:"Campaign",...challenges};
 modes.onpointerdown=e=>e.stopPropagation();
-const modeCards=modes.querySelectorAll("[data-mode]");
+const modeCards=modes.querySelectorAll("[data-mode]:enabled");
 for(const card of modeCards){
   card.onpointerenter=event=>{if(event.pointerType==="mouse")sfx.fighterHover()};
   card.onfocus=()=>{if(card.matches(":focus-visible"))sfx.fighterHover()};
@@ -672,6 +685,9 @@ function frame(now) {
     }
   }
   const hub=game.phase==="play"&&game.phaseName==="hub"&&!game.victory;
+  if(modelMenu.open&&(!game.model||game.phase!=="play"||game.victory)){
+    preferences.close();modelMenu.close();
+  }
   port.frame(hub&&!changing&&!game.invite&&!game.chatOpen);
   social.update(hub&&!changing&&!game.chatOpen&&!game.consoleOpen&&!game.invite);
   if(changing&&(!hub||game.invite))finishChange();

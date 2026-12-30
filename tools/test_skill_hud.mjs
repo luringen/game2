@@ -38,6 +38,7 @@ const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 const captains=[...html.matchAll(/data-pirate="(\w+)"/g)].map(m=>m[1]);
 assert.deepEqual(captains,["jarl","rift","wick","ember","king","rogue","siren","shadowgem"]);
 assert.deepEqual([...html.matchAll(/data-mode="(\w+)"/g)].map(m=>m[1]),["hero","model","trial"]);
+assert.deepEqual([...html.matchAll(/data-mode="(\w+)" disabled/g)].map(m=>m[1]),["hero","trial"]);
 for(const key of captains){
   const list=abilities(state(key));
   const dock=dockSkills(state(key,{sniper:1.75}));

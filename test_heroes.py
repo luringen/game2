@@ -179,11 +179,11 @@ class BelowDeck(TestCase):
                 self.assertEqual(server.position(p),(3410,965))
         asyncio.run(run())
 
-    def test_archived_deathmatch_maps_stay_disabled(self):
+    def test_unavailable_modes_reject_launch_and_stale_invites(self):
         room=server.fresh_room()
         p=server.new_player(room,"one","one",(2300,420),look="jarl")
         room["players"]["one"]=p
-        for mode in ("dm","dm2","pit"):
+        for mode in ("dm","dm2","pit","hero","trial"):
             asyncio.run(server.on_mode(room,p,dict(mode=mode)))
             self.assertFalse(room.get("invite"))
             server.begin_match(room,mode,100)
@@ -191,9 +191,11 @@ class BelowDeck(TestCase):
             room.update(invite=99,ready={"one"},proposal=mode)
             server.resolve_invite(room,100)
             self.assertEqual(room["phase"],"hub")
-        asyncio.run(server.on_mode(room,p,dict(mode="harbor")))
-        self.assertTrue(room["invite"])
-        self.assertEqual(room["proposal"],"harbor")
+        for mode in ("harbor","model"):
+            asyncio.run(server.on_mode(room,p,dict(mode=mode)))
+            self.assertTrue(room["invite"])
+            self.assertEqual(room["proposal"],mode)
+            room.update(invite=0,ready=set())
 
     def test_shared_lobby_and_private_matches(self):
         async def run():

@@ -198,7 +198,8 @@ def wall_boxes(width=WORLD_W):
 
 
 PORT_MODES = (*harbor.ISLANDS,"trial")
-MODES = ("harbor","hero","trial","deck","model")
+# Alpha launch list. Keep the two closed modes in PORT_MODES for the engine.
+MODES = ("harbor","deck","model")
 # Combat rules are also exercised by the archived arena simulations.
 HERO_MODES = (*PORT_MODES,"deck","dm","dm2","pit")
 HALL=json.loads(Path(__file__).with_name("js").joinpath("grand-hall.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))

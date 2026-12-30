@@ -34,9 +34,10 @@ class TestModelMap(unittest.TestCase):
         asyncio.run(server.on_state(self.room, self.actor, msg))
 
     def test_six_stairs_in_both_directions(self):
-        self.assertEqual(self.chart.size, harbor.HERO_CHART.size)
+        self.assertEqual(self.chart.size, round(harbor.HERO_CHART.size*.8))
         for actual, expected in zip(zip(*self.chart.rim),zip(*harbor.HERO_CHART.rim)):
-            self.assertEqual((min(actual),max(actual)),(min(expected),max(expected)))
+            self.assertAlmostEqual(max(actual)-min(actual),(max(expected)-min(expected))*.8)
+            self.assertAlmostEqual(min(actual)+max(actual),self.chart.size)
         nav = self.chart.nav
         count = 0
         for index in self.chart.model["stairs"]:
@@ -296,7 +297,7 @@ class TestModelMap(unittest.TestCase):
                 near = tuple((x+y)/2 for x,y in zip(p,s))
                 far = tuple((x+y)/2 for x,y in zip(q,r))
                 self.assertTrue(c.nav.clear(near,far))
-        self.assertEqual(harbor.ISLANDS["model"].model["settings"]["scale"],100)
+        self.assertEqual(harbor.ISLANDS["model"].model["settings"]["scale"],80)
         self.assertEqual(len(self.room["battle"].units),52)
         self.assertEqual(self.chart.nav.height(*self.chart.model["rings"][0]),0)
         for v in (float("nan"),None,False,{},-1,1e100):

@@ -889,7 +889,7 @@ class PortTest(unittest.TestCase):
         server.console_message(room,p,dict(command="end"))
         self.assertEqual(room["phase"],"hub")
         p["session"]={"user":"one"}
-        server.begin_match(room,"hero",self.now)
+        server._setup_match(room,"hero",self.now)
         self.assertTrue(room["loading"])
         server.console_message(room,p,dict(command="end"))
         self.assertEqual(room["phase"],"play")
@@ -900,7 +900,7 @@ class PortTest(unittest.TestCase):
         for mode in ("hero","trial"):
             with self.subTest(mode=mode),patch.dict(server.rooms,{"test":self.room}):
                 room=self.room
-                server.begin_match(room,mode,self.now)
+                server._setup_match(room,mode,self.now)
                 g=self.game=room["portgame"]
                 if mode=="hero":
                     g.start_forest(self.now)
@@ -1125,7 +1125,8 @@ class PortTest(unittest.TestCase):
         self.assertFalse(g.loot)
         self.assertEqual(g.phase,"islands")
 
-    def test_trial_menu_launch_with_bots_and_loading(self):
+    @patch.object(server,"MODES",(*server.MODES,"trial"))
+    def test_trial_menu_launch_with_bots_and_loading_when_enabled(self):
         room=server.fresh_room()
         room["bot_limit"]=3
         player=server.new_player(room,"one","Pirate",server.MAP_BUTTONS["riviera"],look="jarl")
@@ -1163,7 +1164,7 @@ class PortTest(unittest.TestCase):
                          {harbor.TRIAL_SPAWNS[0]})
 
     def test_standalone_champion_wins_without_island_or_gold(self):
-        server.begin_match(self.room,"trial",self.now)
+        server._setup_match(self.room,"trial",self.now)
         self.game=self.room["portgame"]
         self.assertEqual(self.game.phase,"muster")
         for phase in ("ritual","scatter","battle"):

@@ -10,7 +10,7 @@ from campaign_collision import Field, inside
 CONTROLS = dict(upper=(240, 80, 420, 5), lower=(240, 80, 420, 5),
                 width=(100, 75, 135, 1),
                 run=(100, 75, 145, 1), wall=(160, 90, 300, 5),
-                scale=(100, 80, 125, 1))
+                scale=(80, 80, 125, 1))
 
 
 def settings(values):
