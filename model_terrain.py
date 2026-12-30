@@ -194,10 +194,10 @@ def build(size, span, values, respawn, zones=(), *, ffa=False):
             # of each ramp, between the lanterns on the courtyard side.
             gates.append((north_stair[1], north_stair[2]))
             gates.append((south_stair[0], south_stair[3]))
-        # Join the rear walls directly to the portal jambs. Each camp
-        # has one continuous back and just one post at each turn.
-        for tip, back, lip in ((192,149,north_portal+17), (1042,1096,south_portal+28)):
-            curtain([(386,tip),(386,back),(562,back),(562,lip),(596,lip)], {4:16})
+        # End each back wall at the outer post so the approach from
+        # the base stays open. Keep the return beside the portal.
+        for back, lip in ((149,north_portal+17), (1096,south_portal+28)):
+            curtain([(386,back),(562,back),(562,lip),(596,lip)], {3:16})
         for y, tip in ((350,376),(878,852)):
             curtain([(475,tip),(475,y),(541,y)], {0:16,1:20,2:20})
             # The central returns are seen from above. Cover the projected

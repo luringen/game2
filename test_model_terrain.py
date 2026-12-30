@@ -262,8 +262,8 @@ class TestModelMap(unittest.TestCase):
                 self.assertFalse(server.clear_shot(self.room,a,b))
 
     def test_open_ridge_camps_with_saved_zones(self):
-        # A redundant painted block used to extend in front of each old
-        # southern return. Check the same saved chart as a live match.
+        # Saved blocks used to close the southern approaches even after
+        # removing the short walls. Exercise the chart used by live matches.
         zones = harbor.model_zones.load()
         for ffa in (False, True):
             c = harbor.model_chart({}, zones, ffa=ffa)
@@ -271,11 +271,16 @@ class TestModelMap(unittest.TestCase):
                 def at(x, y):
                     return point(c, 1284-x if right else x, y)
 
-                for old, row, rear, lane in ((522,180,149,260),(515,1021,1096,950)):
+                for old, row, rear, lane, tip in ((522,180,149,260,192),(515,1021,1096,950,1042)):
                     with self.subTest(ffa=ffa, right=right, row=row):
                         self.assertTrue(c.nav.clear(at(old,lane), at(old,row)))
                         self.assertTrue(c.nav.clear(at(420,row), at(540,row)))
-                        self.assertFalse(c.nav.clear(at(420,row), at(375,row)))
+                        for y in (row,tip):
+                            outside,inside = at(355,y),at(420,y)
+                            for a,b in ((outside,inside),(inside,outside)):
+                                self.assertTrue(c.nav.clear(a,b))
+                                self.assertEqual(c.nav.slide(a,b),b)
+                        self.assertFalse(c.nav.walk(*at(386,rear)))
                         self.assertFalse(c.nav.clear(at(540,row), at(575,row)))
                         self.assertFalse(c.nav.clear(at(540,row), at(540,rear)))
             for index, row in ((0,202),(2,1012)):

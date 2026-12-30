@@ -866,9 +866,7 @@ export function terrainMesh(layout){
         Math.sin(seed*5)>.15?mat.sedge:mat.bracken);
       plantShadow(x,foot-h*.25,w*.49,h*.33,.44);
     }
-    // Local details sit on the wall returns, outside the entrance paths.
-    // Tie the corners into the coastal beds without adding scenery in
-    // either line of fire between the court and the teleporters.
+    // Keep the new side entrances clear between the court and the portals.
     const bloom=north&&west;
     const leaves=north?(west?mat.elder:mat.snowberry):(west?mat.maple:mat.elder);
     const spray=north?(west?mat.aster:mat.snowberry):(west?mat.fern:mat.plume);
@@ -877,6 +875,7 @@ export function terrainMesh(layout){
         [491,82,42],[538,31,37],[514,16,30],[280,408,54],[278,425,57],[206,461,49],
         [134,455,44],[105,413,37],[118,363,32],[215,376,25],[219,175,35],
         [148,187,45],[117,219,35],[96,239,28],[196,135,36],[232,75,18]].entries()){
+      if(!north&&west&&col===280&&row===408)continue;
       const [x,y]=pos(col,row+(north?0:col<240?16:0));
       prop(x,y,.4,side*k*size,size*k*(i%3===0?.73:.62),i%3===0?leaves:spray);
       plantShadow(x,y-k*4,size*k*.41,size*k*.29,.48);
@@ -1021,6 +1020,16 @@ export function terrainMesh(layout){
   bank(mat.emberShelf,450,1123,233,51,2);
   bank(mat.quartzShelf,834,1126,-234,48,2);
   bank(mat.southGarden,642,1112,184,72,3);
+  // Low clumps just below the paving, leaving a gap into the Ember camp.
+  for(const [col,row,width,aspect,kind] of [
+    [348,980,-20,.44,mat.bracken],[356,977,13,.63,mat.maple],
+    [364,979,16,.39,mat.sedge],[381,976,-12,.44,mat.sedge],
+    [391,973,18,.47,mat.bracken],[398,968,-11,.56,mat.flowers]
+  ]){
+    const x=mid+(col-642)*k,y=chartY(row),w=Math.abs(width)*k,h=w*aspect;
+    prop(x,y,.4,width*k,h,kind);
+    plantShadow(x,y-h*.23,w*.43,h*.32,.4);
+  }
   for(const [col,row,width] of [[325,1138,47],[350,1068,33],[373,1087,28],[584,1074,39]]){
     prop(mid+(col-642)*k,chartY(row),.6,k*width,k*width*.81,mat.maple);
   }
