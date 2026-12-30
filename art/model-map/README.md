@@ -22,8 +22,8 @@ intermediate lossless PNG. The combined 2048 × 2048 masters use one
 learned 2× pass. Pass `crest` for all five paintings in that atlas.
 See [the bake instructions](meridian.md) for a selective rebuild.
 
-Run `node tools/bake_model_map.cjs tidalArch tidalSill tidalLamp lumen`
-to rebuild the gates and coastal planting. All five new PNG originals are
+Run `node tools/bake_model_map.cjs tidalArch tidalSill lumen`
+to rebuild the gates and coastal planting. The four PNG originals are
 1254 × 1254. Each gate painting uses one learned pass to reach 2048 × 2048.
 The two coastal paintings share the existing 2048 × 2048 lumen master.
 The table gives the packed sizes after its learned 2× pass.
@@ -32,7 +32,6 @@ The table gives the packed sizes after its learned 2× pass.
 | --- | --- | --- | --- |
 | tidalArch | North arch | 1254 × 1254 | 2048 × 2048 |
 | tidalSill | Side and south coping and inlay | 1254 × 1254 | 2048 × 2048 |
-| tidalLamp | Lantern, crystals and leaves | 1254 × 1254 | 2048 × 2048 |
 | westbank | emberBank | 405 × 1254 | 610 × 1888 |
 | westbank | tidalGarden | 716 × 972 | 1432 × 1944 |
 | southbank | emberShelf | 1254 × 275 | 840 × 184 |
@@ -101,11 +100,11 @@ for the display. World textures have 13 mip levels and portal textures
 have 12. Both support up to 8× anisotropy.
 A worker compresses colour and cutout alpha to BC7 on compatible devices.
 It prioritises coverage along cutout edges and alpha-weights the mip colours.
-The fallback uses SRGB8_ALPHA8. The 24 files total about 83.5 MiB.
+The fallback uses SRGB8_ALPHA8. The 23 files total about 83.1 MiB.
 The five basalt layers account for 42.0 MiB of those files and 426.7 MiB
 of GPU memory with all 13 mip levels. They bypass BC7 at every quality
-setting. Including the other map textures this takes approximately 912 MiB
-with BC7 support or 1856 MiB without it, excluding framebuffers. The F6 panel
+setting. Including the other map textures this takes approximately 907 MiB
+with BC7 support or 1835 MiB without it, excluding framebuffers. The F6 panel
 can switch to grey geometry. No surface affects the physics or map data.
 
 ### Lighting and comparison view

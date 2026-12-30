@@ -422,6 +422,8 @@ void main(){
   vec2 dx=dFdx(p),dy=dFdy(p);
   vec2 loc=(world.xy-chart.x)/vec2(unit,chart.y);
   vec2 du=dFdx(loc),dv=dFdy(loc),su=dFdx(uv),sv=dFdy(uv);
+  vec2 masonryUV=(world.xy+vec2(.31,-1.)*world.z)/(unit*129.);
+  vec2 wallDx=dFdx(masonryUV),wallDy=dFdy(masonryUV);
   bool lantern=kind==${surface.lamp};
   bool reef=kind==${surface.fern}||kind==${surface.flowers};
   bool shore=kind>=${surface.mapleRim}&&kind<=${surface.iceShoal};
@@ -624,7 +626,9 @@ void main(){
     }else texel=textureGrad(admiralty,p,dx,dy);
   }
   float grain=dot(texel.rgb,vec3(.30,.58,.12));
-  float relief=clamp(dFdx(grain)-dFdy(grain),-.065,.065);
+  // Pixel-quad differences in the final colour change sign across some
+  // edges as the camera moves. Light the world-space normal field instead.
+  float relief=clamp(.27*(stone.x-stone.y),-.065,.065);
   vec3 rgb=vec3(light.x);
   float opacity=light.y;
   bool cutout=(kind>=${surface.outcrop}&&!masonry)||reef||sea||kind==${surface.barrel};
@@ -694,12 +698,12 @@ void main(){
           rock+=vec3(.22,.24,.25)*rimLine(t-.62,.033,.036);
         }else rock+=vec3(.11,.125,.14)*smoothstep(.85,.96,t);
       }
-      vec3 data=textureGrad(reliefMap,(world.xy+vec2(.31,-1.)*world.z)/(unit*129.),du/129.,dv/129.).rgb;
+      vec3 data=textureGrad(reliefMap,masonryUV,wallDx,wallDy).rgb;
       vec3 n=normalize(planeNormal+vec3(data.xy-.5,0.)*.35);
       if(n.y+n.z<0.)n=-n;
       float rough=clamp(.8+.19*(data.z-.6),.71,.89);
       float glint=reflection(n,normalize(vec3(-.25,-.61,.95)),rough);
-      rgb=rock*(.91+.26*light.x)*clamp(1.+relief*2.7,.78,1.21)+vec3(.19)*glint+emission;
+      rgb=rock*(.91+.26*light.x)*clamp(1.+(data.x-data.y)*.48,.78,1.21)+vec3(.19)*glint+emission;
     }
     else if(harbor){
       rgb=wood*vec3(.68,.74,.72);
@@ -822,9 +826,8 @@ void main(){
 // Keep native mip level zero on every preset. Preserve cutout alpha.
 export const assets=["parquet","admiralty","lumen","cooper","routes","biomes","basalt","salon","reefs","ocean",
   "slate","reliefMap","leaves","orrery","crest","haven"];
-// The gate pass has its own three samplers. Reserve separate combined units
-// so it never needs to rebind the terrain's sixteen fragment textures.
-export const portalAssets=["tidalArch","tidalSill","tidalLamp"];
+// The gate pass reserves two combined units outside the terrain's sixteen.
+export const portalAssets=["tidalArch","tidalSill"];
 export const wallLayers=["blocks","crowns","carving","mineral","lantern"];
 const cutouts=new Set(["lumen","cooper","reefs","biomes","leaves","orrery","crest","haven",...portalAssets]);
 const repeated=new Set(["parquet","reliefMap","slate","basalt","ocean"]);

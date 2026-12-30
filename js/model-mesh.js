@@ -113,7 +113,21 @@ export function terrainMesh(layout){
     tri(p,r,s,tone,null,[[l,0],[h,1],[l,1]]);
     surface=was;
   }
+  // Upright cutouts on the same row are coplanar even if their heights
+  // differ. Reserve depth only where their projected rectangles overlap.
+  // Advancing both Y and Z keeps the screen position (Y - Z) unchanged.
+  const props=[];
   function prop(x,y,z,width,height,kind){
+    if(kind!==mat.smoke){
+      const half=Math.abs(width)/2,foot=y-z,top=foot-height;
+      // At 16 bits the 24,000-unit depth interval needs >0.366 units
+      // between layers. A quarter unit on both axes gives a gap of 0.5.
+      let depth=y;
+      while(props.some(p=>Math.abs(p.depth-depth)<.25&&Math.abs(p.x-x)<half+p.half&&
+            top<p.foot&&p.top<foot))depth+=.25;
+      props.push({x,half,top,foot,depth});
+      z+=depth-y;y=depth;
+    }
     face([x-width/2,y,z+height],[x+width/2,y,z+height],
       [x+width/2,y,z],[x-width/2,y,z],kind);
   }
@@ -194,9 +208,9 @@ export function terrainMesh(layout){
     // above the breakers, just outside the long wall of the western camp.
     rim(mat.emberBank,91,[[50,619],[36,680],[43,763],[42,840],[45,896]],-5);
     rim(mat.lilacRim,105,[[1225,549],[1229,621],[1242,649],[1258,683],[1264,815]],4);
-    rim(mat.lilacRim,110,[[1260,781],[1252,880],[1238,927],[1230,973],[1191,1038],[1160,1074]],4);
+    rim(mat.lilacRim,110,[[1260,781],[1252,880],[1238,927],[1230,973],[1191,1038],[1160,1074]],4.25);
     rim(mat.iceRim,105,[[1167,54],[1190,137],[1213,210],[1237,322]],3);
-    rim(mat.iceSpur,116,[[1230,306],[1252,412],[1261,456],[1271,527],[1258,555],[1222,574],[1215,624]],3);
+    rim(mat.iceSpur,116,[[1230,306],[1252,412],[1261,456],[1271,527],[1258,555],[1222,574],[1215,624]],3.25);
     // Fit the inland shelves between the curtain and the breakers. They
     // follow the deck so the edge of the boards cannot slice a shelf in half.
     rim(mat.iceRim,94,[[1247,323],[1246,376],[1248,460],[1259,538],[1233,591]],-3);
@@ -231,8 +245,11 @@ export function terrainMesh(layout){
       strand(inner,sign*370,tide-516,west?-124:120,36,belowDeck+4,belowDeck-4);
       strand(inner,sign*216,waterline-16,west?174:-175,rise*.77,13);
       strand(outer,sign*217,waterline+6,west?-174:173,rise*.89,3);
-      strand(outer,sign*86,waterline-29,west?196:-188,rise*.93,12);
-      strand(inner,sign*81,waterline+4,west?181:179,rise*.87,4);
+      // The centre pairs overlap at the south portal. Recess the east
+      // shelves along the view axis without moving the painted waterline.
+      const recess=west?0:.25;
+      strand(outer,sign*86,waterline-29,west?196:-188,rise*.93,12+recess);
+      strand(inner,sign*81,waterline+4,west?181:179,rise*.87,4+recess);
     }
     // Bridge the two bends behind the falls, leaving the gallery visible.
     strand(mat.bloomLedge,636,231,102,90,27);
@@ -528,7 +545,8 @@ export function terrainMesh(layout){
       // A few tapering teeth on the seaward edge, inside the overhang.
       surface=mat.icicle;
       for(const [u,t] of [[.285,.111],[.368,.18],[.412,.077]]){
-        const a=x+w*u,b=y+w*.5,c=z+h*.855;
+        // Keep the ice clear of the vertical coping that supports it.
+        const a=x+w*u,b=y+w*.5+.25,c=z+h*.855+.25;
         tri([a-w*.034,b,c],[a+w*.03,b,c],[a,b,c-h*t],1,null,[[0,0],[1,0],[.5,1]]);
       }
     }
@@ -969,18 +987,11 @@ export function terrainMesh(layout){
     if(!side&&y<mid){
       // Contact falls from the bottom step, immediately behind the lip.
       occlusion(rect(x-36*k,y,x+36*k,y,21*k),0,k*11,.62);
-    }else{
-      const dir=Math.sign(mid-x);
+    }else if(side){
       // The back of the jamb sits in the planting bed, not on the road.
-      if(side){
-        const bx=x-dir*39*k;
-        prop(bx,y-32*k,.4,dir*28*k,17*k,dir>0?mat.elder:mat.snowberry);
-        prop(bx,y+39*k,.4,-dir*32*k,20*k,dir>0?mat.maple:mat.plume);
-      }
-      for(const end of [-1,1]){
-        const u=x+(side?-dir*7:end*34)*k,v=y+(side?end*32:4)*k;
-        lamps.push([u,v,9*k,1/(k*36)]);
-      }
+      const dir=Math.sign(mid-x),bx=x-dir*39*k;
+      prop(bx,y-32*k,.4,dir*28*k,17*k,dir>0?mat.elder:mat.snowberry);
+      prop(bx,y+39*k,.4,-dir*32*k,20*k,dir>0?mat.maple:mat.plume);
     }
     lamps.push([...p,k*6,-1/(k*(side?89:70))]);
   }

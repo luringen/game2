@@ -244,16 +244,39 @@ for(const layout of layouts){
       continue;
     }
   }
+  // The front triangles of upright plants encode a whole rectangle.
+  // At equal projected Y the depth gap is twice the difference in Y.
+  const foliage=new Set([surface.fern,surface.flowers,surface.tuft,surface.sedge,surface.bracken,
+    surface.maple,surface.snowberry,surface.elder,surface.aster,surface.cluster,surface.bluefern,
+    surface.thicket,surface.palm,surface.emberFern,surface.plume,surface.bud,surface.wisp]);
+  const plants=[];
+  for(let i=0;i<count;i+=3){
+    const type=attributes[3*i+2];
+    if(!foliage.has(type)||attributes[3*i+4]!==0)continue;
+    const x=buffer[8*i],y=buffer[8*i+1],top=y-buffer[8*i+2];
+    const end=buffer[8*i+8],foot=y-buffer[8*i+18];
+    if(y!==buffer[8*i+17])continue; // Sloped coastal strips
+    const l=Math.min(x,end),r=Math.max(x,end);
+    for(const p of plants){
+      if(l<p.r&&r>p.l&&top<p.foot&&foot>p.top)
+        assert(Math.abs(y-p.y)>.2,"overlapping foliage depth at "+[x,y,type,p.type]);
+    }
+    plants.push({l,r,y,top,foot,type});
+  }
+  assert(plants.length>300,"missing garden cutouts");
   // The relief faces into each flat gate. The matching spot on the
   // opposite side must have the same atlas U after reflection.
   assert.equal(gateFaces.length,4*6);
   for(const [x,y,u] of gateFaces){
     assert(gateFaces.some(([a,b,t])=>Math.abs(a+x-2*mid)<.002&&b===y&&u===t),"unpaired relief");
   }
-  // The two stair lanterns are the only warm sources on the street.
-  // Exclude the four decks and the lamps attached to the portals.
-  const street=lamps.filter(([x,y,,f])=>f>0&&Math.abs(y-mid)<455*sy&&Math.abs(x-mid)<510*k&&
-    layout[7].runes.every(([u,v])=>Math.hypot(u-x,v-y)>40*k));
+  // Two lights per stair. Removing the portal sprites must also remove
+  // their warm spill on the road and leave the cyan gate lights intact.
+  for(const [u,v] of world.runes){
+    assert(lamps.some(([x,y,,f])=>x===u&&y===v&&f<0),"missing portal light");
+    assert(!lamps.some(([x,y,,f])=>f>0&&Math.hypot(u-x,v-y)<40*k),"orphan portal lamp");
+  }
+  const street=lamps.filter(([x,y,,f])=>f>0&&Math.abs(y-mid)<455*sy&&Math.abs(x-mid)<510*k);
   assert.equal(street.length,8,"stray wall lamp");
   // Both lamps must extend into the opening at the street end of each
   // outer stair, even when the stair width and run change.
@@ -329,9 +352,9 @@ for(const layout of layouts){
       assert((layers[i+6]-layers[i])*dx+(layers[i+7]-layers[i+1])*dy>0,"pool faces outwards");
     }
   }
-  const {arch,pool,water,side,back,lamp}=gatePart;
+  const {arch,pool,water,side,back}=gatePart;
   assert.deepEqual(panels[0],[arch]);
-  for(const i of [1,2,3])assert.deepEqual(panels[i],[pool,water,i===2?back:side,lamp,lamp]);
+  for(const i of [1,2,3])assert.deepEqual(panels[i],[pool,water,i===2?back:side]);
   assert.equal(frames.length,4);
   for(const [i,[x,y,u,v]] of frames.entries()){
     assert.deepEqual([x,y],world.runes[i]);

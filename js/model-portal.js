@@ -9,8 +9,8 @@ export function portalFrames(layout){
   return layout[7].runes.map((point,i)=>[...point,...facing[i]]);
 }
 
-export const gatePart={arch:0,pool:1,water:2,side:3,back:4,lamp:5};
-const {arch,pool,water,side,back,lamp}=gatePart;
+export const gatePart={arch:0,pool:1,water:2,side:3,back:4};
+const {arch,pool,water,side,back}=gatePart;
 
 // Anchor the painted elevations and the horizontal inlays to the same
 // world-space thresholds as the collision field. +Y is south, +Z is up.
@@ -37,16 +37,10 @@ export function portalLayers(layout){
       // parapet. The lower camp coping passes in front of our bottom joint.
       panel(water,(u,v)=>[dx*(-26+27*u),80*(v-.5)+24,34]);
       panel(side,(u,v)=>[dx*(-26+21*(u-.5)),117*v-17,54]);
-      for(const end of [-1,1]){
-        panel(lamp,(u,v)=>[dx*(-11+24*(u-.5)),end*33+66,32*(1-v)+63]);
-      }
     }else{
       // The reverse elevation has the lintel across the foreground.
       panel(water,(u,v)=>[72*(v-.5),50-42*u,15]);
       panel(back,(u,v)=>[86*(u-.5),56,52-34*v]);
-      for(const end of [-1,1]){
-        panel(lamp,(u,v)=>[end*(35-24*(u-.5)),56,32*(1-v)+42]);
-      }
     }
   }
   return new Float32Array(vertices);
@@ -68,7 +62,7 @@ const fragment=`#version 300 es
 precision highp float;
 in vec2 st;
 flat in int kind;
-uniform sampler2D tidalArch,tidalSill,tidalLamp;
+uniform sampler2D tidalArch,tidalSill;
 uniform float time;
 out vec4 color;
 ${radianceCodec}
@@ -111,8 +105,6 @@ void main(){
     paint.rgb+=vec3(.003,.42,.29)*glow*(.5+lace(p*24.+vec2(0.,time*.73)))*pulse;
     paint.rgb*=1.-.3*smoothstep(.42,.49,r);
     paint.rgb*=.5+.5*smoothstep(-.21,-.07,p.x);
-    vec2 lit=vec2(p.x+.056,abs(p.y)-.32);
-    paint.rgb+=vec3(.39,.149,.025)*exp(-dot(lit,lit)*62.)*pulse;
     // Small glints drift over the pad, distinct from the spinning water.
     vec2 grid=p*9.+vec2(.13*sin(time),time*.39);
     float seed=noise(floor(grid));
@@ -128,27 +120,31 @@ void main(){
     vec3 surface=tide(vec2(st.x,st.y));
     surface+=vec3(.011,.61,.66)*exp(-edge*24.)*pulse;
     paint=vec4(surface,smoothstep(0.,.026,edge));
-  }else if(kind==${lamp}){
-    vec2 p=st*1.24-.12;
-    paint=texture(tidalLamp,(vec2(258.,127.)+p*vec2(717.,914.))/1254.);
-    float flame=.91+.065*sin(time*4.9)+.038*sin(time*7.2);
-    paint.rgb*=vec3(flame,.86,.92);
-    vec2 foot=(p-vec2(.5,.96))*vec2(2.,6.);
-    vec2 glass=(p-vec2(.69,.61))*vec2(2.4,2.7);
-    float glow=exp(-dot(glass,glass)*2.1)*flame;
-    paint.rgb+=vec3(.49,.24,.05)*glow;
-    paint.a=max(paint.a,max(.67*exp(-dot(foot,foot)),glow*.52));
   }else{
     vec2 p=st;
     if(kind==${back}){
-      // A shallow crown seen from behind. Keep the circular anchor
-      // medallion upright when the stone strip runs across the screen.
-      p=vec2((st.y-.21*pow(2.*st.x-1.,2.))/.78,1.-st.x);
-      vec2 d=(p-.5)*vec2(338.,1190.);
-      if(length(d)<76.)p=.5+vec2(-d.y,d.x)/vec2(198.,1190.);
+      // Bend the coping across the passage. The anchor at (162,616)
+      // was painted on a vertical strip. Map it to a round, upright
+      // disc and keep its two texture footprints continuous at the rim.
+      float x=2.*st.x-1.;
+      p=vec2((st.y-.21*x*x)/.78,1.-st.x);
+      vec2 d=(p-.5)*vec2(367.,1191.);
+      vec2 pivot=vec2(162.,616.);
+      vec2 strip=vec2(64.,32.)+p*vec2(197.,1191.);
+      float join=1.-smoothstep(70.,112.,abs(d.y));
+      float u=min(abs(d.x),74.)+.20*max(0.,abs(d.x)-74.);
+      vec2 bracket=pivot+vec2(sign(d.x)*u,d.y);
+      strip=mix(strip,bracket,join);
+      // Sample before blending. A branch that rotates the UVs before
+      // sampling selects unrelated mip levels at the edge as we pan.
+      vec2 footprint=p*vec2(197.,1191.)/1254.;
+      vec4 frame=textureGrad(tidalSill,strip/1254.,dFdx(footprint),dFdy(footprint));
+      vec4 seal=texture(tidalSill,(pivot+vec2(-d.y,d.x))/1254.);
+      paint=mix(seal,frame,smoothstep(69.,74.,length(d)));
+    }else{
+      paint=texture(tidalSill,(vec2(64.,32.)+p*vec2(197.,1191.))/1254.);
     }
     if(p.x<0.||p.x>1.)discard;
-    paint=texture(tidalSill,(vec2(64.,32.)+p*vec2(197.,1191.))/1254.);
     paint.rgb*=.75;
   }
   if(paint.a<.1)discard;
