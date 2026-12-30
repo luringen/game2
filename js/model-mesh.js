@@ -1,5 +1,5 @@
 import {makeBloodPass} from "./blood-pass.js";
-import {portalFrames,portalPass} from "./model-portal.js";
+import {portalPass} from "./model-portal.js";
 import {link} from "./captain-pass.js";
 
 import {surface as mat,fragment as fs,maxLights,uploadMaterials,wreck,fountain,grotto,campCorner} from "./model-materials.js";
@@ -177,6 +177,9 @@ export function terrainMesh(layout){
     }
     rim(mat.quayCliff,128,[[57,112],[18,195],[-17,242],[-46,329],[-12,405]],1);
     rim(mat.mapleRim,82,[[64,579],[52,643],[22,669],[1,736],[15,793],[4,854],[27,914]],3);
+    // Inland edge of the ember cliffs. Lay the strip on the exposed deck
+    // above the breakers, just outside the long wall of the western camp.
+    rim(mat.emberBank,91,[[50,619],[36,680],[43,763],[42,840],[45,896]],-5);
     rim(mat.lilacRim,105,[[1252,555],[1234,604],[1249,649],[1276,683],[1290,789]],4);
     rim(mat.lilacRim,118,[[1291,803],[1273,880],[1244,927],[1230,973],[1191,1038],[1160,1085]],4);
     rim(mat.iceRim,105,[[1167,54],[1190,137],[1213,210],[1237,322]],3);
@@ -538,30 +541,12 @@ export function terrainMesh(layout){
     }
     surface=was;
   }
+  // The curved collision hulls remain visible in the grey model. In the
+  // painted view their silhouettes come from the front and rear elevations.
   for(const [arc,w,originalHeight] of m.curves){
-    const h=Math.max(wallHeight,originalHeight);
-    const edge=(i,u,z)=>{
-      const [x,y]=arc[i],[a,b]=arc[Math.max(0,i-1)],[c,d]=arc[Math.min(arc.length-1,i+1)];
-      const s=u/Math.hypot(c-a,d-b);
-      return [x+s*(b-d),y+s*(c-a),z];
-    };
-    surface=mat.brass;
-    const lip=k*.9;
     for(let i=1;i<arc.length;i++){
-      const section=j=>[edge(j,-w/2,0),edge(j,-w/2,h-lip),edge(j,-w/2+lip,h),
-                         edge(j,w/2-lip,h),edge(j,w/2,h-lip),edge(j,w/2,0)];
-      const p=section(i-1),q=section(i);
-      for(let j=0;j<5;j++){
-        if(j===0||j===4){
-          surface=mat.plain;
-          const a=(i-1)/(arc.length-1),b=i/(arc.length-1),top=j===0?0:1;
-          tri(p[j],q[j],q[j+1],.85,null,[[a,1-top],[b,1-top],[b,top]]);
-          tri(p[j],q[j+1],p[j+1],.85,null,[[a,1-top],[b,top],[a,top]]);
-          surface=mat.brass;
-        }else quad(p[j],q[j],q[j+1],p[j+1],j===2?1.15:1.25);
-      }
-      if(i===1)quad(p[0],p[1],p[4],p[5],.8);
-      occlusion(rect(...arc[i-1],...arc[i],w),0,w*.7,.42);
+      const segment=rect(...arc[i-1],...arc[i],w);
+      block(segment,0,Math.max(wallHeight,originalHeight),k*.9,1,mat.grey);
     }
   }
   for(const [i,[x,y,w,h,z]] of m.posts.entries()){
@@ -570,8 +555,15 @@ export function terrainMesh(layout){
       const court=i>=m.arena.post;
       const gate=court&&Math.abs(y-mid)<k;
       const corner=!court&&d>255&&d<280;
-      const lit=court||(!corner&&d>10);
+      // The jambs sit inside the painted lintels. Keep the physical
+      // supports in the inspection mesh without a second set of caps.
+      const sideGate=!court&&Math.abs(d-470)<.01&&Math.abs(y-mid)<75*m.sy;
       const ring=chamfer(x,y,w,w*.085);
+      if((!court&&d<1&&y>mid)||(sideGate&&w>22*k)){
+        block(ring,z,h,k*.83,1,mat.grey);
+        continue;
+      }
+      const lit=court||(!corner&&!sideGate&&d>10);
       const foot=z+h*.11,crown=z+h*.89;
       // Model the bronze collar and the cap separately. No painted
       // block or transparent silhouette substitutes for the solid core.
@@ -595,6 +587,7 @@ export function terrainMesh(layout){
       }
       // Inward sconces light the floor even when the post faces east.
       const offset=Math.sign(mid-x);
+      if(sideGate)continue;
       if(dividerLights.has(i)){
         // One high sconce on the road face leaves both approaches clear.
         prop(x+offset*w*.685,y+w*.35,h*.51,-offset*13*k,22*k,mat.sconce);
@@ -612,7 +605,7 @@ export function terrainMesh(layout){
           block(socket,h+k*3,k*1.6,k*.5,1.4,mat.gilt,false);
           beacon(x,y,h+k*4,w*.11,mat.tideTip);
           prop(x,y+k*3,h+k*3,k*15,k*21,mat.flame);
-        }else prop(x,y+k*2,z+h-.3,k*11,k*22,mat.flame);
+        }else prop(x,y+k*2,z+h+(d<1?6*k:-.3),k*11,k*22,mat.flame);
       }
       continue;
     }
@@ -884,6 +877,32 @@ export function terrainMesh(layout){
       lamps.push([a,b,z+h*.8,1/(37*k)]);
     }
   }
+  // Lay low paintings along the deck. Unlike vertical sprites, the back
+  // edges tuck underneath vents and coping instead of obscuring them.
+  function bank(kind,col,row,width,height,z){
+    const place=(u,v)=>{
+      const lift=(z+4*(1-v))*k;
+      return [mid+(col-642+(u-.5)*width)*k,chartY(row)+(v-1)*height*k+lift,lift];
+    };
+    face(place(0,0),place(1,0),place(1,1),place(0,1),kind);
+  }
+  bank(mat.tidalGarden,120,664,91,136,2);
+  // A continuous skirt behind both southern camps and the portal.
+  bank(mat.emberBank,359,1108,42,130,1);
+  bank(mat.emberBank,539,1109,-31,96,1);
+  bank(mat.emberShelf,450,1123,233,51,2);
+  bank(mat.quartzShelf,834,1126,-234,48,2);
+  bank(mat.southGarden,642,1112,184,72,3);
+  for(const [col,row,width] of [[325,1058,47],[350,1068,33],[373,1087,28],[584,1074,39]]){
+    prop(mid+(col-642)*k,chartY(row),.6,k*width,k*width*.81,mat.maple);
+  }
+  for(const [col,row,width] of [[747,1065,32],[743,1082,41],[747,1104,39],
+                                [916,1050,43],[926,1074,54],[911,1099,43],
+                                [957,1055,53],[945,1069,29],[699,1074,39]]){
+    const x=mid+(col-642)*k;
+    prop(x,chartY(row),.4,k*width,k*width*.67,mat.elder);
+    prop(x+7*k,chartY(row+4),.6,-width*k*.77,k*width*.4,mat.bud);
+  }
   const lastGardenShadow=shadow.length/8;
   // Festoon ropes span each raised parapet at the back of the deck.
   for(const [x,y,u,v,,h,z] of m.rails){
@@ -910,11 +929,24 @@ export function terrainMesh(layout){
     for(let i=start+2;i<materials.length;i+=3)materials[i]=mat.grey;
     surface=mat.grey;
     torus(p,k*29,k*2,k*4);
-    // Remove contact under the old rings. The new sill has a rectangular footprint.
     shadow.length=shadowStart;
-    const [x,y]=p,side=Math.abs(x-layout[2]/2)>300*k;
-    const a=side?k*16:k*35,b=side?k*35:k*16;
-    occlusion([[x-a,y-b],[x+a,y-b],[x+a,y+b],[x-a,y+b]],0,k*11,.62);
+    const [x,y]=p,side=Math.abs(x-mid)>300*k;
+    if(!side&&y<mid){
+      // Contact falls from the bottom step, immediately behind the lip.
+      occlusion(rect(x-36*k,y,x+36*k,y,21*k),0,k*11,.62);
+    }else{
+      const dir=Math.sign(mid-x);
+      // The back of the jamb sits in the planting bed, not on the road.
+      if(side){
+        const bx=x-dir*39*k;
+        prop(bx,y-32*k,.4,dir*28*k,17*k,dir>0?mat.elder:mat.snowberry);
+        prop(bx,y+39*k,.4,-dir*32*k,20*k,dir>0?mat.maple:mat.plume);
+      }
+      for(const end of [-1,1]){
+        const u=x+(side?-dir*7:end*34)*k,v=y+(side?end*32:4)*k;
+        lamps.push([u,v,9*k,1/(k*36)]);
+      }
+    }
     lamps.push([...p,k*6,-1/(k*70)]);
   }
   // One hinged, non-blocking coffer, drawn only for the live hunt.
@@ -968,7 +1000,7 @@ export class ModelRenderer {
   init(){
     const gl=this.gl,program=link(gl,vs,fs);
     gl.useProgram(program);
-    this.portals=portalPass(gl);
+    this.portals=portalPass(gl,program);
     this.program=program;this.view=gl.getUniformLocation(program,"view");
     gl.bindBuffer(gl.ARRAY_BUFFER,this.vbo=gl.createBuffer());
     for(const [i,n,offset] of [[0,3,0],[1,3,12],[2,2,24]]){
@@ -999,7 +1031,7 @@ export class ModelRenderer {
   upload(layout){
     this.layout=layout;
     const {buffer,count,attributes,lamps,chestStart,mistStart}=terrainMesh(layout),gl=this.gl;
-    this.lamps=lamps;this.gates=portalFrames(layout);
+    this.lamps=lamps;this.portals.upload(layout);
     gl.uniform2f(this.uniform.chart,layout[2]/2,layout[7].model.sy);
     gl.uniform1f(this.uniform.unit,layout[7].model.k);
     const {arena,planes,sy}=layout[7].model;
@@ -1044,11 +1076,12 @@ export class ModelRenderer {
     gl.enable(gl.BLEND);gl.depthMask(false);
     gl.drawArrays(gl.TRIANGLES,this.solid,this.shadows);
     if(painted)gl.drawArrays(gl.TRIANGLES,this.mistStart,this.solid-this.mistStart);
-    gl.depthMask(true);gl.disable(gl.BLEND);
+    gl.depthMask(true);
     if(painted){
-      this.portals.draw(this.gates,this.layout[7].model.settings.scale,x,y,w,h,tick/40);
+      this.portals.draw(x,y,w,h,tick/40);
       gl.useProgram(this.program);
     }
+    gl.disable(gl.BLEND);
     this.last=[x,y,w,h,tick];
     return c;
   }

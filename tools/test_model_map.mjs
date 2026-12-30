@@ -5,10 +5,10 @@ import {CampaignField} from "../js/harbor-collision.js";
 import {elevation,unproject} from "../js/model-map.js";
 import {terrainMesh} from "../js/model-mesh.js";
 import {readFileSync} from "node:fs";
-import {surface,assets,maxLights} from "../js/model-materials.js";
+import {surface,assets,portalAssets,maxLights} from "../js/model-materials.js";
 import {walls,retained} from "../js/model-wall-atlas.js";
 import {routes,spline} from "./model_routes.cjs";
-import {portalFrames} from "../js/model-portal.js";
+import {portalFrames,portalLayers,gatePart} from "../js/model-portal.js";
 import {buildQuay} from "../js/quay-geometry.js";
 import {compressColor} from "../js/coast-bc7.js";
 
@@ -29,7 +29,7 @@ for(const first of [0,255]){
   for(const mip of levels.slice(1))assert.deepEqual(endpoints(mip.start),[128,128]);
 }
 
-for(const name of assets){
+for(const name of [...assets,...portalAssets]){
   const filename=name==="routes"?"routes.png":name==="reliefMap"?"relief.webp":name+".webp";
   const file=readFileSync(new URL("../img/model-map/"+filename,import.meta.url));
   if(name==="routes"){
@@ -40,9 +40,10 @@ for(const name of assets){
     continue;
   }
   assert.equal(file.toString("ascii",8,16),"WEBPVP8X");
-  assert.equal(file.readUIntLE(24,3)+1,4096,name+" width");
-  assert.equal(file.readUIntLE(27,3)+1,4096,name+" height");
-  assert.equal(!!(file[20]&16),["lumen","cooper","reefs","biomes","leaves","orrery","crest","haven"].includes(name),name+" alpha");
+  const size=portalAssets.includes(name)?2048:4096;
+  assert.equal(file.readUIntLE(24,3)+1,size,name+" width");
+  assert.equal(file.readUIntLE(27,3)+1,size,name+" height");
+  assert.equal(!!(file[20]&16),["lumen","cooper","reefs","biomes","leaves","orrery","crest","haven",...portalAssets].includes(name),name+" alpha");
 }
 // The baker and shader must agree on every crop, including the folded
 // snow and maple corners. Leave space for mip filtering.
@@ -171,7 +172,7 @@ for(const layout of layouts){
     }
   }
   const {settings,k,sy}=world.model;
-  const coping=[],caps=[],types=new Map();
+  const coping=[],caps=[],supports=[],types=new Map();
   for(const sign of [-1,1]){
     const at=(x,y)=>[mid+sign*(642-x)*k,mid+(y-606.5)*sy];
     assert(field.walk(...at(350,248)),"stair shelf still blocks movement");
@@ -198,6 +199,7 @@ for(const layout of layouts){
     types.set(kind,(types.get(kind)??0)+1);
     if(kind===surface.pitRail)coping.push([x,y,z]);
     if(kind===surface.pitCap)caps.push([x,y,z]);
+    if(kind===surface.grey)supports.push([x,y,z]);
     if(details.has(kind)){
       if((kind>=surface.mapleRim&&kind<=surface.iceShoal)||kind===surface.basaltVein){
         const zone=details.get(kind);
@@ -233,7 +235,10 @@ for(const layout of layouts){
   for(const [x,y,w,h,z] of world.model.posts){
     if(z!==0)continue;
     assert(!field.walk(x,y),"missing pier collision");
-    assert(caps.some(([a,b,c])=>Math.abs(c-(z+h))<.002&&Math.hypot(a-x,b-y)<w*.72),"missing pier cap");
+    const col=Math.round(Math.abs(x-mid)/k),row=Math.round((y-mid)/sy+606.5);
+    const hidden=col===470&&[589,661].includes(row)||col===0&&row===1060;
+    const top=points=>points.some(([a,b,c])=>Math.abs(c-(z+h))<.002&&Math.hypot(a-x,b-y)<w*.72);
+    assert(hidden?top(supports)&&!top(caps):top(caps),"incorrect pier cap at "+[col,row]);
   }
   for(const [column,row] of [[57,400],[1218,837]]){
     assert(field.walk(mid+(column-642)*k,mid+(row-606.5)*sy),"walkway beside spring");
@@ -258,6 +263,23 @@ for(const layout of layouts){
   }
   assert(lamps.length<=maxLights&&lamps.flat().every(Number.isFinite));
   const frames=portalFrames(layout);
+  const layers=portalLayers(layout);
+  assert(layers.every(Number.isFinite));
+  const panels=frames.map(()=>[]);
+  for(let i=0;i<layers.length;i+=36){
+    const x=(layers[i]+layers[i+12])/2,y=(layers[i+1]+layers[i+13])/2;
+    const distance=frames.map(([a,b])=>Math.hypot(a-x,b-y));
+    const index=distance.indexOf(Math.min(...distance));
+    panels[index].push(layers[i+5]);
+    if(layers[i+5]===gatePart.pool){
+      assert(distance[index]<.002,"portal inlay must be centred on its rune");
+      const [,,dx,dy]=frames[index];
+      assert((layers[i+6]-layers[i])*dx+(layers[i+7]-layers[i+1])*dy>0,"pool faces outwards");
+    }
+  }
+  const {arch,pool,water,side,back,lamp}=gatePart;
+  assert.deepEqual(panels[0],[arch]);
+  for(const i of [1,2,3])assert.deepEqual(panels[i],[pool,water,i===2?back:side,lamp,lamp]);
   assert.equal(frames.length,4);
   for(const [i,[x,y,u,v]] of frames.entries()){
     assert.deepEqual([x,y],world.runes[i]);

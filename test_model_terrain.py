@@ -231,6 +231,18 @@ class TestModelMap(unittest.TestCase):
                 self.assertFalse(c.nav.clear(a,b))
                 self.assertFalse(server.clear_shot(self.room,a,b))
 
+    def test_southern_camp_back_walls(self):
+        c = self.chart
+        for column in (452, 832):
+            with self.subTest(column=column):
+                front = point(c,column,1013)
+                former_wall = point(c,column,1078)
+                back = point(c,column,1092)
+                self.assertTrue(c.nav.clear(front,former_wall))
+                self.assertTrue(c.nav.walk(*former_wall))
+                self.assertFalse(c.nav.walk(*back))
+                self.assertFalse(c.nav.clear(former_wall,back))
+
     def test_portal_to_portal_through_arena(self):
         for values in ({}, {"run":75, "width":75}, {"run":145, "width":135}):
             with self.subTest(values=values):

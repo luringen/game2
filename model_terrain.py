@@ -178,7 +178,9 @@ def build(size, span, values, respawn):
         curtain([(145,963),(145,1026),(230-low_width-5,1026)], {2:16})
         curtain([(230+low_width+5,1026),(332,1026),(332,973)], {0:16})
         curtain([(396,185),(396,153),(522,153),(522,181)])
-        curtain([(389,1046),(389,1078),(515,1078),(515,1046)])
+        # Leave both southern camp entrances in place. Extend their returns
+        # to the last row where the full corner posts fit on the coast.
+        curtain([(389,1046),(389,1092),(515,1092),(515,1046)])
         for y, tip in ((350,376),(878,852)):
             curtain([(475,tip),(475,y),(541,y)], {0:16,1:20,2:20})
         # The four coastal camps share one street frontage. Keep the upper

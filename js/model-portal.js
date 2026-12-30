@@ -1,98 +1,6 @@
-import {buildQuay} from "./quay-geometry.js";
-import {surfaceNoise,portalTide,portalRunes} from "./lounge-shaders.js";
+import {surfaceNoise,portalTide} from "./lounge-shaders.js";
 import {link} from "./captain-pass.js";
-import {HUB_MAPS} from "./map.js";
-import {assets} from "./model-materials.js";
-
-const vertex=`#version 300 es
-layout(location=0) in vec3 position;
-layout(location=1) in vec3 normal;
-layout(location=2) in vec2 st;
-layout(location=3) in vec3 tint;
-layout(location=4) in float material;
-uniform vec4 view,gates[4];
-uniform float scale;
-out vec3 pos,n,base;
-out vec2 uv;
-flat out int kind;
-void main(){
-  vec4 gate=gates[gl_InstanceID];
-  vec2 front=gate.zw,across=vec2(front.y,-front.x);
-  pos=position;uv=st;n=normal;base=tint;kind=int(material+.5);
-  // Hinge the arch at the top tread so the swirl still reads from the fixed
-  // overhead camera. The footings and stair course remain horizontal.
-  float upper=max(0.,pos.z-28.);
-  vec2 pitch=front.y>.5?vec2(0.,1.):front.y<-.5?vec2(1.05,.14):vec2(.92,.33);
-  float d=pos.y-310.-upper*pitch.x;
-  vec2 floorPos=gate.xy+scale*((pos.x-${HUB_MAPS[0].x+HUB_MAPS[0].w/2}.)*across+front*d);
-  float z=1.+scale*(pos.z-upper*(1.-pitch.y));
-  vec2 p=floorPos-vec2(0.,z);
-  // Keep the leaning lintels in front of their stone backing.
-  gl_Position=vec4((p-view.xy)*view.zw+vec2(-1.,1.),-(floorPos.y+z+scale*325.)/12000.,1.);
-}`;
-
-const fragment=`#version 300 es
-precision highp float;
-in vec3 pos,n,base;
-in vec2 uv;
-flat in int kind;
-uniform float time;
-uniform sampler2D finishMap,goldwork,paving;
-out vec4 color;
-float noise(vec2 p){
-  vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);
-  return fract((q.x+q.y)*q.z);
-}
-${surfaceNoise}
-${portalTide}
-${portalRunes}
-void main(){
-  vec3 light;
-  vec2 grainUV=vec2(pos.x+pos.y*.34,pos.z-pos.y*.54)*.003;
-  float grain=texture(finishMap,fract(grainUV)*vec2(.47,.37)+vec2(.2,.52)).r;
-  vec3 stone=texture(paving,(pos.xy+pos.z*.6)/259.).rgb;
-  if(kind==30){
-    vec4 mark=texture(goldwork,uv);
-    if(mark.a<.42)discard;
-    light=mark.rgb*(.82+.14*sin(pos.z*.098+time*.9));
-  }else if(kind==14){
-    if(uv.y<.5&&length((uv-.5)*vec2(2.07,2.08))>1.015)discard;
-    light=deepTide(time)*(1.15+.05*sin(2.*time));
-    vec2 foot=(uv-vec2(.5,.948))*vec2(4.2,15.);
-    light+=vec3(.22,1.,.93)*exp(-dot(foot,foot))*(.68+.21*sin(time*2.7));
-    vec2 dust=uv*vec2(9.,10.)+vec2(.22*sin(time+uv.y*13.),time*.52);
-    light+=vec3(.22,.74,.83)*step(.81,noise(floor(dust)))*(1.-smoothstep(.01,.12,length(fract(dust)-.5)));
-  }else{
-    vec3 normal=normalize(n);
-    float k=abs(dot(normal,normalize(vec3(-.44,.77,.94))));
-    float shine=pow(abs(dot(normal,normalize(vec3(.4,.8,1.)))),15.);
-    float x=abs(pos.x-2300.);
-    float gold=lace(pos.xz*.095)*.38+lace(pos.xz*.47)*.14;
-    light=pow(base,vec3(2.25))*(.21+.53*k)*(.78+min(2.,grain*16.));
-    if(kind==1){
-      float reflection=.47+.28*sin(pos.x*.069+pos.z*.044)+gold*.52;
-      light=light*reflection+vec3(1.,.68,.37)*(.54*shine+.082*pow(k,6.));
-      light+=vec3(.001,.036,.034)*(1.-smoothstep(74.,94.,x));
-    }else if(pos.z<=30.3&&kind==0){
-      // Three existing treads, dressed in the courtyard flagstones. The
-      // risers stay dark and the wet leading edges catch broken highlights.
-      float level=clamp(floor((pos.z+.2)/10.)-1.,0.,2.);
-      float lip=abs(pos.y-(371.5-level*13.5));
-      float joint=abs(fract((pos.x-2300.)/56.+level*.46)-.5);
-      light=stone*vec3(1.32,1.18,1.)*(.18+.82*abs(n.z));
-      light*=.58+.42*smoothstep(.001,.028,joint);
-      light+=vec3(.06,.099,.108)*exp(-lip*.54)*(.44+.9*gold);
-      light+=vec3(.22,.094,.018)*exp(-abs(x-87.)*.079)*(.28+gold);
-    }else light*=vec3(.8,.88,.95);
-    vec2 q=vec2((pos.x-2300.)/103.,(pos.y-307.)/76.);
-    float spill=max(0.,1.-dot(q,q));
-    float pool=.73+.14*sin(time*1.7)+.25*lace(pos.xy*.19-time*.22);
-    light+=vec3(.003,.32,.35)*(.73+grain*5.)*spill*spill*pool*(1.-smoothstep(27.,81.,pos.z))*(.23+.77*abs(n.z));
-    if(pos.z<31.)light+=vec3(.012,.47,.42)*exp(-x*.075)*pool*(.35+stone.g*11.)*(.26+.74*abs(n.z));
-    if(kind==1&&abs(pos.y-321.)<.02&&x<101.&&pos.z>=118.)light+=archScript();
-  }
-  color=vec4(mix(12.92*light,1.055*pow(light,vec3(1./2.4))-.055,step(vec3(.0031308),light)),1.);
-}`;
+import {assets,portalAssets} from "./model-materials.js";
 
 // The server orders the rune centres north, east, south, west.
 export function portalFrames(layout){
@@ -100,36 +8,180 @@ export function portalFrames(layout){
   return layout[7].runes.map((point,i)=>[...point,...facing[i]]);
 }
 
-export function portalPass(gl){
-  const {vertices,indices}=buildQuay(false,{kind:"portal"});
+export const gatePart={arch:0,pool:1,water:2,side:3,back:4,lamp:5};
+const {arch,pool,water,side,back,lamp}=gatePart;
+
+// Anchor the painted elevations and the horizontal inlays to the same
+// world-space thresholds as the collision field. +Y is south, +Z is up.
+export function portalLayers(layout){
+  const {k,sy}=layout[7].model;
+  const vertices=[];
+  for(const [x,y,dx,dy] of portalFrames(layout)){
+    function panel(kind,point){
+      for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+        const [a,b,z]=point(u,v);
+        vertices.push(x+a*k,y+b*k,z*k,u,v,kind);
+      }
+    }
+    if(dy>0){
+      // Front elevation. Let the existing flanking posts cover the ends
+      // of the steps, while the central torch remains above the crest.
+      panel(arch,(u,v)=>[107*(u-.5),14,99*(1-v)]);
+      continue;
+    }
+    // Local U runs from the back of the frame towards the playable lane.
+    panel(pool,(u,v)=>[98*(dx*(u-.5)-dy*(v-.5)),98*(dy*(u-.5)+dx*(v-.5))*sy/k,1]);
+    if(dx){
+      // The top spans from the northern post to the face of the next
+      // parapet. The lower camp coping passes in front of our bottom joint.
+      panel(water,(u,v)=>[dx*(-26+27*u),80*(v-.5)+24,34]);
+      panel(side,(u,v)=>[dx*(-26+21*(u-.5)),117*v-17,54]);
+      for(const end of [-1,1]){
+        panel(lamp,(u,v)=>[dx*(-11+24*(u-.5)),end*33+66,32*(1-v)+63]);
+      }
+    }else{
+      // The reverse elevation has the lintel across the foreground.
+      panel(water,(u,v)=>[72*(v-.5),50-42*u,15]);
+      panel(back,(u,v)=>[86*(u-.5),56,52-34*v]);
+      for(const end of [-1,1]){
+        panel(lamp,(u,v)=>[end*(35-24*(u-.5)),56,32*(1-v)+42]);
+      }
+    }
+  }
+  return new Float32Array(vertices);
+}
+
+const vertex=`#version 300 es
+layout(location=0) in vec3 position;
+layout(location=1) in vec3 surface;
+uniform vec4 view;
+out vec2 st;
+flat out int kind;
+void main(){
+  st=surface.xy;kind=int(surface.z);
+  vec2 p=position.xy-vec2(0.,position.z);
+  gl_Position=vec4((p-view.xy)*view.zw+vec2(-1.,1.),-(position.y+position.z)/12000.,1.);
+}`;
+
+const fragment=`#version 300 es
+precision highp float;
+in vec2 st;
+flat in int kind;
+uniform sampler2D tidalArch,tidalSill,tidalLamp;
+uniform float time;
+out vec4 color;
+float noise(vec2 p){
+  vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+}
+vec2 uv;
+${surfaceNoise}
+${portalTide}
+vec3 tide(vec2 p){
+  uv=p;
+  vec3 light=deepTide(time)*(1.15+.05*sin(2.*time));
+  vec2 foot=(uv-vec2(.5,.948))*vec2(4.2,15.);
+  light+=vec3(.22,1.,.93)*exp(-dot(foot,foot))*(.68+.21*sin(time*2.7));
+  vec2 dust=uv*vec2(9.,10.)+vec2(.22*sin(time+uv.y*13.),time*.52);
+  return light+vec3(.22,.74,.83)*step(.81,noise(floor(dust)))*(1.-smoothstep(.01,.12,length(fract(dust)-.5)));
+}
+void main(){
+  vec4 paint;
+  float pulse=.91+.09*sin(time*2.1);
+  if(kind==${arch}){
+    paint=texture(tidalArch,st);
+    vec2 p=(st-vec2(.255,.18))/vec2(.49,.555);
+    // Overfill the transparent doorway slightly so filtering the inner
+    // edge of a rune or column never reveals the wall behind the swirl.
+    if(length(vec2(p.x-.5,min(p.y-.45,0.)))<.515&&p.y<1.){
+      paint=vec4(mix(tide(p),paint.rgb,paint.a),1.);
+    }
+    paint.rgb*=vec3(.69,.7,.76);
+    paint.rgb+=vec3(.006,.17,.19)*pulse*exp(-length((st-vec2(.5,.738))*vec2(10.,17.)));
+  }else if(kind==${pool}){
+    vec2 p=st-.5;
+    float r=length(p);
+    if(p.x<-.25)discard;
+    paint=texture(tidalSill,(vec2(743.,612.)+p*vec2(918.,936.))/1254.);
+    paint.rgb*=.62;
+    float glow=1.-smoothstep(.21,.36,r);
+    paint.rgb+=vec3(.006,.15,.17)*glow*(.5+lace(p*24.+vec2(0.,time*.73)))*pulse;
+    paint.rgb*=1.-.3*smoothstep(.42,.49,r);
+    paint.rgb*=.5+.5*smoothstep(-.21,-.07,p.x);
+    vec2 lit=vec2(p.x+.056,abs(p.y)-.32);
+    paint.rgb+=vec3(.39,.149,.025)*exp(-dot(lit,lit)*62.)*pulse;
+    // Small glints drift over the pad, distinct from the spinning water.
+    vec2 grid=p*9.+vec2(.13*sin(time),time*.39);
+    float seed=noise(floor(grid));
+    vec2 star=abs(fract(grid)-.5);
+    float rays=min(star.x*5.+star.y,star.x+star.y*5.);
+    float spark=step(.73,seed)*(.5+.5*sin(time*3.+seed*92.));
+    paint.rgb+=vec3(.49,1.,.98)*spark*(1.-smoothstep(.0,.22,rays));
+  }else if(kind==${water}){
+    vec2 q=vec2(st.x*2.-1.,(st.y-.5)*2.);
+    float r=length(q);
+    float edge=1.-r+.012*sin(st.y*18.+time*2.);
+    if(edge<0.)discard;
+    vec3 surface=tide(vec2(st.x,st.y));
+    surface+=vec3(.011,.61,.66)*exp(-edge*24.)*pulse;
+    paint=vec4(surface,smoothstep(0.,.026,edge));
+  }else if(kind==${lamp}){
+    vec2 p=st*1.24-.12;
+    paint=texture(tidalLamp,(vec2(258.,127.)+p*vec2(717.,914.))/1254.);
+    float flame=.91+.065*sin(time*4.9)+.038*sin(time*7.2);
+    paint.rgb*=vec3(flame,.86,.92);
+    vec2 foot=(p-vec2(.5,.96))*vec2(2.,6.);
+    vec2 glass=(p-vec2(.69,.61))*vec2(2.4,2.7);
+    float glow=exp(-dot(glass,glass)*2.1)*flame;
+    paint.rgb+=vec3(.49,.24,.05)*glow;
+    paint.a=max(paint.a,max(.67*exp(-dot(foot,foot)),glow*.52));
+  }else{
+    vec2 p=st;
+    if(kind==${back}){
+      // A shallow crown seen from behind. Keep the circular anchor
+      // medallion upright when the stone strip runs across the screen.
+      p=vec2((st.y-.21*pow(2.*st.x-1.,2.))/.78,1.-st.x);
+      vec2 d=(p-.5)*vec2(338.,1190.);
+      if(length(d)<76.)p=.5+vec2(-d.y,d.x)/vec2(198.,1190.);
+    }
+    if(p.x<0.||p.x>1.)discard;
+    paint=texture(tidalSill,(vec2(64.,32.)+p*vec2(197.,1191.))/1254.);
+    paint.rgb*=.75;
+  }
+  if(paint.a<.1)discard;
+  vec3 light=paint.rgb;
+  color=vec4(mix(12.92*light,1.055*pow(light,vec3(1./2.4))-.055,step(vec3(.0031308),light)),paint.a);
+}`;
+
+export function portalPass(gl,terrain){
   const program=link(gl,vertex,fragment),vao=gl.createVertexArray();
-  const loc=id=>gl.getUniformLocation(program,id);
-  const gates=loc("gates[0]"),view=loc("view"),scale=loc("scale"),clock=loc("time");
-  const vbo=gl.createBuffer(),ibo=gl.createBuffer(),finish=loc("finishMap");
-  const carvings=loc("goldwork"),paving=loc("paving");
+  const view=gl.getUniformLocation(program,"view"),clock=gl.getUniformLocation(program,"time");
+  gl.useProgram(program);
+  portalAssets.forEach((name,i)=>gl.uniform1i(gl.getUniformLocation(program,name),assets.length+i));
+  gl.useProgram(terrain);
+  const vbo=gl.createBuffer();
+  let count=0;
   gl.bindVertexArray(vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
-  for(const [i,n,offset] of [[0,3,0],[1,3,12],[2,2,24],[3,3,32],[4,1,44]]){
-    gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,52,offset);
+  gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
+  for(const i of [0,1]){
+    gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,i*12);
   }
   gl.bindVertexArray(null);
   return {
-    draw(frames,k,x,y,w,h,t){
-      const size=1.36*k/100,r=size*300;
-      const visible=frames.filter(([u,v])=>u>=x-r&&v>=y-r&&u<x+w+r&&v<y+h+r);
-      if(!visible.length)return;
+    upload(layout){
+      const vertices=portalLayers(layout);
+      count=vertices.length/6;
+      gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
+      gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
+    },
+    draw(x,y,w,h,t){
       gl.useProgram(program);gl.bindVertexArray(vao);
-      gl.uniform1i(finish,assets.indexOf("admiralty"));
-      gl.uniform1i(carvings,assets.indexOf("crest"));
-      gl.uniform1i(paving,assets.indexOf("slate"));
-      gl.uniform4fv(gates,visible.flat());gl.uniform4f(view,x,y,2/w,-2/h);
-      gl.uniform1f(scale,size);gl.uniform1f(clock,t);
-      gl.drawElementsInstanced(gl.TRIANGLES,indices.length,gl.UNSIGNED_INT,0,visible.length);
+      gl.uniform4f(view,x,y,2/w,-2/h);gl.uniform1f(clock,t);
+      gl.drawArrays(gl.TRIANGLES,0,count);
       gl.bindVertexArray(null);
     },
     dispose(){
-      gl.deleteVertexArray(vao);gl.deleteBuffer(vbo);gl.deleteBuffer(ibo);gl.deleteProgram(program);
+      gl.deleteVertexArray(vao);gl.deleteBuffer(vbo);gl.deleteProgram(program);
     }
   };
 }

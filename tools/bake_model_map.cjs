@@ -1,5 +1,5 @@
 // Run from the repository root with playwright-core and local Chrome.
-// Each surface has its own 4096-square output and its own mip chain.
+// Each surface has its own mip chain. The gates use 2K and the world uses 4K.
 const fs=require("node:fs");
 const {chromium}=require("playwright-core");
 const {reconstruct}=require("./bake_campaign_sr.cjs");
@@ -84,6 +84,8 @@ async function surfaceMap(src){
   try{
     if(process.argv.length===2||process.argv.slice(2).includes("routes"))require("./model_routes.cjs").writePlan();
     const assets=["parquet","admiralty","lumen","cooper","basalt","salon","biomes","reefs","ocean","leaves","slate","orrery","crest","haven"];
+    const {portalAssets}=await import("../js/model-materials.js");
+    assets.push(...portalAssets);
     const {walls,retained}=await import("../js/model-wall-atlas.js");
     for(const name of assets){
       if(process.argv.length>2&&!process.argv.slice(2).includes(name))continue;
@@ -189,8 +191,9 @@ async function surfaceMap(src){
         },{cells,n});
         n*=2;
       }
-      const pass=n>=2048?{url:src,rms:null}:await p.evaluate(reconstruct,{src,size:2*n,lossless:true});
-      const {url,rms}=await p.evaluate(reconstruct,{src:pass.url,size:4096});
+      const size=portalAssets.includes(name)?2048:4096;
+      const pass=n>=size/2?{url:src,rms:null}:await p.evaluate(reconstruct,{src,size:2*n,lossless:true});
+      const {url,rms}=await p.evaluate(reconstruct,{src:pass.url,size});
       if(!url.startsWith("data:image/webp")||!(rms>0)||(pass.rms!==null&&pass.rms<=0))throw Error(name);
       const data=Buffer.from(url.split(",")[1],"base64");
       fs.writeFileSync("img/model-map/"+name+".webp",data);

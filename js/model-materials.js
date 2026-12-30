@@ -16,7 +16,8 @@ export const surface={
   iceRim:106,iceSpur:107,iceShelf:108,iceShoal:109,
   quayCliff:113,
   elder:115,aster:116,cluster:117,bluefern:118,tideTip:119,amethystTip:120,
-  lava:121,basaltVein:122,iceTeeth:123,snowberry:124,maple:125,chimney:126,smoke:127,flame:128,sconce:129
+  lava:121,basaltVein:122,iceTeeth:123,snowberry:124,maple:125,chimney:126,smoke:127,flame:128,sconce:129,
+  emberBank:130,tidalGarden:131,emberShelf:132,quartzShelf:133,southGarden:134
 };
 // Survey offsets of the wreck's waterline. Both the rock and the
 // broken reflection below its lantern scale with the map.
@@ -119,6 +120,8 @@ vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone,out float shoulde
   vec2 gate=a.x>310.?vec2(loc.y-1.5,444.-a.x):
             vec2(loc.x,(loc.y<0.?416.5:417.5)-a.y);
   float rg=length(gate);
+  bool northGate=loc.y<0.&&a.x<=310.;
+  float apron=northGate?1.:mix(1.,smoothstep(-26.,-14.,gate.y),1.-smoothstep(66.,92.,rg));
   float border=min(min(r-73.,rg-54.),edge);
   shoulder=border;
   float kerb=smoothstep(-7.-aa,-7.+aa,border);
@@ -144,11 +147,19 @@ vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone,out float shoulde
     emission+=vec3(.56)*gem+team*(gem*(.5+.45*step(0.,plaza.y))+
       rimLine(diamond-12.,.9,aa)+.41*exp(-r*.074));
   }
-  if(rg<104.&&gate.y>0.){
-    float flare=spokes(gate,28.);
-    float fan=step(36.,rg)*(1.-smoothstep(27.,29.,abs(gate.x)));
-    metalMask+=rimLine(rg-36.,1.2,aa)+rimLine(rg-45.,.54,aa)
-            +fan*rimLine(flare,.56,aa)*(1.-smoothstep(76.,98.,rg));
+  if(rg<104.){
+    if(northGate&&gate.y>0.){
+      // The centre lines meet the two bands below the lowest tread.
+      float lines=rimLine(abs(gate.x)-11.,.53,aa)+rimLine(gate.x,.45,aa);
+      metalMask+=rimLine(rg-36.,.78,aa)+rimLine(rg-45.,.54,aa)
+                +lines*step(36.,rg)*(1.-smoothstep(80.,101.,rg));
+    }else if(!northGate){
+      // Terminate the brass fan at the inlay, with no second ring
+      // showing behind the lintel where the two districts meet.
+      float fan=(1.-smoothstep(27.,29.,abs(gate.x)))*step(45.,gate.y);
+      metalMask=metalMask*apron+fan*rimLine(spokes(gate,28.),.56,aa)*(1.-smoothstep(76.,98.,rg));
+      path*=1.-.52*apron*exp(-abs(rg-48.)*.32);
+    }
   }
   // Inlaid fan narrowing to the landing, mirrored at the southern gate.
   float entry=a.y-(loc.y<0.?landing.x:landing.y);
@@ -165,6 +176,7 @@ vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone,out float shoulde
   vec3 color=mix(field,path,road);
   color=mix(color,brass,trim*.91);
   color*=1.-.55*rimLine(border,.97,aa);
+  color=mix(paving*vec3(.39,.43,.52),color,apron);
   emission+=brass*trim*.24;
   stone=vec4(n*1.52,mix(clamp(relief.b,.41,.8),.25,trim),.64+.32*trim);
   return color;
@@ -318,7 +330,7 @@ void main(){
   bool beacon=kind==${surface.tideTip}||kind==${surface.amethystTip};
   bool harbor=kind==${surface.quayCliff};
   bool sea=kind==${surface.ocean}||kind==${surface.surf};
-  bool detail=kind>=${surface.lava}&&kind<=${surface.sconce};
+  bool detail=kind>=${surface.lava}&&kind<=${surface.southGarden};
   bool bank=kind==${surface.spring}||(kind>=${surface.fernBank}&&kind<=${surface.geode});
   bool strand=(kind>=${surface.snowLedge}&&kind<=${surface.anchorWreck})||bank;
   bool purplePlants=kind>=${surface.wisp}&&kind<=${surface.bud};
@@ -554,6 +566,10 @@ void main(){
         if(abs(loc.x)<210.)rgb=rgb*1.6+vec3(.29,.32,.38);
       }else if(kind==${surface.sconce}||kind==${surface.flame}){
         rgb=wood*(1.55+.10*sin(clock*4.9+loc.x));
+      }else if(kind==${surface.emberBank}||kind==${surface.emberShelf}){
+        // Only the hot cores of the cracks flicker. Keep the red foliage matte.
+        float molten=smoothstep(.35,.8,wood.r)*smoothstep(.06,.27,wood.g);
+        rgb+=vec3(.69,.17,.011)*molten*(.72+.2*sin(clock*2.7+loc.y*.21));
       }else if(kind==${surface.lava}||kind==${surface.basaltVein}){
         rgb+=wood*smoothstep(.26,.65,wood.r)*(.75+.17*sin(clock*1.72+loc.x*.1));
       }
@@ -741,10 +757,13 @@ void main(){
   color=vec4(display(rgb),opacity);
 }`;
 
-// Keep full 4K mip level zero on every preset. Preserve cutout alpha.
+// Keep native mip level zero on every preset. Preserve cutout alpha.
 export const assets=["parquet","admiralty","lumen","cooper","routes","biomes","basalt","salon","reefs","ocean",
   "slate","reliefMap","leaves","orrery","crest","haven"];
-const cutouts=new Set(["lumen","cooper","reefs","biomes","leaves","orrery","crest","haven"]);
+// The gate pass has its own three samplers. Reserve separate combined units
+// so it never needs to rebind the terrain's sixteen fragment textures.
+export const portalAssets=["tidalArch","tidalSill","tidalLamp"];
+const cutouts=new Set(["lumen","cooper","reefs","biomes","leaves","orrery","crest","haven",...portalAssets]);
 const repeated=new Set(["parquet","reliefMap","slate","basalt","ocean"]);
 async function encode(worker,bitmap,signal,cutout){
   let abort;
@@ -770,9 +789,10 @@ export async function uploadMaterials(gl,program,signal){
   }
   signal.onabort=()=>worker?.terminate();
   try{
-    const versions={cooper:6,biomes:4,routes:7,crest:2,orrery:4,haven:6,lumen:4,slate:2,reliefMap:2,leaves:4,reefs:4};
-    // Fetch compressed bytes together, decode only one 4K bitmap at a time.
-    const files=await Promise.all(assets.map(async name=>{
+    const versions={cooper:6,biomes:4,routes:7,crest:2,orrery:4,haven:6,lumen:6,slate:2,reliefMap:2,leaves:4,reefs:4};
+    // Fetch compressed bytes together, decode only one bitmap at a time.
+    const names=[...assets,...portalAssets];
+    const files=await Promise.all(names.map(async name=>{
       const file=name==="routes"?"routes.png":name==="reliefMap"?"relief.webp":name+".webp";
       const url=new URL("../img/model-map/"+file,import.meta.url);
       if(versions[name])url.search="?walls="+versions[name];
@@ -780,14 +800,15 @@ export async function uploadMaterials(gl,program,signal){
       if(!response.ok)throw Error("Missing "+name);
       return response.blob();
     }));
-    for(const [i,name] of assets.entries()){
+    for(const [i,name] of names.entries()){
+      const size=i<assets.length?4096:2048;
       const blob=files[i];
       // Phase, distance, normals and roughness must bypass sRGB conversion,
       // premultiplication and the luminance-optimised colour compressor.
       const linear=name==="routes"||name==="reliefMap";
       let bitmap=await createImageBitmap(blob,{premultiplyAlpha:"none",colorSpaceConversion:linear?"none":"default"});
-      if(bitmap.width!==4096||bitmap.height!==4096){
-        bitmap.close();throw Error("Expected 4096 x 4096 for "+name);
+      if(bitmap.width!==size||bitmap.height!==size){
+        bitmap.close();throw Error("Expected "+size+" x "+size+" for "+name);
       }
       let packed;
       if(signal.aborted){bitmap.close();return}
@@ -808,7 +829,7 @@ export async function uploadMaterials(gl,program,signal){
             packed.data.subarray(start,start+stride));
         }
       }else{
-        gl.texStorage2D(gl.TEXTURE_2D,13,linear?gl.RGBA8:gl.SRGB8_ALPHA8,4096,4096);
+        gl.texStorage2D(gl.TEXTURE_2D,1+Math.log2(size),linear?gl.RGBA8:gl.SRGB8_ALPHA8,size,size);
         gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,bitmap);
         gl.generateMipmap(gl.TEXTURE_2D);
       }
@@ -817,7 +838,7 @@ export async function uploadMaterials(gl,program,signal){
         gl.texParameteri(gl.TEXTURE_2D,wrap,repeated.has(name)?gl.REPEAT:gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
       if(af)gl.texParameterf(gl.TEXTURE_2D,af.TEXTURE_MAX_ANISOTROPY_EXT,anisotropy);
-      gl.uniform1i(gl.getUniformLocation(program,name),i);
+      if(i<assets.length)gl.uniform1i(gl.getUniformLocation(program,name),i);
       gl.activeTexture(gl.TEXTURE0);
       if(gl.getError()!==gl.NO_ERROR)throw Error("GPU upload failed for "+name);
     }

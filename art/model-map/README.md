@@ -1,12 +1,13 @@
 # Model Map materials
 
 The [current atlas catalogue](meridian.md) records every packed region for the
-brass causeways, recessed arena, walls and coast. The [previous catalogue](walls.md)
+brass causeways, arena, walls and coast. The [previous catalogue](walls.md)
 documents the earlier district paintings. The palms come from
 `img/harbor/Emerald_Palms.png`. The other originals live here. The runtime
 colour images in `img/model-map` use learned super-resolution to reach
-4096 × 4096. The lobby portal retains its own mesh, animated procedural
-water and rune shaders. Only Model Map adds the stone and gilt ornament.
+4096 × 4096 for world materials and 2048 × 2048 for portal layers.
+Model Map draws the hand-painted gates in a separate pass and shares
+the animated water shader with the lobby. The lobby keeps its own mesh.
 
 Run `node tools/bake_model_map.cjs` from the repository root with
 `playwright-core` and Chrome available. Pass one or more asset names to
@@ -15,6 +16,23 @@ materials, then learns two sets of prediction filters per image with an
 intermediate lossless PNG. The combined 2048 × 2048 masters use one
 learned 2× pass. Pass `crest` for all five paintings in that atlas.
 See [the bake instructions](meridian.md) for a selective rebuild.
+
+Run `node tools/bake_model_map.cjs tidalArch tidalSill tidalLamp lumen`
+to rebuild the gates and coastal planting. All five new PNG originals are
+1254 × 1254. Each gate painting uses one learned pass to reach 2048 × 2048.
+The two coastal paintings share the existing 2048 × 2048 lumen master.
+The table gives the packed sizes after its learned 2× pass.
+
+| Original | Layer | Source region, px | Runtime region, px |
+| --- | --- | --- | --- |
+| tidalArch | North arch | 1254 × 1254 | 2048 × 2048 |
+| tidalSill | Side and south coping and inlay | 1254 × 1254 | 2048 × 2048 |
+| tidalLamp | Lantern, crystals and leaves | 1254 × 1254 | 2048 × 2048 |
+| westbank | emberBank | 405 × 1254 | 610 × 1888 |
+| westbank | tidalGarden | 716 × 972 | 1432 × 1944 |
+| southbank | emberShelf | 1254 × 275 | 840 × 184 |
+| southbank | quartzShelf | 1254 × 258 | 840 × 172 |
+| southbank | southGarden | 1254 × 490 | 840 × 328 |
 
 The `slate` bake reads `causeway.png` and also rebuilds `relief`. The latter
 encodes tangent-space normal XY and roughness in RGB from three scales of
@@ -66,10 +84,11 @@ Dimensions are rounded from UV bounds. All 45 packed wall, coast and court
 regions are listed in [meridian.md](meridian.md).
 
 The renderer reads color in sRGB, shades in linear light and encodes once
-for the display. Each texture has 13 mip levels and up to 8× anisotropy.
+for the display. World textures have 13 mip levels and portal textures
+have 12. Both support up to 8× anisotropy.
 A worker compresses colour and cutout alpha to BC7 on compatible devices.
 It prioritises coverage along cutout edges and alpha-weights the mip colours.
-The fallback uses SRGB8_ALPHA8. The 16 textures total approximately
-42.3 MiB on the wire and 469 MiB of GPU memory with BC7, including mipmaps.
-The uncompressed GPU fallback needs about 1365 MiB. The F6 panel
+The fallback uses SRGB8_ALPHA8. The 19 textures total approximately
+45.4 MiB on the wire and 485 MiB of GPU memory with BC7, including mipmaps.
+The uncompressed GPU fallback needs about 1429 MiB. The F6 panel
 can switch to grey geometry. No surface affects the physics or map data.
