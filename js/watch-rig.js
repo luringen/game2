@@ -47,10 +47,11 @@ function prop(out,index,x,z,p){
 
 // Bind space is +Z up and -Y forward. The crew pass supplies the final
 // attack yaw, camera tilt and hit reactions to the body and gear together.
-export function watchRig({anchors,skeleton:{parents,offsets,clips}}){
+export function watchRig({anchors,skeleton:{parents,offsets,clips,fps}}){
   const names=Object.keys(anchors),bind=Object.values(anchors),count=bind.length;
   const read=name=>decode(clips[name],count);
   const walk=closeLoop(read("Walking")),run=closeLoop(read("Running"));
+  const idle=closeLoop(read("Idle")),duration=(idle.length-1)/fps;
   const shoot=clips.Draw_and_Shoot_from_Back&&read("Draw_and_Shoot_from_Back");
   const punch=!shoot&&read("Punch_Combo");
   const attack=shoot?campaign.attacks.seeker:campaign.attacks.cutlass;
@@ -67,18 +68,21 @@ export function watchRig({anchors,skeleton:{parents,offsets,clips}}){
     const t=f.blocked?Infinity:f.actionTime;
     const load=ease(1+Math.min(0,t)/attack.windup),settle=ease((t-.05)/.32);
     const charge=load*(1-settle);
-    const breath=calm?0:Math.sin(time*2.7+6.28*f.seed);
+    // The full four-second take looks all the way over both shoulders.
+    // Keep its resting stance, but turn that sweep into an occasional glance.
+    const phase=calm?0:f.seed+time*(.29+.09*f.seed)/duration;
+    const breath=calm?0:Math.sin(6.283*f.seed+time*(1.63+.32*f.seed));
     const gait=calm||f.blocked?0:ease(f.run*2.3)*(1-charge);
-    for(const q of local.rot){q[0]=q[1]=q[2]=0;q[3]=1}
-    local.root=bind[0].slice();
+    sample(local,idle,0,1);
+    sample(local,idle,phase,calm?0:.16);
+    turn(local.rot[spine],0,.015*breath,0);
     if(punch){
-      // Frame 0 is the boxing guard. The left hook leads into the right
-      // uppercut at the server's contact, then recover before the clock ends.
+      // Raise the guard during windup. Keep the left hook and the right
+      // uppercut at the original times, then relax before recovery ends.
       const key=t<0?39*Math.max(0,1+t/attack.windup):39+Math.min(35,t*105);
-      sample(local,punch,0,1,false);
-      sample(local,punch,key/(punch.length-1),1-ease((t-.25)/.1),false);
+      const swing=ease((t+attack.windup)/.14)*(1-ease((t-.17)/.18));
+      sample(local,punch,key/(punch.length-1),swing,false);
     }
-    turn(local.rot[spine],.032*breath,.037*breath,0);
     sample(local,walk,f.step,gait);
     sample(local,run,f.step,ease((f.run-.36)/.5)*gait);
     if(f.blocked)turn(local.rot[spine],0,-.27,0);
@@ -91,8 +95,7 @@ export function watchRig({anchors,skeleton:{parents,offsets,clips}}){
       turn(local.rot[0],-.9*aim,0,0);
       worldPose(local,parents,offsets,world);
       const carry=1-aim;
-      grip(bind,world,arms[0],[.35,-.45,.025+.016*breath+.055*gait*Math.sin(6.283*f.step)],carry);
-      grip(bind,world,arms[1],[-.33,-.18,-.28],carry*(1-gait));
+      grip(bind,world,arms[0],[.37,-.34-.11*gait,-.14+.012*breath+gait*(.165+.055*Math.sin(6.283*f.step))],carry);
       const hand=arms[0].joint+2;
       const handle=add(world.pos[hand],unit(sub(world.pos[hand],world.pos[hand-1])),.09);
       const back=[0,1,0],up=unit([.54*carry+.09,0,1]);

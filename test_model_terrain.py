@@ -447,6 +447,15 @@ class TestModelMap(unittest.TestCase):
             self.assertEqual(len(guards),20)
             for roles in guards.values():
                 self.assertEqual(roles,["swabbie"]*2+["gunner"]*3)
+            for camp in chart.camps[4:]:
+                a,b = camp["groups"]
+                self.assertGreater(math.dist(a["center"],b["center"]),camp["aggro"])
+                for start in (0,5):
+                    pack = camp["spawns"][start:start+5]
+                    gaps = [math.dist(p,q)/chart.model["k"]
+                            for i,p in enumerate(pack) for q in pack[i+1:]]
+                    self.assertGreater(min(gaps),18)
+                    self.assertLess(max(gaps),50)
 
     def test_monster_combat(self):
         self.game.change_model({"monsters":True})

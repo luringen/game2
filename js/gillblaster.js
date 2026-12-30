@@ -175,8 +175,8 @@ export const loadGillblaster=()=>loadGuard("gillblaster",gillRig,pivot,height);
 export const loadTideclaw=()=>loadGuard("tideclaw",tideclawRig,[0,0,-.95],1.90);
 
 export async function crewAsset(name){
-  const combo=name==="jade"||name==="frostguard";
-  const response=await fetch("img/harbor/"+name+".json"+(combo?"?v=punch1":""));
+  const watch=["jade","frostguard","lizard","feline"].includes(name);
+  const response=await fetch("img/harbor/"+name+".json"+(watch?"?v=rest1":""));
   if(!response.ok)throw Error("Missing rig "+name);
   const asset=await response.json(),{body}=asset;
   const images=await Promise.all(["color","normal","metal"].map(async key=>{

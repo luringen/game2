@@ -2269,7 +2269,9 @@ export class Game {
         const was = f.surf || 0;
         f.surfUntil = this.matchTime + p.surf;
         f.surf = p.surf;
-        if (f.isPlayer && was <= 0) {
+        // Siren uses the surf timer for her second Shift. The cast event
+        // already plays the water clip. Keep the legacy streak cue separate.
+        if (f.isPlayer && was <= 0 && !(p.hero && p.look==="siren")) {
           sfx.surf();
         }
       } else if (typeof p.surf === "number") {

@@ -3,6 +3,19 @@ import {crewPose,newCrewActor} from "../js/harbor-motion.js";
 import {movement} from "../js/movement.js";
 import {keyLight} from "../js/harbor-light.js";
 
+{
+  const u=["isle6-0","swabbie",10,10,55,55,0,0,null,0,0,0,3];
+  const f=newCrewActor(u,0);
+  f.skin={clan:"frost"};
+  crewPose(f,u,0,0);
+  u[6]=Math.PI;
+  crewPose(f,u,.05,.05);
+  assert.ok(f.meshAngle>0&&f.meshAngle<=.14);
+  u[13]=0;u[14]=Math.PI;
+  crewPose(f,u,.1,.1);
+  assert.ok(Math.abs(f.meshAngle-Math.PI)<1e-6);
+}
+
 // Equal-strength light sources used to swap the entire shadow direction
 // at the midpoint. Crossing that boundary should now be continuous.
 {

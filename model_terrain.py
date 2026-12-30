@@ -2,7 +2,7 @@
 The network carries planar subdivisions once, never a mesh or a height raster.
 Each plane is z = ax + by + c, in world units above the main floor.
 """
-from math import cos, sin, hypot, pi, isfinite
+from math import atan2, cos, sin, hypot, pi, isfinite
 from types import SimpleNamespace
 from campaign_collision import Field, inside
 
@@ -270,12 +270,14 @@ def build(size, span, values, respawn):
         clan,name,biome = clans[index]
         groups,spawns,roles = [],[],[]
         # Each anchor is also a separate aggro, leash and respawn point.
-        # Columns are offsets across the rank, then towards the entrance.
-        for u,v,dx,dy in packs:
-            facing = (0 if dx>0 else pi) if dx else dy*pi/2
+        # A shallow arc of three archers behind two offset fighters. Keep
+        # both ranks readable from above, even when facing a side entrance.
+        for u,v,tilt,dy,spacing in packs:
+            facing = atan2(dy,tilt)
             groups.append(dict(center=pt(u,v),count=5,facing=facing))
-            for across,depth in ((-11,12),(11,12),(-22,-8),(0,-8),(22,-8)):
-                spawns.append(pt(u+dx*depth-dy*across,v+dy*depth+dx*across))
+            for slot,depth in ((-.5,11),(.5,11),(-1,-10),(0,-13),(1,-10)):
+                across = slot*spacing
+                spawns.append(pt(u+across+tilt*depth, v+dy*(depth-tilt*across*.42)))
             roles.extend(["swabbie"]*2+["gunner"]*3)
         center = tuple(sum(g["center"][j] for g in groups)/len(groups) for j in (0,1))
         camps.append(dict(id=location if ring else clan+"-"+location,clan=clan,
@@ -288,17 +290,19 @@ def build(size, span, values, respawn):
     # with the same X/Y factors as the camp walls, including at 80%.
     rings = [pt(x,y) for x,y in ring_sites]
     for i,(x,y) in enumerate(ring_sites):
-        watch((0,2,1,3)[i],f"ring-{i}",[(x,y,0,1 if y<606.5 else -1)],True)
+        watch((0,2,1,3)[i],f"ring-{i}",[(x,y,0,1 if y<606.5 else -1,21)],True)
     for i in range(4):
         south,right = i>=2,i%2
         dx,dy = (-1 if right else 1),(-1 if south else 1)
         def column(x):
             return 1284-x if right else x
-        # Leave room for the visible front wall below each clearing.
-        watch(i,"ridge",[(column(463 if south else 470),1028 if south else 182,0,dy),
-                         (column(360 if south else 362),982 if south else 199,dx,0)])
+        # One group below the lintel, the other in the clearing towards
+        # the road. The southern walls project upwards into the clearing.
+        watch(i,"ridge",[(column(460 if south else 462),1024 if south else 188,0,dy,24),
+                         (column(377 if south else 374),976 if south else 229,.22*dx,dy,20)])
         start = 680 if south else 350
-        watch(i,"coast",[(column(119),start+offset,dx,0) for offset in (36,118)])
+        watch(i,"coast",[(column(142),start+40,.32*dx,1,22),
+                         (column(146),start+121,.32*dx,-1,22)])
     model = dict(controls=CONTROLS, settings=cfg, planes=surfaces, rails=rails, posts=posts,
                  floors=floors, arena=court, stairs=stair_ids, sy=sy, curves=curves,
                  sideCamps=side_camps, spires=spires, rings=rings, k=k)

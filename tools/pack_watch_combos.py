@@ -1,4 +1,4 @@
-"""Merge the two supplied Punch_Combo takes after packing the original rigs.
+"""Merge the supplied guard idle and punch takes into the original rigs.
 
 python -B tools/pack_watch_combos.py <downloads>
 """
@@ -10,8 +10,8 @@ from pathlib import Path
 from pack_sovereign import OUT, Rig, animations, point
 
 
-def merge(folder, name, stem):
-    source = folder / f"Meshy_AI_{stem}_20261230_animate (1).glb"
+def merge(folder, name, stem, take, clip):
+    source = folder / f"Meshy_AI_{stem}_20261230_animate ({take}).glb"
     rig = Rig(source)
     path = OUT / "harbor" / f"{name}.json"
     packed = json.loads(path.read_text())
@@ -23,11 +23,15 @@ def merge(folder, name, stem):
         if (math.dist(point(rig.rest[i][0]), packed["anchors"][joint]) > 1e-5 or
                 math.dist(new["offsets"][i], old["offsets"][i]) > 1e-5):
             raise ValueError(f"{name}: different bind pose at {joint}")
-    old["clips"]["Punch_Combo"] = new["clips"]["Punch_Combo"]
+    old["clips"][clip] = new["clips"][clip]
     path.write_text(json.dumps(packed, separators=(",", ":")) + "\n", newline="\n")
 
 
 if __name__ == "__main__":
     folder = Path(sys.argv[1])
-    merge(folder, "jade", "Jade_Guardian_of_the_Garden")
-    merge(folder, "frostguard", "Frostguard_Werewolf_Knight")
+    for name, stem in (("jade", "Jade_Guardian_of_the_Garden"),
+                       ("frostguard", "Frostguard_Werewolf_Knight")):
+        merge(folder, name, stem, 1, "Punch_Combo")
+        merge(folder, name, stem, 2, "Idle")
+    merge(folder, "feline", "Glacial_Feline_Ranger", 1, "Idle")
+    merge(folder, "lizard", "Green_and_Blue_Cartoon_Lizard_Warrior", 1, "Idle")

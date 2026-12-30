@@ -29,8 +29,11 @@ export function crewPose(f,u,now,snapshotTime,calm=false,dizzy=false){
   const prev=f.meshAngle??meshGoal;
   const arc=Math.atan2(Math.sin(meshGoal-prev),Math.cos(meshGoal-prev));
   const planted=role==="warden"||role==="gunner";
-  const limit=max*(winding?1.32:planted?.72:.98);
-  f.meshAngle=calm||strike<.25?meshGoal:prev+Math.max(-limit,Math.min(limit,arc*(-Math.expm1(-dt*21))));
+  // Ease back into the camp stance without snapping through a half-turn.
+  // Windups and strikes always retain their combat tracking.
+  const resting=f.skin?.clan&&!blocked&&!winding&&strike===Infinity&&f.speed<18;
+  const limit=resting?dt*2.7:max*(winding?1.32:planted?.72:.98);
+  f.meshAngle=calm||strike<.25?meshGoal:prev+Math.max(-limit,Math.min(limit,arc*(-Math.expm1(-dt*(resting?5:21)))));
   const bank=blocked||lock||calm?0:Math.sin(arc)*Math.min(1,f.speed/76);
   f.bank=(f.bank||0)+(bank-(f.bank||0))*(-Math.expm1(-dt*10));
   const forward=Math.sin(a),lateral=Math.cos(a);

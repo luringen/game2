@@ -13,8 +13,12 @@ Följ alltid användarens senaste instruktion om publicering.
 - Publicera bara färdiga ändringar. Ta med nya filer som behövs för att köra spelet.
 - Granska diffen och lämna orelaterade ändringar och hemligheter utanför committen.
 - Använd vanlig push utan force. Om grenen har divergerat, bevara andras arbete.
-- Verifiera att committen finns på GitHub och rapportera resultatet. Skilj på
-  lyckad push och bekräftad publicering på Render.
+- Uppdatera alltid onlineversionen på https://dreadwake.cloud/ efter varje
+  färdig speländring. Följ DREADWAKE_SERVER.md för den lokala Windows-servern.
+  Vid serverändringar, kontrollera att panelen visar noll spelare och noll
+  matcher innan du startar om via panelen. Avbryt inga pågående matcher.
+- Verifiera både att committen finns på GitHub och att ändringen fungerar
+  på dreadwake.cloud. Rapportera separat om någon av kontrollerna återstår.
 
 ## Permanent grafikregel för Dreadwake
 

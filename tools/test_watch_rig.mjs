@@ -18,6 +18,21 @@ for(const [i,name] of ["lizard","jade","feline","frostguard"].entries()){
     assert.ok(m.every(Number.isFinite),name+" at "+t);
     return m;
   };
+  // Sample an entire slow glance cycle. Resting guards must neither
+  // swivel over their shoulders nor snap when the four-second take loops.
+  const head=16*names.indexOf("Head");
+  f.actionTime=Infinity;
+  const angles=[];
+  for(let tick=0;tick<=560;tick++){
+    const m=pose(f,tick/40,false);
+    const yaw=Math.atan2(m[head+4],m[head+5]);
+    assert.ok(Math.abs(yaw)<.45);
+    if(tick)assert.ok(Math.abs(yaw-angles.at(-1))<.021);
+    angles.push(yaw);
+  }
+  assert.ok(Math.max(...angles)-Math.min(...angles)>.15);
+  const calm=pose(f,0,true).slice();
+  assert.deepEqual(pose(f,2,true),calm);
   const raised=frame(-.16),release=frame(-.01);
   if(bow){
     assert.ok(f.draw>.99);

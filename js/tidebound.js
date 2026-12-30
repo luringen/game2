@@ -173,7 +173,7 @@ export function loadTidebound(fallback){
     return [null,null,tideMeshes(data)];
   }).then(async ([gill,claw,legacy])=>{
     const canvas=document.createElement("canvas");
-    const gl=canvas.getContext("webgl2",{alpha:true,antialias:false});
+    const gl=canvas.getContext("webgl2",{alpha:true,antialias:false,preserveDrawingBuffer:true});
     if(!gl)throw Error("WebGL2 unavailable");
     canvas.width=canvas.height=1536;
     async function build(){
@@ -219,8 +219,23 @@ export function loadTidebound(fallback){
       const mask=document.createElement("canvas");
       mask.width=mask.height=384;
       const pen=mask.getContext("2d");
+      let resting,restTick,restDetail,restCalm;
       return (actors,g)=>{
-        if(!actors.length||gl.isContextLost())return;
+        if(!actors.length||gl.isContextLost()){
+          resting=null;
+          for(const f of actors)f.tile=null;
+          return;
+        }
+        // Reuse the guard atlas and its shadow for a single ambient tick.
+        // Camera translation, hit effects and health bars remain full rate.
+        const tick=Math.floor(g.time*40);
+        const idle=g.model&&actors.every(f=>f.skin.clan&&meshes[f.skin.model]&&
+          f.pose==="idle"&&f.actionTime===Infinity&&f.run<.005&&f.speed<1&&
+          f.fell==null&&!f.blocked&&!(f.holdUntil>g.time)&&g.time-f.hurt>.18);
+        if(idle&&restTick===tick&&restDetail===g.detail&&restCalm===g.calm&&
+           resting?.length===actors.length&&actors.every((f,i)=>f===resting[i]&&f.tile))return;
+        resting=idle?actors:null;
+        restTick=tick;restDetail=g.detail;restCalm=g.calm;
         const cols=Math.ceil(Math.sqrt(actors.length));
         const cell=Math.min([128,192,256,320][g.detail]??192,4*Math.floor(384/cols));
         const px=cell*cols;
@@ -274,7 +289,7 @@ export function loadTidebound(fallback){
 }
 
 export function tideBatch(actors,g){
-  for(const f of actors)f.tile=null;
+  for(let i=render?capacity:0;i<actors.length;i++)actors[i].tile=null;
   if(render)render(actors.length>capacity?actors.slice(0,capacity):actors,g);
 }
 
