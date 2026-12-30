@@ -3,7 +3,7 @@ import {portalFrames,portalPass} from "./model-portal.js";
 import {link} from "./captain-pass.js";
 import {miterWalls} from "./model-amethyst.js";
 
-import {surface as mat,fragment as fs,maxLights,uploadMaterials,wreck} from "./model-materials.js";
+import {surface as mat,fragment as fs,maxLights,uploadMaterials,wreck,fountain,grotto} from "./model-materials.js";
 
 // Orthographic WebGL2 terrain. World Y increases south. Positive Z
 // projects north by the same amount before the existing camera pitch transform.
@@ -13,7 +13,7 @@ layout(location=1) in vec3 normal;
 layout(location=2) in vec2 shade;
 layout(location=3) in vec3 surface;
 uniform vec4 view;
-uniform float unit;
+uniform float unit,clock;
 uniform vec2 chart;
 out vec2 light;
 out vec3 world;
@@ -21,10 +21,12 @@ out vec2 uv;
 flat out int kind;
 void main(){
   world=position;uv=surface.xy;kind=int(surface.z);
-  vec2 p=vec2(position.x,position.y-position.z);
+  // Detached crystals only. The wall mesh stays on one fixed Z plane.
+  if(kind==${mat.shard})world.z+=unit*.78*sin(clock*1.72+world.y/unit);
+  vec2 p=vec2(world.x,world.y-world.z);
   // Offset only the seaward rocks: their bases dip 28 units below the
   // terrace, so the floor would hard-clip the bottom of their silhouette.
-  float depth=position.y+position.z;
+  float depth=world.y+world.z;
   if((kind==${mat.reef}||kind==${mat.crag})&&abs(position.y-chart.x)<chart.y*401.)depth+=unit*57.;
   gl_Position=vec4((p-view.xy)*view.zw+vec2(-1.,1.),-depth/12000.,1.);
   float key=max(0.,dot(normal,normalize(vec3(-.43,-.65,.79))));
@@ -146,7 +148,8 @@ export function terrainMesh(layout){
         const crown=south&&(random()<.45?mat.reef:mat.crag),flower=random()<.32;
         if(u>mid&&((dx>492&&dy>343)||(dx>555&&dy< -295&&dy> -386)))continue;
         if(u>mid&&dx>454&&dy>498)continue;
-        if(u<mid&&dx>505&&dy>258&&dy<421)continue;
+        if(u<mid&&(v<mid||(dx>505&&dy>258&&dy<421)))continue;
+        if(u>mid&&dx>535&&dy>164&&dy<310)continue;
         prop(x,y+(south?49:25)*k,-k*28,w*flip,h,rock);
         if(fern)prop(x+nx*k*7,y+(south?29:9)*k,-k*4,w*.71*flip,w*.60,mat.fern);
         if(crown)prop(x,y+k*39,-k*5,-flip*w*.82,w*.77,crown);
@@ -159,6 +162,25 @@ export function terrainMesh(layout){
     function strand(kind,x,y,width,height,sink){
       prop(mid+x*k,mid+y*m.sy-sink*k,-sink*k,width*k,height*k,kind);
     }
+    // Broad slate shelves follow the north and west shores of the garden.
+    // Survey coordinates mark the centre of each waterline. Negative
+    // widths turn a ledge over to follow a bend in the shoreline.
+    const {fernBank:fern,flatBank:flat,lilyBank:lily}=mat;
+    for(const [kind,col,row,w] of [
+      [flat,150,79,142],[fern,236,99,102],[lily,323,85,-135],
+      [fern,393,128,112],[flat,465,153,129],[lily,543,157,-116],[flat,600,150,82],
+      [fern,89,143,109],[lily,60,205,119],[flat,48,249,121],
+      [fern,36,322,114],[flat,-10,362,116],[flat,11,458,76],[flat,-4,492,95],
+      [lily,-3,546,105],[fern,43,605,104],[flat,50,614,96]
+    ]){
+      const h=Math.abs(w)*(kind===fern?1.05:kind===lily?.84:.68);
+      strand(kind,col-642,row-606.5,w,h,row<160?22:14);
+    }
+    strand(mat.spring,fountain.x,fountain.y,fountain.width,fountain.height,2);
+    // Bridge the two bends behind the falls, leaving the gallery visible.
+    strand(mat.bloomLedge,636,231,102,90,27);
+    strand(mat.bloomLedge,635,318,103,91,23);
+    strand(mat.geode,grotto.x,grotto.y,grotto.width,grotto.height,3);
     strand(mat.snowLedge,588,-300,125,106,0);
     strand(mat.mooring,616,-261,142,62,0);
     strand(mat.anchorWreck,-570,439,91,178,0);
@@ -362,6 +384,93 @@ export function terrainMesh(layout){
     const foot=circle([0,0],1,20).map(([dx,dy])=>[centre+dx*(b-a)*.52,base+k*(dy*10-3),.2]);
     for(let i=0;i<foot.length;i++)tri([centre,base-k*3,.2],foot[i],foot.at(i-1),0,[.61,0,0]);
   }
+  // The northwest quay shares a slate course between the anchor panels
+  // and the returns. Fold the artwork at the actual top edge of each face.
+  function quayWall(x,y,u,v,column,row,returns){
+    const height=WALL_HEIGHT;
+    function post(cx,front,w){
+      clad(mat.quayPost,cx-w/2,cx+w/2,[[front-w,height,0],[front,height,.143],[front,0,1]]);
+      lamps.push([cx,front,height*.43,1/(k*50)]);
+    }
+    function course(left,right,back,front){
+      const w=right-left;
+      surface=mat.quayPanel;
+      // Along a side wall the long axis of the cap stones runs north/south.
+      const a=[left,back,height],b=[right,back,height],c=[right,front,height],d=[left,front,height];
+      const length=Math.min(1,(front-back)/(w*5));
+      tri(a,b,c,1,null,[[0,.215],[0,0],[length,0]]);
+      tri(a,c,d,1,null,[[0,.215],[length,0],[length,.215]]);
+    }
+    if(x===u){
+      const w=k*(column===84?24:column===562?26:22);
+      const back=column===84?y+w/2:column===326?chartY(194)+w/2:y-w/2;
+      const front=column===84?v-w/2:v+w/2;
+      course(x-w/2,x+w/2,back,front);
+      if(column===145){
+        // Fold the net over the coping, with the weighted end hanging
+        // down outside the western edge.
+        const edge=x-w/2,lip=back+42*k;
+        clad(mat.fishnet,edge-16*k,edge+14*k,[
+          [back-9*k,height+.8,0],[lip,height+.8,.65],[lip,height*.48,1]]);
+      }
+      if(column!==84){
+        clad(mat.quayPost,x-w/2,x+w/2,[[front,height,.143],[front,0,1]]);
+        lamps.push([x,front,height*.43,1/(k*50)]);
+        contact(x-w/2,x+w/2,front);
+      }
+      return;
+    }
+    // End posts keep their width when F6 changes the stair opening.
+    const short=row===194;
+    const w=(short?22:24)*k;
+    const front=y+w/2;
+    let left=x+w/2,right=u-w/2;
+    if(returns){
+      left=x+(column===562?13:11)*k;
+      right=u+5*k;
+    }else if(short){
+      if(column===158){
+        // The narrow opening on the west is partly in front of this
+        // face. Put the lantern next to the stairs where it stays visible.
+        right=u+4*k-w;
+        post(right+w/2,front,w);
+        left=x-w/2;
+      }else{
+        right=u+w/2;
+        left=x-4*k;
+      }
+    }else{
+      if(column===84&&row===350)left=x-w/2; // continuous west corner
+      else post(x,front,w);
+      post(u,front,w);
+    }
+    // Side courses consume the north end of an elbow. Stop its front
+    // panel at the joint so the brass bands stay clear.
+    const joint=(short&&column!==158)||(column===84&&row===350);
+    const profile=[[y-w/2,height,0],[front,height,.19],[front,0,1]];
+    if(joint){
+      clad(mat.quayPanel,left,right,profile.slice(0,2));
+      if(short)right-=w;
+      else left+=w;
+    }
+    // Reserve a nearly square centre for the relief. On narrow returns
+    // use just the riveted masonry beside it.
+    const span=right-left;
+    const inset=Math.min(.35,height*.398/span);
+    const cuts=returns||(short&&column===158)?[[0,0],[1,.30]]:
+      span<48*k?[[0,.25],[1,.75]]:
+      [[0,0],[.5-inset,.30],[.5+inset,.70],[1,1]];
+    clad(mat.quayPanel,left,right,joint?profile.slice(1):profile,cuts);
+    if(short&&column!==158){
+      // Chain lies across the corner and along the north/south return.
+      const ax=u+13*k,bx=ax-65*k,ay=y-5*k,by=ay+30*k,z=height+.9;
+      face([bx,ay,z],[ax,ay,z],[ax,by,z],[bx,by,z],mat.cleats);
+    }else if(column===84&&row===350){
+      clad(mat.hawser,u-48*k,u-17*k,[
+        [front-15*k,height+.8,0],[front+.8,height+.8,.59],[front+.8,height-10*k,1]]);
+    }
+    contact(Math.min(x,left),Math.max(u,right),front);
+  }
   let mapleSpan,snowSpan;
   function dressWall(x,y,u,v){
     const column=Math.round(642-Math.abs(x-mid)/k),row=Math.round((y-mid)/m.sy+606.5);
@@ -370,6 +479,11 @@ export function terrainMesh(layout){
     const height=WALL_HEIGHT;
     const returns=y===v&&Math.abs(Math.abs(u-x)/k-36)<.01;
     const thickness=returns?k*13:post?.[2]??k*20;
+    if(north&&!ice){
+      quayWall(x,y,u,v,column,row,returns);
+      surface=mat.floor;
+      return;
+    }
     // Keep the post cap, front face and ground contact at the exact
     // elevations of the original barrier, including after F6 adjustments.
     function arch(kind,left,right,flip=false,start=0,end=1){
@@ -384,19 +498,14 @@ export function terrainMesh(layout){
         return;
       }
       if(returns)return;
-      if(kind===mat.emberWall||kind===mat.rootWall){
-        for(const lx of [x,u])lamps.push([lx,base,height*.35,1/(k*56)]);
-      }else{
-        const at=kind===mat.anchorRoot?.31:kind===mat.lanternRoot?.709:.574;
-        lamps.push([a+(b-a)*at,base,height*.25,1/(k*51)]);
-      }
+      for(const lx of [x,u])lamps.push([lx,base,height*.35,1/(k*56)]);
     }
     // A pitched ridge above the north/south footprint. Its sides roll
-    // down to the ground so the bark and fern overhangs have real depth.
+    // down to the ground so the rock and fern overhangs have real depth.
     function spine(kind,width,flip=false){
       const top=y-height-thickness*.5;
       const base=v+thickness*.5;
-      const ridge=kind===mat.redBank?base-height*.87:kind===mat.bellRoot?base-height*.99:base;
+      const ridge=kind===mat.redBank?base-height*.87:base;
       const cx=x;
       const strip=(t,f)=>[0,.5,1].map(s=>{
         const z=height*f*(s===.5 ? 1 : ice ? .985 : .78);
@@ -429,7 +538,6 @@ export function terrainMesh(layout){
         lamps.push([cx,lamp,k*18,1/(k*39)]);
         if(column!==84)prop(cx+7*k,base+k,.3,k*25,k*16,mat.tuft);
       }
-      if(kind===mat.tideRoot)lamps.push([x,top+(ridge-top)*.71,k*8,1/(k*39)]);
       if(!north){
         const lamp=kind===mat.redBank?.80:.85;
         lamps.push([x,top+(ridge-top)*lamp+k*7,k*8,1/(k*44)]);
@@ -502,7 +610,6 @@ export function terrainMesh(layout){
           for(const [offset,w] of [[7,12],[19,14]])prop(u+offset*k,y+4*k,cap+.3,w*k,w*1.1*k,mat.barrel);
         }
       }
-      else if(north)arch(mat.lanternRoot,6,6,true,0,.48);
       else arch(mat.emberWall,6,5,true,0,.38);
     }else if(ice){
       if(x===u){
@@ -511,22 +618,12 @@ export function terrainMesh(layout){
         // Both stair returns are already included in the folded corners.
       }else if(row===194)snowCorner();
       else arch(row===350&&column===84?mat.frostGun:mat.frostChain,14,14,row===518);
-    }else if(!north){
-      if(x===u){
-        if(column===84)spine(mat.redBank,54);
-        else if(column===145||column===332)mapleCorner();
-        else spine(mat.redGate,34,true);
-      }else arch(mat.emberWall,15,15,row===708||row===1102);
     }else if(x===u){
-      if(column===84)spine(mat.bellRoot,36);
-      else if(column===562)spine(mat.tideRoot,35);
-      else spine(mat.vineRoot,35,column===326);
-    }else if(row===143)arch(mat.anchorRoot,16,14);
-    else if(row===194){
-      if(column===158)arch(mat.archRoot,21,5);
-      else arch(mat.lanternRoot,5,11);
-    }else if(column===475)arch(mat.archRoot,20,19);
-    else arch(mat.rootWall,16,16,row===350);
+      if(column===84)spine(mat.redBank,54);
+      else if(column===145||column===332)mapleCorner();
+      else spine(mat.redGate,34,true);
+    }else if(column===475&&row===878)arch(mat.mapleFace,15,15);
+    else arch(mat.emberWall,15,15,row===708||row===1102);
     surface=mat.floor;
   }
   for(const [i,[x,y,u,v,w,originalHeight,z]] of m.rails.entries()){
@@ -581,19 +678,19 @@ export function terrainMesh(layout){
       const row=Math.round((y-mid)/m.sy+606.5);
       if(row===1102){
         bend=[x,y];
-        run([u-half,y],bend);
+        run([u-half,y],bend,mat.gemLode);
       }else if(row===963||row===986){
         const left=row===986;
         const [px,py,w]=cheeks.find(([cx])=>(cx<mid+412*k)===left);
         const junction=[x,py],end=[px+(left?-1:1)*w/2,py];
         run([x,y-half],junction,left?mat.gemPier:mat.gemGate,!left);
-        if(left)run(junction,end);
-        else run(end,junction,mat.gemWall,true);
+        if(left)run(junction,end,mat.gemFacet);
+        else run(end,junction,mat.gemFacet);
       }else if(x===u)run([x,y],[u,v],mat.gemGate,true);
       else run([u-half,y],[x+(row===878?half:0),y],row===876?mat.gemVault:mat.gemWall,row===708);
     }
     const shoulder=runs.find(s=>s.kind===mat.gemPier).b;
-    run(bend,shoulder,mat.gemWall,true);
+    run(bend,shoulder,mat.gemFacet);
 
     const {strips,junctions}=miterWalls(runs,WALL_THICKNESS,WALL_HEIGHT);
     function panel(kind,vertices,uv){
@@ -602,14 +699,21 @@ export function terrainMesh(layout){
         tri(vertices[0],vertices[j-1],vertices[j],1,null,[uv[0],uv[j-1],uv[j]]);
       }
     }
-    function side(a,b,kind=mat.gemWall,l=.27,r=.49){
-      const v=kind===mat.gemVault?.26:.205;
-      panel(kind,[a.base,b.base,b.top,a.top],[[l,.943],[r,.943],[r,v],[l,v]]);
+    function side(a,b,kind=mat.gemWall,l=.27,r=.49,upperRight=r){
+      const v=kind===mat.gemVault?.26:kind===mat.gemFacet?.25:kind===mat.gemLode?.215:.205;
+      const foot=(kind===mat.gemLode||kind===mat.gemFacet)?.994:.943;
+      panel(kind,[a.base,b.base,b.top,a.top],[[l,foot],[r,foot],[upperRight,v],[l,v]]);
+    }
+    function crystal(a,b,t,size,lift){
+      const [x,y]=mix(a.top,b.top,t);
+      prop(x,y+half*.45,WALL_HEIGHT+k*lift,k*size,k*size*1.16,mat.shard);
     }
     const stone=[[.07,.055],[.91,.055],[.91,.204],[.07,.204]];
     // One planar mapping over the stair return and the triangular
     // junction prevents compressed stripes at the three-way joint.
-    const crown=([x,y])=>[.22+(x-shoulder[0])/(155*k),.113+.128*(y-shoulder[1])/WALL_THICKNESS];
+    const landing=runs.find(s=>s.a===shoulder);
+    const crown=([x,y])=>[(x-shoulder[0]+half)/(landing.b[0]-shoulder[0]+half),
+      .156+.188*(y-shoulder[1])/WALL_THICKNESS];
     for(const {a:origin,start,end,kind,flip} of strips){
       const corners=[start.right,end.left,end.right,start.left];
       const [a,b,c,d]=corners;
@@ -617,14 +721,20 @@ export function terrainMesh(layout){
       // The rope and leaves run along the two narrow arms. Only their
       // texture orientation changes, never the positions of the cap.
       if(pier){
-        const [l,r]=flip?[.88,.12]:[.12,.88];
-        panel(kind,corners.map(p=>p.top),[[r,.086],[r,.782],[l,.782],[l,.086]]);
-        if(start.closed){
-          const [sx,sy]=mix(a.top,d.top,.5);
-          prop(sx,sy+half*.55,WALL_HEIGHT+7*k,10*k,11*k,mat.shard);
-        }
-      }else if(origin===shoulder){
-        panel(mat.gemWall,corners.map(p=>p.top),corners.map(p=>crown(p.top)));
+        const [l,r]=flip?[.95,.05]:[.05,.95];
+        const extent=kind===mat.gemPier?.54:.73;
+        panel(kind,corners.map(p=>p.top),[[r,.086],[r,extent],[l,extent],[l,.086]]);
+        if(start.closed)crystal(a,d,.5,11,7);
+      }else if(kind===mat.gemLode){
+        // The long vein crosses the front bevel into the top surface.
+        panel(kind,corners.map(p=>p.top),[[0,.054],[1,.054],[1,.215],[0,.215]]);
+        crystal(a,b,.38,8,7);
+        crystal(a,b,.435,10,10);
+      }else if(kind===mat.gemFacet){
+        const uv=origin===shoulder?corners.map(p=>crown(p.top)):[[0,.062],[1,.062],[1,.25],[0,.25]];
+        panel(kind,corners.map(p=>p.top),uv);
+        if(origin===shoulder)crystal(a,b,.26,7,6);
+        if(origin!==bend)crystal(a,b,origin===shoulder?.4:.64,9,10);
       }else{
         // Keep the crystal grain at the same density on the short returns.
         const scale=Math.min(.43,Math.hypot(b.top[0]-a.top[0],b.top[1]-a.top[1])/(310*k));
@@ -634,15 +744,18 @@ export function terrainMesh(layout){
       panel(mat.gemWall,corners.map(p=>p.base).reverse(),stone);
       side(a,b);
       if(end.closed)side(b,c);
-      const l=pier?.24:.036,r=pier?.53:.964;
-      side(c,d,pier?mat.gemWall:kind,flip?l:r,flip?r:l);
+      const full=kind===mat.gemFacet||kind===mat.gemLode;
+      const l=pier?.24:full?0:.036,r=pier?.53:full?1:.964;
+      // Meet the planar cap at the mitre without cutting off the fern below it.
+      if(origin===shoulder)side(c,d,kind,1,0,crown(d.top)[0]);
+      else side(c,d,pier?mat.gemWall:kind,flip?l:r,flip?r:l);
       if(start.closed)side(d,a);
       occlusion(corners.map(p=>p.base),0,k*11,.38);
       const [lx,ly]=pier?mix(b.top,c.top,.5):mix(d.top,c.top,.35);
       lamps.push([lx,ly,k*(pier?14:11),1+1/(k*(pier?46:48))]);
     }
     for(const points of junctions){
-      panel(mat.gemWall,points.map(p=>p.top),points.map(p=>crown(p.top)));
+      panel(mat.gemFacet,points.map(p=>p.top),points.map(p=>crown(p.top)));
       panel(mat.gemWall,points.map(p=>p.base).reverse(),stone);
     }
     surface=mat.floor;
@@ -737,7 +850,13 @@ export function terrainMesh(layout){
                 [166,end<0?406:429,165,118],[493,178,132,161]];
     for(const [index,[x,y,w,h]] of beds.entries()){
       const [cx,cy]=pos(x,y),a=w*k/2,b=h*m.sy/2,z=.064;
-      face([cx-a,cy-b,z],[cx+a,cy-b,z],[cx+a,cy+b,z],[cx-a,cy+b,z],mat.bed);
+      // Rotate each whole NW painting, keeping the UVs continuous from
+      // edge to edge. Leave the other districts' original orientation.
+      const glade=side<0&&end<0;
+      const front=glade&&index===3?chartY(467):cy+b;
+      const corners=[[cx-a,cy-b,z],[cx+a,cy-b,z],[cx+a,front,z],[cx-a,front,z]];
+      if(glade)corners.push(...corners.splice(0,[1,3,2,0][index]));
+      face(...corners,mat.bed);
       const seed=x+side*7+end*17;
       for(const [i,t] of [2.26,2.52,4.14,5.55].entries()){
         const theta=t+.27*Math.sin(seed+t);
@@ -759,8 +878,16 @@ export function terrainMesh(layout){
     const north=end<0,west=side<0;
     const top=m.settings.wall*m.settings.scale/100;
     if(north&&west){
-      // The bell is mounted on the long root itself. Keep the existing
-      // pennant fence behind the anchor on the northern return.
+      // Fishing gear beside the left shore, out of the stair entrance.
+      for(const [col,row,width,kind] of [[96,290,24,mat.barrel],[114,301,23,mat.coil]]){
+        const [u,v]=pos(642-col,606.5-row);
+        occlusion(circle([u,v-k*2],k*width*.36,12),.11,k*7,.67);
+        prop(u,v,.4,k*width,k*width*1.08,kind);
+      }
+      for(const [col,row,width] of [[158,299,14],[345,264,16],[312,262,12]]){
+        prop(...pos(642-col,606.5-row),.4,k*width,k*width*.73,mat.tuft);
+      }
+      // Pennants stand behind the anchor on the northern return.
       const [x,y]=pos(181,459);
       prop(x,y,top+.5,k*100,k*45,mat.smuggler);
       prop(x+47*k,y+10*k,.5,k*22,k*21,mat.planter);
@@ -807,9 +934,9 @@ export function terrainMesh(layout){
   }
   // Anchored to visible masonry and the crystal footprints. Narrow plant
   // silhouettes and small contact shadows keep the paving readable.
-  for(const [x,y,w,kind] of [[532,324,64,mat.palm],[477,105,66,mat.palm],
+  for(const [x,y,w,kind] of [[539,340,61,mat.palm],[515,101,56,mat.palm],
       [368,313,39,mat.thicket],[212,425,29,mat.thicket],[158,262,32,mat.thicket],
-      [318,371,39,mat.thicket],[373,93,39,mat.thicket],[494,149,40,mat.thicket],
+      [318,371,39,mat.thicket],[373,93,39,mat.thicket],[508,195,32,mat.thicket],
       [392,260,32,mat.thicket]]){
     const u=mid-x*k,v=mid-y*m.sy;
     prop(u,v,.41,k*w,k*w,kind);

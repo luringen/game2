@@ -2,13 +2,19 @@
 // and WebGL sampling share these bounds, including the transparent gutters.
 export const walls={
   cooper:{
-    anchorRoot:["rootarch",[48,64,1152,352],[48,1270,1152,352]],
-    lanternRoot:["rootarch",[16,452,1220,360],[8,1660,1104,360]],
-    archRoot:["rootarch",[174,831,910,373],[1128,1655,910,373]],
-    bellRoot:["rootspine",[100,12,248,1232],[1272,12,248,1232]],
-    tideRoot:["rootspine",[495,12,248,1232],[1532,12,248,1232]],
-    vineRoot:["rootspine",[902,12,248,1232],[1792,12,248,1232]],
-    rootWall:["rootwall",[0,51,1774,754],[1216,1268,816,372]]
+    spring:["greenbank",[61,584,473,670],[1270,10,365,520]],
+    fernBank:["greenbank",[23,13,575,543],[1649,10,384,363]],
+    flatBank:["greenbank",[630,94,624,382],[1649,385,384,235]],
+    lilyBank:["greenbank",[556,670,698,530],[1649,632,384,292]],
+    geode:["geode",[0,0,1122,1402],[1270,544,365,456]],
+    cleats:["rigging",[477,50,754,330],[1270,1036,425,186]],
+    hawser:["rigging",[489,400,565,301],[1707,1036,320,170]],
+    quayPanel:["quay",[390,183,992,630],[8,1268,722,462]],
+    quayPost:["quay",[64,64,298,748],[744,1268,185,464]],
+    fishnet:["rigging",[54,20,370,1222],[942,1268,215,754]],
+    coil:["rigging",[554,742,425,455],[1798,1268,228,246]],
+    mapleFace:["mapleface",[30,40,1548,823],[10,1744,582,292]],
+    gemFacet:["gemfacet",[62,73,1129,1133],[1168,1268,615,617]]
   },
   haven:{
     // The old left half held desk and statue views. The pennants and
@@ -39,6 +45,7 @@ export const walls={
   },
   orrery:{
     anchorWreck:["anchorwreck",[76,0,838,1536],[1280,10,742,1238]],
+    gemLode:["gemlode",[45,74,2080,568],[1174,1268,864,390]],
     dragon:["dragon",[0,0,1536,1024],[10,1268,1152,768]],
     mooring:["battery",[126,532,1302,470],[1174,1676,864,350]]
   }

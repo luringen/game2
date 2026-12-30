@@ -48,7 +48,9 @@ for(const name of assets){
 // snow and maple corners. Leave space for mip filtering.
 assert.equal(new Set(Object.values(surface)).size,Object.keys(surface).length);
 const districts=new Map();
-const coastal=new Map([
+const details=new Map([
+  [surface.spring,0],[surface.fernBank,0],[surface.lilyBank,0],[surface.flatBank,0],[surface.geode,3],
+  [surface.cleats,0],[surface.hawser,0],[surface.fishnet,0],[surface.coil,0],
   [surface.anchorWreck,2],[surface.dragon,3],[surface.bloomLedge,3],
   [surface.mooring,1],[surface.snowLedge,1]
 ]);
@@ -66,8 +68,8 @@ for(const [atlas,cells] of Object.entries(walls)){
     }
     occupied.push(rect);
     assert(Number.isInteger(surface[name])&&!districts.has(surface[name]),name);
-    if(coastal.has(surface[name]))continue;
-    districts.set(surface[name],atlas==="cooper"?0:atlas==="lumen"?2:art.startsWith("gem")?3:1);
+    if(details.has(surface[name]))continue;
+    districts.set(surface[name],art.startsWith("gem")?3:art==="mapleface"||atlas==="lumen"?2:atlas==="cooper"?0:1);
   }
 }
 const network=routes().flatMap(([width,points])=>{
@@ -122,16 +124,23 @@ for(const layout of layouts){
   // Every district's walls must reach the high post caps without
   // spilling into another district or across a landing.
   const peaks=new Map(),{settings,k,sy}=world.model;
+  const capZ=Math.fround(settings.wall*settings.scale/100*1.38);
   for(let i=0;i<count;i++){
     const [x,y,z]=buffer.subarray(i*8,i*8+3),kind=attributes[3*i+2];
-    if(coastal.has(kind)){
-      assert.equal((x>mid?1:0)+(y>mid?2:0),coastal.get(kind),"coast quadrant");
+    if(details.has(kind)){
+      assert.equal((x>mid?1:0)+(y>mid?2:0),details.get(kind),"detail quadrant");
+      // Keep the new cascades outside the two timber walkways.
+      if(kind===surface.geode)assert((x-mid)/k>600,"grotto covers the eastern path");
+      if(kind===surface.spring)assert((mid-x)/k>595,"spring covers the western path");
       // Even at maximum stair width neither wreck may overlap a stair.
       if(kind===surface.dragon||kind===surface.anchorWreck){
         assert(Math.abs(x-mid)/k>412+37*settings.width/100,"clear stair approach");
       }
       continue;
     }
+    if(kind===surface.shard)assert(z>capZ,"floating shard intersects the cap");
+    if(kind===surface.quayPanel||kind===surface.quayPost)
+      assert(z===0||z===capZ,"uneven slate cap");
     if(!districts.has(kind))continue;
     assert.equal((x>mid?1:0)+(y>mid?2:0),districts.get(kind));
     peaks.set(kind,Math.max(peaks.get(kind)??0,z));
@@ -141,8 +150,9 @@ for(const layout of layouts){
   }
   // Check the actual GPU positions. Closed solids share every edge
   // twice in opposite directions, including at the three-way mitre.
-  const capZ=Math.fround(settings.wall*settings.scale/100*1.38);
   const edges=new Map(),vertices=new Set(),sides=[];
+  const caps=new Set(),folds=[];
+  const cornerUV=i=>[...buffer.subarray(i*8,i*8+3),...attributes.subarray(i*3,i*3+2)].join();
   let faces=0,diagonal=false,front=false,cheek=false;
   for(let i=0;i<count;i+=3){
     const type=attributes[3*i+2];
@@ -156,6 +166,12 @@ for(const layout of layouts){
       const key=p+"|"+q;
       assert(!edges.has(key),"duplicate face edge");
       edges.set(key,[p,q]);
+      // UV seams can run along a mitre, never across a painted bevel.
+      if((type===surface.gemLode||type===surface.gemFacet)&&p[2]===capZ&&q[2]===capZ){
+        const a=cornerUV(i+j),b=cornerUV(i+(j+1)%3);
+        if(buffer[i*8+5]===1)caps.add(a+"|"+b);
+        else folds.push(b+"|"+a);
+      }
     }
     if(points.every(p=>p[2]===capZ)){
       assert.equal(buffer[i*8+5],1,"inverted top");
@@ -173,6 +189,8 @@ for(const layout of layouts){
     }
   }
   assert(front&&diagonal&&cheek);
+  assert.equal(folds.length,4);
+  for(const fold of folds)assert(caps.has(fold),"discontinuous amethyst bevel");
   // Measure perpendicular to the actual edge, including the diagonal.
   // A free end is one thickness long. Every other edge must have a
   // parallel opposing face at exactly that distance along its length.
@@ -194,6 +212,9 @@ for(const layout of layouts){
   for(let i=archStart;i<count;i++){
     assert.equal(attributes[i*3+2],i<archStart+6?surface.redRun:surface.frostReturn);
     assert.equal(buffer[i*8+2],capZ);
+  }
+  for(const [column,row] of [[57,400],[1218,837]]){
+    assert(field.walk(mid+(column-642)*k,mid+(row-606.5)*sy),"walkway beside spring");
   }
   for(const [column,row] of [[145,921],[1139,317]]){
     for(let offset=-30;offset<=30;offset+=5){

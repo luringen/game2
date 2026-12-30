@@ -159,6 +159,23 @@ async function surfaceMap(src){
         console.log("Matched period",tile.w,tile.h);src=tile.src;n=tile.size;
       }
       const pass=n===2048?{url:src,rms:null}:await p.evaluate(reconstruct,{src,size:2*n,lossless:true});
+      // Replace the NW cell after the first pass, when each cell is
+      // exactly the size of the new original. Preserve the other three.
+      if(name==="biomes"){
+        const grass="data:image/png;base64,"+fs.readFileSync("art/model-map/glade.png").toString("base64");
+        pass.url=await p.evaluate(async ({original,grass})=>{
+          const c=document.createElement("canvas"),ctx=c.getContext("2d");
+          const beds=new Image(),glade=new Image();
+          beds.src=original;glade.src=grass;
+          await Promise.all([beds.decode(),glade.decode()]);
+          c.width=beds.width;c.height=beds.height;
+          if(glade.width*2!==c.width||glade.height*2!==c.height)throw Error("Invalid glade cell");
+          ctx.drawImage(beds,0,0);
+          ctx.clearRect(0,0,glade.width,glade.height);
+          ctx.drawImage(glade,0,0);
+          return c.toDataURL();
+        },{original:pass.url,grass});
+      }
       const {url,rms}=await p.evaluate(reconstruct,{src:pass.url,size:4096});
       if(!url.startsWith("data:image/webp")||!(rms>0)||(pass.rms!==null&&pass.rms<=0))throw Error(name);
       const data=Buffer.from(url.split(",")[1],"base64");

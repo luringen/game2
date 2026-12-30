@@ -2,7 +2,7 @@
 
 The four districts use the existing terrain renderer, depth buffer and local lights.
 The master rectangles in [model-wall-atlas.js](../../js/model-wall-atlas.js) are shared by the baker and the shader.
-Rebuild with `node tools/bake_model_map.cjs cooper haven lumen orrery` and check with `node tools/test_model_map.mjs`.
+Rebuild with `node tools/bake_model_map.cjs cooper haven lumen orrery biomes` and check with `node tools/test_model_map.mjs`.
 
 The art below was generated from the supplied in-game concepts. Widths and heights are in pixels.
 The runtime column gives the size of one region in a 4096 × 4096 WebP after the learned 2× pass on each 2048 × 2048 master.
@@ -17,18 +17,36 @@ The amethyst walls use [shared mitres](../../js/model-amethyst.js). Their
 upper vertices all lie at the front wall height of 1.38 times the scaled F6
 wall setting. Each side is offset by 10.5 chart units in world XY. The
 stair width moves the ends beside the gateposts. The walls share the same
-geometry in grey and textured views. The small hovering crystal uses the
-existing gemPier painting separately from the solid stone.
+geometry in grey and textured views. The floating crystals use the existing
+gemPier cutout. The bright vein on the long wall extends over its bevel.
+The stair cheeks and diagonal use the shorter gemFacet painting.
+
+The northwest walls use separate stone and lantern sections. The net,
+cleats, line and crate share [one painting](rigging.png). The old rootarch,
+rootspine and rootwall paintings are archived. The [glade](glade.png) occupies
+the northwest cell of biomes (1254 × 1254 original, 2048 × 2048 runtime).
+Slate shelves skirt the north and west shores of the garden. The spring
+empties into the western sea. The amethyst grotto sits on the southeast
+coast above the wreck. Both use a cyan mask for the water and pick up
+the animated wave crests under the falls. The southwest short wall
+gets a separate maple painting. Its neighbours still use emberwall.
 
 | Material | Original | Original dimensions | Source crop | Atlas | Runtime region |
 | --- | --- | --- | --- | --- | --- |
-| anchorRoot | [rootarch](rootarch.png) | 1254 × 1254 | 1152 × 352 | cooper | 2304 × 704 |
-| lanternRoot | [rootarch](rootarch.png) | 1254 × 1254 | 1220 × 360 | cooper | 2208 × 720 |
-| archRoot | [rootarch](rootarch.png) | 1254 × 1254 | 910 × 373 | cooper | 1820 × 746 |
-| bellRoot | [rootspine](rootspine.png) | 1254 × 1254 | 248 × 1232 | cooper | 496 × 2464 |
-| tideRoot | [rootspine](rootspine.png) | 1254 × 1254 | 248 × 1232 | cooper | 496 × 2464 |
-| vineRoot | [rootspine](rootspine.png) | 1254 × 1254 | 248 × 1232 | cooper | 496 × 2464 |
-| rootWall | [rootwall](rootwall.png) | 1774 × 887 | 1774 × 754 | cooper | 1632 × 744 |
+| quayPanel | [quay](quay.png) | 1774 × 887 | 992 × 630 | cooper | 1444 × 924 |
+| quayPost | [quay](quay.png) | 1774 × 887 | 298 × 748 | cooper | 370 × 928 |
+| fishnet | [rigging](rigging.png) | 1254 × 1254 | 370 × 1222 | cooper | 430 × 1508 |
+| coil | [rigging](rigging.png) | 1254 × 1254 | 425 × 455 | cooper | 456 × 492 |
+| cleats | [rigging](rigging.png) | 1254 × 1254 | 754 × 330 | cooper | 850 × 372 |
+| hawser | [rigging](rigging.png) | 1254 × 1254 | 565 × 301 | cooper | 640 × 340 |
+| spring | [greenbank](greenbank.png) | 1254 × 1254 | 473 × 670 | cooper | 730 × 1040 |
+| fernBank | [greenbank](greenbank.png) | 1254 × 1254 | 575 × 543 | cooper | 768 × 726 |
+| flatBank | [greenbank](greenbank.png) | 1254 × 1254 | 624 × 382 | cooper | 768 × 470 |
+| lilyBank | [greenbank](greenbank.png) | 1254 × 1254 | 698 × 530 | cooper | 768 × 584 |
+| geode | [geode](geode.png) | 1122 × 1402 | 1122 × 1402 | cooper | 730 × 912 |
+| mapleFace | [mapleface](mapleface.png) | 1610 × 977 | 1548 × 823 | cooper | 1164 × 584 |
+| gemFacet | [gemfacet](gemfacet.png) | 1254 × 1254 | 1129 × 1133 | cooper | 1230 × 1234 |
+| gemLode | [gemlode](gemlode.png) | 2172 × 724 | 2080 × 568 | orrery | 1728 × 780 |
 | frostPanel | [ironcorner](ironcorner.png) | 1536 × 1024 | 496 × 374 | haven | 992 × 748 |
 | frostPort | [ironcorner](ironcorner.png) | 1536 × 1024 | 517 × 374 | haven | 1034 × 748 |
 | frostReturn | [ironcorner](ironcorner.png) | 1536 × 1024 | 139 × 924 | haven | 278 × 1848 |
@@ -53,6 +71,64 @@ existing gemPier painting separately from the solid stone.
 | mooring | [battery](battery.png) | 1536 × 1024 | 1302 × 470 | orrery | 1728 × 700 |
 
 ## Generation prompts
+
+### [quay.png](quay.png)
+
+```text
+My image is a screenshot of a wall in my own game Dreadwake. Make a production texture for that same 3D wall. Repaint in high resolution just the one EXACT dark anchor wall with its two lantern posts from the bottom half of the attached image, complete, exactly front-facing orthographic, landscape 2:1, on a transparent background. No grass or scenery, no floor, no shadow outside object. Preserve the reference almost identically, like remastering a game asset. The wall is one flat, perfectly horizontal 2:1 rectangle filling most of the canvas, small transparent margins. Two identical upright rectangular end columns with flat rectangular square caps. Between columns is a wide rectangular panel of deep dark blue charcoal irregular stone masonry with broad fractured clean facets and two vertical strips of weathered bronze with gold square rivets, and the large simple sculpted golden nautical anchor solid relief centered vertically AND horizontally on the panel, fully visible. A course of smooth chiseled dark slate blue capstones with pale edge highlights on top of the panel, seen from above like reference. Both side columns rise just a little higher and each occupies 17 percent of the total width, with thick square smooth blue slate caps viewed from slightly overhead, rope bound twice around just under each cap, and a single beautiful little hanging warm amber glowing brass cage lantern attached by a gold hook to each dark column, a brass base at the bottom. Keep the edges perfectly straight vertical and aligned to the canvas. No other objects blocking the wall, no other wall sticking out in front or behind, no foliage. Traditional painterly fantasy MOBA environment art with crisp sculpted bevels, dark ink occlusion, cool blue slate with contrasting warm golden bronze glow. No text, logo, characters or UI. Transparent background.
+```
+
+### [glade.png](glade.png)
+
+```text
+Using my attached game screenshot as an exact style and palette guide, repaint ONLY the lush grass in the top half of the image into one large isolated island of short green turf, for my hand-painted pirate fantasy game. Square high resolution texture. Orthographic straight down view. The grass patch should be nearly square with irregular rounded corners, occupy almost the entire square, little transparent margin along every edge. Paint a dense bed of fine individual deep forest-green grass blades, mossy olive and yellow-green highlights, readable directional brushstrokes like the top half of my screenshot, soft glints of sunlight, richly shadowed forest green edges, lush living texture. Slightly windswept tufts of short grass, a few beautiful feathery fern fronds with individual leaflets sweeping in from lower left, smaller fern fronds top right, some groups of VERY tiny buttercups and a few very small white wildflowers with yellow centers low along the edges. Keep most of the picture simply beautiful textured grass. Open quiet grass in middle for player characters. Crisp stylized painterly fantasy MOBA game, vibrant greens but not neon. Transparent outside area, fine irregular fringe of individual grass blades, no border, no hard outline. No stone, NO path, no stakes, no walls, no fence, no props, no anchor, no lanterns, no tree, no HUD, no letters, no characters, absolutely nothing but grass and those little flowers and ferns. This will be the new terrain for the grassy area in my attached concept.
+```
+
+### [rigging.png](rigging.png)
+
+```text
+My own game art is the attachment. Make a production asset sheet extracting and repainting FOUR small nautical details from it faithfully against a totally transparent background, as if removing all the walls and terrain to just leave those details, but at high resolution. Square sheet, FOUR separate disjoint sprites surrounded by clear space so they can be cropped. Render precious fine oil-painted details with the same warm highlights, dark ambient occlusion, graphic crisp silhouette and colors seen in my game, very high end hand-painted fantasy MOBA isometric environment art. The four objects are seen from a fixed game camera angled down. Keep the orientation of all details as in reference. No written words, no HUD, no figures, absolutely NO WALLS, no rock, no floor. The sheet MUST be laid out like this:
+LEFT THIRD, spanning entire height vertically: ONLY a tall slender tan fishing net hanging in an inverted L shape from an invisible support, as on the left of the screenshot, net spreads slightly up and to the right at the top and dangles down almost vertically along left, two small weathered round cork floats and one larger burnt orange buoy with white stripe hanging about midway down the net, a few dark green leaves trapped in the loose threads at bottom. Fairly thick strands. Transparent empty spaces inside netting. No support post.
+TOP RIGHT, occupying right 60% of the width and top 35% of height: EXACTLY like reference on top of the right-hand wall, two LOW SMALL bronze nautical mooring cleats holding a thick dark oxidized bronze oval link chain. Chain sags in a graceful shallow U from left cleat to right cleat then falls further down and RIGHT from the second cleat with an upward curl at the far right end. Asymmetric, left cleat sits higher. No base plank, just the metal.
+MIDDLE RIGHT occupying right 60% width and y=39% to 62%: A single small bronze round eyelet ring on the right, two shallow loose loops of braided tan hemp rope hanging from it and trailing off towards the left, gently curling up, loose ends. Just the rope and eyelet like the example on the lower wall.
+LOWER RIGHT, y=66% to 99%: A single low square aged dark oak cargo crate with dark metal corner hardware with a neatly coiled thick rope resting ON TOP OF it, viewed from slightly overhead exactly as in the screenshot.
+Make sure these items aren't touching, strictly isolated art sprites, clear transparent margins. Transparent background.
+```
+
+### [greenbank.png](greenbank.png)
+
+```text
+My two uploaded pictures are art direction for my own game Dreadwake. Make a professional high resolution TRANSPARENT SPRITE SHEET of exactly FOUR isolated pieces of tropical slate shoreline for the game. A grid, exactly TWO COLUMNS and TWO ROWS. The grid lines themselves should be invisible, completely transparent. Square canvas divided into four equal cells, each containing exactly one complete different cutout, clear space between, nothing cropped. No labels. Match the supplied art style and palette EXACTLY. Quiet cool dark desaturated anthracite slate with broad chiseled planes, subtle brush strokes and a few very fine pale chips, blade-like large flat rocks protrude out to the LEFT from the land at the right side. View obliquely from slightly overhead exactly as in the two references, crisp detailed hand painted fantasy MOBA game, simple and elegant, restrained green foliage gathered only in crevices. No ocean at all outside the actual cut-outs, fully transparent background so that I can place them in animated ocean. No HUD, lanterns, text, buildings, characters, or statues.
+TOP LEFT CELL: replicate the central group of the FIRST image very closely as a single rocky promontory with TWO or THREE large diagonal flat blades of dark blue-grey slate protruding to the lower left, sweeping upward to the right, one high clump of deep forest green ferns behind the rock and small pink flowers, very thin moss in the cracks.
+TOP RIGHT CELL: a DIFFERENT outcrop inspired by the uppermost part of the FIRST image, a BIG broad low ledge of just two smooth flat horizontal strata of the same grey stone with tiny moss in sparse crevices. One fern spilling over at far right. Mostly plain uninterrupted slab.
+BOTTOM LEFT CELL: replicate EXACTLY the whole little waterfall outcrop and foliage in the SECOND image but with no wall and no water around, just the waterfall cliff. One tall cliff 2/3 as wide as it is tall, a tiny glowing turquoise crack feeds a tiny emerald pool on a ledge, one single slender bright pale stream cascading over the front cliff edge into a tiny foamy oval splash at the base on the LEFT, ferns with little white flowers atop and on bottom right. No pool or water outside asset. Transparent space below the cliff around the waterfall itself.
+BOTTOM RIGHT CELL: a different large broad dark slate ledge with pronounced angular cool slate facets, a few dark little mossy patches, a small clump of tropical glossy green ferns and two tiny white flowers to the right. NO waterfall in this cell.
+Keep the slate formations large, clean, simple and similar to the reference, not heaps of boulders. Ocean is removed. No outlines, no other elements, no backgrounds, no borders. Make sure that there is a clear transparent margin all around each of the 4 cutouts.
+```
+
+### [geode.png](geode.png)
+
+```text
+Repaint my attached game screenshot as one fully isolated transparent hand-painted environment asset for my Dreadwake pirate MOBA game. Just the waterfall rock outcrop in the middle: a cohesive group of broad chiseled dark violet basalt ledges, rising diagonally toward the upper right, viewed by this exact fixed high orthographic game camera. Upper left is landward and lower right is seaward. Rich purple and lilac ferns, tiny lily flowers, trailing violet vines and sparse moss, one small radiant exposed amethyst geode on the LEFT cliff face emitting a thin stream across a ledge onto a small bright turquoise oval pool and spilling over as TWO thin silky slightly separated waterfalls descending near center right to tiny white splashes just below the foot of the rock. Use sharp, beautiful and clean brushwork, cool edge highlights and dark planes, natural varied rock silhouettes, small purple crystals by the foot. Keep this rock as close as possible to the reference, particularly the ledge angles and perspective, polished handpainted 2.5D style. Portrait format, 4:5, entire object visible including base, centered with a small margin of TRANSPARENT pixels on every side. Cut out the whole object precisely around the outside including foliage, rocks, tiny touches of white splash foam and waterfall, no background. Remove ALL ocean, ground, UI, HUD, text, dungeon walls, no ship, no creatures, no frame or pedestal. This is a standalone transparent game prop.
+```
+
+### [mapleface.png](mapleface.png)
+
+```text
+I need a precise transparent game asset for my own Dreadwake game. Image 1 is my approved retouched in-game appearance. Image 2 is my old isolated hand painted game asset with transparency. Retouch only the old isolated wall in image 2 to match image 1 extremely closely. Preserve the exact existing art style, arrangement and shape. Keep the entire silhouette, not cropped, small transparent margins on all sides. Isolated transparent wall WITHOUT floor or ground or cast shadow. Key change from image 2: reveal bare stone at bottom center: only TWO very small dark burgundy fern clumps at the foot of the wall, one below each gap beside the lantern columns, each just 15% the width of the wall, no row of leaves across the bottom and NO leaves at the center bottom. Slender maple vine with tiny red leaves trailing down the central crack. Five or six huge vertical slabs of dark anthracite slate with cool muted worn gray chiseled tops, jagged relief, medium-dark natural weathered stone softly lit at the base with subtle reflected amber firelight, less ink-black. Gold braided rope wrapped twice near top of the end stones, two small brass lanterns with golden light like the input. Preserve distinctive small lush red maple clusters along the top. Perfectly frontal orthographic camera from slightly above. Straight level bottom edge. Full wall is a rectangular horizontal strip, width 1.65 times its height. Keep the lanterns and their rings straight and perfectly consistent with input. Sharp polished fantasy MOBA environment art like the input, no lettering. Transparent background, NO background, no cast shadows outside asset.
+```
+
+### [gemlode.png](gemlode.png)
+
+```text
+The supplied image is a screenshot of my own Dreadwake game concept. Extract and carefully repaint just the long amethyst wall from the bottom left of the screenshot, x0..770 y568..838, as one high resolution transparent isolated sprite intended to wrap the front and top of my existing 3D game wall. Wide landscape 2.5:1 canvas or similar. Use the same hand-painted polished fantasy MOBA environment art, sharp and crisp. No perspective, front-facing orthographic view from slightly above. The wall is a long horizontal rectangular strip exactly 3.2 times as wide as tall. It has a straight level base, vertical ends, and a single continuous narrow lighter purple top face 15 percent of the thickness of the art with subtly jagged sawtooth variations. The wall fills the full width of the sheet, centered with only small transparent margins. Please match every detail along this one wall as closely as possible. Dark inky purple slate split into large sharply faceted shield-shaped panels striated on a diagonal, almost black in crevices, uneven beveled lavender fractured top catching a thin brilliant edge highlight. One glorious long undulating band of glowing pink-magenta amethyst, several parallel wavy fine marbling ribbons with a bright pale pink core, comes out of the ground at x=39%, snakes up and to the right in a flowing S to break the upper rim at x=78%, exactly like my image. Tiny open pirate treasure chest with glistening gold coins spilling left, nestled exactly at x=30% against the base, chest width 10% of the wall width. A few deep violet stones, small glossy purple ferns and two tiny white wildflower clusters integrated at the very base in the same places as reference. No mushrooms. The top is flat overall, with chiseled pale diagonal facet edges. Only one straight wall, no other parts, no turns, no standalone or hovering gems above, no posts, no floor, no HUD, no letters, no people, no stairs. No cast shadows outside the silhouette. Fully transparent background.
+```
+
+### [gemfacet.png](gemfacet.png)
+
+```text
+Repaint a single square amethyst wall panel from my Dreadwake game art, the short wall beside the stairs at x=942 to x=1145, y=283 to y=506 in this image. Same hand painted, sharply beveled MOBA art. Treat the attached game screenshot as guide for that single panel; ignore every other element of the screenshot, no posts, UI, floor, floating gems, lettering or other objects. Make a single SQUARE front-facing piece of dark amethyst stone wall, exactly as tall as it is wide, sharp vertical sides and flat straight bottom, filling the canvas, nearly no margins. A slightly jagged narrow lighter lavender beveled ridge at top, seen from above like this image, about 13% of the image height. Dark side face of three to four large vertical chiseled dark violet sharply faceted slate crystals as shown. A thin luminous pinkish-purple streak coming from the bottom middle of the panel and winding upwards at a slight diagonal to the right, ending about half way up the wall just like the reference. A small fern with purple fronds at the bottom left, tiny purple pebbles in a row at bottom, a few very small white wildflowers bottom right all within the face of the short wall. Keep the accents small like the reference. No foreground. No cast shadow. Painted high resolution fantasy game environment texture. Fully transparent exterior.
+```
 
 ### [maplerun.png](maplerun.png)
 
