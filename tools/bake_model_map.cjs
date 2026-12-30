@@ -88,7 +88,7 @@ async function surfaceMap(src){
     for(const name of assets){
       if(process.argv.length>2&&!process.argv.slice(2).includes(name))continue;
       const p=await browser.newPage();
-      const painting=name==="slate"?"flagstone":name;
+      const painting=name==="slate"?"flagstone":name==="biomes"?"glade":name;
       const png=fs.readFileSync("art/model-map/"+painting+".png");
       let src="data:image/png;base64,"+png.toString("base64"),n=png.readUInt32BE(16);
       if(walls[name]){
@@ -125,7 +125,8 @@ async function surfaceMap(src){
         const flag="data:image/png;base64,"+fs.readFileSync("art/model-map/smuggler.png").toString("base64");
         const ornaments="data:image/png;base64,"+fs.readFileSync("art/model-map/portal.png").toString("base64");
         const palms="data:image/png;base64,"+fs.readFileSync("img/harbor/Emerald_Palms.png").toString("base64");
-        src=await p.evaluate(async ({src,flag,n,ornaments,palms})=>{
+        const sedge="data:image/png;base64,"+fs.readFileSync("art/model-map/sedge.png").toString("base64");
+        src=await p.evaluate(async ({src,flag,n,ornaments,palms,sedge})=>{
           const c=document.createElement("canvas");c.width=c.height=n;
           for(const [url,x,y] of [[src,300,32],[flag,32,1200]]){
             const im=new Image();im.src=url;await im.decode();
@@ -151,31 +152,34 @@ async function surfaceMap(src){
               }
             }
           }
+          // Use the unreferenced second palm slot for both meadow fringes.
+          const fringe=new Image();fringe.src=sedge;await fringe.decode();
+          ctx.clearRect(1764,316,268,268);
+          ctx.drawImage(fringe,1764,316,268,268);
           return c.toDataURL();
-        },{src,flag,n,ornaments,palms});
+        },{src,flag,n,ornaments,palms,sedge});
       }
       if(["parquet","basalt","ocean","slate"].includes(name)){
         const tile=await p.evaluate(periodic,{src,parquet:name==="parquet",slate:name==="slate"});
         console.log("Matched period",tile.w,tile.h);src=tile.src;n=tile.size;
       }
-      const pass=n===2048?{url:src,rms:null}:await p.evaluate(reconstruct,{src,size:2*n,lossless:true});
-      // Replace the NW cell after the first pass, when each cell is
-      // exactly the size of the new original. Preserve the other three.
       if(name==="biomes"){
-        const grass="data:image/png;base64,"+fs.readFileSync("art/model-map/glade.png").toString("base64");
-        pass.url=await p.evaluate(async ({original,grass})=>{
+        // Pack full paintings at native size, then train once on the master.
+        const cells=[src,...["rime","loam","indigo"].map(id=>
+          "data:image/png;base64,"+fs.readFileSync("art/model-map/"+id+".png").toString("base64"))];
+        src=await p.evaluate(async ({cells,n})=>{
           const c=document.createElement("canvas"),ctx=c.getContext("2d");
-          const beds=new Image(),glade=new Image();
-          beds.src=original;glade.src=grass;
-          await Promise.all([beds.decode(),glade.decode()]);
-          c.width=beds.width;c.height=beds.height;
-          if(glade.width*2!==c.width||glade.height*2!==c.height)throw Error("Invalid glade cell");
-          ctx.drawImage(beds,0,0);
-          ctx.clearRect(0,0,glade.width,glade.height);
-          ctx.drawImage(glade,0,0);
+          c.width=c.height=n*2;
+          for(const [i,url] of cells.entries()){
+            const im=new Image();im.src=url;await im.decode();
+            if(im.width!==n||im.height!==n)throw Error("Invalid biome cell "+i);
+            ctx.drawImage(im,(i%2)*n,(i>>1)*n);
+          }
           return c.toDataURL();
-        },{original:pass.url,grass});
+        },{cells,n});
+        n*=2;
       }
+      const pass=n>=2048?{url:src,rms:null}:await p.evaluate(reconstruct,{src,size:2*n,lossless:true});
       const {url,rms}=await p.evaluate(reconstruct,{src:pass.url,size:4096});
       if(!url.startsWith("data:image/webp")||!(rms>0)||(pass.rms!==null&&pass.rms<=0))throw Error(name);
       const data=Buffer.from(url.split(",")[1],"base64");

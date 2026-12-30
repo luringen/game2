@@ -72,13 +72,14 @@ for(const [atlas,cells] of Object.entries(walls)){
     districts.set(surface[name],art.startsWith("gem")?3:art==="mapleface"||atlas==="lumen"?2:atlas==="cooper"?0:1);
   }
 }
-const network=routes().flatMap(([width,points])=>{
+const paths=routes().map(([width,points])=>{
   const line=spline(points);
   assert.deepEqual(line[0],points[0]);
   assert.deepEqual(line.at(-1),points.at(-1));
   assert(line.every(p=>p.every(c=>Math.abs(c)+width*1.22+25<640)));
   return line;
 });
+const network=paths.flat();
 const gate=buildQuay(false,{kind:"portal"});
 assert(gate.vertices.every(Number.isFinite));
 assert(gate.indices.length>0&&gate.indices.every(i=>i<gate.vertices.length/13));
@@ -107,6 +108,7 @@ for(const layout of layouts){
     const type=attributes[3*i+2];
     if(type!==surface.bed&&type!==surface.outcrop)continue;
     if(type===surface.bed){
+      assert.equal(buffer[8*i+5],1,"ground cover must face up in every mirrored district");
       const x=buffer[8*i],y=buffer[8*i+1];
       areas.add((x>layout[2]/2?1:0)+(y>layout[2]/2?2:0));
       beds++;
@@ -114,12 +116,35 @@ for(const layout of layouts){
     for(let j=i;j<i+3;j++)assert.equal(elevation(planes,buffer[j*8],buffer[j*8+1]),0);
   }
   assert.equal(areas.size,4);
-  assert.equal(beds,16*2);
+  assert.equal(beds,4*(5*2+2)); // one L-shaped patch in each district
   assert(stones>0);
   const mid=layout[2]/2;
   for(const [x,y] of [...layout[3],...world.runes]){
     const u=(x-mid)/world.model.k,v=(y-mid)/world.model.sy;
     assert(network.some(([a,b])=>Math.hypot(u-a,v-b)<12),"missing portal or spawn path");
+  }
+  // A road must run on open ground and finish at another path,
+  // a portal or a stair. Check the actual server collision polygons.
+  const chartPoint=([x,y])=>[(x-mid)/world.model.k,(y-mid)/world.model.sy];
+  const gates=world.runes.map(chartPoint);
+  for(const [ring,a,b] of planes){
+    if(!a&&!b)continue;
+    // The projected footpath can end partway up a longer F6 ramp.
+    const corners=ring.map(chartPoint);
+    for(const [i,j] of [[0,3],[1,2],[0,2]]){
+      const [x,y]=corners[i],[u,v]=corners[j];
+      gates.push([(x+u)/2,(y+v)/2]);
+    }
+  }
+  for(const [i,path] of paths.entries()){
+    for(const [x,y] of path)
+      assert(field.walk(mid+x*world.model.k,mid+y*world.model.sy),"road blocked at "+[x,y]);
+    if(path[0].every((v,k)=>v===path.at(-1)[k]))continue;
+    for(const [x,y] of [path[0],path.at(-1)]){
+      const meets=([u,v])=>Math.hypot(u-x,v-y)<10;
+      const junction=paths.some((other,j)=>i!==j&&other.some(meets));
+      assert(junction||gates.some(([u,v])=>Math.hypot(u-x,v-y)<21),"dead end at "+[x,y]);
+    }
   }
   // Every district's walls must reach the high post caps without
   // spilling into another district or across a landing.

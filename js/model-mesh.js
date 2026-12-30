@@ -3,7 +3,7 @@ import {portalFrames,portalPass} from "./model-portal.js";
 import {link} from "./captain-pass.js";
 import {miterWalls} from "./model-amethyst.js";
 
-import {surface as mat,fragment as fs,maxLights,uploadMaterials,wreck,fountain,grotto} from "./model-materials.js";
+import {surface as mat,fragment as fs,maxLights,uploadMaterials,wreck,fountain,grotto,campCorner} from "./model-materials.js";
 
 // Orthographic WebGL2 terrain. World Y increases south. Positive Z
 // projects north by the same amount before the existing camera pitch transform.
@@ -846,18 +846,44 @@ export function terrainMesh(layout){
   // Low clumps at the bases of walls leave the lanes and entrances open.
   for(const side of [-1,1])for(const end of [-1,1]){
     const pos=(x,y)=>[mid+side*x*k,mid+end*y*m.sy];
-    const beds=[[350,303,139,136],[354,end<0?83:101,125,124],
-                [166,end<0?406:429,165,118],[493,178,132,161]];
-    for(const [index,[x,y,w,h]] of beds.entries()){
-      const [cx,cy]=pos(x,y),a=w*k/2,b=h*m.sy/2,z=.064;
-      // Rotate each whole NW painting, keeping the UVs continuous from
-      // edge to edge. Leave the other districts' original orientation.
-      const glade=side<0&&end<0;
-      const front=glade&&index===3?chartY(467):cy+b;
-      const corners=[[cx-a,cy-b,z],[cx+a,cy-b,z],[cx+a,front,z],[cx-a,front,z]];
-      if(glade)corners.push(...corners.splice(0,[1,3,2,0][index]));
-      face(...corners,mat.bed);
-      const seed=x+side*7+end*17;
+    // Extents in each reflected quarter, measured from the arena centre.
+    // The last two pockets meet at a through road. Extend the camps under
+    // the foot of the walls rather than ending on an inset oval.
+    const north=end<0,west=side<0;
+    const [reach,mouth]=north?campCorner.north:campCorner.south;
+    const beds=[
+      [246,430,202,north?378:397], [246,430,12,201],
+      [68,reach,mouth,north?462:502],
+      [431,565,north?81:94,north?264:279],
+      [5,245,north?181:198,mouth-1]
+    ];
+    for(const [index,[l,r,t,bottom]] of beds.entries()){
+      const x=(l+r)/2,y=(t+bottom)/2;
+      const [cx,cy]=pos(x,y),a=(r-l)*k/2,b=(bottom-t)*m.sy/2,z=.064;
+      // Cut the shared corner once. The two pieces of the crystal bed
+      // share UVs on the seam and never overlap the neighbouring camp.
+      function patch(left,right,from,to){
+        const plan=[[left,from],[right,from],[right,to],[left,to]];
+        // Reflection across one axis reverses winding. Keep every normal up.
+        if(west!==north)plan.reverse();
+        const points=plan.map(([u,v])=>[...pos(u,v),z]);
+        const uv=plan.map(([u,v])=>{
+          const s=(u-l)/(r-l),row=(v-t)/(bottom-t);
+          return [west?1-s:s,north?1-row:row];
+        });
+        if(index===1)uv.push(...uv.splice(0,2));
+        if(index===0&&west)for(const p of uv)[p[0],p[1]]=[p[1],1-p[0]];
+        surface=mat.bed;
+        for(const [i,j] of [[1,2],[2,3]])
+          tri(points[0],points[i],points[j],1,null,[uv[0],uv[i],uv[j]]);
+        surface=mat.floor;
+      }
+      if(index===0){
+        patch(l,r,t,mouth);
+        patch(reach,r,mouth,bottom);
+      }else patch(l,r,t,bottom);
+      if(index===4)continue;
+      const seed=[350,354,166,493][index]+side*7+end*17;
       for(const [i,t] of [2.26,2.52,4.14,5.55].entries()){
         const theta=t+.27*Math.sin(seed+t);
         const u=cx+side*a*.76*Math.cos(theta),v=cy+end*b*.76*Math.sin(theta);
@@ -873,9 +899,44 @@ export function terrainMesh(layout){
         }
       }
     }
+    // Low grass follows the open side of each camp. Leave the middle
+    // clear. Stagger each clump and alternate its silhouette and size.
+    const delta=north?0:22;
+    const fringe=[
+      [97,444+delta,32],[86,422+delta,26],[88,393+delta,36],
+      [96,370+delta,29],[109,358+delta,26],[123,351+delta,42],
+      [144,344+delta,35],[163,339+delta,36],[182,342+delta,25],[197,337+delta,37],
+      [217,345+delta,24],[226,364+delta,32],[236,388+delta,24],
+      [reach-27,420+delta,39],[221,449+delta,29],[136,450+delta,31],[109,451+delta,38],
+      [488,98+delta*.5,36],[463,113+delta*.5,32],[451,132,27],
+      [443,164,43],[443,194,30],[453,217,27],[471,235,41],
+      [507,240,29],[538,228,28],[544,195,31],[546,134,37],
+      [106,245+delta,18],[124,242+delta,24],[157,244+delta,26],
+      [317,249+delta,26],[342,242+delta,29],[378,250+delta,22],
+      [390,329,25],[310,344,24],[304,103,23],[339,44+delta*.5,22],
+      [379,51+delta*.5,31],[392,119,27],[366,155+delta*.5,32],
+      [108,364+delta,19],[91,404+delta,29],[204,352+delta,21],
+      [170,449+delta,21],[224,381+delta,26],[450,175,27],
+      [496,245+delta*.5,25],[524,102+delta*.5,31],
+      [reach-19,387+delta,35],[reach-43,355+delta,33],[reach-59,344+delta,29]
+    ];
+    for(const [i,[col,row,size]] of fringe.entries()){
+      const seed=i*17+side*7+end*13;
+      const [x,y]=pos(col+2*Math.cos(seed),row+2*Math.sin(seed));
+      const w=k*size*(1.34+.23*Math.sin(seed*3));
+      const h=w*(.40+.053*Math.cos(seed*2));
+      const foot=y+h*(.15+.09*Math.sin(seed));
+      prop(x,foot,.25,Math.sin(seed)>.1?w:-w,h,
+        Math.sin(seed*5)>.15?mat.sedge:mat.bracken);
+      // A soft solid contact under the blades, with no hollow centre.
+      const base=foot-h*.25;
+      const ellipse=circle([0,0],1,10).map(([a,b])=>[x+a*w*.49,base+b*h*.33,.21]);
+      for(const [j,p] of ellipse.entries()){
+        tri([x,base,.21],p,ellipse.at(j-1),0,[.44,0,0]);
+      }
+    }
     // Local details sit on the wall returns, outside the entrance paths.
     const [postX,postY]=pos(558,end<0?177:130);
-    const north=end<0,west=side<0;
     const top=m.settings.wall*m.settings.scale/100;
     if(north&&west){
       // Fishing gear beside the left shore, out of the stair entrance.

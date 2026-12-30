@@ -13,13 +13,15 @@ export const surface={
   frostGun:57,frostChain:58,frostWest:59,frostEast:60,frostPanel:61,frostReturn:62,
   frostBow:63,frostPort:64,gemPier:65,gemGate:66,gemVault:67,gemLode:68,gemFacet:69,gemWall:70,
   snowLedge:71,bloomLedge:72,dragon:73,mooring:74,anchorWreck:75,redRun:76,shard:77,mapleFace:78,
-  fernBank:79,flatBank:80,lilyBank:81,geode:82
+  fernBank:79,flatBank:80,lilyBank:81,geode:82,sedge:83,bracken:84
 };
 // Survey offsets of the wreck's waterline. Both the rock and the
 // broken reflection below its lantern scale with the map.
 export const wreck={x:538,y:506,width:146,height:96};
 export const fountain={x:-657,y:-145,width:119,height:169};
 export const grotto={x:681,y:311,width:154,height:192};
+// Shared corner where the portal clearing meets the nearest crystal bed.
+export const campCorner={north:[313,313],south:[284,338]};
 const cells=Object.entries(Object.assign({},...Object.values(walls)));
 const wallRects=cells.map(([name,[,,box]])=>
   `if(kind==${surface[name]})box=vec4(${box});`).join("\n      ");
@@ -66,13 +68,14 @@ float noise2(vec2 p){
   h=fract(h*(h+7.13));
   return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y)-.5;
 }
-vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone){
+vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone,out float shoulder){
   vec2 a=abs(loc);
   vec2 zone=smoothstep(vec2(-115.),vec2(115.),loc);
   vec4 plan=textureGrad(routes,loc/1280.+.5,dx/1280.,dy/1280.);
   vec2 phase=(plan.rg*255.-128.)/127.;
   float lateral=(plan.b*255.-128.)*.5;
   float edge=(.5-plan.a)*64.;
+  shoulder=edge;
   float grit=noise2(loc*.47),wash=noise2(loc*.084);
   float weather=wash*2.7+grit*.84+noise2(loc*.029)*4.;
   float width=1.-smoothstep(-9.,8.,edge+weather*1.65);
@@ -122,7 +125,7 @@ vec3 layFloor(vec2 loc,vec2 dx,vec2 dy,vec3 oak,out vec4 stone){
   color*=1.-.38*lineAt(groove,.22,aa+.38)-.08*lineAt(groove,.5,2.);
   vec3 trim=mix(vec3(.39,.192,.076),vec3(.39,.43,.50),zone.x*(1.-zone.y*.45));
   float wear=smoothstep(.012,.065,rock.g+grit*.025+wash*.046);
-  color=mix(color,trim,lineAt(groove+1.1,.15,aa)*wear*.77);
+  color=mix(color,trim,lineAt(groove+1.1,.15,aa)*wear*.29);
   color+=vec3(.028,.023,.013)*lineAt(groove+2.,.09,aa+.23)*wear;
 
   // Timber remains on the seaward galleries, outside the footpaths.
@@ -231,6 +234,7 @@ void main(){
   vec2 p=uv;
   bool paving=kind==${surface.floor}||kind==${surface.bed};
   vec4 stone=vec4(0.);
+  float shoulder=0.;
   if(paving||kind==${surface.terrace})p=world.xy/(unit*157.);
   else if(kind==${surface.outcrop})p=world.xy/(unit*39.);
   else if(kind==${surface.skirt})p=vec2((world.x+world.y)*.0015,world.z*.0025);
@@ -262,41 +266,63 @@ void main(){
   if(painted){
     if(paving||kind==${surface.terrace}){
       vec3 oak=textureGrad(parquet,p,dx,dy).rgb;
-      texel.rgb=paving?layFloor(loc,du,dv,oak,stone):terraceFloor(oak,su,sv);
+      texel.rgb=paving?layFloor(loc,du,dv,oak,stone,shoulder):terraceFloor(oak,su,sv);
       if(kind==${surface.bed}){
-        // Taper into the same shaded paving under the foliage. Domain
-        // offsets are fixed to the map, so individual beds fray differently.
+        // The road field is measured in chart units. It cuts a continuous
+        // open path through each painting, including at the forks.
         vec2 cell=step(vec2(0.),loc);
-        vec2 q=uv-.5;
-        vec2 jitter=vec2(noise2(loc*.068),noise2(loc.yx*.067+7.));
-        bool glade=cell.x+cell.y==0.;
-        vec2 sampleUV=clamp(uv+(glade?.024:.052)*jitter,.007,.993);
-        vec4 patchColor=textureGrad(biomes,(cell+sampleUV)*.5,su*.5,sv*.5);
-        float radius=length(q*2.);
-        float fringe=noise2(loc*.24)*.19+jitter.x*.24+.21*noise2(loc*.031);
-        float coverage=smoothstep(.03,.93,patchColor.a)*(1.-smoothstep(.64,1.04,radius+fringe));
-        vec3 soil=patchColor.rgb*mix(vec3(.81,1.01,.68),vec3(.87,.64,.78),cell.y);
-        float cracks=1.-smoothstep(.017,.041,texel.g);
-        float scatter=smoothstep(.52,.92,radius)*smoothstep(.12,.48,jitter.y+noise2(loc*.62));
-        coverage=max(coverage,scatter*(.51+cracks*.49)*(1.-smoothstep(.8,.99,radius)));
-        soil*=.9+.3*noise2(loc*.035);
-        if(glade){
-          // Sunlit blades under the NW canopy, with enough edge coverage
-          // for the hand-painted ferns to reach the wall.
-          soil=patchColor.rgb*vec3(2.87,2.38,1.42)*mix(.77,1.,smoothstep(360.,440.,max(-loc.x,-loc.y)));
-          radius=mix(radius,2.*max(abs(q.x),abs(q.y)),.63);
-          coverage=smoothstep(.02,.91,patchColor.a)*(1.-smoothstep(.76,1.05,radius+fringe*.64));
+        vec2 jitter=vec2(noise2(loc*.058),noise2(loc.yx*.067+7.));
+        vec2 sampleUV=clamp(uv+.018*jitter,.012,.988);
+        vec4 paint=textureGrad(biomes,(cell+sampleUV)*.5,su*.5,sv*.5);
+        vec2 p=abs(loc);
+        vec2 joinAt=loc.y<0.?vec2(${campCorner.north}):vec2(${campCorner.south});
+        bool behindWall=p.y>=joinAt.y&&p.x<joinAt.x;
+        bool sideCamp=p.x>430.;
+        bool camp=behindWall||sideCamp;
+        bool shortWall=p.x<246.&&!behindWall;
+        // A broad uneven fringe on exposed sides shrinks to a narrow
+        // feather where the turf tucks under a wall.
+        vec2 limit=min(uv,1.-uv);
+        float fringe=noise2(loc*.24)*3.1+jitter.x*4.2+noise2(loc*.031)*8.;
+        float rim=min(limit.x,limit.y);
+        float corner=length(max(vec2(.26)-limit,0.));
+        float cutoff=max(0.,corner-(camp?.208:.17))*155.;
+        float inner=rim*155.-cutoff;
+        // The mouths facing a portal taper away from the return wall.
+        if(behindWall){
+          float opening=(loc.y<0.?392.:414.)-p.y;
+          inner=min(inner,p.x-76.-.79*max(0.,opening));
+          inner=min(inner,joinAt.x-p.x-4.-.95*max(0.,opening));
+        }else if(!sideCamp&&!shortWall){
+          // Feather across the inside corner of the L, which has no UV
+          // border of its own. Leave a strip of stone below the wall.
+          vec2 offset=(p-joinAt)*vec2(1.,-1.);
+          float setback=max(offset.x,dot(offset,vec2(.6,.8)));
+          inner=min(inner,setback);
+          rim=min(rim,setback/155.);
         }
-        if(cell.x>cell.y)soil*=vec3(.63,1.35,1.75);
-        // Keep the darker earth and scattered gold leaves legible
-        // inside the crystal beds. Reserve red loam for the outer camps.
-        if(cell.y>cell.x){
-          float camp=smoothstep(417.,470.,-loc.x)+smoothstep(363.,418.,loc.y);
-          soil*=mix(vec3(.83,.88,.92),vec3(1.13,.85,.82),min(1.,camp));
+        if(sideCamp)inner=min(inner,p.x-425.-.41*abs(p.y-179.));
+        float coverage=smoothstep(.002,.048,rim)
+          *smoothstep(-4.,camp?8.:16.,min(inner,shoulder)+fringe*1.55);
+        vec3 soil=paint.rgb;
+        if(cell.x+cell.y==0.)soil*=vec3(2.87,2.38,1.42);
+        else if(cell.x>cell.y){
+          // Keep the high snow streaks softer than the hero's silhouette.
+          soil=soil*vec3(1.13,1.24,1.12)/(1.+soil.g*1.75)+vec3(.009,.021,.021);
+          float dust=noise2(loc*.115)+.53*noise2(loc*.29)+.32*noise2(loc*.98);
+          float drift=smoothstep(.15,.55,dust+.47*noise2(loc*.052));
+          soil*=.9+.34*dust;
+          soil+=vec3(.044,.094,.105)*drift;
         }
-        float shade=1.-(glade?.14:.33)*exp(-abs(radius+.42*fringe-.79)*14.);
-        coverage*=1.-smoothstep(.46,.498,max(abs(q.x),abs(q.y)));
-        texel.rgb=mix(texel.rgb,soil,coverage)*shade;
+        else if(cell.y>cell.x)soil*=vec3(1.13,.91,.86);
+        else soil*=vec3(.98,.94,1.1);
+        soil*=.96+.19*noise2(loc*.035);
+        coverage*=smoothstep(.06,.91,paint.a);
+        if(shortWall)coverage*=.71;
+        if(!camp&&cell.y>0.)coverage*=.9;
+        // Worn stone darkens just where the grass starts.
+        texel.rgb*=1.-.68*coverage*(1.-coverage);
+        texel.rgb=mix(texel.rgb,soil,coverage);
         stone.w*=1.-coverage;
       }
       if(kind==${surface.terrace}&&loc.x>0.){
@@ -350,6 +376,13 @@ void main(){
       vec2 q=uv;
       q.x+=.006*sin(clock*1.72+world.x/unit*.035)*(1.-q.y);
       texel=textureGrad(reefs,(clamp(q,.009,.99)+vec2(0,1))*.5,su*.5,sv*.5);
+    }
+    else if(kind==${surface.sedge}||kind==${surface.bracken}){
+      vec2 q=uv;
+      q.x+=.009*(1.-q.y)*sin(clock*1.41+loc.x*.051+loc.y*.013);
+      vec2 origin=vec2(1764.,kind==${surface.sedge}?340.:465.);
+      vec2 span=vec2(268.,94.);
+      texel=textureGrad(crest,(origin+span*clamp(q,.005,.995))/2048.,su*span/2048.,sv*span/2048.);
     }
     else if(kind>=${surface.palm}){
       vec2 q=uv;
@@ -544,6 +577,11 @@ void main(){
       float glow=.9+.1*sin(clock*2.+loc.x*.051);
       rgb=wood*.087+vec3(.002,1.14,.91)*glow*smoothstep(.017,.32,wood.g)*(1.-.7*uv.y);
     }
+    else if(kind==${surface.sedge}||kind==${surface.bracken}){
+      vec3 north=mix(vec3(.41,.64,.084)*grain,wood*.93,zone.x);
+      vec3 south=mix(vec3(1.,.165,.08),vec3(.49,.26,1.04),zone.x)*grain;
+      rgb=mix(north,south,zone.y)*(1.-.52*uv.y);
+    }
     else if(kind>=${surface.planter})rgb=wood*vec3(.87,.86,.92);
     else if(reef){
       float moss=smoothstep(.002,.04,wood.g-wood.b);
@@ -608,7 +646,7 @@ export async function uploadMaterials(gl,program,signal){
   }
   signal.onabort=()=>worker?.terminate();
   try{
-    const versions={cooper:5,biomes:3,orrery:3,haven:2,lumen:2};
+    const versions={cooper:5,biomes:4,routes:3,crest:2,orrery:3,haven:2,lumen:2};
     // Fetch compressed bytes together, decode only one 4K bitmap at a time.
     const files=await Promise.all(assets.map(async name=>{
       const file=name==="routes"?"routes.png":name==="reliefMap"?"relief.webp":name+".webp";

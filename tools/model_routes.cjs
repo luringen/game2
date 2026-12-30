@@ -17,21 +17,18 @@ function routes(){
     const cross=south?215:201, arch=south?417:416;
     const inner=south?109:87, high=south?342:321;
     const lane=[[0,high+35],[61,high+2],[130,high-3],[205,high-12],
-                [250,high-62],[298,cross+3],[360,cross-3],[418,161],
-                [441,inner],[418,30],[371,-1],[301,-1]];
+                [250,high-62],[298,cross+3],[360,cross-3],[402,161],
+                [405,inner],[406,30],[371,-1],[301,-1]];
     const map=([x,y])=>[x,sign*y-1.5];
     const branch=[[0,arch],[0,high+35],[south?7:13,high-9],[south?32:-3,cross+53],[south?56:-31,cross-4]];
     network.push([23,[...lane.slice(1).reverse().map(([x,y])=>[-x,y]),...lane].map(map)]);
     network.push([24,branch.map(map)]);
     for(const side of [-1,1]){
       const stroke=(w,pts)=>network.push([w,pts.map(([x,y])=>map([side*x,y]))]);
-      // Stair landings, the covered walk, the west/east shrines and the
-      // return beside each of the two isolated short walls.
-      stroke(20,[[414,429],[412,370],[432,305],[428,256],[403,cross+19],[360,cross-3]]);
-      stroke(20,[[south?273:258,471],[271,417],[248,363],[205,high-12]]);
+      // Keep the lane on the open side of the battery end posts.
+      // The walled camps and the recess behind the spire stay unpaved.
+      stroke(20,[[414,429],[412,370],[414,305],[402,264],[394,cross+19],[360,cross-3]]);
       stroke(22,[[308,cross+1],[270,cross-3],[219,cross-25],[188,cross-34],[132,cross-4]]);
-      stroke(15,[[382,cross-9],[432,182],[493,176]]);
-      stroke(16,[[130,high-3],[143,high+42],[164,high+86]]);
     }
   }
   network.push([23,[[-451,1.5],[-373,-1],[-309,-4],[-228,-6.5]]]);

@@ -2,7 +2,7 @@
 
 The four districts use the existing terrain renderer, depth buffer and local lights.
 The master rectangles in [model-wall-atlas.js](../../js/model-wall-atlas.js) are shared by the baker and the shader.
-Rebuild with `node tools/bake_model_map.cjs cooper haven lumen orrery biomes` and check with `node tools/test_model_map.mjs`.
+Rebuild with `node tools/bake_model_map.cjs cooper haven lumen orrery biomes crest` and check with `node tools/test_model_map.mjs`.
 
 The art below was generated from the supplied in-game concepts. Widths and heights are in pixels.
 The runtime column gives the size of one region in a 4096 × 4096 WebP after the learned 2× pass on each 2048 × 2048 master.
@@ -24,7 +24,12 @@ The stair cheeks and diagonal use the shorter gemFacet painting.
 The northwest walls use separate stone and lantern sections. The net,
 cleats, line and crate share [one painting](rigging.png). The old rootarch,
 rootspine and rootwall paintings are archived. The [glade](glade.png) occupies
-the northwest cell of biomes (1254 × 1254 original, 2048 × 2048 runtime).
+the northwest cell of biomes. The other cells contain [rime](rime.png),
+[loam](loam.png) and [indigo](indigo.png). Each 1254 × 1254 original occupies
+2048 × 2048 in the runtime image. The [sedge](sedge.png) painting is
+1254 × 1254, packed at 536 × 536 in crest. Each of the two grass
+silhouettes uses a 536 × 188 strip of this cell.
+
 Slate shelves skirt the north and west shores of the garden. The spring
 empties into the western sea. The amethyst grotto sits on the southeast
 coast above the wreck. Both use a cyan mask for the water and pick up
@@ -82,6 +87,30 @@ My image is a screenshot of a wall in my own game Dreadwake. Make a production t
 
 ```text
 Using my attached game screenshot as an exact style and palette guide, repaint ONLY the lush grass in the top half of the image into one large isolated island of short green turf, for my hand-painted pirate fantasy game. Square high resolution texture. Orthographic straight down view. The grass patch should be nearly square with irregular rounded corners, occupy almost the entire square, little transparent margin along every edge. Paint a dense bed of fine individual deep forest-green grass blades, mossy olive and yellow-green highlights, readable directional brushstrokes like the top half of my screenshot, soft glints of sunlight, richly shadowed forest green edges, lush living texture. Slightly windswept tufts of short grass, a few beautiful feathery fern fronds with individual leaflets sweeping in from lower left, smaller fern fronds top right, some groups of VERY tiny buttercups and a few very small white wildflowers with yellow centers low along the edges. Keep most of the picture simply beautiful textured grass. Open quiet grass in middle for player characters. Crisp stylized painterly fantasy MOBA game, vibrant greens but not neon. Transparent outside area, fine irregular fringe of individual grass blades, no border, no hard outline. No stone, NO path, no stakes, no walls, no fence, no props, no anchor, no lanterns, no tree, no HUD, no letters, no characters, absolutely nothing but grass and those little flowers and ferns. This will be the new terrain for the grassy area in my attached concept.
+```
+
+### [rime.png](rime.png)
+
+```text
+From my own game concept, repaint ONLY the frost-blue meadow ground in the centre of my image as ONE SQUARE TOP DOWN TERRAIN TEXTURE, 1:1, four edges completely filled with meadow ground tone to all edges of the image. No UI, character, text, icons, stones, wall, chains, ropes, trim, borders, paths, or any other assets. Just the rich hand-painted texture of dusty teal-blue frozen ground covered in low wind swept arctic blue grass. Preserve the reference colors, dark dusty desaturated petrol blue-grey base in the centre with irregular painterly patches of frosty light blue short grass, airy low wisps of snow here and there, and in irregular groups by the sides a few gracefully curved darker silvery ice blue tufts and delicate fern leaves. The same perspective, broad brushwork and scale as the meadow in the concept, viewed flat looking down. Focus on an open richly painted velvety turf, slightly more contrast and tufts near the sides, still plenty of grass in the middle. Sharp and crisp, dark, clean readable stylized high quality fantasy MOBA terrain. No empty background, no shape, NO rim or circle. Let this art blend and run off the sides seamlessly. Cool blue frosty grass everywhere right to the edges. Top-down texture, square.
+```
+
+### [loam.png](loam.png)
+
+```text
+My game material sheet is the visual style and palette reference. Repaint ONLY the lower left autumn ground as a single completely filled square top down terrain texture. Full bleed, no transparency, ends extend beyond the canvas. No other seasons! No circle, rope, rim, fancy edging, paths, lines or borders. Just luxurious finely brush-painted burgundy forest floor in a pirate fantasy MOBA. Centre 65 percent open russet earthy loam, rich yet soft with patches of moss, beautiful subtle fine short wine red and warm brown grass, scattered tiny irregular groupings of fallen maple leaves in amber, crimson, vermilion and red. Some fringes of denser taller rusty red long grasses and ferns near the outer edges of the image. Keep the centre muted, darker and not busy so heroes can fight. Very high quality handpainted, controlled values, no bright yellow, no trunks or trees or big rocks. Rich deep autumn colors, diffuse overall light, seamless expanse of ground, flat facing down orthographic, no horizon, crisp at full resolution, square format.
+```
+
+### [indigo.png](indigo.png)
+
+```text
+My game material sheet is the visual style and palette reference. Repaint ONLY the lower right indigo ground as a single completely filled square top down terrain texture. Full bleed, no transparency, ends extend beyond the canvas. No other seasons! No circle, rope, rim, fancy edging, paths, lines or borders. Just luxurious finely brush-painted indigo blue velvet moss and tufts of feathery violet grass in a pirate fantasy MOBA. Centre 65 percent open slightly desaturated natural inky indigo earthy loam, rich yet soft with patches of midnight blue moss, beautiful subtle fine short iris grass, scattered tiny irregular groupings of periwinkle star flowers with yellow centers and small violet leaves and two small tiny shards of amethyst out by the upper right edge. Tall dark purples and fern tips at outer edges of the image. Keep the centre muted, darker and not busy so heroes can fight. Very high quality handpainted, controlled values, no trunks or trees or big rocks. Rich deep amethyst colors, diffuse overall light, seamless expanse of ground, flat facing down orthographic, no horizon, crisp at full resolution, square format.
+```
+
+### [sedge.png](sedge.png)
+
+```text
+My game concept is a visual palette and brushwork reference. Make a fully transparent sprite sheet of FROST BLUE GRASS from my ground edges and nothing else. Exactly TWO separate tufts arranged VERTICALLY, one above the other, nice clear transparent space between. SQUARE canvas. Both clumps wide enough to occupy about 90% canvas width, height 38% canvas each. Each is a thin low bushy group of feathery wild grass growing together, seen from above in the same fixed MOBA perspective as in the picture. Upper clump consists of an irregular shared group of 5 small, wild arcing sedge tufts of dusty dark steel blue blades of grass with icy light turquoise-blue frosted tips. Lower group: 3 lush plump tufts with loose slender leaves interwoven with a couple small fern leaves sweeping out, dark arctic teal underneath and delicate icy blue tips. Like the long curved grass by the walls in the inspiration, stylized and handpainted, well defined elegant strokes, avoid over-detailing. Sprites for blending into a meadow edge. No terrain, absolutely no rocks or ground, no UI or letters, no cast shadows or lines, no roots or frost on soil, no snow piles, no background. Whole blade tips in frame and space all round. Transparent background, do not crop out any of the grass tips.
 ```
 
 ### [rigging.png](rigging.png)
