@@ -19,14 +19,7 @@ const granite=0,metal=1,timber=2,glass=3,carpet=4,tiles=5,sea=6,bronze=7,blade=8
 const sq=(x,y)=>[cos(x)*y,sin(x)*y,0];
 const tint=c=>[(c>>16)/255,(c>>8&255)/255,(c&255)/255];
 
-// WebGL derivatives and implicit texture LOD operate on 2x2 fragment quads.
-// Retain the same neighbours at each world location, even when panning by
-// one pixel. Guard pixels cover bilinear sampling at both ends of the crop.
-export function shipRaster(x,y,w,h,width,height){
-  const dx=w/width,dy=h/height;
-  const left=(2*Math.floor(x/(2*dx))-1)*dx,top=(2*Math.floor(y/(2*dy))-1)*dy;
-  return [left,top,(width+4)*dx,(height+4)*dy,width+4,height+4];
-}
+export {shipRaster} from "./world-raster.js";
 
 // One indexed batch for opaque geometry. No scene-graph traversal per frame.
 export function buildQuay(wick,room={kind:'dm',width:3292,height:2440}){

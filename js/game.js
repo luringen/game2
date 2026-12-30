@@ -3988,7 +3988,7 @@ export class Game {
       bannerSub: this.linkLost ? "Room connection lost" : !this.chase && this.player.respawn > 0 ? `Back in ${this.player.respawn.toFixed(1)} s` : "",
       musicMuted: !!sfx.musicMuted,
       musicVolume: sfx.musicVolume ?? 0.4,
-      crosshair: { x: mouse.cssX, y: mouse.cssY },
+      crosshair: { x: mouse.cssX, y: mouse.cssY },nativeSight:this.nativeSight,
       roomCode: "",
       shareLink: this.shareLink,
       chat: this.chat,

@@ -7,6 +7,8 @@ Use python server.py --hosted for the dedicated dreadwake.cloud origin.
 
 import asyncio
 import gzip
+import os
+import re
 import zlib
 from functools import lru_cache
 import heroes, harbor, combat
@@ -4126,6 +4128,28 @@ def accepts_gzip(value):
     return False
 
 
+def public_index(target, zipped):
+    # Edge caches can give individual JS files different lifetimes. Version
+    # the whole module graph, including lazy imports, on each page load.
+    # Only changed files get new URLs. Scandir provides mtimes on Windows.
+    source = target.read_text(encoding="utf-8")
+    modules = {}
+    with os.scandir(ROOT / "js") as entries:
+        for entry in entries:
+            if not entry.name.startswith(".") and entry.name.endswith(".js") and entry.is_file():
+                path = "./js/" + entry.name
+                modules[path] = f"{path}?v={entry.stat().st_mtime_ns:x}"
+    mapping = json.dumps({"imports": modules}, sort_keys=True).replace("<", "\\u003c")
+    head, start, tail = source.partition('<script type="importmap">')
+    _, end, tail = tail.partition("</script>")
+    def stylesheet(match):
+        path = match[1]
+        return f'href="{path}?v={(ROOT / path).stat().st_mtime_ns:x}"'
+    head = re.sub(r'href="(css/[\w./-]+\.css)(?:\?[^"]*)?"', stylesheet, head)
+    body = (head + start + mapping + end + tail).encode()
+    return gzip.compress(body, compresslevel=2, mtime=0) if zipped else body
+
+
 async def serve_static(writer, url_path, headers=None, keep=False):
     if url_path=="/storage":
         info={"accounts":(HOSTED or not TUNNEL) and accounts.available(),"heroProtocol":HERO_PROTOCOL,"deckHeight":DM_H}
@@ -4162,11 +4186,16 @@ async def serve_static(writer, url_path, headers=None, keep=False):
     stat = target.stat()
     ext = target.suffix.lower()
     local_index = LOCAL_ONLY and target.name == "index.html"
+    live_index = TUNNEL and target.name == "index.html"
     zipped = (not local_index and stat.st_size >= 1024 and
               ext in (".json",".js",".css",".svg",".html") and
               accepts_gzip(headers.get("accept-encoding","")))
     tag = f'"{stat.st_mtime_ns:x}-{stat.st_size:x}-{int(zipped)}-{int(local_index)}"'
     cache = "no-cache" if ext in (".html",".js",".css",".json") else "max-age=3600"
+    if live_index:
+        body = await asyncio.to_thread(public_index, target, zipped)
+        tag = f'"{hashlib.sha256(body).hexdigest()}"'
+        cache = "no-store"
     connection = "keep-alive" if keep else "close"
     common = (f"ETag: {tag}\r\nVary: Accept-Encoding\r\nCache-Control: {cache}\r\n"
               f"Connection: {connection}\r\n\r\n")
@@ -4175,7 +4204,9 @@ async def serve_static(writer, url_path, headers=None, keep=False):
         await writer.drain()
         return keep
     encoding = ""
-    if zipped:
+    if live_index:
+        encoding = "Content-Encoding: gzip\r\n" if zipped else ""
+    elif zipped:
         body = await asyncio.to_thread(compressed_asset,target,stat.st_mtime_ns,stat.st_size)
         encoding = "Content-Encoding: gzip\r\n"
     else:

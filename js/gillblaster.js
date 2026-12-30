@@ -129,6 +129,7 @@ const fragment=`#version 300 es
 precision highp float;
 uniform sampler2D pigment,detail,finish;
 uniform sampler2D gearColor,gearNormal,gearMetal;
+uniform bool guard;
 flat in int gear;
 in vec3 N,P;
 in vec2 tex,local;
@@ -143,6 +144,13 @@ void main(){
     material=texture(gearMetal,tex).gb;
   }else{
     base=texture(pigment,tex).rgb;
+    // Southern guards reuse the same rigs. Tint the cool cloth and armour
+    // while preserving gold trim, neutral fur and the bow's own material.
+    if(guard&&tint.r>.7){
+      float cool=smoothstep(.01,.17,max(base.b,base.g)-base.r);
+      vec3 dye=tint.b<.2?vec3(1.38,.49,.19):tint;
+      base=mix(base,dye*max(base.g,base.b),.88*cool);
+    }
     bump=texture(detail,tex).rgb*2.-1.;
     material=texture(finish,tex).gb;
   }
@@ -167,7 +175,8 @@ export const loadGillblaster=()=>loadGuard("gillblaster",gillRig,pivot,height);
 export const loadTideclaw=()=>loadGuard("tideclaw",tideclawRig,[0,0,-.95],1.90);
 
 export async function crewAsset(name){
-  const response=await fetch("img/harbor/"+name+".json");
+  const combo=name==="jade"||name==="frostguard";
+  const response=await fetch("img/harbor/"+name+".json"+(combo?"?v=punch1":""));
   if(!response.ok)throw Error("Missing rig "+name);
   const asset=await response.json(),{body}=asset;
   const images=await Promise.all(["color","normal","metal"].map(async key=>{
@@ -200,6 +209,7 @@ export async function loadGuard(name,rig,origin,scale,weapon){
     const program=await linkAsync(gl,vertex,fragment);
     gl.useProgram(program);
     gl.uniform1f(gl.getUniformLocation(program,"weaponJoint"),joint);
+    gl.uniform1i(gl.getUniformLocation(program,"guard"),rig!==gillRig&&rig!==tideclawRig);
     gl.uniform4f(gl.getUniformLocation(program,"modelSpace"),...origin,scale);
     const target=gl.TEXTURE_2D,textures=[];
     for(const [i,name] of ["pigment","detail","finish","bones"].entries()){

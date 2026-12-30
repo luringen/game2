@@ -298,7 +298,7 @@ class TestModelMap(unittest.TestCase):
                 far = tuple((x+y)/2 for x,y in zip(q,r))
                 self.assertTrue(c.nav.clear(near,far))
         self.assertEqual(harbor.ISLANDS["model"].model["settings"]["scale"],80)
-        self.assertEqual(len(self.room["battle"].units),52)
+        self.assertEqual(len(self.room["battle"].units),100)
         self.assertEqual(self.chart.nav.height(*self.chart.model["rings"][0]),0)
         for v in (float("nan"),None,False,{},-1,1e100):
             with self.assertRaises(ValueError):
@@ -424,25 +424,34 @@ class TestModelMap(unittest.TestCase):
         self.send(c.runes[0],4)
         self.assertEqual(server.position(self.actor),c.runes[0])
 
-    def test_northern_watches(self):
+    def test_watch_formations(self):
         for scale in (80,100,125):
             chart = harbor.model_chart({"scale":scale})
-            camps = chart.camps[4:]
-            self.assertEqual([camp["clan"] for camp in camps], ["jade","jade","frost","frost"])
-            for camp in camps:
-                x,y = camp["center"]
-                self.assertLess(y,chart.size/2)
-                self.assertEqual(x<chart.size/2, camp["clan"]=="jade")
-                self.assertEqual(camp["mechanics"], ["swabbie"]*4+["gunner"]*4)
-                self.assertEqual(len(set(camp["spawns"])),8)
-                for p in camp["spawns"]:
-                    self.assertTrue(chart.nav.walk(*p))
-                    self.assertTrue(chart.nav.clear(p,camp["center"]))
+            self.assertEqual([len(c["groups"]) for c in chart.camps], [1]*4+[2]*8)
+            self.assertEqual([c["center"] for c in chart.camps[:4]], chart.model["rings"])
+            guards = {}
+            homes = set()
+            for u in harbor.inhabitants(chart.camps):
+                p = u["home"]
+                self.assertNotIn(p,homes)
+                homes.add(p)
+                x,y = u["guard"]
+                clan = ("jade","frost","ember","amethyst")[2*(y>chart.size/2)+(x>chart.size/2)]
+                self.assertEqual(u["camp"]["clan"],clan)
+                guards.setdefault(u["guard"],[]).append(u["npc"])
+                self.assertTrue(chart.nav.walk(*p))
+                self.assertTrue(chart.nav.clear(p,u["guard"]))
+                a = u["rest_angle"]
+                depth = (p[0]-x)*math.cos(a)+(p[1]-y)*math.sin(a)
+                self.assertEqual(depth>0,u["npc"]=="swabbie")
+            self.assertEqual(len(guards),20)
+            for roles in guards.values():
+                self.assertEqual(roles,["swabbie"]*2+["gunner"]*3)
 
     def test_monster_combat(self):
         self.game.change_model({"monsters":True})
         battle = self.room["battle"]
-        self.assertEqual(len(battle.units),52)
+        self.assertEqual(len(battle.units),100)
         u = max(battle.units[:5],key=lambda actor:actor["x"])
         self.game.move(self.actor,(u["x"]+180,u["y"]))
         self.actor.update(safe=0)

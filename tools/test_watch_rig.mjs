@@ -8,11 +8,13 @@ for(const [i,name] of ["lizard","jade","feline","frostguard"].entries()){
   const pose=watchRig(data),names=Object.keys(data.anchors),gear=16*names.length;
   const bow=i%2===0,clan=i<2?"jade":"frost";
   assert.equal(tideLook("isle4-2",bow?"gunner":"swabbie",{4:{clan}}).model,7+i);
+  const south=i<2?"ember":"amethyst";
+  assert.equal(tideLook("isle10-2",bow?"gunner":"swabbie",{10:{clan:south}}).model,7+i);
   const f={seed:.35,step:.12,run:0,meshAngle:0};
   const frame=t=>{
     f.actionTime=t;
     const m=pose(f,0,false).slice();
-    assert.equal(m.length,gear+32);
+    assert.equal(m.length,gear+(bow?32:0));
     assert.ok(m.every(Number.isFinite),name+" at "+t);
     return m;
   };
@@ -24,26 +26,24 @@ for(const [i,name] of ["lizard","jade","feline","frostguard"].entries()){
     assert.equal(f.draw,0);
     assert.equal(after[gear+29],after[gear+13]);
   }else{
-    assert.ok(raised[gear+10]>.7);
-    assert.ok(frame(.04)[gear+10]<0);
-    // Transform each wrist from bind space. Both grips must track the
-    // shaft through the backswing, impact and recovery.
-    for(const t of [-1,-.28,-.16,-.08,0,.04,.16,.28,.5]){
-      const m=frame(t);
-      for(const [hand,side] of [["LeftHand",1],["RightHand",-1]]){
-        const offset=16*names.indexOf(hand),[x,y,z]=data.anchors[hand];
-        const gap=[0,1,2].map(j=>{
-          const k=offset+j;
-          const wrist=m[k]*x+m[k+4]*y+m[k+8]*z+m[k+12];
-          return wrist-(m[gear+12+j]+side*.154*m[gear+8+j]);
-        });
-        assert.ok(Math.hypot(...gap)<.15,name+" "+hand+" at "+t+" distance "+Math.hypot(...gap));
-      }
-    }
+    // The left hand swings across the chest before the right uppercut
+    // reaches forward (-Y) and up (+Z) at the damage event.
+    const wrist=(m,hand)=>{
+      const offset=16*names.indexOf(hand),[x,y,z]=data.anchors[hand];
+      return [0,1,2].map(j=>{
+        const k=offset+j;
+        return m[k]*x+m[k+4]*y+m[k+8]*z+m[k+12];
+      });
+    };
+    const idle=frame(Infinity),impact=frame(0);
+    assert.ok(wrist(raised,"LeftHand")[0]<wrist(idle,"LeftHand")[0]-.4);
+    const rest=wrist(idle,"RightHand"),hit=wrist(impact,"RightHand");
+    assert.ok(hit[1]<rest[1]-.3&&hit[2]>rest[2]+.15);
+    assert.deepEqual(frame(.36),idle);
   }
   f.run=1;f.blocked=true;
   const stunned=frame(.06);
   f.blocked=false;f.holdUntil=1;
   assert.deepEqual(frame(-.12),stunned);
 }
-console.log("Northern camp rigs, two-handed grips and arrow release OK");
+console.log("Watch rigs, unarmed punch combinations and arrow release OK");

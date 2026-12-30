@@ -68,7 +68,7 @@ def build(size, span, values, respawn):
                 (51, 551), (82, 564), (93, 594), (85, 639), (44, 663),
                 (28, 736), (37, 790), (26, 851), (48, 901), (83, 913),
                 (96, 948), (87, 984), (108, 1024), (143, 1047)]
-    solids, surfaces, rails, posts, spires, rings = [], [], [], [], [], []
+    solids, surfaces, rails, posts, spires, ring_sites = [], [], [], [], [], []
     floors, curves, stair_ids, side_camps = [], [], [], []
     def block(points, z=0):
         floors.append(z)
@@ -240,7 +240,7 @@ def build(size, span, values, respawn):
     for sign in (-1, 1):
         post(*local(sign*side_x,0),20,wall*1.12)
         for row in (-70,70):
-            rings.append(pt(*local(sign*142,row)))
+            ring_sites.append(local(sign*142,row))
 
     for name, row, direction in (("north",north,-1),("south",south,1)):
         landing = row+direction*62*run
@@ -263,35 +263,42 @@ def build(size, span, values, respawn):
     nav.planes = surfaces
     nav.arena = court
     camps = []
-    for i, (x,y) in enumerate(rings):
-        facing = 0 if x<size/2 else pi
-        spawns = [(x+dx*k,y+dy*sy) for dx,dy in ((0,-16),(-18,-5),(18,-5),(-11,12),(11,12))]
-        camps.append(dict(id=f"ring-{i}", name=f"Ring {i+1}", center=(x,y), size=(275,275),
-                          kind="small", biome=0, groups=[dict(center=(x,y),count=len(spawns),facing=facing)],
-                          spawns=spawns, mechanics=["swabbie" if i%2 else "gunner"]*len(spawns), difficulty=1,
-                          aggro=255, leash=480, reset=600, respawn=respawn, loot=["xp","coins"]))
-    # Keep the original ring IDs. Both northern biomes have a camp along
-    # the top road and one with two side entrances. Face the melee rank
-    # towards the lane and leave the archers a clear line past it.
-    for clan, biome, sign in (("jade",0,1), ("frost",1,-1)):
-        for side in (False,True):
-            def post_at(along, depth):
-                if side:
-                    u,v = 162-depth,430+along
-                else:
-                    u,v = 452+along,239-depth
-                return pt(642+sign*(u-642),v)
+    clans = (("jade","Jade Watch",1), ("frost","Frostguard",3),
+             ("ember","Ember Watch",2), ("amethyst","Amethyst Watch",0))
 
-            facing = (0 if sign==1 else pi) if side else pi/2
-            spawns = [post_at(a+shift,depth) for depth,shift in ((0,-5),(37,5))
-                      for a in (-60,-20,20,60)]
-            center = post_at(0,18)
-            camps.append(dict(id=clan+("-coast" if side else "-ridge"), clan=clan,
-                              name="Jade Watch" if clan=="jade" else "Frostguard",
-                              center=center, size=(190*k,165*sy), kind="small", biome=biome,
-                              groups=[dict(center=center,count=8,facing=facing)],
-                              spawns=spawns, mechanics=["swabbie"]*4+["gunner"]*4, difficulty=1,
-                              aggro=290, leash=500, reset=600, respawn=respawn, loot=["xp","coins"]))
+    def watch(index, location, packs, ring=False):
+        clan,name,biome = clans[index]
+        groups,spawns,roles = [],[],[]
+        # Each anchor is also a separate aggro, leash and respawn point.
+        # Columns are offsets across the rank, then towards the entrance.
+        for u,v,dx,dy in packs:
+            facing = (0 if dx>0 else pi) if dx else dy*pi/2
+            groups.append(dict(center=pt(u,v),count=5,facing=facing))
+            for across,depth in ((-11,12),(11,12),(-22,-8),(0,-8),(22,-8)):
+                spawns.append(pt(u+dx*depth-dy*across,v+dy*depth+dx*across))
+            roles.extend(["swabbie"]*2+["gunner"]*3)
+        center = tuple(sum(g["center"][j] for g in groups)/len(groups) for j in (0,1))
+        camps.append(dict(id=location if ring else clan+"-"+location,clan=clan,
+                          name=name,center=center,size=(275,275) if ring else (190*k,165*sy),
+                          kind="small",biome=biome,groups=groups,spawns=spawns,mechanics=roles,
+                          difficulty=1,aggro=255 if ring else 290,leash=480 if ring else 500,
+                          reset=600,respawn=respawn,loot=["xp","coins"]))
+
+    # Keep ring IDs and centres for the arena. All survey offsets scale
+    # with the same X/Y factors as the camp walls, including at 80%.
+    rings = [pt(x,y) for x,y in ring_sites]
+    for i,(x,y) in enumerate(ring_sites):
+        watch((0,2,1,3)[i],f"ring-{i}",[(x,y,0,1 if y<606.5 else -1)],True)
+    for i in range(4):
+        south,right = i>=2,i%2
+        dx,dy = (-1 if right else 1),(-1 if south else 1)
+        def column(x):
+            return 1284-x if right else x
+        # Leave room for the visible front wall below each clearing.
+        watch(i,"ridge",[(column(463 if south else 470),1028 if south else 182,0,dy),
+                         (column(360 if south else 362),982 if south else 199,dx,0)])
+        start = 680 if south else 350
+        watch(i,"coast",[(column(119),start+offset,dx,0) for offset in (36,118)])
     model = dict(controls=CONTROLS, settings=cfg, planes=surfaces, rails=rails, posts=posts,
                  floors=floors, arena=court, stairs=stair_ids, sy=sy, curves=curves,
                  sideCamps=side_camps, spires=spires, rings=rings, k=k)

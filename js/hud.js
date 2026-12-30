@@ -705,6 +705,6 @@ export function arenaHud(c,h,w,height){
       c.restore();
     }
   }
-  if(!h.touch&&!h.frozen&&h.crosshair)compassSight(c,h.crosshair,h.player.gold,h.hit,h.finisher);
+  if(!h.nativeSight&&!h.touch&&!h.frozen&&h.crosshair)compassSight(c,h.crosshair,h.player.gold,h.hit,h.finisher);
   c.restore();
 }

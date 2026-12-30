@@ -9,13 +9,17 @@ const liveries=[
   0x9652ba,0x505887,0xa12a5c, 0x7db346,0x27baa1,0x19a6c4,
   0xf55c46,0xca2047,0xee8d36, 0x4275e0,0x4caacf,0x8687ed
 ];
+const guards={
+  jade:[7,[.16,.94,.61]],frost:[9,[.42,.77,1.]],
+  ember:[7,[1.,.24,.12]],amethyst:[9,[.79,.33,1.]]
+};
 export function tideLook(id,role,camps){
   const camp=parseInt(id.slice(4),10),gun=role==="gunner";
   const fallback=gun?0:2;
   const clan=camps?.[camp]?.clan;
-  if(clan==="jade"||clan==="frost"){
-    const jade=clan==="jade";
-    return {model:(jade?7:9)+(gun?0:1),clan,fallback,tint:jade?[.16,.94,.61]:[.42,.77,1.]};
+  if(guards[clan]){
+    const [first,tint]=guards[clan];
+    return {model:first+(gun?0:1),clan,fallback,tint};
   }
   const pigment=liveries[camp]??0x539ac8;
   return {model:gun?5:6,fallback,tint:[pigment>>16,(pigment>>8)&255,pigment&255].map(n=>n/255)};
@@ -149,13 +153,13 @@ export function tideMeshes(buffer){
 }
 let render,loading,watch,installWatch;
 const capacity=144;
-// Only Model Map uses the northern camps. The other modes keep their
+// Only Model Map uses the guard clans. The other modes keep their
 // original two actors and never request the extra skins or weapons.
 export function loadWatch(){
-  if(!watch)watch=Promise.all([crewAsset("verdant"),crewAsset("runeforge")])
-    .then(([bow,hammer])=>Promise.all(["lizard","jade","feline","frostguard"].map((name,i)=>
-      loadGuard(name,watchRig,[0,0,-.95],1.9,i%2?hammer:bow))))
-    .catch(error=>{console.warn("Northern camp meshes unavailable",error);return []});
+  if(!watch)watch=crewAsset("verdant")
+    .then(bow=>Promise.all(["lizard","jade","feline","frostguard"].map((name,i)=>
+      loadGuard(name,watchRig,[0,0,-.95],1.9,i%2?null:bow))))
+    .catch(error=>{console.warn("Camp meshes unavailable",error);return []});
   return loadTidebound().then(()=>installWatch?.());
 }
 export function loadTidebound(fallback){

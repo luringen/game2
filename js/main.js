@@ -22,7 +22,7 @@ import {portMenu,preparePort,showPortPanel} from "./port.js";
 import {preferencesFor,mouseCode} from "./preferences.js";
 import {resolveKey} from "./controls.js";
 import { heroProtocol, versionError, authenticate, connectGame, logout } from "./net.js";
-import { musicButtonRect, musicVolumeRect, LOOKS } from "./draw.js";
+import { desktopSight, musicButtonRect, musicVolumeRect, LOOKS } from "./draw.js";
 
 const canvas = document.getElementById("game");
 const chatForm = document.getElementById("chat");
@@ -69,14 +69,16 @@ document.getElementById("continue-game").addEventListener("click", () => {
 });
 installTouch(input, game, openChat);
 const meter=graphics(game);
+const updateSight=desktopSight(canvas);
 const adapt=quality(game,document.getElementById("quality"));
 installConsole(game, input, closeChat);
 game.closeChat = closeChat;
 
 function pointerPos(event) {
-  const rect = canvas.getBoundingClientRect();
-  input.mouse.cssX=(event.clientX-rect.left)*game.cssW/rect.width;
-  input.mouse.cssY=(event.clientY-rect.top)*game.cssH/rect.height;
+  // #game fills the viewport. Aim uses CSS pixels, independent of the
+  // drawing buffer and UI scale. Avoid a layout read on every mouse move.
+  input.mouse.cssX=event.clientX;
+  input.mouse.cssY=event.clientY;
 }
 
 window.addEventListener("pointermove", (event) => {
@@ -347,7 +349,6 @@ function setBusy(busy) {
 function enterMatch() {
   lobby.classList.add("hidden");
   canvas.inert=false;
-  canvas.style.cursor = "none";
   if (document.activeElement) document.activeElement.blur();
   canvas.focus();
 }
@@ -692,7 +693,8 @@ function frame(now) {
   social.update(hub&&!changing&&!game.chatOpen&&!game.consoleOpen&&!game.invite);
   if(changing&&(!hub||game.invite))finishChange();
   if(modes.open&&(!hub||game.invite))modes.close();
-  ready.hidden=!hub||!game.invite;
+  const hideInvite=!hub||!game.invite;
+  if(ready.hidden!==hideInvite)ready.hidden=hideInvite;
   if(!ready.hidden){
     if(records.open)records.close();ready.disabled=game.accepted;
     ready.textContent=modeNames[game.proposal]+" · "+(game.accepted?"READY ✓":input.touch?"TAP TO JOIN":"CLICK TO JOIN")+" · "+game.readyCount+"/"+Math.min(4,game.fighters.length)+" · "+Math.ceil(game.invite)+" s";
@@ -700,6 +702,7 @@ function frame(now) {
   if(!hub&&records.open&&!port.open())records.close();
   if(hub&&records.open&&accountsEnabled&&!(arcade&&guest)&&now>refresh){refresh=now+15000;game.net.send({t:"stats"})}
   game.update(dt);
+  game.nativeSight=updateSight(game);
   input.mouse.shotTap=input.mouse.secondaryTap=false;
   input.touch?.taps.clear();input.buffer?.clear();
   // Don't paint the legacy title or a second set of captains under the menu.

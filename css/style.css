@@ -461,10 +461,10 @@ dialog:is(#skills,#harbor){
 
 
 #frame-meter {
-  position:fixed; right:12px; bottom:12px; z-index:4;
+  position:fixed; left:calc(50% + 96px); top:12px; z-index:4;
   color:#b5eee7; background:#03101ddd; border:1px solid #aa8745;
   border-radius:6px; padding:5px 9px; font:12px monospace; pointer-events:none;
 }
 @media (max-width:780px) {
-  #frame-meter {bottom:auto;top:106px;right:4px;font-size:10px}
+  #frame-meter {left:auto;top:106px;right:4px;font-size:10px}
 }

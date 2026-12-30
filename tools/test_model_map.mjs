@@ -11,7 +11,20 @@ import {walls,retained} from "../js/model-wall-atlas.js";
 import {routes,spline} from "./model_routes.cjs";
 import {portalFrames,portalLayers,gatePart} from "../js/model-portal.js";
 import {buildQuay} from "../js/quay-geometry.js";
+import {panRaster} from "../js/world-raster.js";
 import {compressColor} from "../js/coast-bc7.js";
+
+{
+  const view=panRaster(null,-5.1,1.9,800,400,1600,800);
+  assert.equal(panRaster(view,1,7,800,400,1600,800),view);
+  for(const [x,y,w,h,W,H] of [[4,7,800,400,1600,800],[-15,0,800,400,1600,800],
+      [500,1000,800,400,1600,800],[0,0,400,200,1600,800],[0,0,800,400,800,400]]){
+    const next=panRaster(view,x,y,w,h,W,H);
+    assert.notEqual(next,view);
+    const [left,top,width,height]=next;
+    assert.ok(left+w/W<=x&&top+h/H<=y&&left+width-w/W>=x+w&&top+height-h/H>=y+h);
+  }
+}
 
 {
   // Model Map inherits bank and camp events, but not the 13-second storm.
@@ -125,7 +138,7 @@ const layouts=JSON.parse(execFileSync("python",["-B","-c",[
 for(const layout of layouts){
   const world=layout[7], {planes}=world.model;
   assert.equal(world.island,"model");
-  assert.deepEqual(world.camps.map(c=>c.spawns.length),[5,5,5,5,8,8,8,8]);
+  assert.deepEqual(world.camps.map(c=>c.spawns.length),[5,5,5,5,...Array(8).fill(10)]);
   const stairs=world.model.stairs.map(i=>planes[i]);
   assert.equal(world.collision.length,1);
   assert(!("ship" in world));

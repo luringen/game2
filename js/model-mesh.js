@@ -1138,15 +1138,18 @@ export class ModelRenderer {
     this.chestStart=chestStart;this.mistStart=mistStart;this.solid=count;this.shadows=buffer.length/8-count;
     this.last=null;
   }
-  render(width,height,x,y,w,h,viewer){
+  render(width,height,x,y,w,h,marks=0){
     const c=this.canvas,gl=this.gl;
     if(c.width!==width||c.height!==height){
       c.width=width;c.height=height;gl.viewport(0,0,width,height);this.last=null;
     }
     const painted=this.textured&&this.loaded;
-    const tick=painted&&!this.calm?Math.floor(performance.now()*.04):0;
-    if(this.last&&this.last[0]===x&&this.last[1]===y&&this.last[2]===w&&this.last[3]===h&&this.last[4]===tick)return c;
-    gl.uniform1f(this.uniform.clock,tick/40);
+    const animated=painted&&!this.calm;
+    const tick=animated||marks?Math.floor(performance.now()*.04):0;
+    const time=animated?tick/40:0;
+    if(this.last&&this.last[0]===x&&this.last[1]===y&&this.last[2]===w&&this.last[3]===h&&
+       this.last[4]===tick&&this.last[5]===marks&&this.last[6]===time)return c;
+    gl.uniform1f(this.uniform.clock,time);
     gl.uniform1i(this.uniform.painted,painted);
     if(painted){
       if(this.bakeCoast){
@@ -1174,13 +1177,13 @@ export class ModelRenderer {
     gl.drawArrays(gl.TRIANGLES,this.solid,this.shadows);
     if(painted)gl.drawArrays(gl.TRIANGLES,this.mistStart,this.solid-this.mistStart);
     gl.depthMask(true);
-    if(painted)this.portals.draw(x,y,w,h,tick/40);
+    if(painted)this.portals.draw(x,y,w,h,time);
     gl.disable(gl.BLEND);
     if(painted){
-      this.tide.draw(x,y,w,h,tick/40,this.layout,!!this.calm);
+      this.tide.draw(x,y,w,h,time,this.layout,!!this.calm);
       gl.useProgram(this.program);
     }
-    this.last=[x,y,w,h,tick];
+    this.last=[x,y,w,h,tick,marks,time];
     return c;
   }
   dispose(){

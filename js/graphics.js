@@ -76,7 +76,7 @@ export function graphics(game){
     stormRenderer=null;
     console.warn("Storm 3D unavailable, using illustrated crew",error);
   }
-  checkbox.checked=query.has("fps")||read("deck-meter")!=="off";
+  checkbox.checked=query.has("fps")||read("deck-meter")==="on";
   let tempest;
   tempestReady=()=>tempest??=import("./captains.js").then(m=>m.makeCaptain("tempest",game)).then(render=>{
     stormRenderer=(ctx,f,t,sky,flash)=>{
@@ -91,20 +91,22 @@ export function graphics(game){
       event.preventDefault();checkbox.checked=!checkbox.checked;checkbox.onchange();
     }
   });
-  let start=null,frames=0;
+  let start=null,previous,frames=0,peak=0;
   return now=>{
-    const show=checkbox.checked&&game.place==="arena"&&["dm","deck","pit"].includes(game.mode)&&!game.victory;
+    const show=checkbox.checked&&game.phase==="play"&&!game.victory&&!game.loading&&!game.menuOpen&&
+      (game.phaseName==="hub"||!!game.model||game.place==="arena"&&["dm","deck","pit"].includes(game.mode));
     if(stats.hidden===show)stats.hidden=!show;
     if(!show||document.hidden){start=null;return}
     if(start===null||now-start>2000){
-      start=now;frames=0;
+      previous=start=now;frames=peak=0;
       stats.textContent="FPS · F9 hide";
       return;
     }
-    frames++;
+    peak=Math.max(peak,now-previous);
+    previous=now;frames++;
     if(now-start>=1000){
-      stats.textContent=Math.round(1000*frames/(now-start))+" FPS · F9 hide";
-      frames=0;start=now;
+      stats.textContent=Math.round(1000*frames/(now-start))+" FPS · max "+peak.toFixed(1)+" ms · F9 hide";
+      frames=peak=0;start=now;
     }
   };
 }

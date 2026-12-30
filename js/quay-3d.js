@@ -7,6 +7,7 @@ import {shotColor} from "./combat-light.js";
 import {link,linkAsync} from "./captain-pass.js";
 import {makeBloodPass} from "./blood-pass.js";
 import {buildQuay,RISE,shipRaster} from "./quay-geometry.js";
+import {panRaster} from "./world-raster.js";
 import {makeTileLight} from "./harbor-grade.js";
 import {bindMesh} from "./ship-battery.js";
 import {vertex,fragment,shadowVertex,shadowFragment} from "./quay-shaders.js";
@@ -114,7 +115,7 @@ async function bakeLobby(kit){
 
 export async function makeQuay(){
   const canvas=document.createElement("canvas");
-  const gl=canvas.getContext("webgl2",{alpha:true,antialias:true,premultipliedAlpha:true});
+  const gl=canvas.getContext("webgl2",{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:true});
   if(!gl)throw Error("WebGL2 required for the quay");
   const dispose=()=>gl.getExtension("WEBGL_lose_context")?.loseContext();
   try{
@@ -206,7 +207,7 @@ function initialize(canvas,gl,images,wick,dispose,main,baked,poster){
   const broken=loc("broken");
   const flash=loc("flash[0]"),flashColor=loc("flashColor[0]");
   const positions=new Float32Array(16),colors=new Float32Array(12);
-  let active,atlas,shipLight,ready=false,lights,statueStart,statueEnd,end;
+  let active,atlas,shipLight,ready=false,lights,statueStart,statueEnd,end,lobbyFrame;
   const world={render,dispose,ship:null,prepareShip,
     prepareForest:()=>import("./forest-pass.js").then(m=>m.prepareForest(gl,main,world.ship,bakeSun,lightGrid)),
     prepareTrial:make=>make(gl),
@@ -284,8 +285,25 @@ function initialize(canvas,gl,images,wick,dispose,main,baked,poster){
     const cap=lounge?[960,1366,2304,3328]:[960,1366,2048,2880];
     const ratio=Math.min(1,cap[g.detail]/Math.max(g.canvas.width,g.canvas.height));
     let width=Math.max(1,Math.round(g.canvas.width*ratio)),height=Math.max(1,Math.round(g.canvas.height*ratio));
-    if(ship){
-      [x,y,w,h,width,height]=shipRaster(x,y,w,h,width,height);
+    g.shotLights=g.battle?.shots?.length||g.matter?.lights.length?visibleShots(g):g.bullets||[];
+    // Only the quiet lounge can reuse its lit surface. Projectiles and
+    // hits need a fresh depth and colour pass on the exact combat frame.
+    if(lounge&&!moored){
+      const quiet=!g.shotLights.length&&!g.blood?.drops.n&&!g.blood?.marks.n;
+      const last=lobbyFrame;
+      const raster=panRaster(last?.raster,x,y,w,h,width,height);
+      [x,y,w,h,width,height]=raster;
+      const tick=Math.floor(g.time*120);
+      if(quiet&&ready&&last?.raster===raster&&last.tick===tick&&last.detail===g.detail&&
+         last.calm===g.calm&&last.open===g.vaultOpen&&width===canvas.width&&height===canvas.height){
+        c.save();c.imageSmoothingEnabled=true;
+        c.drawImage(canvas,x,y,w,h);c.restore();
+        return true;
+      }
+      lobbyFrame=quiet?{raster,tick,detail:g.detail,calm:g.calm,open:g.vaultOpen}:null;
+    }else{
+      lobbyFrame=null;
+      if(ship)[x,y,w,h,width,height]=shipRaster(x,y,w,h,width,height);
     }
     if(canvas.width!==width||canvas.height!==height){
       canvas.width=width;canvas.height=height;
@@ -293,7 +311,6 @@ function initialize(canvas,gl,images,wick,dispose,main,baked,poster){
     gl.viewport(0,0,width,height);
     const t=g.calm?0:g.time;
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    g.shotLights=g.battle?.shots?.length||g.matter?.lights.length?visibleShots(g):g.bullets||[];
     positions.fill(0);
     if(!g.calm&&g.detail){
       let j=0;

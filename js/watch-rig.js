@@ -13,8 +13,7 @@ function align(from,to){
   return unit([...cross(a,b),1+dot(a,b)]);
 }
 
-// Both arms solve against the same haft. Preserve bone lengths and use
-// a point inside the palm as the contact, rather than the wrist pivot.
+// Solve for the archer's grip and string contact at the palm.
 function grip(bind,world,arm,target,weight){
   const {joint,side,fingers}=arm,elbow=joint+1,hand=joint+2;
   const {pos,rot}=world,shoulder=pos[joint];
@@ -53,17 +52,18 @@ export function watchRig({anchors,skeleton:{parents,offsets,clips}}){
   const read=name=>decode(clips[name],count);
   const walk=closeLoop(read("Walking")),run=closeLoop(read("Running"));
   const shoot=clips.Draw_and_Shoot_from_Back&&read("Draw_and_Shoot_from_Back");
+  const punch=!shoot&&read("Punch_Combo");
   const attack=shoot?campaign.attacks.seeker:campaign.attacks.cutlass;
   const arms=["Left","Right"].map((name,i)=>({
     joint:names.indexOf(name+"Arm"),side:i?-1:1,
     fingers:names.flatMap((s,j)=>s.startsWith(name+"Hand")&&s!==name+"Hand"?[j]:[])
   }));
-  const spine=names.indexOf("Spine"),head=names.indexOf("Head");
+  const spine=names.indexOf("Spine");
   const local={rot:bind.map(()=>[0,0,0,1]),root:bind[0].slice()};
   const world={rot:bind.map(()=>[0,0,0,1]),pos:[]};
   return (f,time,calm)=>{
     if(f.watchPose&&(f.holdUntil>time||f.fell!=null))return f.watchPose;
-    const out=f.watchPose??=new Float32Array(16*(count+2));
+    const out=f.watchPose??=new Float32Array(16*(count+(shoot?2:0)));
     const t=f.blocked?Infinity:f.actionTime;
     const load=ease(1+Math.min(0,t)/attack.windup),settle=ease((t-.05)/.32);
     const charge=load*(1-settle);
@@ -71,6 +71,13 @@ export function watchRig({anchors,skeleton:{parents,offsets,clips}}){
     const gait=calm||f.blocked?0:ease(f.run*2.3)*(1-charge);
     for(const q of local.rot){q[0]=q[1]=q[2]=0;q[3]=1}
     local.root=bind[0].slice();
+    if(punch){
+      // Frame 0 is the boxing guard. The left hook leads into the right
+      // uppercut at the server's contact, then recover before the clock ends.
+      const key=t<0?39*Math.max(0,1+t/attack.windup):39+Math.min(35,t*105);
+      sample(local,punch,0,1,false);
+      sample(local,punch,key/(punch.length-1),1-ease((t-.25)/.1),false);
+    }
     turn(local.rot[spine],.032*breath,.037*breath,0);
     sample(local,walk,f.step,gait);
     sample(local,run,f.step,ease((f.run-.36)/.5)*gait);
@@ -97,22 +104,7 @@ export function watchRig({anchors,skeleton:{parents,offsets,clips}}){
       f.muzzle=handle.map((v,i)=>(v+(i===2?.95:0))/1.9);
       f.draw=draw;
     }else{
-      // Plant, wind over the shoulder, commit to an overhead blow at
-      // contact, then recover. Both hands follow the rigid Runeforge grip.
-      const wind=ease((t+attack.windup)/.34),strike=ease((t+.16)/.18);
-      const cock=wind*(1-strike),hit=strike*(1-settle);
-      turn(local.rot[spine],.48*cock-.18*hit,.29*cock-.47*hit,0);
-      turn(local.rot[head],-.34*cock,.14*hit,0);
       worldPose(local,parents,offsets,world);
-      const stride=gait*Math.sin(f.step*6.283);
-      const carry=(rest,raised,landed)=>mix(mix(rest,raised,wind),landed,strike);
-      const rest=[.02,-.46,.01+.022*breath+.035*stride],axis=[.88,-.11,.58+.07*stride];
-      const handle=mix(carry(rest,[.21,-.29,.54],[.06,-.37,-.06]),rest,settle);
-      const shaft=unit(mix(carry(axis,[.37,.34,.93],[.04,-.96,-.38]),axis,settle));
-      const headAxis=unit(cross(shaft,[-.6,1,-.28]));
-      for(const arm of arms)grip(bind,world,arm,add(handle,shaft,arm.side*.154),1);
-      prop(out,count,headAxis,shaft,handle);
-      prop(out,count+1,headAxis,shaft,handle);
     }
     for(let i=0;i<count;i++)matrix(out,i*16,world.rot[i],bind[i],world.pos[i]);
     return out;

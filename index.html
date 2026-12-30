@@ -338,6 +338,7 @@
   <script type="importmap">
   {
     "imports": {
+      "./js/main.js": "./js/main.js?v=alpha2",
       "./js/rank-views.js": "./js/rank-views.js?v=summit1",
       "./js/captains.js": "./js/captains.js?v=summit1",
       "./js/audio.js": "./js/audio.js?v=summit1",
@@ -362,7 +363,7 @@
     if(document.documentElement.classList.contains("pc-only")){
       document.body.replaceChildren(document.getElementById("pc-only"));
     }else{
-      await import("./js/main.js?v=alpha1");
+      await import("./js/main.js");
     }
   </script>
 </body>

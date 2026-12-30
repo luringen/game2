@@ -1,4 +1,5 @@
 import {ModelRenderer} from "./model-mesh.js";
+import {panRaster} from "./world-raster.js";
 import {loadWatch} from "./tidebound.js";
 import {inside} from "./harbor-collision.js";
 
@@ -7,6 +8,20 @@ function path(points,shape=new Path2D()){
   for(let i=1;i<points.length;i++)shape.lineTo(...points[i]);
   shape.closePath();
   return shape;
+}
+
+// Both effect passes also update animation state. Track the paint operations
+// on this private surface so an empty pass costs no full-screen composites.
+function effectSurface(){
+  const c=document.createElement("canvas").getContext("2d");
+  for(const name of ["drawImage","fill","fillRect","fillText","stroke","strokeRect","strokeText","putImageData"]){
+    const paint=c[name];
+    c[name]=function(...args){
+      c.painted=true;
+      return paint.apply(c,args);
+    };
+  }
+  return c;
 }
 
 export function elevation(planes,x,y){
@@ -116,7 +131,7 @@ export class ModelMap {
   constructor(game){
     this.g=game;this.renderer=new ModelRenderer();
     this.panel=panel(game,this);
-    this.fx=document.createElement("canvas").getContext("2d");
+    this.fx=effectSurface();
     this.fx.terrainLight=()=>{
       const f=this.fx,l=this.light??=document.createElement("canvas").getContext("2d");
       if(!this.lit){
@@ -172,30 +187,40 @@ export class ModelMap {
     const w=right-x,h=bottom-y;
     this.frame={x,y,w,h};
     const panel=this.panel;
-    panel.root.hidden=!!this.g.loading||this.g.victory||this.g.menuOpen;
+    const hide=!!(this.g.loading||this.g.victory||this.g.menuOpen);
+    if(panel.root.hidden!==hide)panel.root.hidden=hide;
     if(panel.root.open){
       const p=this.g.player;
-      panel.status.value="Z "+Math.round(this.height(p.x,p.y));
+      const z="Z "+Math.round(this.height(p.x,p.y));
+      if(panel.status.value!==z)panel.status.value=z;
     }
     this.drawMonsters=null;
     this.visible=this.regions.filter(r=>(r.a||r.b||r.c)&&r.l<right&&r.r>x&&r.t<bottom&&r.d>y);
     const dpr=this.g.detail>0?1:.8;
     this.renderer.calm=this.g.calm;
     const p=this.g.port;
-    const claim=p.hunt!=null?0:p.taken?p.claimAge:-1;
+    // The chest shader reaches its final pose at 0.66 s.
+    const claim=p.hunt!=null?0:p.taken?Math.min(.66,p.claimAge??0):-1;
     if(this.renderer.claim!==claim){
       this.renderer.claim=claim;
       this.chart=this.renderer.last=null;
     }
-    const layer=this.renderer.render(Math.round(c.canvas.width*dpr),Math.round(c.canvas.height*dpr),x,y,w,h,this.g.player);
+    const [u,v,s,t,W,H]=this.raster=panRaster(this.raster,x,y,w,h,
+      Math.round(c.canvas.width*dpr),Math.round(c.canvas.height*dpr));
     const {impacts,gl}=this.renderer,b=this.g.blood;
-    if(impacts&&b?.level&&(b.marks.n||b.drops.n)){
-      // The game's existing impact pass uses this mesh's depth buffer.
+    const marks=impacts&&b?.level?b.marks.n:0;
+    const spray=impacts&&b?.level&&b.drops.n;
+    // Spray modifies the colour buffer again after actors are drawn.
+    // Ground stains can share the terrain clock, but never blend twice.
+    if(spray)this.renderer.last=null;
+    const previous=this.renderer.last;
+    const layer=this.renderer.render(W,H,u,v,s,t,marks);
+    if((marks||spray)&&previous!==this.renderer.last){
       gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-      impacts.ground(b,this.g,{x,y,w,h,model:true,bias:3,floor:(u,v)=>this.height(u,v)});
-      this.renderer.last=null;
+      impacts.ground(b,this.g,{x:u,y:v,w:s,h:t,model:true,bias:3,floor:(a,b)=>this.height(a,b)});
+      if(spray)this.renderer.last=null;
     }
-    c.drawImage(layer,x,y,w,h);
+    c.drawImage(layer,u,v,s,t);
   }
   // Existing effects are issued in XY. Project the transparent effect pass
   // piecewise onto each visible plane. Rigs are drawn separately, unwarped.
@@ -205,16 +230,32 @@ export class ModelMap {
     const f=this.fx,mat=c.getTransform(),pad=Math.ceil(this.pad*mat.d);
     const w=c.canvas.width,h=c.canvas.height+2*pad;
     if(f.canvas.width!==w||f.canvas.height!==h){f.canvas.width=w;f.canvas.height=h}
-    f.resetTransform();f.clearRect(0,0,w,h);
+    if(f.painted){
+      f.resetTransform();f.clearRect(0,0,w,h);
+      f.painted=false;
+    }
     f.setTransform(mat.a,0,0,mat.d,mat.e,mat.f+pad);
     this.padding=pad/mat.d;
     return f;
   }
+  floorLayer(c,marks){
+    // Footsteps are the first effects drawn. Paint small prints directly
+    // when their full rotated bounds clear both sides of every projection.
+    if(c!==this.fx||!marks.length)return c;
+    for(const m of marks){
+      if(m.type!=="print")return c;
+      for(const r of this.visible){
+        if(m.x+30>=r.l&&m.x-30<=r.r&&m.y+30>=r.t&&m.y-30<=r.d)return c;
+      }
+    }
+    return this.base;
+  }
   finish(f){
     if(f!==this.fx)return f;
     const c=this.base,{x,y,w,h}=this.frame;
+    if(!f.painted&&!this.lit)return c;
     const draw=()=>{
-      c.drawImage(f.canvas,x,y-this.padding,w,h+2*this.padding);
+      if(f.painted)c.drawImage(f.canvas,x,y-this.padding,w,h+2*this.padding);
       if(this.lit){
         c.globalCompositeOperation="lighter";
         c.drawImage(this.light.canvas,x,y-this.padding,w,h+2*this.padding);

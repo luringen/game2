@@ -2993,6 +2993,41 @@ export function compassSight(c,{x,y},golden,hit,finisher,prefs=controlPrefs.sigh
   c.restore();
 }
 
+// Let the system move the reticle independently of WebGL presentation.
+// Bake all four variants together, so even the first hit needs no readback.
+export function desktopSight(canvas){
+  let settings,variants,last;
+  return g=>{
+    const active=!g.input.touch&&g.phase==="play"&&(g.phaseName==="hub"||!!g.model);
+    let style="";
+    if(active&&!g.menuOpen&&!g.consoleOpen&&!g.victory&&!canvas.inert){
+      style="none";
+      if(g.player&&!g.frozen&&!g.loading&&!g.score&&!g.model?.overview&&!g.port?.locked&&
+         !(g.port&&!g.chatOpen&&!g.port.stage&&g.input.keys.has("KeyM"))){
+        if(settings!==controlPrefs.sight){
+          settings=controlPrefs.sight;
+          const center=Math.ceil(settings.size*13/12)+1;
+          const tile=document.createElement("canvas");
+          tile.width=tile.height=2*center+1;
+          const c=tile.getContext("2d",{willReadFrequently:true});
+          const pos={x:center+.5,y:center+.5};
+          variants=[0,1,2,3].map(i=>{
+            c.clearRect(0,0,tile.width,tile.height);
+            compassSight(c,pos,i===1,i>=2,i===3,settings);
+            return 'url("'+tile.toDataURL()+'") '+center+' '+center+', crosshair';
+          });
+        }
+        style=variants[g.hitUntil>g.time?(g.finisher?3:2):g.player.gold?1:0];
+      }
+    }else if(!active&&g.phase==="play"&&!g.menuOpen&&!g.consoleOpen)style="none";
+    if(style!==last){
+      canvas.style.cursor=style;
+      last=style;
+    }
+    return active;
+  };
+}
+
 export function drawHud(ctx, hud, cssW, cssH) {
   const { player, feed, rows, time } = hud;
 

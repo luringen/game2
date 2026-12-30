@@ -98,7 +98,7 @@ export function prepareCrew(c,g,units,visible){
       f.skin=tideLook(id,role,g.layout[7].camps);
     }
     const tier=g.layout[7].leaders?.[id];
-    f.height=f.skin.clan?(role==="gunner"?101:121):
+    f.height=f.skin.clan?(role==="gunner"?101:121*.8):
       pirates[role][0]*(tier==="boss"?1.25:tier==="elite"?1.12:1);
     crewPose(f,u,g.time,g.battleAt??g.time,g.calm,g.battle.disoriented?.includes(id));
     f.air=u[11];
@@ -155,7 +155,7 @@ function ghostWake(c,f,t,size){
 // One arrow silhouette for both the nocked pose and the server projectile.
 export function watchArrow(c,x,y,angle,length,clan){
   c.save();c.translate(x,y);c.rotate(angle);
-  const tint=clan==="jade"?"#66ffbf":"#9de9ff";
+  const tint=clan==="jade"?"#66ffbf":clan==="ember"?"#ff7848":clan==="amethyst"?"#df91ff":"#9de9ff";
   c.lineCap="round";
   c.beginPath();c.moveTo(-length,0);c.lineTo(-2,0);
   c.strokeStyle="#081224";c.lineWidth=3.4;c.stroke();

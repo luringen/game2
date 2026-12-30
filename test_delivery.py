@@ -1,5 +1,6 @@
 import asyncio
 import gzip
+import json
 import unittest
 from unittest.mock import patch
 import zlib
@@ -8,6 +9,18 @@ import server
 
 
 class DeliveryTests(unittest.IsolatedAsyncioTestCase):
+    def test_public_module_versions(self):
+        index = server.ROOT / "index.html"
+        body = server.public_index(index,False)
+        self.assertEqual(body,gzip.decompress(server.public_index(index,True)))
+        html = body.decode()
+        imports = json.loads(html.split('<script type="importmap">')[1].split('</script>')[0])["imports"]
+        for module in (server.ROOT / "js").glob("*.js"):
+            path = "./js/" + module.name
+            self.assertEqual(imports[path], f"{path}?v={module.stat().st_mtime_ns:x}")
+        self.assertIn('import("./js/main.js")',html)
+        self.assertIn('href="css/style.css?v=',html)
+
     async def test_spell_barrier(self):
         queue = server.Outbox()
         for packet in [b"old", b"before", b"cast", b"stale", b"after"]:

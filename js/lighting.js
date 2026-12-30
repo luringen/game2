@@ -550,6 +550,7 @@ export function floorFX(c,g,drawCharacter){
     marks.push({x:f.x,y:f.y+12,at:t,type:"print",angle:f.angle+Math.atan2(f.strafe,f.forward)});
   }
   if(marks.length>90)marks.splice(0,marks.length-90);
+  if(g.model)c=g.model.floorLayer(c,marks);
   c.save();let keep=0;
   for(const m of marks){
     const animated=m.type==="fall"&&!g.calm&&deathClips.has(m.look?.key);

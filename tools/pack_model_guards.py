@@ -1,6 +1,7 @@
 """Pack the supplied 30 Dec Meshy GLBs into the instanced crew format.
 
 python -B tools/pack_model_guards.py <downloads> <node_modules/meshoptimizer>
+python -B tools/pack_watch_combos.py <downloads>
 Requires numpy, scipy, Pillow, Node and meshoptimizer 1.3.0. No runtime dependencies.
 """
 import json
@@ -19,10 +20,8 @@ sources = {
     "lizard": "Green_and_Blue_Cartoon_Lizard_Warrior_20261230_animate",
     "jade": "Jade_Guardian_of_the_Garden_20261230_animate",
     "verdant": "Verdant_Ranger_Bow_20261218_texture",
-    "runeforge": "Runeforge_Hammer_20261109_texture",
 }
-# Preserve texture seams and weight the normal field when reducing the
-# million-triangle hammer and meshes repeated up to eight times per camp.
+# Preserve texture seams and weight the normal field when reducing repeated meshes.
 reduce_mesh = """
 import {readFileSync,writeFileSync} from 'node:fs';
 const {MeshoptSimplifier:m}=await import(process.argv[1]);
@@ -51,7 +50,7 @@ def pack(folder, module, name):
     def source(stem):
         return folder / ("Meshy_AI_"+stem+".glb")
 
-    weapon = name in ("verdant","runeforge")
+    weapon = name == "verdant"
     rig = (Glb if weapon else Rig)(source(sources[name]))
     mesh = rig
     extra = {}
@@ -78,18 +77,14 @@ def pack(folder, module, name):
                                     ("uv","<u2",2),("j","u1",4),("w","u1",4),("end","<u2")])
     if weapon:
         rows["w"][:,0] = 255
-        if name=="verdant":
-            # The supplied string lies along +X. Pull only the string,
-            # tapering linearly towards its two attachments at the tips.
-            weight = np.where(p[:,0]>.153,np.maximum(0,1-np.abs(p[:,1])/.692),0)
-            rows["j"][:,1] = 1
-            rows["w"][:,1] = np.rint(weight*255)
-            rows["w"][:,0] -= rows["w"][:,1]
-            p[:,0] += .069
-            p *= .79
-        else:
-            p[:,1] += .435
-            p *= .69
+        # The supplied string lies along +X. Pull only the string,
+        # tapering linearly towards its two attachments at the tips.
+        weight = np.where(p[:,0]>.153,np.maximum(0,1-np.abs(p[:,1])/.692),0)
+        rows["j"][:,1] = 1
+        rows["w"][:,1] = np.rint(weight*255)
+        rows["w"][:,0] -= rows["w"][:,1]
+        p[:,0] += .069
+        p *= .79
     else:
         if mesh is not rig:
             original = array(rig,"POSITION")
