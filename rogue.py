@@ -168,7 +168,7 @@ def strike(sim,p,action,cap):
         if slot=="q":
             hit=sim.hit(p,v,combat.spec(p,"q")[0],"repulsion",a)
             if hit and v["hp"]>0 and combat.control(v,sim.now,combat.CC["repulse"]):
-                stop(v,sim.now+combat.CC["repulse"])
+                stop(v,sim.now,combat.CC["repulse"])
                 if v.get("training_bot"):v["returning"]=True
                 v["repelled"]=(sim.now,a,0)
         else:
@@ -187,7 +187,7 @@ def recoil(sim,v):
         dest=sweep(sim,origin,a,distance)
         v["x"],v["y"]=dest
         if dist(origin,dest)+1e-6<distance:
-            stop(v,sim.now+combat.CC["repulseWall"])
+            stop(v,sim.now,combat.CC["repulseWall"])
             v["resolve_until"]=v["stun_end"]+combat.TEMPO["grace"]
         elif u<1:
             v["repelled"]=(start,a,progress)

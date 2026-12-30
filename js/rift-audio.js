@@ -3,6 +3,25 @@ import {campaign} from "./campaign-rules.js";
 
 const clips=new Map(),active=new Set();
 let descent=null,gateTake=null;
+export const omenLead=.5;
+
+// Edit the decoded voice cue once, keeping the bell and every later cue in sync.
+// The original fall and impact share the same recording as the dialogue.
+function prepareDescent(buffer){
+  const at=t=>Math.round(t*buffer.sampleRate);
+  for(let i=0;i<buffer.numberOfChannels;i++){
+    const data=buffer.getChannelData(i);
+    const fade=(a,b)=>{
+      for(let j=a;j<b;j++)data[j]*=(b-j)/(b-a);
+    };
+    fade(at(9.04),at(9.17));
+    data.fill(0,at(9.17),at(11.9));
+    const start=at(11.9),end=at(15.01),advance=at(omenLead);
+    fade(at(14.94),end);
+    data.copyWithin(start-advance,start,end);
+    data.fill(0,end-advance,end);
+  }
+}
 export function loadVoices(standalone=false){
   if(!sfx.ctx)return;
   const keys=["herald","verdict","events","chest","battle"];
@@ -13,7 +32,9 @@ export function loadVoices(standalone=false){
       key==="prepare"?".wav?v=2":".wav";
     const res=await fetch("sfx/rift-"+key+extension);
     if(!res.ok)throw Error(key);
-    clips.set(key,await sfx.ctx.decodeAudioData(await res.arrayBuffer()));
+    const buffer=await sfx.ctx.decodeAudioData(await res.arrayBuffer());
+    if(key==="descent")prepareDescent(buffer);
+    clips.set(key,buffer);
   }));
 }
 function play(name,a,b,gain=1,rate=1,delay=0){
@@ -32,7 +53,7 @@ function play(name,a,b,gain=1,rate=1,delay=0){
 }
 
 // Rhea at 10s, then the original gate herald at 5, 4, 3, 2 and 1.
-// Schedule slightly ahead on the audio clock. Joining late skips elapsed
+// Schedule the entire take at gate entry. Joining late skips elapsed
 // words instead of playing half a syllable or shifting the gate opening.
 function syncGate(p){
   if(p?.phase!=="gate"){
@@ -40,15 +61,14 @@ function syncGate(p){
     gateTake=null;
     return;
   }
-  if(gateTake||p.left>11||p.left<=0)return;
+  if(gateTake||p.left<=0)return;
   const elapsed=10-p.left;
   const offset=elapsed<=.06?0:Math.max(5,Math.ceil(elapsed-.045));
   if(offset<10)gateTake=play("prepare",offset,10,.96,1,Math.max(0,offset-elapsed));
 }
 
-// One recording keeps the fall, impact and speech sample-locked even if a
-// snapshot is late. From liftoff: speech 3.35–9.01, drop 9.21, impact 9.67,
-// Domi 11.97, bell and extraction 15.04. The impact is in the recording.
+// From liftoff: speech 3.35–9.01, silent drop 9.21, visual impact 9.67,
+// Domi 11.47, bell and extraction 15.04.
 // Seek once, including on a mid-transition reconnect.
 const cueEnds=new Map();
 let cueLength=0;

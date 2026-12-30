@@ -1,6 +1,6 @@
 import {challengeTitle,isChallenge} from "./challenges.js";
 // Match controls, camera and world effects. Only the server grants loot or changes phase.
-import {riftSound} from "./rift-audio.js";
+import {omenLead,riftSound} from "./rift-audio.js";
 import {trial} from "./trial-layout.js";
 import {campaign} from "./campaign-rules.js";
 import {reachSync,goldBurst} from "./maelstrom.js";
@@ -87,6 +87,11 @@ export function harborKey(g,key){
     g.collisionOverlay=g.collisionOverlay?null:drawCollisions;
     return true;
   }
+  if((key==="Digit2"||key==="Numpad2")&&g.layout?.[7]?.model&&!p.stage){
+    if(p.phase==="islands"&&g.player&&mine(p,g.player)?.potion)
+      g.net.send({t:"harbor",action:"potion",voyage:p.revision,life:g.player.life});
+    return true;
+  }
   if(key!=="KeyF"||p.stage)return false;
   if(p.phase!=="islands"||!g.player||nearPortal(g.layout[7],g.player)<0)return false;
   g.net.send({t:"harbor",action:"portal",voyage:p.revision,life:g.player.life});
@@ -144,11 +149,20 @@ export function harborView(g,scale){
     }
     return null;
   }
-  if(p.phase==="slam"){
-    const t=progress(p)*p.duration,power=g.calm?0:(g.combatCamera?.shake??100)*.01*Math.max(0,1-t/.36)**2;
-    return view(f.x+12*power*Math.sin(t*91),f.y-40+19*power*Math.cos(t*73));
+  if(p.locked){
+    const ground=f.y-(g.model?.height(f.x,f.y)??0)-40;
+    const motion=g.calm?0:(g.combatCamera?.shake??100)*.01;
+    if(p.phase==="seal"&&motion){
+      const k=progress(p),rise=Math.sin(k*Math.PI);
+      return {camX:f.x,camY:ground-27*motion*rise,scale:scale*(1+.07*motion*ease(k))};
+    }
+    if(p.phase==="slam"&&motion){
+      const t=progress(p)*p.duration,power=motion*Math.max(0,1-t/.44)**2;
+      const recoil=.07*(1-ease(t/.11))-.04*ease(t/.11)*(1-ease((t-.11)/.45));
+      return {camX:f.x+11*power*Math.sin(t*79),camY:ground+23*power*Math.cos(t*62),scale:scale*(1+motion*recoil)};
+    }
+    return view(f.x,ground);
   }
-  if(p.locked)return view(f.x,f.y-40);
   return null;
 }
 
@@ -206,7 +220,7 @@ function suspension(c,g,f,k,t,x,y){
   const pulseTime=age%1;
   const pulse=g.calm||rising||falling||age>=5?0:
     Math.exp(-pulseTime*10)+.55*Math.exp(-Math.abs(pulseTime-.177)*16);
-  const height=rising?ease(k):falling?1-k*k:1;
+  const height=rising?ease(k):falling?1-k*k*(g.calm?1:k):1;
   const charge=rising?0:falling?1:Math.min(1,(Math.floor(age)+ease(pulseTime*6))/5);
   const radius=rising?79+41*ease(age/.64):falling?120-24*k*k:120+4*pulse;
   f.trialLift=148*height+(!rising&&!falling&&!g.calm?4*Math.sin(k*tau*2):0);
@@ -217,6 +231,19 @@ function suspension(c,g,f,k,t,x,y){
   c.globalAlpha*=height;
   c.globalCompositeOperation="lighter";
   const top=-f.trialLift-65;
+  if(falling&&!g.calm){
+    // Narrow trails follow the accelerating fall and converge at the seal.
+    const fall=k*k;
+    c.save();c.globalAlpha*=fall;
+    const glow=c.createLinearGradient(0,top,0,top-195);
+    glow.addColorStop(0,"#ffdd9c");glow.addColorStop(.42,"#ff3e32aa");glow.addColorStop(1,"#e9082400");
+    c.fillStyle=glow;
+    for(let i=-6;i<=6;i++){
+      const dx=i*10,dy=top+20*Math.sin(i*17);
+      c.beginPath();c.moveTo(dx-3,dy);c.lineTo(dx*1.35,dy-183*fall);c.lineTo(dx+3,dy);c.fill();
+    }
+    c.restore();
+  }
   const shaft=c.createLinearGradient(0,0,0,top-110);
   shaft.addColorStop(0,"#ff202655");shaft.addColorStop(.4,"#9f092530");shaft.addColorStop(1,"#39073400");
   c.fillStyle=shaft;
@@ -313,7 +340,23 @@ function rupture(c,x,y,k,col,calm){
     const r=(.69+.25*Math.sin(j*21))*(70+235*Math.sqrt(k));
     c.moveTo(r*.29,0);c.lineTo(r*.67,10);c.lineTo(r*.73,1);c.lineTo(r,-7);
   }
-  c.lineWidth=2;c.strokeStyle=col;c.stroke();c.restore();
+  c.lineWidth=2;c.strokeStyle=col;c.stroke();
+  if(!calm){
+    const radius=46+338*(1-(1-k)**3);
+    c.globalAlpha=(1-k)**2;
+    c.strokeStyle="#fa4219";c.lineWidth=18*(1-k);
+    c.beginPath();c.arc(0,0,radius,0,tau);c.stroke();
+    c.strokeStyle="#ffe89c";c.lineWidth=3*(1-k);
+    c.stroke();
+    // Embers arc out from the feet and fall back onto the ground plane.
+    for(let i=0;i<40;i++){
+      const u=Math.min(1,k*(1.05+.28*Math.sin(i*4))),a=i*2.4;
+      const d=42+(131+93*Math.sin(i*13))*u;
+      const px=d*Math.cos(a),py=d*Math.sin(a)-(310+240*Math.cos(i*7))*u*(1-u);
+      oval(c,px,py,1.9,3.8,i%3?"#ff6331":"#ffe6ad");
+    }
+  }
+  c.restore();
 }
 
 function vortex(c,x,y,t,depth,col){
@@ -343,7 +386,8 @@ export function liftPirate(c,g,f){
       const pulse=g.calm?0:Math.sin(k*tau*2)**2;
       ward(c,x,y,t,96+29*open+6*pulse,ember,.9+.1*pulse,1);
       f.riftLight={x:0,y:1,red:185+98*(1-open),green:31,blue:56};
-      if(age<.5)rupture(c,x,y,age/.5,"#ff4632",g.calm);
+      const duration=g.calm?.5:.84;
+      if(age<duration)rupture(c,x,y,age/duration,"#ff4632",g.calm);
       break;
     }
     case "extract":case "recall":{
@@ -407,8 +451,7 @@ function apparitionArt(art){
 
 function omen(c,g,view,halfW,halfH,k){
   if(!g.riftLord?.naturalWidth)return;
-  // The final 3.07 seconds of slam contain "Domi Reversi" up to the bell.
-  const speech=3.07,age=speech-(1-k)*g.port.duration;
+  const speech=3.07,age=speech+omenLead-(1-k)*g.port.duration;
   if(age<0)return;
   const voice=ease(age/.18)*ease((.83-age)/.43)+ease((age-.96)/.28)*ease((2.43-age)/.58);
   const opacity=ease(age/.39)*ease((2.93-age)/.83);
@@ -924,23 +967,20 @@ function trialFrame(c,w,h,p,k,calm){
   }
   c.globalAlpha=.95;c.fillStyle="#020108";
   c.fillRect(0,0,w,bar);c.fillRect(0,h-bar,w,bar);
-  if(phase==="dusk"||phase==="ritual"){
-    const storm=phase==="dusk",u=storm?ease(k*4)*ease((1-k)*4):1;
-    const title=storm?"T H E    A W A K E N I N G":"THE  DEMON’S  TRIAL    ◆    "+Math.max(1,Math.ceil(p.duration*(1-k)));
-    c.globalAlpha=u;
-    const y=storm?h*.16:Math.max(bar/2,13),size=Math.min(19,w/18,h*.035);
+  if(phase==="ritual"){
+    const title="THE  DEMON’S  TRIAL    ◆    "+Math.max(1,Math.ceil(p.duration*(1-k)));
+    c.globalAlpha=1;
+    const y=Math.max(bar/2,13),size=Math.min(19,w/18,h*.035);
     const span=Math.min(size*8,w*.36);
     for(const sign of [-1,1]){
       const start=mid+sign*span,end=mid+sign*Math.min(w*.49,span+116);
       const stroke=c.createLinearGradient(start,0,end,0);
-      stroke.addColorStop(0,storm?"#91bdf8":"#e7aa68");stroke.addColorStop(1,"#00000000");
+      stroke.addColorStop(0,"#e7aa68");stroke.addColorStop(1,"#00000000");
       c.fillStyle=stroke;c.fillRect(start,y,end-start,1);
     }
-    label(c,title,mid,y+1,size,storm?"#bdd8ff":"#f5d0a6",span*1.88);
-    if(!storm){
-      c.globalAlpha=ease(k*14)*ease((1-k)*14);
-      label(c,"Fight for my amusement, mortals!",mid,h-y,Math.min(20,w/19,h*.037),"#ffe1bb",w*.94);
-    }
+    label(c,title,mid,y+1,size,"#f5d0a6",span*1.88);
+    c.globalAlpha=ease(k*14)*ease((1-k)*14);
+    label(c,"Fight for my amusement, mortals!",mid,h-y,Math.min(20,w/19,h*.037),"#ffe1bb",w*.94);
   }
   c.restore();
 }

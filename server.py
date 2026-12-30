@@ -39,7 +39,7 @@ TUNNEL = HOSTED or (__name__ == "__main__" and "--tunnel" in sys.argv)
 if (LOCAL_ONLY and TUNNEL) or (HOSTED and "--tunnel" in sys.argv):
     raise SystemExit("Choose one of --local, --tunnel or --hosted.")
 PORT = home_host.PORT if HOSTED else 8735 if TUNNEL else 8734
-HERO_PROTOCOL = 68
+HERO_PROTOCOL = 69
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -860,7 +860,8 @@ def storm_tick(room,now):
         for p in room["players"].values():
             if not vulnerable(p) or combat.stun_immune(p,now) or now<max(p.get("vortex_safe",0),p.get("hook_until",0)):continue
             if any(math.hypot(p["x"]-x,p["y"]-y)<41 for x,y in vortices):
-                p.update(pull=None,root=now+2.7,vortex_end=now+2.7,stun_end=now+2.7,vortex_safe=now+6,dodge=False,rope=None)
+                end=combat.stun(p,now,combat.CC["maxStun"])
+                p.update(pull=None,vortex_end=end,vortex_safe=now+6,dodge=False,rope=None)
 
 
 
@@ -3742,7 +3743,7 @@ def console_message(room, player, msg):
         if name=="demon":port.lift(now)
         else:port.warn_chest(now)
         broadcast(room,snap_of(room))
-        enqueue(player,dict(t="console",text="The Awakening" if name=="demon" else "Treasure chest in 30 seconds!"))
+        if name=="chest":enqueue(player,dict(t="console",text="Treasure chest in 30 seconds!"))
         return
     if room.get("portgame"):return
     command = CONSOLE_COMMANDS.get(name) if isinstance(name, str) else None

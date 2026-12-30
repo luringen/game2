@@ -157,14 +157,14 @@ class Shadowstep(TestCase):
                 self.sim.cast(self.p,"move",0,d)
             self.assertAlmostEqual(self.p["x"],1100+min(550,d))
 
-    def test_repulsion_stuns_on_wall_from_impact(self):
+    def test_repulsion_wall_stun_includes_the_knockback(self):
         with patch.object(self.sim,"blocked",lambda x,y,r:x>=1410):
             self.sim.cast(self.p,"q",0)
             self.advance(.35)
         self.assertTrue(1404<self.target["x"]<1410)
         self.assertNotIn("repelled",self.target)
-        impact=self.target["stun_end"]-1.5
-        self.assertTrue(self.now-.25<impact<=self.now)
+        self.assertAlmostEqual(self.target["stun_end"]-self.target["stun_start"],1.5)
+        self.assertGreater(self.target["stun_end"],self.now+1)
         self.assertEqual(self.target["root"],self.target["stun_end"])
 
     def test_blink_stops_at_cover_and_rejects_stale_input(self):
@@ -172,7 +172,7 @@ class Shadowstep(TestCase):
             self.sim.cast(self.p,"move",0)
         self.assertEqual(self.p["x"],1175)
         self.assertFalse(self.p["dodge"])
-        self.assertEqual(self.p["cd"]["move"],self.now+7)
+        self.assertEqual(self.p["cd"]["move"],self.now+15)
         self.advance(.1)
         asyncio.run(server.on_state(self.room,self.p,dict(x=1100,y=1220,veilStep=0)))
         self.assertEqual(self.p["x"],1175)

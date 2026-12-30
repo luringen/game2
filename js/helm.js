@@ -146,21 +146,17 @@ export function interpolate(f,dt,smooth=false){
 
 export function quality(g,select){
   const choices=["Low","Medium","High","Ultra"];
-  try{
-    const saved=localStorage.getItem("sea-quality");
-    if(saved==="Auto"||choices.includes(saved))select.value=saved;
-  }catch{}
+  let key=null;
   let frames=0,elapsed=0,fast=0;
   function set(level){
     g.detail=level;g.resize();frames=elapsed=fast=0;
   }
   function apply(){set(select.value==="Auto"?(g.input.touch?1:2):choices.indexOf(select.value))}
   select.onchange=()=>{
-    try{localStorage.setItem("sea-quality",select.value)}catch{}
+    if(key)try{localStorage.setItem(key,select.value)}catch{}
     apply();
   };
-  apply();
-  return dt=>{
+  function adapt(dt){
     if(select.value!=="Auto"||document.hidden||g.phase!=="play"||g.victory||dt>.15)return;
     elapsed+=dt;frames++;
     if(elapsed<3)return;
@@ -169,5 +165,17 @@ export function quality(g,select){
     if(fps<49&&g.detail>0)set(g.detail-1);
     else if(fast>=4&&g.detail<(g.input.touch?1:2))set(g.detail+1);
     frames=elapsed=0;
+  }
+  // The old device-wide choice could give a new guest another captain's Ultra preset.
+  adapt.profile=name=>{
+    key=name?"dreadwake-quality:"+name:null;
+    select.value="Medium";
+    if(key)try{
+      const saved=localStorage.getItem(key);
+      if(saved==="Auto"||choices.includes(saved))select.value=saved;
+    }catch{}
+    apply();
   };
+  adapt.profile();
+  return adapt;
 }

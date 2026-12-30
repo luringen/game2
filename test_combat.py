@@ -326,7 +326,7 @@ class Combat(unittest.TestCase):
             self.sim.tick(.05,self.now)
             if v.get("air"):break
         self.assertEqual(v["hp"],heroes.cap(v)-5)
-        self.assertAlmostEqual(v["air"],self.now+2)
+        self.assertAlmostEqual(v["air"],self.now+1.5)
         self.assertEqual(v["stun_end"],v["air"])
         self.assertGreater(heroes.public(v,self.now)["buff"][1],0)
         self.sim.now=v["air"]-.01
@@ -414,7 +414,7 @@ class Combat(unittest.TestCase):
                 self.assertEqual([u["hp"] for u in group],[95,95,120,120])
                 self.assertEqual(self.b["hp"],heroes.cap(self.b))
 
-    def test_hellrush_hits_each_monster_once_and_refunds(self):
+    def test_hellrush_hits_each_monster_once_without_refund(self):
         self.play()
         first,near,far,last=self.ranged_lane("rift",5)
         p=self.a
@@ -431,7 +431,7 @@ class Combat(unittest.TestCase):
                 self.now+=.05
                 self.sim.tick(.05,self.now)
         self.assertEqual([u["hp"] for u in (first,near,far,last)],[110,110,120,120])
-        self.assertNotIn("move",p["cd"])
+        self.assertAlmostEqual(p["cd"]["move"]-self.now,14.6)
 
     def test_bloodfang_camp_flurry_does_not_scale_with_levels(self):
         self.play()
@@ -501,7 +501,27 @@ class Combat(unittest.TestCase):
             z=sim.zones.pop()
             self.assertEqual((z["key"],z["shape"],z["delay"],z["count"]),("siren",shape,delay,count))
 
-    def test_siren_surf_pair_reaims_without_extending_cooldown(self):
+    def test_mouse_attacks_use_reduced_range_at_all_ranks(self):
+        for key in combat.KITS:
+            reach=990 if key=="rogue" else 1035
+            for rank in range(1,5):
+                self.assertEqual(combat.stats(key,combat.basic_attack(key),rank)[2],reach,key)
+
+    def test_every_captain_has_the_same_shift_cooldown(self):
+        self.play()
+        for key in combat.PROFILES.keys() | heroes.arcana.KITS.keys():
+            with self.subTest(key=key):
+                p=self.a
+                p["look"]=key
+                heroes.reset(p)
+                p["level"]=5
+                self.assertEqual(heroes.public(p,self.now)["hookMax"],15)
+                if heroes.arcana.skill(key,"move"):
+                    self.assertEqual(heroes.spec(p,"move")[1],15)
+                if "move" in combat.KITS.get(key,{}):
+                    self.assertEqual(set(combat.KITS[key]["move"][1]),{15})
+
+    def test_siren_one_surf_per_cooldown(self):
         self.play()
         sim,p=self.sim,self.a
         p["look"]="siren"
@@ -511,55 +531,29 @@ class Combat(unittest.TestCase):
         x,y=harbor.CENTER
         self.port.move(p,(x,y))
         start=sim.now
-        for offset,angle in ((0,0),(1.99,math.pi)):
-            sim.now=start+offset
-            with patch("legends.clip",side_effect=lambda b,o,a,d:d):
-                sim.cast(p,"move",angle,35)
-            zone=sim.zones.pop()
-            self.assertEqual(zone["reach"],800)
-            sim.cast(p,"move",angle)
-            self.assertFalse(sim.zones)
-            with patch.object(sim,"port",None), patch.object(sim,"blocked",return_value=False), patch.object(sim,"water",return_value=False):
-                for tick in range(1,59):
-                    sim.now=zone["start"]+tick*.01
-                    self.assertEqual(sim.update_zone(zone,.01),tick<58)
-            self.assertAlmostEqual(p["x"],x if offset else x+800)
-            self.assertAlmostEqual(p["y"],y)
-            self.assertEqual(p["cd"]["move"],start+8)
-            state=heroes.public(p,sim.now)
-            if not offset:self.assertAlmostEqual(state["surfLeft"],1.42)
-            else:self.assertNotIn("surfLeft",state)
+        with patch("legends.clip",side_effect=lambda b,o,a,d:d):
+            sim.cast(p,"move",0,35)
+        zone=sim.zones.pop()
+        self.assertEqual(zone["reach"],800)
         sim.cast(p,"move",0)
         self.assertFalse(sim.zones)
-        sim.now=start+8
-        sim.cast(p,"move",0)
-        self.assertEqual(len(sim.zones),1)
-
-    def test_siren_surf_cannot_chain_a_third_wave_or_save_a_recast(self):
-        self.play()
-        sim,p=self.sim,self.a
-        for elapsed in (1,2):
-            p["look"]="siren"
-            heroes.reset(p)
-            p["level"]=5
-            combat.auto_train(p)
-            self.port.move(p,harbor.CENTER)
-            sim.cast(p,"move",0)
-            zone=sim.zones.pop()
-            sim.now+=elapsed
-            with patch.object(sim,"blocked",return_value=True):
-                self.assertFalse(sim.update_zone(zone,.1))
-            self.assertEqual((p["x"],p["y"]),harbor.CENTER)
-            sim.cast(p,"move",0)
-            if elapsed==1:
-                zone=sim.zones.pop()
-                sim.now+=.7
-                sim.update_zone(zone,.1)
-                sim.cast(p,"move",0)
+        with patch.object(sim,"port",None), patch.object(sim,"blocked",return_value=False), patch.object(sim,"water",return_value=False):
+            for tick in range(1,59):
+                sim.now=start+tick*.01
+                self.assertEqual(sim.update_zone(zone,.01),tick<58)
+        self.assertAlmostEqual(p["x"],x+800)
+        self.assertAlmostEqual(p["y"],y)
+        self.assertEqual(p["cd"]["move"],start+15)
+        for offset in (.59,1.99,14.99):
+            sim.now=start+offset
+            sim.cast(p,"move",math.pi)
             self.assertFalse(sim.zones)
-            self.assertNotIn("surfLeft",heroes.public(p,sim.now))
-            heroes.reset(p)
-            self.assertNotIn("surf_until",p)
+            state=heroes.public(p,sim.now)
+            self.assertNotIn("surfLeft",state)
+            self.assertAlmostEqual(state["hook"],15-offset)
+        sim.now=start+15
+        sim.cast(p,"move",math.pi)
+        self.assertEqual(len(sim.zones),1)
 
     def test_shadowgem_two_blinks_in_movement_direction(self):
         self.play()
@@ -598,7 +592,7 @@ class Combat(unittest.TestCase):
                     self.assertAlmostEqual(p["x"],x+(hop+1)*stride*math.cos(a))
                     self.assertAlmostEqual(p["y"],y+(hop+1)*stride*math.sin(a))
             self.assertNotIn("legend_until",p)
-            self.assertAlmostEqual(p["cd"]["move"],zone["start"]+8)
+            self.assertAlmostEqual(p["cd"]["move"],zone["start"]+15)
 
     def test_shadowgem_blinks_stop_at_blocker_or_stun(self):
         self.play()
@@ -650,6 +644,17 @@ class Combat(unittest.TestCase):
                     self.assertFalse(sim.update_zone(zone,2.1))
                     self.assertEqual(118-v["hp"],damage)
                     self.assertEqual(v["stun_end"]>sim.now,slot=="e")
+                    if slot=="e":
+                        self.assertAlmostEqual(v["stun_end"]-sim.now,1.5)
+                        self.assertEqual(v["root"],v["stun_end"])
+
+    def test_stun_limit_includes_chained_hits_and_resets_after_recovery(self):
+        for victim in ({},{"npc":"gunner"}):
+            self.assertEqual(combat.stun(victim,10,.5),10.5)
+            self.assertEqual(combat.stun(victim,10.4,2),11.5)
+            self.assertEqual(combat.stun(victim,11.4,1),11.5)
+            self.assertEqual(victim["root"],11.5)
+            self.assertEqual(combat.stun(victim,12,4),13.5)
 
     def test_m2_cast_uses_fixed_damage(self):
         self.play()

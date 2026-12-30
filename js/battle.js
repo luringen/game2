@@ -1,3 +1,4 @@
+import {potionArt} from "./potion.js";
 import {legends} from "./legends.js";
 import {legendFields,legendBolt} from "./legend-effects.js";
 import {stormMage} from "./combat-rules.js";
@@ -645,11 +646,11 @@ export function battleArt(c,g,view,plates=null){
     if(!type){drawCrystal(c,{x,y,xp:true,kind:expires?"drop":"map",expires},t,g.player?.level||1);continue}
     if(g.port){
       if(g.port.locked||!onDeck(view,x,y,100))continue;
-      const island=!g.port.stage,pot=island?g.trialScene?.islandPot:g.trialScene?.pot;
+      const island=!g.port.stage,pot=island?(g.trialScene?.islandPot??potionArt()):g.trialScene?.pot;
       c.save();c.translate(x,y);
       oval(c,0,5,39,14,"#120516ba");
       glow(c,0,-12,71,island?"#fa183b70":"#09fa7b73");
-      c.strokeStyle=island?"#ff7261":"#6efba8";c.lineWidth=2;
+      c.strokeStyle=type===3?"#ffdc90":island?"#ff7261":"#6efba8";c.lineWidth=2;
       c.beginPath();c.ellipse(0,3,33,12,0,0,tau);c.stroke();
       const bob=g.calm?0:4*Math.sin(2.6*t+x);
       if(pot)c.drawImage(pot,-42,-78+bob,84,84);

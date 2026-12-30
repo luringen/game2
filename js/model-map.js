@@ -370,18 +370,20 @@ export class ModelMap {
     c.restore();
     if(!this.overview)this.editor?.preview(c);
   }
+  overviewBounds(){
+    const size=this.layout[2],{upper,lower,run,scale}=this.layout[7].model.settings;
+    // Same projection for the preloaded FFA chart and the live terrain render.
+    const width=scale/100*(6560+Math.max(0,upper-240,lower-240+(run-100)*2.65)*2);
+    const height=width*1510/1536/.91;
+    return {width,height,left:(size-width)/2,top:(size-height)/2};
+  }
   overviewImage(){
     if(!this.chart){
       const canvas=this.chart=document.createElement("canvas");
       canvas.width=1536;canvas.height=1510;
-      const c=canvas.getContext("2d"),size=this.layout[2];
-      const ratio=this.layout[7].model.settings.scale/100;
-      const {upper,lower,run}=this.layout[7].model.settings;
-      // Include the projected ends of both extended ship decks.
-      const frameWidth=ratio*(6560+Math.max(0,upper-240,lower-240+(run-100)*2.65)*2);
-      const h=frameWidth*canvas.height/canvas.width/.91,y=(size-h)/2;
-      const x=(size-frameWidth)/2;
-      this.overviewFrame={width:frameWidth,height:h,left:x,top:y};
+      const c=canvas.getContext("2d");
+      this.overviewFrame=this.overviewBounds();
+      const {width:frameWidth,height:h,left:x,top:y}=this.overviewFrame;
       c.drawImage(this.renderer.render(canvas.width,canvas.height,x,y,frameWidth,h),0,0);
       c.scale(canvas.width/frameWidth,canvas.height/h);c.translate(-x,-y);
       this.debug(c);

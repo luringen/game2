@@ -17,14 +17,15 @@ def clamp(d,r):return min(max(0,d),r)
 def along(o,a,t):return (t[0]-o[0])*cos(a)+(t[1]-o[1])*sin(a)
 def line(o,a,d,t):return dist(t,point(o,a,clamp(along(o,a,t),d)))
 
-def stop(v,end,air=0,*,lift_hitbox=True):
-    v.update(root=max(end,v.get("root",0)),stun_end=max(end,v.get("stun_end",0)),
-             dodge=False,dash_end=0,hook_until=0,rope=None)
-    if air:v.update(air=end,air_duration=air,lift_hitbox=lift_hitbox)
+def stop(v,now,duration,*,air=False,lift_hitbox=True):
+    end=combat.stun(v,now,duration)
+    v.update(dodge=False,dash_end=0,hook_until=0,rope=None)
+    until=min(now+duration,end)
+    if air:v.update(air=until,air_duration=until-now,lift_hitbox=lift_hitbox)
+    return until
 
-def freeze(v,end):
-    stop(v,end)
-    v["frozen"]=end
+def freeze(v,now,duration):
+    v["frozen"]=stop(v,now,duration)
 
 def cast_again(p,slot):
     return next((b for b in p.get("recasts",[]) if b["button"]==slot and b["left"]>0),None)
@@ -151,7 +152,7 @@ class Magic:
             if not self.strike(p,v,n*(2 if crit else 1),a,critical=bool(crit)):continue
             if combat.stun_immune(v,self.now):continue
             if pull:self.displace(v,a+pi,d*.93)
-            if stun or (crit and critical=="center"):stop(v,self.now+(stun or .75))
+            if stun or (crit and critical=="center"):stop(v,self.now,stun or .75)
 
     def cast(self,p,slot,a,d,drag):
         key=p["look"]
@@ -197,7 +198,7 @@ class Magic:
                         p["cd"]["e"]=0
             elif key=="rook":self.fire(p,"ruby",a,26,1510,705,11,bounces=0)
             elif key=="riptide":
-                stop(p,self.now+.4,.4)
+                stop(p,self.now,.4,air=True)
                 self.fx(p,"dive",target,a,min(d,580),116,.4)
             elif key=="tick":
                 b=self.fire(p,"knife",a,16,700,600,9,button=slot)
@@ -213,7 +214,7 @@ class Magic:
         elif key in combat.STORM_MAGES:self.fx(p,"cross",target,pi/4,295,49,.46)
         elif key=="rook":self.fire(p,"tide",a,32,925,510,147,link=self.bind(p,[]))
         elif key=="riptide":
-            stop(p,self.now+.4)
+            stop(p,self.now,.4)
             self.fx(p,"charge",o,a,2800,60,.4)
         elif key=="tick":self.fx(p,"chrono",o,a,1580,80,.54)
         elif key=="pearl":self.walls.append(self.fx(p,"mirror",target,a,0,170,4))
@@ -291,7 +292,7 @@ class Magic:
                 b["hits"].add(v["id"])
                 if not self.strike(p,v,b["damage"],a,contact=contact):continue
                 if k=="gale" and combat.control(v,self.now,combat.CC["gale"]):
-                    stop(v,self.now+combat.CC["gale"],combat.CC["gale"],lift_hitbox=False)
+                    stop(v,self.now,combat.CC["gale"],air=True,lift_hitbox=False)
                 if k=="venom":v["brine"]=self.now+2
                 if k=="pulse":self.displace(v,b["direction"],205)
                 if k=="tide":self.bind(p,[v],b["link"])
@@ -300,8 +301,7 @@ class Magic:
                                key=lambda q:dist(xy(q),xy(v)),default=None)
                     if second:self.bind(p,[v,second])
                 if k=="spear" and not combat.stun_immune(v,self.now) and self.displace(v,a,316)<314:
-                    stop(v,self.now+1.5)
-                    v["pin"]=self.now+1.5
+                    v["pin"]=stop(v,self.now,1.5)
                 if k not in ("gale","venom","pulse","tide","knife"):
                     b["left"]=0
                     return False
@@ -326,13 +326,13 @@ class Magic:
             if line(o,a,length,xy(v))<z["r"]+21:
                 z["hits"].add(v["id"])
                 if launch:
-                    if not combat.stun_immune(v,self.now):stop(v,self.now+.75,.75,lift_hitbox=False)
+                    if not combat.stun_immune(v,self.now):stop(v,self.now,.75,air=True,lift_hitbox=False)
                     self.strike(p,v,20,a)
                 elif not combat.stun_immune(v,self.now):z["carried"].append(v)
         for v in z.get("carried",[]):
             if v["hp"]:
                 v.update(x=actor["x"],y=actor["y"])
-                stop(v,self.now+.14)
+                stop(v,self.now,.14)
         if length<reach-.1 or z["d"]<.1 or self.now>=z["end"]:
             if not launch:self.area(p,xy(p),168,65,stun=.48)
             return True
@@ -362,7 +362,7 @@ class Magic:
         elif k=="dome":
             self.fx(p,"burst",o,a,0,r,.26)
             for v in self.each(p):
-                if dist(o,xy(v))<r+16 and not combat.stun_immune(v,self.now):freeze(v,self.now+1.2)
+                if dist(o,xy(v))<r+16 and not combat.stun_immune(v,self.now):freeze(v,self.now,1.2)
         elif k=="cross":
             for u in (a,a+pi/2):
                 self.fx(p,"cut",point(o,u,-d),u,2*d,r,.26)
@@ -371,7 +371,7 @@ class Magic:
                 air=v.get("air",0)>self.now
                 if self.strike(p,v,90 if air else 45,a) and air and not combat.stun_immune(v,self.now):
                     v["air"]=0
-                    stop(v,self.now+1)
+                    stop(v,self.now,1)
         elif k in ("rift","fracture","omega","chrono","repeat"):
             if k=="rift":self.fx(p,"fracture",o,a,d,r,.24)
             elif k=="chrono":repeat=self.fx(p,"repeat",o,a,d,r,2,stored={})
@@ -382,7 +382,7 @@ class Magic:
                     m=point(o,a,d/2)
                     self.displace(v,angle(xy(v),m),dist(xy(v),m)*.9)
                 elif k=="chrono":
-                    if not combat.stun_immune(v,self.now):freeze(v,self.now+2)
+                    if not combat.stun_immune(v,self.now):freeze(v,self.now,combat.CC["maxStun"])
                     repeat["stored"][v["id"]]=0
                 elif k=="repeat":self.strike(p,v,42+z["stored"].get(v["id"],0),a)
                 elif k=="omega":

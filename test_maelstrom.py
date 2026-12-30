@@ -119,15 +119,21 @@ class LegacyGeometry:
 
 
 class ChallengeRules(ChallengeChecks):
-    def test_cap_speed_only(self):
+    def test_level_six_grants_speed_then_only_xp_up_to_fifteen(self):
         for p in self.game.players.values():
             p.update(xp=775,level=4)
             heroes.award(self.room,p,1)
             self.assertEqual(p["level"],5)
             ranks=dict(p["ranks"])
             speed=heroes.movement(p,self.now)
-            for _ in range(3):heroes.award(self.room,p,10000)
-            self.assertEqual((p["level"],p["peak"],p["xp"]),(6,6,1010))
+            for level in range(6,16):
+                p["xp"]=heroes.CAMPAIGN["levels"][level-1]-1
+                heroes.award(self.room,p,1)
+                self.assertEqual(p["level"],level)
+                self.assertEqual(p["ranks"],ranks)
+                self.assertAlmostEqual(heroes.movement(p,self.now),speed*1.05)
+            heroes.award(self.room,p,10000)
+            self.assertEqual((p["level"],p["peak"],p["xp"]),(15,15,3836))
             self.assertEqual(p["ranks"],ranks)
             self.assertEqual(combat.points(p),0)
             self.assertAlmostEqual(heroes.public(p,self.now)["move"],speed*1.05)
@@ -239,7 +245,7 @@ class ChallengeRules(ChallengeChecks):
         g,a,b=self.game,self.a,self.b
         g.credit(a,5000,0,self.now)
         self.trial()
-        self.assertEqual(a["level"],6)
+        self.assertEqual(a["level"],15)
         self.balance(a,5000)
         server.kill_player(self.room,a,b)
         self.balance(a,4500)
@@ -340,7 +346,7 @@ class HeroChallengeTests(ChallengeRules,unittest.TestCase):
         self.assertNotIn("zoneState",world)
         self.assertFalse(g.model or g.tried or self.room.get("edit_model"))
         self.assertEqual(len(self.room["battle"].units),112)
-        self.assertEqual([server.position(p) for p in g.players.values()],g.chart.starts)
+        self.assertCountEqual([server.position(p) for p in g.players.values()],g.chart.starts)
         self.assertEqual(g.layout()[3],saved.ports)
         for p in g.players.values():
             self.assertEqual(p["level"],1)
@@ -351,6 +357,18 @@ class HeroChallengeTests(ChallengeRules,unittest.TestCase):
         g.cross_portal(self.a,self.now)
         x,y=g.chart.runes[2]
         self.assertEqual(server.position(self.a),(x,y-18*g.chart.model["sy"]))
+
+    def test_ffa_assigns_each_deck_once_independently_of_join_order(self):
+        for first in range(4):
+            def rotate(ports):
+                ports[:]=ports[first:]+ports[:first]
+            with patch.object(harbor,"shuffle",rotate):
+                g=harbor.Harbor(self.room,server.LOOKS,self.now)
+            self.assertEqual(self.a["port"],first)
+            self.assertCountEqual([p["port"] for p in g.players.values()],range(4))
+            for p in g.players.values():
+                self.assertEqual(server.position(p),g.chart.starts[p["port"]])
+                self.assertEqual(g.spawn(p),g.chart.ports[p["port"]])
 
     def test_ship_countdown_then_diamond_respawns(self):
         g=self.game

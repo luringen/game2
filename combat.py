@@ -162,11 +162,21 @@ def stun_immune(v,now):
     return v.get("look")=="rift" and now+1e-8<max(v.get("jump_until",0),v.get("shipbreaker_until",0))
 
 
+def stun(v,now,duration):
+    """Keep the entire uninterrupted stun, including pull and wall hits, within the cap."""
+    previous=v.get("stun_end",0)
+    if previous<=now:v["stun_start"]=now
+    limit=v.get("stun_start",now)+CC["maxStun"]
+    end=min(limit,max(previous,now+duration))
+    v.update(stun_end=end,root=max(end,v.get("root",0)))
+    return end
+
+
 def control(v,now,duration,*,chained=False):
     """The first hard disable owns its duration plus a short escape window."""
     # A rejected disable must not grant grace after touchdown.
     if stun_immune(v,now):return False
     if chained or v.get("npc"):return True
     if now<v.get("resolve_until",0):return False
-    v["resolve_until"]=now+duration+TEMPO["grace"]
+    v["resolve_until"]=now+min(duration,CC["maxStun"])+TEMPO["grace"]
     return True

@@ -692,7 +692,7 @@ export function heroEvent(g,m){
   }
   // The server confirms a health potion with a coin event and the actual HP gained.
   else if(m.kind==="coin"&&f?.isPlayer){
-    if(m.gain>0)sfx.playEffect("health-potion",.8);
+    if(m.stored||m.gain>0&&!m.drank)sfx.playEffect("health-potion",.8);
   }
   else if(m.kind==="impact"){
     g.blood?.impact(g,f,m);

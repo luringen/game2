@@ -169,6 +169,10 @@ g.input=new Set();
 g.port.ships[0].alive=true;
 const state=(phase,left,extra={})=>portSync(g,{phase,locked:true,ships:g.port.ships,
   duration:campaign.rift[phase],left,...extra});
+state("dusk",campaign.rift.dusk/2);
+const beforeStorm=labels.length;
+phaseHud(new Proxy(c,{get:(target,key)=>target[key]??(()=>{})}),g,1440,900);
+assert.equal(labels.length,beforeStorm,"The storm has no title card");
 state("slam",campaign.rift.slam);
 assert.notEqual(harborView(g,1).camY,player.y-40);
 g.combatCamera={shake:0};
@@ -231,10 +235,13 @@ assert.equal(player.trialDepth,0);
 // Audio follows the match phase, including delayed snapshots and reconnects.
 const {loadVoices,riftSound}=await import("../js/rift-audio.js");
 const cues=[],verdicts=[],tracks=[],thunder=[],ascents=[],gates=[];
+const speech=new Float32Array(25000);
+speech[9000]=1;speech[9670]=1;speech[11970]=1;speech[15040]=1;
 const oldFetch=globalThis.fetch;
 globalThis.fetch=async path=>({ok:true,arrayBuffer:async()=>path});
 sfx.ctx={
-  currentTime:0,decodeAudioData:async path=>path,
+  currentTime:0,decodeAudioData:async path=>path.includes("rift-descent")?
+    Object.assign(new String(path),{numberOfChannels:1,sampleRate:1000,getChannelData:()=>speech}):path,
   createGain:()=>({connect(){},gain:{setValueAtTime(){},linearRampToValueAtTime(){}}}),
   createBufferSource:()=>({playbackRate:{},connect(){},
     start(when,offset,length){
@@ -256,16 +263,21 @@ sfx.brush=()=>{};
 sfx.music.pause=()=>{};
 await loadVoices();
 globalThis.fetch=oldFetch;
+assert.equal(speech[9000],1);
+assert.equal(speech[9670],0,"No impact sound");
+assert.equal(speech[11470],1,"Domi Reversi starts 500ms earlier");
+assert.equal(speech[11970],0);
+assert.equal(speech[15040],1,"The extraction bell stays in sync");
 const gate=left=>({phase:"gate",left});
 riftSound(null,gate(20));
 riftSound(gate(11.04),gate(10.96));
 riftSound(gate(10.96),gate(9.98));
 riftSound(gate(5.96),gate(4.99));
 riftSound(gate(.01),{phase:"islands"});
-assert.deepEqual(gates.map(g=>g[0]),["sfx/rift-welcome.wav","sfx/rift-prepare.wav?v=2","sfx/rift-herald.wav"]);
-assert.equal(gates[1][1],0);
-assert.equal(gates[1][2],10);
-assert(Math.abs(gates[1][3]-.96)<.001);
+assert.deepEqual(gates.map(g=>g[0]),["sfx/rift-prepare.wav?v=2","sfx/rift-welcome.wav","sfx/rift-herald.wav"]);
+assert.equal(gates[0][1],0);
+assert.equal(gates[0][2],10);
+assert.equal(gates[0][3],10);
 assert.equal(gates[2][1],17.8);
 assert.equal(gates[2][4].playbackRate.value,.94);
 riftSound(null,gate(3.54)); // Joining between "four" and "three".

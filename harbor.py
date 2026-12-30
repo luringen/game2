@@ -473,9 +473,14 @@ class Harbor:
         self.serial=0
         self.spots=TRIAL_SPAWNS
         self.set_phase("loading",now,RULES["loadTimeout"])
-        for i,p in enumerate(self.players.values()):
+        # Assign the decks once. Revives, the loading chart and the return
+        # from the Trial all use the same port for the rest of the match.
+        ports=list(range(len(self.chart.ports)))
+        if room["mode"]=="hero":shuffle(ports)
+        for slot,p in enumerate(self.players.values()):
+            i=ports[slot%len(ports)]
             x,y=self.start_position(i)
-            p.update(port=i,maelstrom=self.carried,x=x,y=y,harbor=True,brine=0,gems=0,quick_until=0,
+            p.update(port=i,maelstrom=self.carried,x=x,y=y,harbor=True,brine=0,gems=0,potion=False,quick_until=0,
                      lobby_look=p["look"],respawn_at=0,bank_after=0)
 
     def layout(self):
@@ -552,6 +557,10 @@ class Harbor:
                      path=[],destination=None)
         self.pack_timers=timers
         if factor!=1:
+            for item in battle.coins:
+                if item.get("potion"):
+                    item["x"]*=factor
+                    item["y"]*=factor
             for _,_,drop in self.loot.values():
                 drop[1]*=factor
                 drop[2]*=factor
@@ -699,6 +708,10 @@ class Harbor:
         heal=recovery(p,stats,now)
         speed=p["alive"] and p["hp"]>0 and now>=p.get("pvp_until",0) and random()<.12
         if speed:p.update(quick_until=now+BOOST_DURATION,quick_speed=BOOST_SPEED)
+        # One independent roll per paid monster, even on a multi-hit kill.
+        potion=heroes.CAMPAIGN["healingPotion"]
+        if self.terrain and self.phase=="islands" and random()<1/potion["dropOdds"]:
+            self.room["battle"].coins.append(dict(x=x,y=y,at=now,potion=True,expires=now+potion["lifetime"]))
         self.room["battle"].emit("bounty",id=p["id"],x=x,y=y,gold=gold,gems=gems,
                                  bonus="speed" if speed else "",heal=heal,tier=v.get("tier"),
                                  xp=xp,target=v["id"],spawn=v["spawn"])
@@ -788,7 +801,7 @@ class Harbor:
             if not (p["wallet"] or p["gems"]):del self.banking[pid]
             else:self.banking[pid]=(start,paid+amount)
 
-    def cross_portal(self,p,now,previous=None):
+    def cross_portal(self,p,now,previous=None,*,travel_end=None):
         if self.phase!="islands" or self.finished or not p["alive"]:return
         origin=p["x"],p["y"]
         if previous is None:
@@ -796,9 +809,12 @@ class Harbor:
         else:
             source=portal_crossing(previous,origin,self.chart.runes,self.chart.portal_front)
         if source is None:return
-        if (p.get("stun_end",0)>now or p.get("root",0)>now or p.get("caught")
-                or p.get("hook_until",0)>now or p.get("dash_end",0)>now
-                or p.get("pull") or p.get("dive") or heroes.channeling(p,now)
+        # A server-owned rush/dive locks client movement until it lands.
+        # Only that exact lock can be interrupted, never an enemy root.
+        own_lock=travel_end is not None and p.get("root")==travel_end
+        if (p.get("stun_end",0)>now or p.get("caught")
+                or (not own_lock and (p.get("root",0)>now or p.get("dive")))
+                or p.get("pull") or heroes.channeling(p,now)
                 or p.get("veil_action") or heroes.disoriented(p,now) or heroes.flying(p,now)):return
         destination=LINKS[source]
         tx,ty=self.chart.runes[destination]
@@ -821,14 +837,25 @@ class Harbor:
         # old shore. Do not revive, clear debuffs or move the other clients.
         life=p.get("life",0)+1
         p.update(x=target[0],y=target[1],last_pos=target,travel=0,state_ack=0,
-                 life=life,portal_life=life,rope=None)
+                 life=life,portal_life=life,rope=None,hook_until=0,dash_end=0,dodge=False)
+        if own_lock:p["root"]=0
+        p.pop("legend_until",None)
         battle.previous_targets.pop(p["id"],None)
+        return True
 
     def interact(self,p,msg,now):
         if msg.get("voyage")!=self.revision or not p["alive"] or self.finished:return
         action=msg.get("action")
         if self.locked or p.get("stun_end",0)>now or p.get("root",0)>now:return
         pos=(p["x"],p["y"])
+        if action=="potion":
+            if self.phase!="islands" or not p.get("potion") or msg.get("life")!=p.get("life",0):return
+            gain=min(heroes.cap(p)-p["hp"],heroes.CAMPAIGN["healingPotion"]["hp"])
+            if gain<=0:return
+            p["potion"]=False
+            p["hp"]+=gain
+            self.room["battle"].emit("coin",id=p["id"],x=p["x"],y=p["y"],gain=gain,drank=True)
+            return
         if action=="portal":
             # A click sent before an automatic crossing belongs to the old shore.
             if "life" not in msg or msg["life"]==p.get("life",0):self.cross_portal(p,now)
@@ -987,7 +1014,7 @@ class Harbor:
             for q in group.values():
                 if q is not p:counts[q["port"]]+=1
         i=counts.index(min(counts))
-        p.update(port=i,maelstrom=self.carried,life=0,harbor=True,gems=0,quick_until=0,lobby_look=p["look"],respawn_at=0,bank_after=0)
+        p.update(port=i,maelstrom=self.carried,life=0,harbor=True,gems=0,potion=False,quick_until=0,lobby_look=p["look"],respawn_at=0,bank_after=0)
         self.move(p,self.start_position(i) if self.phase in ("loading","gate") else self.chart.ports[i])
         heroes.reset(p)
         if self.frozen_at is not None:
@@ -1167,7 +1194,7 @@ class Harbor:
 
     def ship(self,p,now):
         pid=p["id"]
-        return dict(id=pid,port=p["port"],
+        return dict(id=pid,port=p["port"],potion=bool(p.get("potion")),
                     **({"z":round(self.nav.height(p["x"],p["y"]),2)} if self.terrain and not self.boarded else {}),
                     gems=p["gems"],speed=round(max(0,p["quick_until"]-now),1),
                     banking=pid in self.banking,bankWait=round(max(0,p.get("bank_after",0)-now),2),

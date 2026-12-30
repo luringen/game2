@@ -9,6 +9,7 @@ import {portHud} from "./harbor.js";
 import {phaseHud} from "./harbor-match.js";
 import {captainHud,muster,plaque,cutCorners} from "./nautical-hud.js";
 import {xpFill} from "./campaign-feedback.js";
+import {potionArt} from "./potion.js";
 import {campaign} from "./campaign-rules.js";
 import {kits,xp,beamDuration,gates as baseGates,portGates} from "./heroes.js";
 import {portraitSources} from "./crew.js";
@@ -200,13 +201,9 @@ export function abilities(h){
   if(f.look.key==="rogue")list.at(-1).icon="phantom";
   const move=k.move||["Grappling Hook",f.look.key==="wick"
     ?`Pull yourself to cover or hook the ground up to ${combat.groundHook} units ahead.`
-    :"Pull yourself to solid cover.",7.5,"hook"];
+    :"Pull yourself to solid cover.",combat.shiftCooldown,"hook"];
   add("wall","SHIFT","ShiftLeft",f.grappleCd,state?.hookMax??move[2],!!state?.flight||!!state?.diveLeft||!!(f.look.key==="ember"&&state?.storm)||!!f.grapple||!!state?.buff[2]);
   Object.assign(list.at(-1),{name:move[0],desc:move[1],icon:move[3],max:state?.hookMax??move[2]});
-  if(state?.surfLeft>elapsed&&!state.legendTravel){
-    const left=state.surfLeft-elapsed;
-    Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/combat.surf.recast,recast:"RECAST"});
-  }
   if(state?.stepLeft){
     const left=Math.max(0,state.stepLeft-elapsed),wait=Math.max(0,state.hook-elapsed);
     Object.assign(list.at(-1),{on:true,cd:wait,timer:(wait||left).toFixed(1),
@@ -493,6 +490,21 @@ function bar(c,h,w,height){
     c.strokeStyle=col;c.lineWidth=width;c.stroke();
   }
   let hover;
+  if(h.port&&!h.port.stage&&h.layout[7].model){
+    const ready=h.port.ships.find(row=>row.id===f.id)?.potion;
+    const x=-381,y=-138,icon=potionArt();
+    c.save();c.translate(x,y);
+    plaque(c,-25,-25,50,50,5);
+    if(ready){c.shadowColor="#ff4038";c.shadowBlur=10}
+    else c.globalAlpha=.32;
+    if(icon)c.drawImage(icon,-23,-24,46,46);
+    c.shadowBlur=0;c.globalAlpha=1;
+    keyBadge(c,"2",0,23,31,18,14,ready?mint:gold);
+    c.restore();
+    if(h.crosshair&&Math.abs((h.crosshair.x-w)/dock-x)<26&&Math.abs((h.crosshair.y-bottom)/dock-y)<30)
+      hover={name:"Healing Potion",desc:(ready?"Press 2 to restore up to "+campaign.healingPotion.hp+" HP.":
+        "Walk over a potion dropped by a monster to collect it.")+" You can carry one potion."};
+  }
   const button=(i,x,y,s)=>{
     c.save();c.translate(x,y);c.scale(s,s);
     skillTile(c,list[i],i-1,0,0,hero,k.color);
@@ -509,7 +521,7 @@ function bar(c,h,w,height){
     c.scale(size,size);
     skillTip(c,hover,0);
   }else if(formCooldown(f,h.time)>0){
-    plaque(c,-550,-151,176,24);label(c,tempestForm(f).bonus,-462,-138,14,mint);
+    plaque(c,-550,-197,176,24);label(c,tempestForm(f).bonus,-462,-184,14,mint);
   }
   c.restore();
 }

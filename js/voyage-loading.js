@@ -2,8 +2,20 @@ import {isChallenge} from "./challenges.js";
 import {prepareBell} from "./final-bell.js";
 import {sfx} from "./audio.js";
 import {loadVoices} from "./rift-audio.js";
+import {chart} from "./harbor.js";
 import {loadScenery,packed,sceneryProgress} from "./harbor-sprites.js";
 import {preloadSatchel} from "./satchel-pass.js";
+
+// Exported from ModelMap.overviewImage(). Start the small chart before the
+// match requests its terrain atlases, including when joining by invitation.
+let preview;
+export function preloadFfaChart(){
+  if(!preview){
+    preview=new Image();
+    preview.src="img/model-map/ffa-overview.webp";
+  }
+  return preview;
+}
 
 // Rendering continues behind the roster. The terrain upload runs in the
 // existing draw pass, which also primes the visible rigs, shadows and lights.
@@ -37,6 +49,7 @@ export function syncLoading(g,msg){
       job.rift=true;
       return;
     }
+    if(island==="hero")job.preview=preloadFfaChart();
   }
   if(!job.trial&&!job.model)job.map=artwork("img/harbor/pacific.webp");
   job.title=artwork("img/ship/moonrise.webp");
@@ -60,11 +73,15 @@ export function loadingFrame(g){
   if(job.sent)return job;
   const age=performance.now()-job.started;
   if(job.model)job.scenery=!!g.model?.renderer.ready;
-  if(job.model&&job.challenge==="hero"&&job.scenery&&!job.chart){
-    // Keep the preview and spawn pins aligned with the actual island.
-    job.chart=g.model.overviewImage();
-    const {left,top,width,height}=g.model.overviewFrame;
-    job.chartPoint=(x,y)=>[(x-left)/width,(y-top-g.model.height(x,y))/height];
+  if(job.preview){
+    // The local minimap also works on the very first frame or a failed fetch.
+    if(!job.chart)job.chart=chart(g.layout);
+    if(!job.chartPoint&&g.model&&(job.preview.naturalWidth||job.scenery)){
+      const model=g.model,{left,top,width,height}=model.overviewBounds();
+      job.chartPoint=(x,y)=>[(x-left)/width,(y-top-model.height(x,y))/height];
+      job.chart=job.preview.naturalWidth?job.preview:model.overviewImage();
+    }
+    if(job.scenery&&job.chart===job.preview)job.chart=g.model.overviewImage();
   }
   const baked=job.model||job.trial?job.rift:job.terrain&&!g.forestPending(g.layout);
   const ready=baked&&job.rift&&job.heroes&&(job.trial||job.satchel&&job.scenery);

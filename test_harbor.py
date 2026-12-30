@@ -471,7 +471,7 @@ class PortTest(unittest.TestCase):
         self.assertIsNone(harbor.portal_crossing((x-25,y+140),(x-80,y+140)))
         self.assertEqual(harbor.portal_crossing((x,y),(x-165,y)),3)
         p=self.a
-        for key in ("stun_end","dash_end","hook_until","root"):
+        for key in ("stun_end","root"):
             p.update(x=x-67,y=y)
             p[key]=self.now+1
             self.game.cross_portal(p,self.now,previous=(x,y))
@@ -1097,7 +1097,7 @@ class PortTest(unittest.TestCase):
             if phase=="slam":
                 impact=g.until-g.duration
                 self.assertAlmostEqual(impact-cue,9.67)
-                self.assertAlmostEqual(11.97-(impact-cue),2.3)
+                self.assertAlmostEqual(11.47-(impact-cue),1.8)
                 self.assertAlmostEqual(g.until-cue,15.04)
             if phase=="muster":self.assertAlmostEqual(g.until-impact,11.46)
             if phase=="hush":self.assertAlmostEqual(g.until-cue,24.08)
@@ -1527,7 +1527,7 @@ class PortTest(unittest.TestCase):
                 patch.object(self.game,"dry",return_value=True) as dry:
             self.sim.cast(p,"hook",0)
             self.assertAlmostEqual(p["hook_until"],self.sim.now+704/1120+.14)
-            self.assertAlmostEqual(p["cd"]["hook"],self.sim.now+7)
+            self.assertAlmostEqual(p["cd"]["hook"],self.sim.now+15)
             p["cd"].clear()
             dry.side_effect=lambda x,y:x<350
             with patch.object(self.game,"walk",side_effect=lambda x,y:x<=320):

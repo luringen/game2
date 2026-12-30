@@ -23,6 +23,10 @@
   background:var(--nightfall);overflow:hidden;font-size:var(--compact);touch-action:pan-y;
 }
 #port-menu::backdrop {background:none}
+#port-menu.live {
+  background:linear-gradient(90deg,rgba(2,10,20,.78),rgba(4,14,24,.47) 43% 62%,rgba(2,10,20,.72));
+}
+#port-menu.live > .vista {display:none}
 #port-menu .wordmark {top:6.4%;left:5.1%;font-size:2.78em}
 #port-menu .quick-actions {top:6.1%}
 #port-menu > nav {

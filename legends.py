@@ -13,7 +13,6 @@ PATTERNS = {
     "shadowgem": {"q": ("line", 68, .21, 1, 0), "e": ("seal", 129, .32, 1, 0),
                   "r": ("seal", 205, .42, 4, .34)},
 }
-STUN = {"siren": 1.7, "shadowgem": 1.55}
 
 
 def clear(battle, start, end):
@@ -88,6 +87,8 @@ def tick(battle, z):
                 battle.emit("legend", id=p["id"], look=key, slot="move", shape=shape,
                             x=origin[0], y=origin[1], tx=p["x"], ty=p["y"],
                             a=z["a"], reach=distance, hop=z["index"])
+            if battle.port and battle.port.cross_portal(p,battle.now,origin):
+                return False
             z["moved"] += length
             z["index"] += 1
             if blocked or z["moved"]>=z["reach"]-1e-8:
@@ -100,7 +101,10 @@ def tick(battle, z):
         # starts in motion, crests mid-flight and eases into a soft landing.
         fraction = progress*(.72+progress*(1.56-1.28*progress))
         travel = min(z["reach"], combat.KITS[key]["move"][2]*fraction)
+        origin = arcana.xy(p)
         blocked = battle.push(p, z["a"], travel-z["moved"], patrol=True)
+        if battle.port and battle.port.cross_portal(p,battle.now,origin):
+            return False
         z["moved"] = travel
         if blocked or progress>=1-1e-8 or travel>=z["reach"]:
             p.pop("legend_until",None)
@@ -137,6 +141,6 @@ def strike(battle, z):
         effect = "legend_ultimate" if button=="r" else button
         if not battle.hit(p, v, z["damage"], effect, direction) or not v["hp"]:
             continue
-        if button == "e" and combat.control(v, battle.now, STUN[kit]):
+        if button == "e" and combat.control(v, battle.now, combat.CC["maxStun"]):
             stop = arcana.freeze if kit=="siren" else arcana.stop
-            stop(v, battle.now+STUN[kit])
+            stop(v, battle.now, combat.CC["maxStun"])

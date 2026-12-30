@@ -226,7 +226,7 @@ export function captainHud(c,h,w,height,art,dock,bottom=height){
     c.fillStyle=gold;c.fillRect(127,111,237*Math.min(1,bag.value/goal),3);
     const risk=Math.floor((f.powerups+5)/10);
     text(c,loss?"−"+f.goldLoss.value+" GOLD":"AT RISK   "+risk,181,130,14,loss?"#ff856f":gold,115);
-    if(f.level>=campaign.maelstrom.maxLevel)text(c,"+5% SPEED",301,130,14,mint);
+    if(f.level>=campaign.maelstrom.speedLevel)text(c,"+5% SPEED",301,130,14,mint);
     else text(c,"10% ON DEATH",301,130,13,ivory);
     if(mine.speed>0)text(c,"↑ "+mine.speed.toFixed(1)+"s",389,130,12,mint,46);
   }else if(mine&&!h.port.stage){
@@ -349,13 +349,15 @@ export function muster(c,h,w,height,portrait){
     c.fillStyle=gradient(c,-450,900,["#00141800","#001418","#001418","#001418","#001418","#00141800"]);
     c.fillRect(-820,-450,1640,900);
   }
+  const ffa=job.challenge==="hero";
+  const chartW=ffa?636:job.trial?700:675,chartH=ffa?572:job.trial?394:675,chartY=ffa?24:54;
   if(job.trial){
     if(job.arena)c.drawImage(job.arena,-350,-143,700,394);
     text(c,"LEVEL 15    ◆    4 PIRATES",0,-202,24,gold);
     text(c,"60s with respawns    ·    30s Final Stand",0,300,21,ivory);
     text(c,"Last pirate standing wins",0,338,19,gold);
   }else if(job.model){
-    if(job.chart)c.drawImage(job.chart,-364,54-327.6,728,655.2);
+    if(job.chart)c.drawImage(job.chart,-chartW/2,chartY-chartH/2,chartW,chartH);
   }else{
     const map=loadingArt(job,"chart",job.map,0,0,1536,1536);
     if(map)c.drawImage(map,-364,-310,728,728);
@@ -374,7 +376,7 @@ export function muster(c,h,w,height,portrait){
     const y=top?-257:65,col=job.challenge==="hero"?h.layout[7].bases[i].color:["#10f9df","#ff6250","#cf83ff","#ffb728"][i];
     const [u,v]=ports[i];
     const [ux,uy]=job.chartPoint?job.chartPoint(u,v):[u/size,v/depth];
-    const px=(ux-.5)*(job.trial?700:job.challenge?728:675),py=54+(uy-.5)*(job.trial?394:job.challenge?655.2:675);
+    const px=(ux-.5)*chartW,py=chartY+(uy-.5)*chartH;
     const anchor=y+(top?94:192);
     c.save();c.shadowBlur=10;c.shadowColor=col;
     c.beginPath();c.moveTo(side*352,anchor);c.lineTo(side*303,anchor);c.lineTo(px,py);

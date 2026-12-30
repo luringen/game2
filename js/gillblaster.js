@@ -148,8 +148,14 @@ void main(){
     // while preserving gold trim, neutral fur and the bow's own material.
     if(guard&&tint.r>.7){
       float cool=smoothstep(.01,.17,max(base.b,base.g)-base.r);
-      vec3 dye=tint.b<.2?vec3(1.38,.49,.19):tint;
-      base=mix(base,dye*max(base.g,base.b),.88*cool);
+      float value=max(base.g,base.b);
+      if(tint.b<.2){
+        // Keep the original painted boundaries. Green crests and fur
+        // become ivory while the blue cloth and armour turn crimson.
+        float ivory=smoothstep(-.025,.075,base.g-base.b);
+        vec3 dye=mix(vec3(1.58,.12,.19),vec3(1.27,1.26,1.30),ivory);
+        base=mix(base,dye*value,cool);
+      }else base=mix(base,tint*value,.88*cool);
     }
     bump=texture(detail,tex).rgb*2.-1.;
     material=texture(finish,tex).gb;

@@ -4,6 +4,7 @@ import {matchReport} from "./match-report.js";
 import {graphics} from "./graphics.js";
 import {movement} from "./movement.js";
 import {challenges,isChallenge} from "./challenges.js";
+import {preloadFfaChart} from "./voyage-loading.js";
 import {harborClick,harborKey} from "./harbor-match.js";
 import {animateTitle,shutters,still} from "./portraits.js";
 import {loadSaloon} from "./grounded.js";
@@ -162,7 +163,7 @@ function press(code,event){
     }
     return;
   }
-  if(game.port&&event.repeat&&["KeyQ","KeyE","KeyR","KeyF"].includes(code))return;
+  if(game.port&&event.repeat&&["KeyQ","KeyE","KeyR","KeyF","Digit2","Numpad2"].includes(code))return;
   if(game.port&&!event.repeat&&harborKey(game,code)){event.preventDefault();return}
   if(code==="KeyE"&&!event.repeat&&game.phaseName==="hub"&&game.player&&!game.invite&&nearbyMap(game.player)){
     event.preventDefault();game.tryUse(game.player);return;
@@ -508,6 +509,7 @@ async function signIn(event){
   try{
     const name=await authenticate(user.value.trim(),asGuest?"":secret.value,create,asGuest);
     guest=asGuest;
+    adapt.profile(!guest&&remember.checked?name:null);
     if(!guest&&remember.checked)try{localStorage.setItem(storageKey,name)}catch{}
     if(create)registration.close();
     pass.value="";
@@ -569,6 +571,7 @@ backName.addEventListener("click",()=>{
 });
 function returnToLogin(){
   arrival?.cancel();
+  adapt.profile();
   form.inert=false;
   if(accountsEnabled)restoreName();
   picker.hidden = true;
@@ -604,6 +607,7 @@ modes.querySelector("header button").onclick=()=>modes.close();
 modes.onclose=()=>{game.menuOpen=false;input.clear();canvas.focus()};
 game.chooseMode=map=>{
   if(modes.open||game.invite||game.phaseName!=="hub")return;
+  preloadFfaChart();
   game.menuOpen=true;
   input.clear();
   modes.showModal();

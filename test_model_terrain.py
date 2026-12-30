@@ -466,11 +466,52 @@ class TestModelMap(unittest.TestCase):
         self.game.move(self.actor,(x,y))
         self.actor["dash_end"]=self.now+.12
         self.send((x,y),2)
-        self.assertEqual(server.position(self.actor),(x,y))
-        self.send((x,y),3)
+        self.assertFalse(self.actor["dodge"])
+        self.assertEqual(self.actor["dash_end"],0)
         self.assertEqual(server.position(self.actor),c.runes[0])
         self.send(c.runes[0],4)
         self.assertEqual(server.position(self.actor),c.runes[0])
+
+    def test_fast_movement_triggers_each_portal_once(self):
+        sim,p=self.room["battle"],self.actor
+        for key in ("jarl","wick","siren","shadowgem","rift","rogue","king"):
+            for i,(dx,dy) in enumerate(harbor.PORTAL_AXES):
+                with self.subTest(key=key,portal=i):
+                    x,y=self.chart.runes[i]
+                    origin=x-dx*155,y-dy*155
+                    p["look"]=key
+                    server.heroes.reset(p)
+                    p.update(level=5,safe=0,last_state=self.now)
+                    self.game.move(p,origin)
+                    life=p.get("life",0)
+                    sim.now=self.now
+                    a=math.atan2(dy,dx)
+                    slot={"jarl":"dash","wick":"hook"}.get(key,"move")
+                    sim.cast(p,slot,a,220)
+                    if key=="king":
+                        sim.now+=.55
+                        sim.cast(p,"move",a,220)
+                    if slot in ("hook","dash"):
+                        # Send through the ordinary movement budget while the hook/roll is active.
+                        for seq in range(1,4 if slot=="hook" else 3):
+                            self.now+=.08
+                            msg=dict(x=origin[0]+dx*seq*110,y=origin[1]+dy*seq*110,life=life,
+                                     voyage=self.game.revision,seq=seq)
+                            if slot=="hook":msg["rope"]=[x+dx*115,y+dy*115]
+                            asyncio.run(server.on_state(self.room,p,msg))
+                            if p.get("life",0)!=life:break
+                        self.assertEqual(p.get("life"),life+1)
+                    for _ in range(16):
+                        sim.tick(.05,sim.now+.05)
+                    self.now=sim.now
+                    dest=harbor.LINKS[i]
+                    tx,ty=self.chart.runes[dest]
+                    if dest==2:ty-=18*self.chart.model["sy"]
+                    self.assertEqual(server.position(p),(tx,ty))
+                    self.assertEqual(p["portal_life"],life+1)
+                    self.assertFalse(p["dodge"] or p["hook_until"] or p.get("legend_until"))
+                    if slot!="dash":
+                        self.assertAlmostEqual(p["cd"][slot],self.now-.8-(.55 if key=="king" else 0)+15)
 
     def test_base_camps_with_saved_zones(self):
         zones = harbor.model_zones.load()
@@ -556,6 +597,79 @@ class TestModelMap(unittest.TestCase):
                             for i,p in enumerate(pack) for q in pack[i+1:]]
                     self.assertGreater(min(gaps),18)
                     self.assertLess(max(gaps),50)
+
+    def test_monster_assist_on_ranged_hit(self):
+        sim,p=self.room["battle"],self.actor
+        sim.now=self.now
+        victim=sim.units[0]
+        pack=[v for v in sim.units if v["guard"]==victim["guard"]]
+        other=[v for v in sim.units if v["guard"]!=victim["guard"]]
+        x,y=victim["guard"]
+        self.game.move(p,(x+550,y))
+        p.update(safe=0)
+        # One unrelated neighbour can hear the hit, another only the
+        # neighbour. Assistance must not chain through the whole camp.
+        other[0].update(x=victim["x"]+50,y=victim["y"])
+        other[1].update(x=victim["x"]+210,y=victim["y"])
+        with patch.object(server,"clear_shot",return_value=True):
+            sim.hit(p,victim,1,"s",0)
+        for v in pack+[other[0]]:
+            self.assertEqual(v["quarry"],p["id"])
+            self.assertGreater(v["alert"],self.now)
+        self.assertFalse(any(v.get("alert",0)>self.now for v in other[1:]))
+        sim.npcs(.05)
+        for v in pack:self.assertNotEqual(v["state"],"idle")
+
+    def test_two_players_at_one_potion(self):
+        sim,p=self.room["battle"],self.actor
+        other=server.new_player(self.room,"other","Other",(0,0),look="siren")
+        self.game.add_player(other)
+        self.room["players"][other["id"]]=other
+        self.game.move(other,server.position(p))
+        sim.coins.append(dict(x=p["x"],y=p["y"],at=self.now,potion=True,expires=self.now+60))
+        sim.tick(.05,self.now)
+        sim.tick(.05,self.now+.05)
+        self.assertEqual(sum(player["potion"] for player in (p,other)),1)
+        self.assertFalse(any(c.get("potion") for c in sim.coins))
+
+    def test_monster_potion_is_stored_once_and_consumed_manually(self):
+        g,p,sim=self.game,self.actor,self.room["battle"]
+        sim.now=self.now
+        first,second,third=sim.units[:3]
+        with patch.object(harbor,"random",return_value=1/13):
+            g.reward(p,first,self.now)
+        self.assertFalse(any(c.get("potion") for c in sim.coins))
+        with patch.object(harbor,"random",return_value=1/13-.00001):
+            g.reward(p,second,self.now)
+            g.reward(p,second,self.now)
+            g.reward(p,third,self.now)
+        drops=[c for c in sim.coins if c.get("potion")]
+        self.assertEqual(len(drops),2)
+        self.assertEqual(len([s for s in sim.snapshot()["coins"] if s[2]==3]),2)
+        p["hp"]=cap=server.heroes.cap(p)
+        use=dict(action="potion",voyage=g.revision,life=p.get("life",0))
+        with patch.object(sim,"npcs"),patch.object(sim,"emit",wraps=sim.emit) as sound:
+            for drop in drops:
+                g.move(p,server.position(drop))
+                sim.tick(.05,self.now)
+            self.assertTrue(g.ship(p,self.now)["potion"])
+            self.assertEqual(p["hp"],cap)
+            self.assertEqual(sum(call.kwargs.get("stored",False) for call in sound.call_args_list),1)
+            self.assertEqual(len([s for s in sim.snapshot()["coins"] if s[2]==3]),1)
+            g.interact(p,use,self.now)
+            self.assertTrue(p["potion"])
+            p["hp"]=cap-70
+            g.interact(p,dict(use,life=use["life"]+1),self.now)
+            self.assertEqual(p["hp"],cap-70)
+            g.interact(p,use,self.now)
+            g.interact(p,use,self.now)
+            self.assertFalse(p["potion"])
+            self.assertEqual(p["hp"],cap-20)
+            sim.tick(.05,self.now+.05)
+            self.assertTrue(p["potion"])
+            g.interact(p,use,self.now+.05)
+            self.assertEqual(p["hp"],cap)
+            self.assertFalse(p["potion"])
 
     def test_monster_combat(self):
         self.game.change_model({"monsters":True})

@@ -106,7 +106,7 @@ function caption(c,text,x,y,size,color="#ffdc96"){
 }
 
 const charts=new WeakMap();
-function chart(layout){
+export function chart(layout){
   if(charts.has(layout))return charts.get(layout);
   const [floor,,,,,,,world]=layout,S=world.scale;
   const canvas=document.createElement("canvas");

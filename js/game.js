@@ -900,7 +900,7 @@ export class Game {
     if(hook&&!f.hookLock){
       // Recasts use a fresh press and the cursor at that instant. Never
       // queue an early press to teleport when the initial half-second ends.
-      if(f.hero?.stepLeft||f.hero?.surfLeft>this.time-f.heroAt){
+      if(f.hero?.stepLeft){
         f.hookIntent=0;
         if(!f.grapple&&this.phaseName!=="podium")this.fireGrapple(f,mx,my);
       }else f.hookIntent=this.time+.11;
@@ -3198,7 +3198,7 @@ export class Game {
       this.net.send({t:"cast",slot:"hook",a:f.angle});
       this.hooks.push({x:f.x,y:f.y,tx:hit.x,ty:hit.y,life:.2});return;
     }
-    f.grappleCd = this.place==="hub" ? 0 : this.chase ? CHASE_HOOK_CD : (f.hero?.hookMax??GRAPPLE_CD);
+    f.grappleCd = this.chase ? CHASE_HOOK_CD : f.hero?.hookMax??(this.place==="hub" ? 0 : GRAPPLE_CD);
     this.net?.send({t:"cast",slot:"hook",a:f.angle});
     f.grappleMax=f.grappleCd;
     f.grapple = { x: hit.x, y: hit.y };

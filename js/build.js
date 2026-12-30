@@ -32,7 +32,8 @@ export function values(key,slot,rank,level=1,hero){
     parts.push("Up to "+targets+" PvE targets for full damage");
   }
   if(power[i]&&slot!=="s"&&!profile.fixedDamage&&(hero?.learning||hero?.practice)){
-    const gain=1+(level-1)*campaign.damagePerLevel;
+    const steps=hero.maelstrom?Math.min(level-1,campaign.maelstrom.speedLevel-2):level-1;
+    const gain=1+steps*campaign.damagePerLevel;
     const mob=power[i]*gain*(profile.monster[slot]??1);
     parts.push("Crew "+Math.round(mob)+" / boss "+Math.round(mob*profile.boss));
   }
