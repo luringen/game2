@@ -18,7 +18,7 @@ import { Game } from "./game.js";
 import { sfx } from "./audio.js";
 import { createShowcase } from "./picker.js";
 import {socialMenu} from "./social.js";
-import {portMenu,preparePort} from "./port.js";
+import {portMenu,preparePort,showPortPanel} from "./port.js";
 import {preferencesFor,mouseCode} from "./preferences.js";
 import {resolveKey} from "./controls.js";
 import { heroProtocol, versionError, authenticate, connectGame, logout } from "./net.js";
@@ -594,7 +594,7 @@ function openRecords(atMachine){
   input.clear();
   refresh=performance.now()+15000;
   board.open(arcade,guest,accountsEnabled);
-  if(!records.open)records.showModal();
+  if(!records.open)showPortPanel(records);
   if(accountsEnabled&&!(arcade&&guest)){
     if(game.phase==="title")port.records();
     else game.net.send({t:"stats"});

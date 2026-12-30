@@ -1,7 +1,7 @@
 /* Compact menu units. Keep a legible floor for laptop displays and stop
    scaling the controls before an ultrawide starts stretching the layout. */
 :root {
-  --compact:clamp(9.6px,calc(.644 * var(--u)),23px);
+  --compact:calc(1.3 * clamp(9.6px,.644 * var(--u),23px));
   --glass:linear-gradient(112deg,#112737fa,#081622fc 74%,#0d2030fa);
   --edge-light:linear-gradient(120deg,#66ccc9,#547891 23%,#415d72 70%,#80a2b3);
 }

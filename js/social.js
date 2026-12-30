@@ -1,4 +1,5 @@
 import {contactRequest} from "./net.js";
+import {showPortPanel} from "./port.js";
 import {captainFace} from "./picker.js";
 
 // Registered friends need both captains' consent. Preserve the old private
@@ -139,7 +140,7 @@ export function socialMenu(game,canvas){
   game.partyOffer=msg=>{offer={...msg,expires:performance.now()+30000};signature=null};
   function show(focus=false){
     input.maxLength=guest?32:16;
-    input.value="";matches=[];feedback("");dialog.showModal();render();fetchList();
+    input.value="";matches=[];feedback("");showPortPanel(dialog);render();fetchList();
     dialog.querySelector(".contact-lists").scrollTop=0;
     if(focus)input.focus();
   }

@@ -4,17 +4,25 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Dreadwake</title>
+  <script>
+    // iPadOS can identify itself as a Mac. A small window or a touchscreen
+    // alone should never disqualify a desktop browser.
+    if(navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile|Tablet|Silk\//i.test(navigator.userAgent)
+      || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1)){
+      document.documentElement.classList.add("pc-only");
+    }
+  </script>
   <link rel="icon" href="img/hud/coins.svg" />
   <link rel="preload" as="image" href="img/entry/voyage.png" fetchpriority="high">
-  <link rel="preload" as="image" href="img/entry/tide-gate.png">
+  <link rel="preload" as="image" href="img/entry/tide-gate.png" media="(any-pointer: fine)">
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/fonts/interface.css?v=summit1" />
   <link rel="stylesheet" href="css/dreadwake.css?v=voyage1" />
-  <link rel="stylesheet" href="css/citadel.css?v=voyage1" />
-  <link rel="stylesheet" href="css/port.css?v=voyage1" />
+  <link rel="stylesheet" href="css/citadel.css?v=voyage2" />
+  <link rel="stylesheet" href="css/port.css?v=voyage2" />
   <link rel="stylesheet" href="css/crew.css?v=voyage1" />
   <link rel="stylesheet" href="css/social.css?v=summit1" />
   <link rel="stylesheet" href="css/training.css" />
@@ -24,10 +32,15 @@
   <link rel="stylesheet" href="css/preferences.css?v=voyage1" />
 </head>
 <body>
+  <main id="pc-only">
+    <h1 class="wordmark">Dreadwake</h1>
+    <p>Open Dreadwake on a PC to play.<br>You'll need a mouse and keyboard.</p>
+  </main>
   <div id="boarding" role="status">
     <div class="wordmark" role="img" aria-label="Dreadwake"></div>
     <div class="tide-track"><i></i></div>
-    <output>Preparing the lobby…</output>
+    <output>Loading game…</output>
+    <small>For the best experience, press <kbd>F11</kbd> for full screen.</small>
     <button hidden>Retry</button>
   </div>
   <button id="port-key" hidden>☰　Menu · Esc</button>
@@ -334,14 +347,20 @@
       "./js/net.js": "./js/net.js?v=summit1",
       "./js/picker.js": "./js/picker.js?v=summit1",
       "./js/citadel.js": "./js/citadel.js?v=summit1",
-      "./js/port.js": "./js/port.js?v=summit1",
+      "./js/port.js": "./js/port.js?v=voyage2",
       "./js/portal-sign.js": "./js/portal-sign.js?v=summit1",
       "./js/preferences.js": "./js/preferences.js?v=summit1",
-      "./js/social.js": "./js/social.js?v=summit1",
+      "./js/social.js": "./js/social.js?v=voyage2",
       "./js/voyage-loading.js": "./js/voyage-loading.js?v=summit1"
     }
   }
   </script>
-  <script type="module" src="js/main.js?v=voyage1"></script>
+  <script type="module">
+    if(document.documentElement.classList.contains("pc-only")){
+      document.body.replaceChildren(document.getElementById("pc-only"));
+    }else{
+      await import("./js/main.js?v=voyage2");
+    }
+  </script>
 </body>
 </html>

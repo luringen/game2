@@ -40,7 +40,7 @@ export async function preparePort(game,saloon){
       if(failed)return;
       const percent=Math.round(++done/tasks.length*100);
       root.querySelector("i").style.width=percent+"%";
-      status.textContent="Preparing the lobby  ·  "+percent+"%";
+      status.textContent="Loading game  ·  "+percent+"%";
     }));
     root.hidden=true;
     if(art[0].naturalWidth)installScenery(art[0],game);
@@ -48,20 +48,38 @@ export async function preparePort(game,saloon){
     failed=true;
     console.warn(e);
     status.textContent="Lobby unavailable. Check WebGL2 and your connection.";
+    root.querySelector("small").hidden=true;
     const button=root.querySelector("button");
     button.hidden=false;button.onclick=()=>location.reload();
   }
 }
 
+// The captain's menu already owns modal focus. Keep its navigation usable
+// while browsing Friends or Career, but retain modal dialogs during play.
+export function showPortPanel(panel){
+  const root=el("port-menu");
+  if(!root.open||el("preferences").open)return panel.showModal();
+  const current=root.querySelector("dialog[open]");
+  if(current===panel)return;
+  current?.close();
+  root.append(panel);
+  panel.addEventListener("close",()=>{
+    if(!panel.open)document.body.append(panel);
+  },{once:true});
+  panel.show();
+}
+
 export function portMenu(game,social,options){
   const root=el("port-menu"),key=el("port-key"),enter=el("board-ship");
+  const panel=()=>root.querySelector("dialog[open]");
+  const settings=()=>{panel()?.close();options.settings()};
   let guest,name,live=false,refresh,lastRecords,timer,lastList;
   for(const node of document.querySelectorAll(".wordmark")){
     node.innerHTML='<svg aria-hidden="true" viewBox="0 0 80 86" fill="currentColor"><path d="M40 1Q39 9 28 24Q22 34 31 43L40 39L49 43Q58 34 52 24Q41 9 40 1ZM3 34Q8 47 29 51L40 84L51 51Q72 47 77 34L56 40L51 47L40 44L29 47L24 40ZM27 17Q12 26 19 36L24 38Q19 27 27 17ZM53 17Q68 26 61 36L56 38Q61 27 53 17ZM16 52L26 57L31 72ZM64 52L54 57L49 72Z"/></svg>Dreadwake';
   }
   for(const group of document.querySelectorAll(".quick-actions")){
     group.querySelector("[data-icon=crew]").onclick=()=>social.show();
-    group.querySelector("[data-icon=gear]").onclick=()=>group.closest("#preferences")?el("preferences").close():options.settings();
+    group.querySelector("[data-icon=gear]").onclick=()=>group.closest("#preferences")?el("preferences").close():settings();
     group.querySelector("[data-icon=power]").onclick=()=>el("exit-game").showModal();
   }
   for(const node of document.querySelectorAll("[data-icon]")){
@@ -149,6 +167,7 @@ export function portMenu(game,social,options){
     timer=setInterval(()=>{if(live)friends();else refresh()},live?1000:15000);
   }
   function hide(){
+    panel()?.close();
     clearInterval(timer);
     root.close();
     game.menuOpen=false;game.input.clear();
@@ -156,7 +175,16 @@ export function portMenu(game,social,options){
       game.canvas.inert=false;game.canvas.focus();
     }
   }
-  root.oncancel=e=>{e.preventDefault();if(live)hide()};
+  root.oncancel=e=>{
+    e.preventDefault();
+    if(panel())panel().close();
+    else if(live)hide();
+  };
+  root.addEventListener("keydown",event=>{
+    if(event.key!=="Escape"||!panel())return;
+    event.preventDefault();
+    panel().close();
+  });
   root.onpointerdown=e=>e.stopPropagation();
   key.onclick=()=>show(true);
   enter.onclick=()=>{hide();if(!live)options.pick()};
@@ -165,7 +193,7 @@ export function portMenu(game,social,options){
   el("career").onclick=()=>options.records();
   el("show-crew").onclick=el("manage-mates").onclick=()=>social.show();
   el("add-mate").onclick=()=>social.show(true);
-  el("port-options").onclick=()=>options.settings();
+  el("port-options").onclick=settings;
   el("sign-out").onclick=()=>{hide();options.signOut(live)};
   el("social").addEventListener("close",()=>{if(root.open)friends()});
   return {
