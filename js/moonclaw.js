@@ -1,7 +1,7 @@
 import {blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
 import {combat} from "./combat-rules.js";
 import {swing} from "./void-stride.js";
-import {leapRecovery,reaverMotion,windTime,shortLeap} from "./warlord.js";
+import {clawOffset,leapRecovery,reaverMotion,windTime,shortLeap} from "./warlord.js";
 
 const tau=2*Math.PI;
 const clamp=x=>Math.min(1,Math.max(0,x));
@@ -81,9 +81,30 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
     setWorld(id.Neck,neck);
     setWorld(id.Head,head);
   }
-  function apply(weight){
-    for(let i=0;i<count;i++)blend(local.rot[i],low.rot[i],weight);
+  function apply(weight,arms=weight){
+    for(let i=0;i<count;i++)blend(local.rot[i],low.rot[i],i>=id.LeftShoulder&&i<=id.RightHandThumb1?arms:weight);
     for(let i=0;i<3;i++)local.root[i]+=weight*(low.root[i]-local.root[i]);
+  }
+  function clawPose(layer,gait){
+    // Keep the planted feet and stride. Rebase the upper body on the
+    // live pelvis so the blade crosses the aim axis even while running.
+    const w=layer.weight,hips=local.rot[id.Hips];
+    blend(hips,low.rot[id.Hips],w*.52*(1-gait));
+    const pivot=identity();
+    blend(pivot,low.rot[id.Hips],.55);
+    turn(pivot,0,layer.swing===1?.26:.32,0);
+    low.rot[id.Hips]=pivot;
+    worldPose(low,parents,offsets,world,0,id.Head+1);
+    const [x,y,z,h]=hips;
+    multiply(pivot,[-x,-y,-z,h],pivot);
+    multiply(low.rot[id.Spine],pivot,low.rot[id.Spine]);
+    // Track the target through the hook instead of following the shoulder.
+    blend(world.rot[id.Neck],rest,.62);
+    setWorld(id.Neck,world.rot[id.Neck]);
+    blend(world.rot[id.Head],angles(0,-.26,0),.88);
+    setWorld(id.Head,world.rot[id.Head]);
+    for(let i=id.Spine;i<count;i++)
+      blend(local.rot[i],low.rot[i],i>=id.LeftUpLeg?w*.35*(1-gait):w);
   }
   // The foot joint is the hock, not the sole. Place the toe pad first
   // and solve back to the knee using the original lengths on both sides.
@@ -197,7 +218,10 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
       const axis=Math.atan2(y/.484,x),drive=clamp(Math.hypot(x,y)*3);
       const span=(2.04+1.63*(f.runWeight||0))/bodyScale/Math.hypot(Math.cos(axis),.484*Math.sin(axis));
       run(phase,span,f.turnLean||0,Math.cos(a-axis)*drive,Math.sin(a-axis)*drive);
-      apply(gait);
+      // Let the legs finish the stride without swinging the running arms
+      // through the next attack's contact pose.
+      const claw=cast?.claw&&motion.layers.find(layer=>layer.claw);
+      apply(gait,claw?gait*(1-ease(claw.weight*2)):gait);
     }
     let jump=0;
     for(const layer of motion.layers){
@@ -213,11 +237,14 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
       const landing=layer.slot==="r"||layer.slot==="e";
       const spin=layer.slot==="q";
       const clip=landing?takes.Basic_Jump:spin?takes.Axe_Spin_Attack:
-        layer.claw?takes.Triple_Combo_Attack:takes.Right_Hand_Sword_Slash;
-      // Q crosses the forward axis at frame 29. Keep the claw combo
-      // on its own continuous timeline, including the follow-through.
+        layer.claw&&layer.swing!==1?takes.Left_Hook_from_Guard:takes.Right_Hand_Sword_Slash;
+      // Q crosses the forward axis at frame 29. Claw keys are take-specific.
       const key=landing||layer.claw?layer.frame:spin?layer.frame+Math.max(0,layer.frame-29)*.64:9+(layer.frame-24)*.86;
       sample(low,clip,key/(clip.length-1),1,false);
+      if(layer.claw){
+        clawPose(layer,gait);
+        continue;
+      }
       if(landing){
         const lift=layer.slot==="e"?Math.max(0,low.root[2]-.03)*clamp((1-u)*7):Math.max(0,low.root[2]-.03);
         jump+=layer.weight*lift;
@@ -263,7 +290,8 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
     const [up,depth]=f.previewPitch||[.875,.484];
     const project=([x,y,z])=>({x:37.44*(s*x-c*y),y:-37.44*(depth*(c*x+s*y)+up*z)-9.6});
     const tip=project(socket),leap=jump*.875*31.2/29;
-    if(!fall&&(f.skin==="eclipse_fang"||take?.trail&&age>=wind*.22&&age<wind+.072)){
+    const swipe=cast?.claw&&cast.trail&&Math.abs(clawOffset(cast,t))<.14;
+    if(!fall&&(f.skin==="eclipse_fang"||swipe||take?.trail&&age>=wind*.22&&age<wind+.072)){
       // Bind to the distal blades, projecting with the same lift and foot
       // pivot as the character pass. The hand bones are rigid here.
       tip.claws=[id.LeftHand,id.RightHand].map((i,j)=>{

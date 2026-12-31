@@ -36,7 +36,22 @@ const casts={
   r:[...jump,.19,.63]
 };
 const clawBeat=combat.fangCombo.period/combat.fangCombo.hits;
-const clawFrames=[[11,23,34],[34,45,57],[57,69,81]];
+// Signed time from the strike, shared by the pose and its ground sweep.
+export const clawOffset=(cast,t)=>t-(cast.contact??(cast.time+windTime(cast)));
+function clawSwing(cast,t,wind){
+  const swing=cast.swing||0,right=swing===1,age=t-cast.time,after=clawOffset(cast,t);
+  const weight=ease(age/.15)*(1-ease((age-wind-.116)/(clawBeat-wind-.116)));
+  if(!weight)return rest;
+  // Sample just one forward crossing per take. Hold it over the server
+  // tick boundary, then blend out before the return stroke starts.
+  const start=right?12:1.5,hit=right?17.73:9.52,end=right?21:13;
+  const draw=clamp(1+after/wind);
+  const release=clamp((after-(swing===2?.045:.032))/.17);
+  const frame=after<0?start+(hit-start)*draw*(1+.32*draw*(1-draw)):
+    hit+(end-hit)*release*(1.55-.55*release);
+  const cut=ease(1+after/.12)*(1-ease(after/.19));
+  return {...rest,layers:[{slot:"a",swing,hammer:true,claw:true,frame,weight}],cut,power:weight*cut};
+}
 function hammerSwing(cast,age,wind){
   const swing=cast.swing||0,spin=swing===2,after=age-wind;
   // A short pose-only hold on a confirmed contact. Catch up before
@@ -44,17 +59,6 @@ function hammerSwing(cast,age,wind){
   const held=age-(cast.freezeAt??Infinity),stop=spin?.036:.021;
   if(held>0)age-=Math.min(held,stop)*(1-ease((held-stop)/.057));
   const drawing=swing===0&&!cast.from?.layers.some(l=>l.hammer);
-  if(cast.claw){
-    // One continuous left, right, left take, timed to the three hits.
-    const [start,hit,end]=clawFrames[swing];
-    const frame=age<=wind?start+(hit-start)*clamp(age/wind):
-      hit+(end-hit)*clamp((age-wind)/(clawBeat-wind));
-    const fade=spin?ease((age-clawBeat+.2)/.2):ease((age-clawBeat)/.13);
-    const weight=(drawing?ease(age/.1):1)*(1-fade);
-    if(!weight)return rest;
-    const cut=ease(1+after/.12)*(1-ease(after/.19));
-    return {...rest,layers:[{slot:"a",swing,hammer:true,claw:true,frame,weight}],cut,power:weight*cut};
-  }
   const weight=(drawing?ease(age/.078):1)*(1-ease((age-(spin?.5:.31))/(spin?.285:.215)));
   if(!weight)return rest;
   const frame=spin?sampleTrack([[0,1],[.09,9],[.193,17],[.275,23],[wind,29],[.425,36],[.5,39]],age)[1]:
@@ -81,6 +85,7 @@ function swordHold(cast,age,wind){
 function action(cast,t){
   if(!cast||t<cast.time)return rest;
   const age=t-cast.time,wind=windTime(cast),after=age-wind,slot=cast.slot;
+  if(slot==="a"&&cast.claw)return clawSwing(cast,t,wind);
   if(slot==="a"&&cast.hammer)return hammerSwing(cast,age,wind);
   const hold=swordHold(cast,age,wind);
   const guard=slot==="a"?ease((hold-.4)/.6):0;

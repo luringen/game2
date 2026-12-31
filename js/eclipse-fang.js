@@ -1,3 +1,5 @@
+import {clawOffset} from "./warlord.js";
+
 export const eclipseFang=Object.freeze({
   id:"eclipse_fang",hero:"rift",name:"Eclipse Fang",rarity:"Legendary",forSale:false,
   art:"img/entry/citadel/eclipse-fang.webp",face:"img/entry/citadel/eclipse-fang-face.webp",
@@ -119,7 +121,7 @@ export function eclipseVeil(c,f,t){
 export function eclipseClaws(c,f,t,claws,scale){
   if(f.echo||f.fallen||f.quietFX||!claws)return;
   const cast=f.riftCast,age=t-cast?.time;
-  const swing=cast?.slot==="a"&&age<(cast.duration??.17)+.22,slashQ=cast?.slot==="q"&&age<.57;
+  const swing=cast?.slot==="a"&&Math.abs(clawOffset(cast,t))<.14,slashQ=cast?.slot==="q"&&age<.57;
   const pos=f.leap||f,run=f.gait>.24;
   const trails=f.clawHistory??=Array.from({length:2},()=>({n:0,buffer:new Float32Array(96)}));
   c.save();
@@ -140,7 +142,7 @@ export function eclipseClaws(c,f,t,claws,scale){
     c.globalCompositeOperation="lighter";
     shine(c,0,0,(cut?10:6)+pulse*2);
     const strong=cut&&age>(slashQ?.19:.035);
-    const life=strong?.207:.074;
+    const life=strong?(swing?.105:.207):.074;
     if(strong||run)for(let k=1;k<Math.min(32,h.n);k++){
       const a=((h.n-1-k)&31)*3,b=(a+3)%96,w=1-(t-buf[a])/life;
       if(w<=0)break;

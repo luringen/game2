@@ -1,6 +1,6 @@
 import {combat} from "./combat-rules.js";
 import {linkAsync} from "./captain-pass.js";
-import {windTime} from "./warlord.js";
+import {clawOffset} from "./warlord.js";
 
 // Ground plane in units of the server radius. The skirt outside r=1
 // holds only the diffused edge light and a few drifting embers.
@@ -45,14 +45,12 @@ void main(){
   light+=vec3(.225,.036,.088)*fog*fog*inside;
   shadow+=.11*inside;
   if(abs(field.w)>.5){
-    // Keep the ground cue in the real forward hit sector, even when
-    // the hammer traces a complete circle above it.
+    // Let the sweep cross the aim axis at the same instant as the paw.
     float edge=cos(radians(${combat.hammerArc.toFixed(1)}*.5));
     float sector=smoothstep(edge-.032,edge+.032,polar.x)*(1.-smoothstep(.97,1.,r));
     float strength=smoothstep(.145,.18,t)*(1.-smoothstep(.191,.32,t));
     float reach=.32+.64*smoothstep(.147,.215,t);
-    float side=(field.w>1.5?abs(p.y):p.y)+sign(field.w)*(.18-.12*p.x)*(
-      field.w>1.5?-1.:1.)+.055*(a.b-b.b);
+    float side=p.y+field.w*clamp((t-.18)*4.,-.14,.22)+.055*(a.b-b.b);
     float line=bell(side*37.)+.32*bell(side*11.);
     float streak=line*smoothstep(.06,.32,p.x)*(1.-smoothstep(reach-.09,reach,p.x));
     float splash=bell((r-reach+.065)*13.)*(.25+fog);
@@ -66,7 +64,7 @@ void main(){
     }
     vec3 wake=mix(vec3(.91,.17,.015),vec3(1.,.51,.045),step(.0,field.w))*(splash+.29*fog);
     vec3 fire=vec3(1.,.87,.46)*streak*(.7+fog);
-    result=vec4((wake+fire)*(field.w>1.5?.36:.25),.25*splash+.17*streak)*strength*sector;
+    result=vec4((wake+fire)*.25,.25*splash+.17*streak)*strength*sector;
     return;
   }
   // Flame tongues curve up from the perimeter. The wisps flow
@@ -172,7 +170,7 @@ export function collectAuras(g,view){
     const cast=f.riftCast;
     if(cast?.slot!=="a"||f.look.key!=="rift"||f.respawn||f.stun||f.down)continue;
     // The slash shader peaks at .18. Align it to the server's contact frame.
-    const seconds=.18+(g.time-cast.time-windTime(cast))/(cast.swing===2?1.55:1.35);
+    const seconds=.18+clawOffset(cast,g.time)/(cast.swing===2?1.55:1.35);
     const side=cast.swing===1?1:-1;
     if(seconds>.145&&seconds<.32)add(f.id,"a",f.x,f.y-14,combat.fangCombo.reach,0,-1,seconds,cast.a,side);
   }

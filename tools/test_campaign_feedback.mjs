@@ -4,11 +4,12 @@ globalThis.Path2D=class {lineTo(){} closePath(){} addPath(){}};
 const {heroEvent,syncHero}=await import("../js/heroes.js");
 const {reaverMotion}=await import("../js/warlord.js");
 const {combat}=await import("../js/combat-rules.js");
+const {collectAuras}=await import("../js/ghost-aura.js");
 {
   const fighter={id:7,look:{key:"rift"}};
-  const battle={fighters:[fighter],time:0};
+  const battle={fighters:[fighter],time:0,battle:{zones:[]}};
   const cast={kind:"riftCast",id:7,look:"rift",a:0};
-  for(const [swing,contact] of [23,45,69].entries()){
+  for(let swing=0;swing<combat.fangCombo.hits;swing++){
     battle.time=swing*combat.fangCombo.period/combat.fangCombo.hits;
     heroEvent(battle,{...cast,slot:"a",swing,duration:combat.fangCombo.wind});
     const claw=fighter.riftCast;
@@ -18,8 +19,16 @@ const {combat}=await import("../js/combat-rules.js");
       assert.equal(fighter.riftWave.time,battle.time);
       assert.equal(fighter.riftCast,claw);
     }
-    const motion=reaverMotion(fighter,claw.time+claw.duration);
-    assert.ok(Math.abs(motion.layers[0].frame-contact)<1e-6);
+    // The impact packet can land on either side of the predicted tick.
+    battle.time=claw.time+claw.duration+(swing===1?-.02:.03);
+    heroEvent(battle,{...cast,kind:"riftHit",slot:"a",swing,contacts:[[85,0]]});
+    assert.equal(claw.contact,battle.time);
+    const motion=reaverMotion(fighter,battle.time);
+    assert.equal(motion.cut,1);
+    assert.equal(motion.layers[0].swing,swing);
+    const [sweep]=collectAuras(battle);
+    assert.equal(sweep.time,.18);
+    assert.equal(sweep.side,swing===1?1:-1);
   }
 }
 const {xpFill,bagDisplay,trailHp,battleText,healthFill}=await import("../js/campaign-feedback.js");

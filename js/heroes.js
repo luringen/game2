@@ -69,14 +69,16 @@ const shotClips={king:"dreadbeard-shot",siren:"siren-tide-lance",shadowgem:"shad
 function heroShot(look){
   sfx.playEffect(shotClips[look],.84,{rate:.968+Math.random()*.064});
 }
-function primarySound(f,look){
+function primarySound(f,look,untilHit=.14){
   if(shotClips[look])heroShot(look);
   else if(look==="ember"){
     sfx.fireball(f.fireballAlt);
     f.fireballAlt=!f.fireballAlt;
   }else if(look==="rift"){
     const step=f.riftCast.swing;
-    sfx.playEffect("swing-"+(step+1),step===2?.94:.76,{fadeAt:step===2?.39:.18});
+    // The strongest transient is at 230 ms in the first two takes and 210 ms in the last.
+    const offset=Math.max(0,(step===2?.21:.23)-untilHit);
+    sfx.playEffect("swing-"+(step+1),step===2?.94:.76,{offset,fadeAt:step===2?.39:.18});
   }else sfx.pulse(kits.wick.hz,.09,.11);
 }
 const tempestCasts={a:"thunderpiercer",r:"thunderpiercer",q:"storm-spiral"};
@@ -206,7 +208,8 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   const swing=f.riftCast;
   if(swing?.soundPending&&g.time-swing.time>=swing.duration-.14){
     swing.soundPending=false;
-    if(!f.stun&&!f.down&&g.time-swing.time<swing.duration)primarySound(f,"rift");
+    const remaining=swing.duration-(g.time-swing.time);
+    if(!f.stun&&!f.down&&remaining>0)primarySound(f,"rift",remaining);
   }
   const key=f.look.key,k=kits[key],h=f.hero;
   if(!h||!k||h.wrath||h.shade||h.disoriented)return;
@@ -488,6 +491,7 @@ export function heroEvent(g,m){
       if(f&&m.slot==="s")f.riftWave={time:g.time,a:m.a};
       if(f&&!m.overlay){
         beginReaverCast(f,{slot:m.slot,hammer:m.slot==="a",claw:m.slot==="a",a:m.a,time:g.time,duration:m.duration,swing:m.swing??0,hand:m.hand});
+        if(m.slot==="a"&&!g.calm&&f.skin!=="eclipse_fang")f.riftCast.trail=[];
         if((m.slot==="e"||m.slot==="move")&&m.duration>0){
           if(m.slot==="e"){
             f.riftCast.distance=Math.hypot(m.tx-m.x,m.ty-m.y);
@@ -499,7 +503,7 @@ export function heroEvent(g,m){
       }
       if(local){
         if(m.slot==="a"){
-          if(m.duration<=.15)primarySound(f,"rift");
+          if(m.duration<=.15)primarySound(f,"rift",m.duration);
           else f.riftCast.soundPending=true;
         }
         else if(m.slot==="move")sfx.playEffect("veil-step");
@@ -521,7 +525,8 @@ export function heroEvent(g,m){
         const cast=f?.riftCast;
         if(cast?.hammer&&cast.swing===m.swing){
           cast.a=m.a;
-          if(!g.calm)cast.freezeAt=Math.max(cast.duration,g.time-cast.time);
+          // Correct tick rounding without rewinding a swing on a late packet.
+          if(Math.abs(g.time-cast.time-cast.duration)<.055)cast.contact=g.time;
         }
         if(local){
           sfx.impact(m.swing===2?.8:.48);

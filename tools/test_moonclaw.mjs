@@ -5,6 +5,7 @@ import {closeLoop,decode,sample,worldPose} from "../js/skin.js";
 import {updateLeap} from "../js/helm.js";
 import {animateCrew} from "../js/lighting.js";
 import {beginReaverCast} from "../js/warlord.js";
+import {combat} from "../js/combat-rules.js";
 
 const {anchors,skeleton,parts}=JSON.parse(readFileSync(new URL("../img/moonclaw.json",import.meta.url)));
 const move=rigFor(anchors,profiles.moonclaw,skeleton);
@@ -40,6 +41,25 @@ function clearance(pose){
 }
 
 const tau=2*Math.PI;
+// Measure the projected blade itself. A clip frame number alone cannot
+// tell which arm actually reaches the target when the legs are moving.
+const {wind,period,hits}=combat.fangCombo;
+for(const gait of [0,.5,1])for(let phase=0;phase<8;phase++){
+  const f={gait,skin:"eclipse_fang",runWeight:1};
+  for(let swing=0;swing<hits;swing++){
+    const time=swing*period/hits,contact=time+wind+(swing===1?-.02:.03);
+    beginReaverCast(f,{slot:"a",claw:true,hammer:true,time,duration:wind,swing,contact});
+    const hand=swing===1?1:0;
+    f.stride=phase*tau/8;
+    const {pose,tip}=move(f,contact,0);
+    const forward=tip.claws[hand].x;
+    assert.ok(forward>42&&forward>tip.claws[1-hand].x+25,"leading claw at impact");
+    assert.ok(pose[16*names.indexOf("Head")+5]>.9,"look toward the target");
+    clearance(pose);
+    const across=dt=>move(f,contact+dt,Math.PI/2).tip.claws[hand].x*(hand?-1:1);
+    assert.ok(across(-.09)>18&&Math.abs(across(0))<5&&across(.11)<-18,"one sweep across the aim axis");
+  }
+}
 const sprint=closeLoop(decode(skeleton.clips.RunFast,names.length));
 assert.equal(sprint.length,15);
 // Verify that the authored arm swing survives the contact corrections.
