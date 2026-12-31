@@ -940,6 +940,22 @@ export class Sfx {
     o.start(t);o.stop(t+duration);
   }
 
+  jadeSwing(i,volume){
+    const left=!(i%2),pitch=(left?1.14:.92)*(i%4<2?1:.94);
+    // Alternate a high, cutting pass and a heavier cross. Contact is a
+    // separate sound, so punching air never produces a false hit cue.
+    this.brush(.089,3500*pitch,310*pitch,.17*volume);
+    this.brush(.057,480,4900*pitch,.072*volume,.013);
+    this.thump(290*pitch,102,.067,.053*volume);
+  }
+
+  jadeParry(volume){
+    this.brush(.145,360,5400,.22*volume);
+    this.thump(1590,2120,.096,.067*volume);
+    this.thump(2520,2130,.157,.034*volume);
+    this.thump(230,68,.124,.15*volume);
+  }
+
   impact(volume=1){
     const v=.94+Math.random()*.12;
     this.thump(320*v,103*v,.135,.115*volume);

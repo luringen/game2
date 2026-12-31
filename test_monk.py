@@ -56,6 +56,76 @@ class Monk(TestCase):
         self.assertLess(self.v["stun_end"],self.now)
         self.assertAlmostEqual(combat.stun(self.hex,self.now,9)-self.now,1.5)
 
+    def test_empty_barrage_reflects_from_every_side_until_last_frame(self):
+        self.v.update(x=870)
+        self.cast("s",0)
+        self.assertEqual(monk.active(self.p,self.now),"s")
+        self.assertFalse(self.hits())
+        self.assertFalse(self.sim.hit(self.v,self.p,17,"beam",0))
+        self.assertEqual((self.p["hp"],self.v["hp"]),(118,83))
+        self.advance(59)
+        self.v.update(x=1590)
+        self.assertFalse(self.sim.hit(self.v,self.p,9,"rift_a",pi))
+        self.assertEqual((self.p["hp"],self.v["hp"]),(118,74))
+        self.assertEqual(len(self.hits("monkDeflect")),2)
+        self.advance()
+        self.assertTrue(self.sim.hit(self.v,self.p,10,"s",pi))
+        self.assertEqual((self.p["hp"],self.v["hp"]),(108,74))
+        self.assertFalse(self.hits())
+
+    def test_preexisting_projectile_returns_to_shooter_not_bystander(self):
+        self.v.update(x=1340)
+        self.sim.projectile(self.v,pi,"r",40,450,1100,6)
+        self.advance(2)
+        self.cast("s",0)
+        self.advance(6)
+        self.assertFalse(self.sim.shots)
+        self.assertEqual((self.p["hp"],self.v["hp"]),(118,60))
+        self.assertEqual(self.hits("monkDeflect")[0]["target"],self.v["id"])
+
+    def test_splash_returns_but_environment_damage_is_not_an_attack(self):
+        self.v.update(x=950)
+        self.cast("s",0)
+        server.hurt_player(self.room,self.p,self.v,12,source="grenade")
+        self.assertEqual((self.p["hp"],self.v["hp"]),(118,88))
+        server.hurt_player(self.room,self.p,None,7,source="kraken")
+        self.assertEqual((self.p["hp"],self.v["hp"]),(111,88))
+
+    def test_vortex_returns_its_control_instead_of_grabbing_monk(self):
+        self.v.update(x=1250,look="king")
+        heroes.reset(self.v)
+        self.cast("s",0)
+        self.sim.cast(self.v,"e",pi,150)
+        self.advance(21)
+        self.assertLessEqual(self.p.get("stun_end",0),self.now)
+        self.assertGreater(self.v["stun_end"],self.now)
+        self.assertEqual(monk.active(self.p,self.now),"s")
+
+    def test_melee_return_and_two_guards_never_ping_pong(self):
+        self.v.update(x=1050,look="monk")
+        heroes.reset(self.v)
+        self.cast("s")
+        self.sim.cast(self.v,"s",0)
+        self.advance(8)
+        self.assertEqual((self.p["hp"],self.v["hp"]),(118,118))
+        self.assertEqual(len(self.hits("monkDeflect")),2)
+        monk.interrupt(self.sim,self.v)
+        self.assertFalse(self.sim.hit(self.v,self.p,8,"monk_s",0))
+        self.assertEqual(self.v["hp"],110)
+        self.assertEqual(self.p["hp"],118)
+        self.assertLessEqual(self.p.get("stun_end",0),self.now)
+
+    def test_hook_reels_attacker_and_interrupt_ends_guard(self):
+        self.v.update(x=1350,look="wick")
+        heroes.reset(self.v)
+        self.cast("s")
+        self.assertFalse(self.sim.hit(self.v,self.p,0,"e",pi))
+        self.assertIs(self.v["caught"][0],self.p)
+        self.assertFalse(self.p.get("caught"))
+        monk.interrupt(self.sim,self.p)
+        self.assertTrue(self.sim.hit(self.v,self.p,8,"s",pi))
+        self.assertEqual(self.p["hp"],110)
+
     def test_move_turn_and_retarget_without_restarting(self):
         self.hex.update(x=1065,hp=100)
         self.cast("s")

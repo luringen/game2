@@ -232,7 +232,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
       const aim={x:f.x+Math.cos(a)*range,y:f.y+Math.sin(a)*range};
       msg.fireView=[lo.x,lo.y,hi.x,hi.y,aim.x,aim.y,g.pitchScale];
     }
-    if(slot==="s"&&!touch){
+    if(slot==="s"&&key!=="monk"&&!touch){
       // Capture the queued click in world space, even between movement packets.
       msg.aimX=f.x+Math.cos(a)*range;
       msg.aimY=f.y+Math.sin(a)*range;
@@ -312,7 +312,10 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     f.primaryRetry=g.time+.11;
   }
   if(h.scope||key==="rogue"){f.vector=null;return}
-  if(secondary){
+  if(secondary&&key==="monk"){
+    // The guard is a self cast. Each punch tracks live aim independently.
+    send("s",f.angle,0);
+  }else if(secondary){
     const point=shotPoint;
     send("s",point?Math.atan2(point.y-f.y,point.x-f.x):f.angle,
       point?Math.hypot(point.y-f.y,point.x-f.x):d);

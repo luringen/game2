@@ -413,6 +413,9 @@ class Arena:
         if v["hp"]<=0 or shadowstep(v,now):return False
         if self.api.allies(p,v):return False
         if not v.get("npc") and v.get("safe",0)>now:return False
+        if p is not v and monk.guarding(v,now):
+            monk.deflect(self,v,p,damage,slot,a)
+            return False
         if (not v.get("npc") or v.get("training_bot")) and self.api.blocks_shot(self.room,v,a,damage):return False
         if self.port and p.get("look")=="wick" and slot=="e":v["wick_hook"]=(p["id"],now+2)
         if not damage and (slot=="blackVortex" or
@@ -479,7 +482,7 @@ class Arena:
             for actor in (p,v):
                 if actor.get("look") in ("rift","monk") and not actor.get("npc") and actor["hp"]>0:
                     actor["fang_until"]=now+CAMPAIGN["recovery"]["combat"]
-            self.magic.echo(p,v,hp_before-v["hp"],a,slot)
+            if slot!="monk_deflect":self.magic.echo(p,v,hp_before-v["hp"],a,slot)
         if v.get("npc"):
             info={}
             if self.port:
@@ -1486,6 +1489,10 @@ class Arena:
                 if shadow:
                     self.hit(z["p"],v,z["damage"],"undertow",z["a"])
                     continue
+                if monk.guarding(v,self.now):
+                    monk.deflect(self,v,z["p"],0,"wave",z["a"])
+                    v=z["p"]
+                    if not v["hp"] or monk.guarding(v,self.now) or v.get("dodge"):continue
                 if self.api.blocks_shot(self.room,v,z["a"],0) or combat.stun_immune(v,self.now):continue
                 until=min(self.now+LIFT_TIME,combat.stun(v,self.now,LIFT_TIME))
                 v.update(air_duration=until-self.now,lift_hitbox=True,air=max(v.get("air",0),until),
@@ -1532,6 +1539,7 @@ class Arena:
             # Use the existing slow on contact, including late arrivals.
             # It wears off at collapse and never shortens a longer debuff.
             for v in self.vortex_targets(z):
+                if monk.guarding(v,self.now):continue
                 v["brine"]=max(v.get("brine",0),z["end"])
             return True
         if "caught" not in z:
@@ -1542,7 +1550,11 @@ class Arena:
             self.emit("collapse",id=owner["id"],look="king",x=z["x"],y=z["y"],r=z["r"])
             until=z["end"]+PULL_DURATION+VORTEX_STUN
             for v in self.vortex_targets(z):
-                self.hit(owner,v,spec(owner,"e")[0],"e",arcana.angle(pos(z),pos(v)))
+                if monk.guarding(v,self.now):
+                    monk.deflect(self,v,owner,0,"blackVortex",arcana.angle(pos(z),pos(v)))
+                    v=owner
+                    if v in z["caught"] or v.get("dodge"):continue
+                elif not self.hit(owner,v,spec(owner,"e")[0],"e",arcana.angle(pos(z),pos(v))):continue
                 if not v["hp"] or not combat.control(v,self.now,until-self.now):continue
                 z["caught"].append(v)
                 if v.get("training_bot"):v["returning"]=True
@@ -1590,6 +1602,9 @@ class Arena:
             d=dist(pos(v),pos(z))
             if d>z["r"]+BODY_RADIUS:continue
             a=atan2(z["y"]-v["y"],z["x"]-v["x"])
+            if monk.guarding(v,self.now):
+                if pulse:self.hit(z["p"],v,6,"e",a)
+                continue
             if z["slot"]=="ice":v["brine"]=self.now+.45
             elif (d>8 or v.get("training_bot")) and v.get("hook_until",0)<=self.now and (v.get("root",0)<=self.now or in_vortex(v,self.now)):
                 self.push(v,a,min(d,dt*205))

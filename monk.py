@@ -31,6 +31,33 @@ def active(p,now):
     return action["slot"] if action and now+EPS<action["end"] else ""
 
 
+def guarding(p,now):
+    return (p.get("look")=="monk" and active(p,now)=="s" and p.get("alive",True)
+            and p["hp"]>0 and now>=p.get("stun_end",0) and not p.get("caught"))
+
+
+def deflect(sim,p,attacker,damage,slot,a):
+    # Test at impact, independently of the fists' short forward attack cone.
+    # Return through the normal hit pipeline so shields, credit and deaths work.
+    # A second guard absorbs the return instead of reflecting it indefinitely.
+    if slot=="monk_deflect":return
+    origin=xy(p)
+    target=xy(attacker)
+    back=angle(origin,target)
+    sim.emit("monkDeflect",id=p["id"],target=attacker["id"],x=origin[0],y=origin[1],
+             tx=target[0],ty=target[1],a=a,damage=damage)
+    if (attacker["hp"]<=0 or guarding(attacker,sim.now) or attacker.get("god")
+            or attacker.get("safe",0)>sim.now or attacker.get("dodge")):return
+    if damage:
+        sim.hit(p,attacker,damage,"monk_deflect",back)
+    elif slot=="e" and attacker.get("look")=="wick":
+        duration=combat.CC["reel"]+combat.CC["hook"]
+        if combat.control(attacker,sim.now,duration):
+            attacker["caught"]=(p,sim.now,0)
+            arcana.stop(attacker,sim.now,duration)
+            sim.emit("catch",look="wick",id=p["id"],x=target[0],y=target[1],r=54)
+
+
 def mitigate(p,amount,now):
     if active(p,now)!="q" or now<p.get("stun_end",0):return amount
     # Carry fractional HP across small hits only within this meditation.

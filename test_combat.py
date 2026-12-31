@@ -537,6 +537,14 @@ class Combat(unittest.TestCase):
             self.assertEqual(spirits["target"],pack[0]["id"])
             self.assertEqual([v["hp"] for v in pack],[106,120,120,120])
 
+    def test_monk_barrage_returns_crew_damage_to_source(self):
+        self.play()
+        pack=self.ranged_lane("monk",5)
+        self.sim.cast(self.a,"s",0,0)
+        self.assertFalse(self.sim.hit(pack[0],self.a,7,"npc",0))
+        self.assertEqual((self.a["hp"],pack[0]["hp"]),(118,113))
+        self.assertEqual(self.a.get("damageTaken",0),0)
+
     def test_monk_kick_and_slam_on_arena_stairs(self):
         self.a["look"]="monk"
         server.begin_match(self.room,"hero",self.now)

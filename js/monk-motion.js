@@ -3,8 +3,10 @@ import {voidStride} from "./void-stride.js";
 import {combat} from "./combat-rules.js";
 
 const rules=combat.monk;
-const beat=rules.barrage/rules.punches;
-export const punchAt=age=>Math.min(rules.punches-1,Math.floor((age+1e-7)/beat));
+// One left/right combination per damage beat. Share the animation clock
+// with the glove trails and sound, even when there is no combat target.
+export const handCount=rules.punches*2,handTime=rules.barrage/handCount;
+export const punchAt=age=>Math.max(0,Math.min(handCount-1,Math.floor((age+1e-7)/handTime)));
 
 const clipNames={s:"Monk_M2_EightfoldBarrage",e:"Monk_E_Thunderkick",q:"Monk_Q_Tranquility",
   move:"Monk_BreakerSlam",r:"Monk_R_Seal",kick:"Monk_R_SpiritKick",punch:"Monk_R_SpiritPunch"};
@@ -70,13 +72,9 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
       if(age>=rules.barrage)return 0;
       // The four maximal fist extensions in Punch_Combo_1 are frames
       // 19, 26, 33 and 40. Crossfade through the guard between groups.
-      const hit=age/beat,part=hit%4,weight=ease((rules.barrage-age)/.14);
-      // Snap back to guard, then drive the opposite fist through the last
-      // 75 ms. The full extensions still land on the twelve server beats.
-      const phase=part%1;
-      const u=Math.floor(part)+.45*ease(phase/.29)+.10*phase+.45*ease((phase-.7)/.3);
-      key(punch,19+7*u,weight);
-      if(part>3&&hit<rules.punches-1)key(punch,12+7*(u-3),ease((part-3.1)/.7));
+      const hit=age/handTime,part=hit%4,weight=ease((rules.barrage-age)/.085);
+      key(punch,19+7*part,weight);
+      if(part>3&&hit<handCount-1)key(punch,12+7*(part-3),ease((part-3.12)/.74));
       return weight;
     }
     if(slot==="e"){

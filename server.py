@@ -1860,6 +1860,13 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
     if victim.get("look") in combat.STORM_MAGES and heroes.active(victim,victim["look"],combat_time(room)):amount=max(1,round(amount*.65))
     now=combat_time(room)
     if victim.get("look")=="monk" and amount>0:
+        # Direct weapon and splash damage can bypass Arena.hit. World
+        # hazards and self-damage have no hostile sender to return them to.
+        if (attacker and attacker is not victim and room.get("battle")
+                and heroes.monk.guarding(victim,now)):
+            heroes.monk.deflect(room["battle"],victim,attacker,amount,source,
+                                math.atan2(victim["y"]-attacker["y"],victim["x"]-attacker["x"]))
+            return
         amount=heroes.monk.mitigate(victim,amount,now)
     before=victim["hp"]
     soaked = absorb(victim, amount)

@@ -744,11 +744,14 @@ for(const [hero,profile] of Object.entries(profiles)){
         for(const p of tip.monk)assert.ok(Number.isFinite(p.x+p.y));
       }
     }
-    // Measure the animated sockets in side view at the server contact times.
+    // Both hands must extend on every damage beat, even without a target.
+    const {handCount,handTime}=await import("../js/monk-motion.js");
     const {combat:{monk:rules}}=await import("../js/combat-rules.js");
+    assert.equal(handCount,24);
+    assert.equal(handCount*handTime,rules.barrage);
     const sockets=(slot,t)=>move({monkCast:{at:0,slot}},t,0).tip.monk;
-    for(let i=0;i<rules.punches;i++){
-      const hands=sockets("s",i*rules.barrage/rules.punches);
+    for(let i=0;i<handCount;i++){
+      const hands=sockets("s",i*handTime);
       assert.ok(hands[i%2].x>30&&hands[1-i%2].x<20,"alternate the extended hand at every hit");
     }
     const {combat:{fangCombo}}=await import("../js/combat-rules.js");
@@ -758,9 +761,9 @@ for(const [hero,profile] of Object.entries(profiles)){
       const hands=move({monkCast:cast,gait:1,footX:0,footY:1},duration,0).tip.monk;
       assert.ok(hands[i].x>29,"jab, cross, then right kick at melee contact");
     }
-    for(let i=0;i<rules.punches;i++){
+    for(let i=0;i<handCount;i++){
       const running={gait:1,runWeight:1,footX:0,footY:1,stride:i*.7};
-      const t=i*rules.barrage/rules.punches;
+      const t=i*handTime;
       const legs=move(running,t,0).tip.monk.slice(2,4);
       const hands=move({...running,monkCast:{at:0,slot:"s"}},t,0).tip.monk;
       assert.ok(hands[i%2].x>30&&hands[1-i%2].x<20,"alternate while strafing");

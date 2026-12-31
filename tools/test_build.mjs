@@ -59,6 +59,8 @@ for(const key of Object.keys(combat.kits)){
     assert.deepEqual(events.map(m=>m.slot),["a"]);
     controls(game,f,()=>false,false,null,{secondaryTap:true,cssX:35,cssY:20},false);
     assert.deepEqual(events.map(m=>m.slot),["a","s"]);
+    assert.equal(events.at(-1).d,0);
+    assert.equal(events.at(-1).aimX,undefined);
     f.hero.monkAction="s";
     controls(game,f,()=>false,false,null,{secondaryTap:true,cssX:35,cssY:20},false);
     assert.deepEqual(events.map(m=>m.slot),["a","s"]);
