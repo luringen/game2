@@ -129,13 +129,12 @@ body:has(#port-menu[open]:not(.live)) #records::backdrop {background:transparent
 #records :is(td,th):first-child {width:7%}
 #records td:first-child {color:#ebc08a}
 #records td:nth-child(2) {overflow:hidden;max-width:9em;text-overflow:ellipsis}
-#records td .demo {margin-left:.65em;color:#9ebfc7;font-size:.64em;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle}
 #records td[data-tier] {font:italic 700 1.54em var(--heading);text-transform:uppercase;text-align:left;padding-left:1em}
 #records td[data-tier] i {width:1.66em;margin-right:.64em}
 #records tbody tr:is(:hover,.self,:first-child) td {background:#0b2833;border-color:#418589}
 #records tbody tr:is(:hover,.self,:first-child) td:first-child {box-shadow:inset .23em 0 0 #00b6b5}
 #records tbody tr:hover td {color:#74f6ed}
-#records footer {font:italic 400 1.12em var(--body);padding:1.55em 0 2.8em}
+#records footer {font:italic 400 1.06em/1.35 var(--body);padding:1.35em 0 2.5em;white-space:normal;text-wrap:balance}
 #records footer::before,#records footer::after {width:5em}
 @media(max-aspect-ratio:3/2),(max-width:1250px){#records {font-size:clamp(9.4px,.95vw,1.5dvh)}}
 @media(max-width:850px),(max-aspect-ratio:1/1),(max-height:480px){
@@ -154,7 +153,8 @@ body:has(#port-menu[open]:not(.live)) #records::backdrop {background:transparent
 @media(max-height:500px){
   #records header {padding:.56em 0}
   #records #crew-title {font-size:2.4em}
-  #records .anchor,#records header .ruled,#records footer {display:none}
+  #records .anchor,#records header .ruled {display:none}
+  #records footer {font-size:1em;padding:.35em 0}
   #records nav {flex-wrap:nowrap}
   #records .account {order:1}
 }

@@ -25,6 +25,8 @@ function rankCell(cell,rank){
 export function crewRecords(root){
   const section=root.querySelector("section");
   const account=root.querySelector(".account");
+  const footer=root.querySelector("footer");
+  const rules="Gold after one ranked match · "+tierSize+" SR per tier · Matches 2–10 boosted · Two human finishers required";
   let duels,guest,sort=3,ascending=false;
   function open(atMachine,asGuest,enabled){
     if(duels!==atMachine){
@@ -37,9 +39,7 @@ export function crewRecords(root){
     root.querySelectorAll("nav button").forEach((b,i)=>b.setAttribute("aria-pressed",(i===1)===duels));
     account.textContent=guest?(enabled?"Guest · sign in to save points":"Guest mode"):"";
     account.classList.toggle("guest",guest);
-    root.querySelector("footer").textContent=duels?
-      "Only ranked encounters with other accounts count.":
-      "Gold after one ranked match · "+tierSize+" SR per tier · Matches 2–10 boosted · Two human finishers required";
+    footer.textContent=duels?"Only ranked encounters with other accounts count.":rules;
     section.textContent=!enabled?"Records are unavailable in guest-only mode.":
       duels&&guest?"Sign in to track your rivals.":"Loading results…";
     section.scrollTop=section.scrollLeft=0;
@@ -54,6 +54,10 @@ export function crewRecords(root){
       account.style.setProperty("--filled",(tier?.fraction??0)*100+"%");
     }
     const headings=duels?rivals:columns;
+    if(!duels){
+      const count=data.demos?.length||0;
+      footer.textContent=rules+(count?" · Includes "+count+" simulated "+(count===1?"profile":"profiles"):"");
+    }
     const rows=(duels?data.rivals:data.rows).map((row,i)=>entry(row,i,duels));
     const table=document.createElement("table");
     table.setAttribute("aria-label",duels?"Your duels":"Global top 100");
@@ -87,13 +91,6 @@ export function crewRecords(root){
         else if(i===1){
           cell.textContent=value;
           cell.title=value;
-          if(!duels&&data.demos?.includes(value)){
-            const tag=document.createElement("small");
-            tag.className="demo";
-            tag.textContent="Demo";
-            cell.append(tag);
-            cell.title=value+" · Demo account";
-          }
         }
         else cell.textContent=value==null?"—":fmt(value)+(i===row.length-1?"%":"");
       });
