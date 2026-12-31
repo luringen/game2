@@ -240,7 +240,7 @@ function positionShot([id,owner,key,slot,x,y,a,r,speed],g){
       }
     }
   }
-  return {x,y,id,owner,key,slot,a,r,speed,special,color:source?.skin==="suncoil"?"#ffb637":color,source,muzzle};
+  return {x,y,id,owner,key,slot,a,r,speed,special,color:source?.skin==="suncoil"?"#ffb637":source?.skin==="netherwing"?"#24ff83":color,source,muzzle};
 }
 
 export function prepareBattle(g,view){
@@ -880,7 +880,7 @@ export function battleArt(c,g,view,plates=null){
     const u=age/.42;if(u>=1)continue;
     const f=g.fighters.find(f=>f.id===m.id);
     if(abyssHero(f?.look.key)&&(m.kind==="impact"||m.kind==="void")){
-      if(m.kind==="impact")abyssImpact(c,f.look.key,m,age,g.calm,g.detail);
+      if(m.kind==="impact")abyssImpact(c,f.look.key,m,age,g.calm,g.detail,f.skin);
       continue;
     }
     if(m.kind==="impact"&&m.slot==="shockwave"&&f?.look.key==="rift"){

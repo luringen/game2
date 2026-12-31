@@ -161,6 +161,6 @@ export function rangerRig(anchors,sk){
     matrix(pose,(n+1)*16,weapon,gripOrigin,add(grip,pull));
     const tip=project(grip,a);
     tip.nock=project(add(rest,pull),a);
-    return {pose,tip,power,draw,leap:0,raise:0};
+    return {pose,tip,power,draw,tuck,leap:0,raise:0};
   };
 }

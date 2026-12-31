@@ -651,7 +651,15 @@ export class Game {
         this.phaseName==="hub"&&(atArcade(f,this.grounded)||nearbyMap(f)));
       this.pendingControls=null;
     }
-    for(const f of this.fighters)animateCrew(f,dt,this.time,this.combatZoom);
+    for(const f of this.fighters){
+      const previous=f.gait;
+      animateCrew(f,dt,this.time,this.combatZoom);
+      if(f.isPlayer&&f.skin==="netherwing"&&previous<.7&&f.gait>=.7&&
+          !f.dodgeT&&!f.down&&!f.respawn&&this.time>=(f.wingBeatAt??0)){
+        sfx.playEffect("slipstream",.2,{rate:.93,fadeAt:.26});
+        f.wingBeatAt=this.time+2.6;
+      }
+    }
     this.updateBullets(dt);
     this.updateGrenades(dt);
     this.updateFx(dt);
@@ -1013,7 +1021,13 @@ export class Game {
         life: 0.35, max: 0.35, s: 10, color: "#ef6b4a", kind: "spark", rot: 0,
       });
     }
-    if(f.isPlayer)sfx.dodge(f.look?.key);
+    if(f.isPlayer){
+      if(f.skin==="netherwing"){
+        sfx.playEffect("veil-step",.53,{rate:1.28,fadeAt:.26});
+        sfx.playEffect("slipstream",.34,{delay:DODGE_TIME*.84,rate:1.18,fadeAt:.32});
+        f.wingBeatAt=this.time+2.6;
+      }else sfx.dodge(f.look?.key);
+    }
     for (let i = 0; i < 7; i++) {
       this.particles.push({
         x: f.x,
@@ -1023,7 +1037,7 @@ export class Game {
         life: 0.22,
         max: 0.22,
         s: 3 + Math.random() * 3,
-        color: i % 2 ? "#fffaf0" : f.skin==="suncoil"?"#ffb637":f.look.accent,
+        color: i % 2 ? "#fffaf0" : f.skin==="suncoil"?"#ffb637":f.skin==="netherwing"?"#24ff83":f.look.accent,
         kind: "spark",
         rot: Math.random() * 6,
       });
@@ -3536,7 +3550,7 @@ export class Game {
     this.result = msg.result || null;
     if(this.result?.rows){
       for(const row of this.result.rows){
-        if(row.look==="rift"||row.look==="rogue")row.skin=this.fighters.find(f=>f.id===row.id)?.skin;
+        if(row.look==="rift"||row.look==="rogue"||row.look==="shadowgem")row.skin=this.fighters.find(f=>f.id===row.id)?.skin;
       }
     }
     this.waiting = msg.waiting || 0;

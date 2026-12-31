@@ -67,7 +67,8 @@
 }
 #fang-skins #fang-skin {--edge:#ffcf80;--tone:#7e1526}
 [data-active="rogue"] #fang-skins #fang-skin {--edge:#ffcd63;--tone:#8c4618}
-[data-skin="suncoil"] #show-model {display:none}
+[data-active="shadowgem"] #fang-skins #fang-skin {--edge:#21ff95;--tone:#04543a}
+[data-skin="suncoil"] #show-model,[data-skin="netherwing"] #show-model {display:none}
 #fang-skins button::before {
   content:"";position:absolute;inset:1px;z-index:-1;clip-path:var(--cut);
   background:linear-gradient(115deg,var(--tone),#0b1824 48%,#040c16);

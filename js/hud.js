@@ -86,7 +86,10 @@ function icon(c,key,x,y,size,color){
 for(const image of portraitSources)image.addEventListener("load",()=>portraits.clear(),{once:true});
 const tempestPortrait=new Image();
 tempestPortrait.src="img/tempest-face.png";
+const netherPortrait=new Image();
+netherPortrait.src="img/netherwing-face.webp";
 export function portraitArt(r){
+  if(r.look.key==="shadowgem"&&r.skin==="netherwing"&&netherPortrait.naturalWidth)return netherPortrait;
   if(r.look.key==="monk"&&monkFace.naturalWidth)return monkFace;
   if(r.look.key==="rogue"&&r.skin==="suncoil"&&suncoilPortrait.naturalWidth)return suncoilPortrait;
   if(r.look.key==="rogue"&&roguePortrait.naturalWidth)return roguePortrait;
@@ -297,7 +300,22 @@ function kingTiles(row,w,h){
   pen.putImageData(data,0,0);
   return voidTiles=tiles;
 }
-export function paintedSkill(c,hero,i,x,y,size){
+let jadeAtlas;
+function jadeSkills(image){
+  if(jadeAtlas)return jadeAtlas;
+  jadeAtlas=document.createElement("canvas");
+  jadeAtlas.width=image.naturalWidth;jadeAtlas.height=image.naturalHeight;
+  const pen=jadeAtlas.getContext("2d");
+  pen.drawImage(image,0,0);
+  const data=pen.getImageData(0,0,jadeAtlas.width,jadeAtlas.height),pixels=data.data;
+  for(let i=0;i<pixels.length;i+=4){
+    const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+    pixels[i]=g;pixels[i+1]=b;pixels[i+2]=.84*r+.16*g;
+  }
+  pen.putImageData(data,0,0);
+  return jadeAtlas;
+}
+export function paintedSkill(c,hero,i,x,y,size,skin){
   const image=extraSheets.get(hero)??sheet;
   if(hero==="monk"&&i>=-1&&i<=4&&image.naturalWidth&&image.complete){
     const tile=[0,3,2,4,1,5][i+1];
@@ -308,7 +326,8 @@ export function paintedSkill(c,hero,i,x,y,size){
   if(row<0||i<0||i>=5||!image.naturalWidth||!image.complete)return false;
   if(hero==="shadowgem"||hero==="amora"){
     const w=image.naturalWidth/3,h=image.naturalHeight/2;
-    c.drawImage(image,i%3*w+3,Math.floor(i/3)*h+3,w-6,h-6,x,y,size,size);
+    const atlas=skin==="netherwing"&&hero==="shadowgem"?jadeSkills(image):image;
+    c.drawImage(atlas,i%3*w+3,Math.floor(i/3)*h+3,w-6,h-6,x,y,size,size);
     return true;
   }
   const w=image.naturalWidth/5,h=image.naturalHeight/(image===sheet?skillRows.length:1);
@@ -318,8 +337,8 @@ export function paintedSkill(c,hero,i,x,y,size){
   return true;
 }
 const medallions=new Map();
-export function skillArt(c,a,i,x,y,hero,col){
-  if(paintedSkill(c,hero,i,x-36,y-36,72))return;
+export function skillArt(c,a,i,x,y,hero,col,skin){
+  if(paintedSkill(c,hero,i,x-36,y-36,72,skin))return;
   if(hero==="rogue"&&!a.locked)col=i===1||i===4?"#51f8df":"#b58aff";
   if(hero==="wick"&&!a.locked)col=kits.wick.color;
   if(hero==="rift"&&a.id==="dash"&&!a.locked)col=kits.rift.color;
@@ -368,12 +387,12 @@ export function skillArt(c,a,i,x,y,hero,col){
   }
   c.drawImage(art,x-38,y-36,76,72);
 }
-function skillTile(c,a,i,x,y,hero,color){
+function skillTile(c,a,i,x,y,hero,color,skin){
   const waiting=a.cd>0,lit=!a.locked&&(a.on||a.flash);
   c.save();c.translate(x,y);
   plaque(c,-49,-49,98,98,9);
   c.save();c.clip();
-  if(!paintedSkill(c,hero,i,-47,-47,94)){
+  if(!paintedSkill(c,hero,i,-47,-47,94,skin)){
     c.scale(1.3,1.3);skillArt(c,a,i,0,0,hero,color);c.scale(1/1.3,1/1.3);
   }
   if(a.locked||waiting){
@@ -462,14 +481,14 @@ function keyBadge(c,key,x,y,w,height,size,ink){
   label(c,key,x,y+1,size,ink,w-8);
 }
 
-function cooldownTiles(c,list,hero,color){
+function cooldownTiles(c,list,hero,color,skin){
   let x=51;
   for(const i of [1,2,3,5,6]){
     const a=list[i];
     if(a.locked||!a.cd)continue;
     c.save();c.translate(x,36);
     plaque(c,-27,-27,54,54,7);
-    c.save();c.clip();c.scale(.69,.69);skillArt(c,a,i-1,0,0,hero,color);c.restore();
+    c.save();c.clip();c.scale(.69,.69);skillArt(c,a,i-1,0,0,hero,color,skin);c.restore();
     const seconds=Math.ceil(a.cd);
     keyBadge(c,Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"),0,22,44,27,16,"#fff4d8");
     c.restore();x+=65;
@@ -495,7 +514,7 @@ function bar(c,h,w,height){
   if(h.touch)return;
   const list=dockSkills(h);
   c.save();c.scale(dock,dock);
-  cooldownTiles(c,list,hero,k.color);
+  cooldownTiles(c,list,hero,k.color,f.skin);
   c.restore();
 
   c.save();c.translate(w,bottom);c.scale(dock,dock);
@@ -528,7 +547,7 @@ function bar(c,h,w,height){
   }
   const button=(i,x,y,s)=>{
     c.save();c.translate(x,y);c.scale(s,s);
-    skillTile(c,list[i],i-1,0,0,hero,k.color);
+    skillTile(c,list[i],i-1,0,0,hero,k.color,f.skin);
     c.restore();
     if(h.crosshair&&Math.abs((h.crosshair.x-w)/dock-x)<50*s&&
        Math.abs((h.crosshair.y-bottom)/dock-y-9*s)<59*s)hover=list[i];

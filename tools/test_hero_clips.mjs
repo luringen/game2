@@ -61,7 +61,8 @@ for(let i=1;i<=5;i++){
 
 const calls=[];
 sfx.playEffect=(name,volume,{delay=0,rate=1,offset=0,interruptible=false}={})=>{
-  const file=name==="portal"?"portal.mp3":name.replace("-","/")+".wav";
+  const file=name==="portal"?"portal.mp3":name==="slipstream"?"tempest/slipstream.wav":
+    name==="veil-step"?"ghoststep/veil-step.wav":name.replace("-","/")+".wav";
   const clip=readFileSync(new URL("../sfx/"+file,import.meta.url));
   if(name==="portal")assert.ok(clip.length>0);
   else assert.equal(clip.toString("ascii",8,12),"WAVE");
@@ -106,6 +107,14 @@ assert.deepEqual(calls.map(c=>[c.name,c.delay]),[["portal",0],["portal",0]]);
 assert(calls[0].rate>calls[1].rate);
 assert.equal(g.legendSpells.at(-1).tx,694);
 assert.equal(player.x,0,"sound must not teleport the archer");
+calls.length=0;
+player.skin=g.fighters[1].skin="netherwing";
+blink(2,0);
+assert.equal(calls.length,0);
+blink(1,0);blink(1,1);
+assert.deepEqual(calls.map(c=>c.name),["slipstream","veil-step","portal","portal"]);
+assert.ok(calls[1].delay>0);
+player.skin=g.fighters[1].skin="";
 calls.length=0;
 legend("e",.32);
 assert.deepEqual(calls.map(c=>c.delay),[0,.32]);

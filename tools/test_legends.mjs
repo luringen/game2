@@ -102,6 +102,16 @@ for(const key of Object.keys(legends)){
     assert.ok(skeleton.clips.Run_03&&!skeleton.clips.Running);
     assert.deepEqual(mounts,new Set([0,1]));
     assert.equal(parts[1].name,"shadowgem-weapon");
+    const wings=JSON.parse(readFileSync(new URL("../img/netherwing.json",import.meta.url)));
+    const vertices=Buffer.from(wings.vertices,"base64"),faces=Buffer.from(wings.indices,"base64");
+    const spine=Object.keys(anchors).indexOf("Spine2");
+    assert.ok(spine>=0&&faces.length>0&&faces.length%6===0&&vertices.length%24===0);
+    for(let i=0;i<faces.length;i+=2)assert.ok(faces.readUInt16LE(i)*24<vertices.length);
+    for(let i=0;i<vertices.length;i+=24){
+      assert.equal(vertices[i+14],spine);
+      assert.equal(vertices[i+18],255);
+    }
+    for(const file of Object.values(wings.maps))assert.ok(readFileSync(new URL("../img/"+file,import.meta.url)).length);
     assert.equal(combat.eclipseStep.hops,2);
     assert.equal(kit.move[2],movement.bot.dodge*movement.player.dodgeTime*1.2*2);
     for(let i=0;i<8;i++){
@@ -110,7 +120,9 @@ for(const key of Object.keys(legends)){
       const idle=move({},0,a).pose.slice();
       let inversions=0,inverted=false;
       for(let j=0;j<=24;j++){
-        const {pose}=move(f,duration*j/24,a);
+        const {pose,tuck}=move(f,duration*j/24,a);
+        if(j===0||j===24)assert.equal(tuck,0);
+        if(j===12)assert.equal(tuck,1);
         assert(pose.every(Number.isFinite));
         if(pose[10]<-.45&&!inverted)inversions++;
         inverted=pose[10]<-.45;

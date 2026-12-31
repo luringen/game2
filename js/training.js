@@ -39,7 +39,7 @@ export function training(game){
       return;
     }
     const reach=!!game.port?.carriedBank;
-    const next=[key,practice,reach,f.level,s.points,s.tempestForm,!!s.shade,...slots.map(k=>s.ranks[k])].join("/");
+    const next=[key,f.skin,practice,reach,f.level,s.points,s.tempestForm,!!s.shade,...slots.map(k=>s.ranks[k])].join("/");
     if(next===signature)return;
     if(!panel.hidden&&signature&&!game.calm)sfx.feedback("gold",.45);
     signature=next;
@@ -70,7 +70,7 @@ export function training(game){
       minus.onclick=()=>spend(i,-1);
       plus.onclick=()=>spend(i,1);
       const pen=row.querySelector("canvas").getContext("2d");
-      skillArt(pen,a,i-1,40,40,key,kits[key].color);
+      skillArt(pen,a,i-1,40,40,key,kits[key].color,f.skin);
       row.querySelector("b").textContent=reach?a.key+" · "+a.name:(list.childElementCount+1)+"  "+a.key+" · "+a.name+"   "+rank+"/"+gates.length;
       const stats=n=>values(key,slot,n,f.level,s).text;
       row.querySelector("small").textContent=rank?stats(rank):"Locked";

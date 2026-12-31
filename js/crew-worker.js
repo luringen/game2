@@ -9,13 +9,15 @@ const game={previewWorker:true};
 let actor,selection;
 self.onmessage=async({data:{id,hero,f,t,scale,ground,quiet,density}})=>{
   try{
-    if(selection!==id){actor=f;selection=id}
+    const changed=selection!==id;
+    if(changed){actor=f;selection=id}
     else if(hero==="monk"){
       actor.previewClip=f.previewClip;
       actor.previewStart=f.previewStart;
     }
     if(!models.has(hero))models.set(hero,makeCaptain(hero,game));
     const render=await models.get(hero);
+    if(changed&&actor.skin)await render.prepareSkin?.(actor.skin);
     game.calm=quiet;
     if(canvas.width!==700*density){
       canvas.width=700*density;canvas.height=800*density;

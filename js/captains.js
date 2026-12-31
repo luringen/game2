@@ -9,6 +9,7 @@ import {mantleSkin,voidSurface} from "./void-mantle.js";
 import {shadowFlames,sparks} from "./dreadbeard.js";
 import {fireGauntlets,lavaMaterial} from "./fire-gauntlets.js";
 import {createSuncoil,suncoilDye} from "./suncoil.js";
+import {wingPose,wingSurface,plume} from "./netherwing.js";
 import {ascended} from "./ascended.js";
 import {stormCurrent} from "./tempest-current.js?v=tide2";
 import {tempestForm} from "./tempest-forms.js";
@@ -23,7 +24,7 @@ import {contact} from "./model-art.js";
 import {legends} from "./legends.js";
 import {rangerRig} from "./relic-motion.js";
 import {rigFor,profiles} from "./captain-motion.js";
-const vertex=(largeRig,fire,colossus,shadow,skin8,fortune)=>`#version 300 es
+const vertex=(largeRig,fire,colossus,shadow,skin8,fortune,ranger)=>`#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec2 uv;
@@ -43,6 +44,8 @@ ${shadow?"uniform vec4 mantle; layout(location=3) in float skirt; out float pane
 ${fire?"uniform vec4 gloveBones;":""}
 out float handWeight;
 uniform vec2 storm;
+${ranger?"uniform vec2 light;":""}
+${ranger?wingPose:""}
 
 void main(){
   mat4 skin=mat4(0.);
@@ -64,12 +67,14 @@ void main(){
     float hem=smoothstep(.22,.51,abs(rest.x))*smoothstep(.26,.64,-rest.z);
     local.y+=.018*hem*sin(rest.x*21.+storm.x*3.4);
   }`}
+  vec3 direction=normal;
+  ${ranger?"if(wing.x>2.5)flight(local,direction);":""}
   vec3 p=(skin*vec4(local,1.)).xyz;
   p.z-=submerge;
   vec3 side=vec3(view.y,-view.x,0.), forward=vec3(-view.x,-view.y,0.);
   vec3 up=vec3(0.,0.,1.);
   mat3 cam=transpose(mat3(side,pitch.x*up-pitch.y*forward,pitch.y*up+pitch.x*forward));
-  vec3 norm=mat3(skin)*normal;
+  vec3 norm=mat3(skin)*direction;
   vec3 q=cam*p;
   if(storm.y<=-4.)q.xy*=.75;
   gl_Position=vec4(q.x/2.5,q.y/2.5,-q.z/4.,1.);
@@ -105,7 +110,9 @@ ${titan?bloodfangMaterial:""}
 ${moonclaw?eclipseMaterial:""}
 ${tempestMaterial}
 ${rogue?suncoilDye:""}
+${legend?wingSurface:""}
 void main(){
+  ${legend?"if(wing.x>3.5){result=wisp();return;}":""}
   vec3 N=normalize(n);
   ${fortune?"if(storm.y==11.&&!gl_FrontFacing)N=-N;":""}
   // Preserve filigree through the 2x character resolve. Keep normals
@@ -388,6 +395,7 @@ void main(){
   }
   ${fortune?skirtSurface:""}
   ${moonclaw?"if(eclipsePower>=0.)lit=eclipseSurface(base,N,key,rim,rm);":""}
+  ${legend?"if(wing.x>.5)lit=nightGlass(base,lit,key,glint,rim);":""}
   lit=paintLight(lit,N,rm,key,rim);
   if(storm.y>=12.){
     float stone=smoothstep(.04,.31,base.g-max(base.r,base.b*.79));
@@ -506,7 +514,7 @@ export async function makeCaptain(hero,game){
   const skin8=!!data.parts[0].skin8;
   const large=skin8||profile.monk||profile.warlord||profile.rogue||profile.mage;
   const dark=profile.pistol||profile.shadow;
-  const program=await linkAsync(gl,vertex(large,profile.casting,profile.colossus,profile.shadow,skin8,profile.fortune),
+  const program=await linkAsync(gl,vertex(large,profile.casting,profile.colossus,profile.shadow,skin8,profile.fortune,profile.legend),
     fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow,profile.legend,profile.fortune,profile.moonclaw,profile.rogue));
   // Share the skinning palette with the hammer ribbons. The largest rig
   // fits in one 9.94 KiB block even at WebGL2's minimum limit.
@@ -525,7 +533,7 @@ export async function makeCaptain(hero,game){
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
   const maps=new Map();
   let surface;
-  const parts=await Promise.all(data.parts.map(async part=>{
+  async function preparePart(part){
     const files=part.maps?[part.maps.color,part.maps.normal,part.maps.metal].filter(Boolean):[part.name+".png"];
     const textures=await Promise.all(files.map(file=>{
       if(!maps.has(file))maps.set(file,upload(file));
@@ -568,12 +576,21 @@ export async function makeCaptain(hero,game){
     if(part.floatWeights)attr(5,4,gl.FLOAT,false,20);
     else attr(5,4,gl.UNSIGNED_BYTE,true,18);
     return {vao,textures,count:index.length/(part.index32?4:2),indexType:part.index32?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,instances:part.instances,weapon:part.name.endsWith("-weapon")};
-  }));
+  }
+  const parts=await Promise.all(data.parts.map(preparePart));
 
   const fire=profile.casting?fireGauntlets(gl,program,data.anchors):null;
   const aura=profile.rogue?ascended(gl,data.anchors):null;
   gl.useProgram(program);
   const move=profile.legend?rangerRig(data.anchors,data.skeleton):rigFor(data.anchors,profile,data.skeleton);
+  const wing=profile.legend&&gl.getUniformLocation(program,"wing");
+  const crop=wing&&gl.getUniformLocation(program,"crop");
+  const tuck=wing&&gl.getUniformLocation(program,"tuck");
+  let wings,wingLoad;
+  if(wing){
+    const [x,y,z]=data.anchors.Spine2;
+    gl.uniform3f(gl.getUniformLocation(program,"socket"),x,y+.193,z+.04);
+  }
   const keys=Object.keys(data.anchors);
   const boots=bindSoles(keys,data.anchors);
   if(hero==="tempest"||dark||profile.colossus){
@@ -617,7 +634,7 @@ export async function makeCaptain(hero,game){
   let replacement,suncoil;
   canvas.addEventListener("webglcontextlost",e=>e.preventDefault());
   canvas.addEventListener("webglcontextrestored",async()=>{replacement=await makeCaptain(hero,game)});
-  return (c,f,t,sky,flash)=>{
+  function render(c,f,t,sky,flash){
     if(replacement)return replacement(c,f,t,sky,flash);
     const heading=hero==="tempest"||hero==="shadowgem"||profile.colossus||profile.fortune||profile.water||profile.shadow?f.archonFacing:undefined;
     const a=profile.monk&&f.monkCast&&t-f.monkCast.at<(f.monkCast.duration??.25)?f.monkCast.a:heading??f.visualAim??f.angle;
@@ -634,7 +651,9 @@ export async function makeCaptain(hero,game){
     // Spend more of the existing framebuffer on the idle pose. Undo this
     // crop at composite time so that hand effects and feet stay registered.
     const solar=profile.rogue&&f.skin==="suncoil";
-    const zoom=f.previewRim?(solar?1.57:profile.warlord?1.34:1.625):profile.warlord?.94:1;
+    const nether=wing&&f.skin==="netherwing";
+    if(nether&&!wingLoad)render.prepareSkin(f.skin);
+    const zoom=f.previewRim?(nether?1.35:solar?1.57:profile.warlord?1.34:1.625):profile.warlord?.94:1;
     const idle=f.restingDummy&&!flash&&!leap&&!f.gait;
     const form=hero==="tempest"?(f.previewForm||tempestForm(f)):null;
     const phase=idle?(String(f.id).at(-1)?.charCodeAt(0)||0)*.618:0;
@@ -686,10 +705,25 @@ export async function makeCaptain(hero,game){
       gl.uniform1f(submerge,drop);
       if(fire)fire.prepare(f,motion,a,t,game.calm);
       pass.begin(zoom);
+      const fold=nether?(f.gait||0)*(.63+.37*(f.runWeight||0)):0;
+      const flare=nether?Math.max(power,1-Math.abs(t-(f.legendAt??-5)-.12)/.41):0;
       for(const p of parts){
         if(p.weapon&&(f.unarmed||(profile.water||profile.shadow)&&f.fallen||profile.pistol&&!motion.armed))continue;
         if(p.skirt)p.skirt(f,motion,game.calm?0:t,a);
+        if(wing)gl.uniform4f(wing,nether?p.weapon?2:1:0,fold,f.stride||0,flare);
         paint(p,t,f);
+      }
+      if(nether&&wings){
+        gl.uniform4f(wing,3,fold,game.calm||f.quietFX?0:f.stride||0,flare);
+        gl.uniform1f(tuck,motion.tuck);
+        paint(wings,t,f);
+        if(!game.calm&&!f.quietFX&&!f.fallen&&!f.trialDepth){
+          gl.uniform1f(crop,zoom);
+          gl.uniform4f(wing,4,fold,f.stride||0,flare);
+          gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+          gl.drawArrays(gl.POINTS,0,54);
+          gl.disable(gl.BLEND);gl.depthMask(true);
+        }
       }
       if(solar){
         suncoil??=createSuncoil(gl,data.anchors,program);
@@ -712,7 +746,7 @@ export async function makeCaptain(hero,game){
       const screen=c.getTransform();
       recordPose(c,f,screen,surface,pose,a,profile.bodyScale??1,zoom);
       const span=Math.hypot(screen.a,screen.b)*1.2*(profile.bodyScale??1)*(156/zoom);
-      pass.finish(f.ambush&&!game.calm?f.blur:0,a,fire?.resolve,quality,span/(f.sceneDpr||1),field);
+      pass.finish(f.ambush&&!game.calm?f.blur:0,a,fire?.resolve,quality,span/(f.sceneDpr||1),field,nether?3:undefined);
       if(idle){
         if(!cached||cached.image.width!==size){
           const image=document.createElement("canvas");
@@ -772,6 +806,7 @@ export async function makeCaptain(hero,game){
       else if(!f.fallen)sparks(c,tip,game.calm?0:t,glide,lift,!!f.previewRim,profile.shadow);
     }
     const half=78/zoom;
+    if(nether)plume(c,f,t,a,power,game.calm);
     c.drawImage(model,-half,-8-half,2*half,2*half);
     if(black)shadowPool(c,f,t,depth,true);
     if(profile.fortune&&!f.fallen)charm(c,tip,game.calm?0:t,power);
@@ -785,9 +820,9 @@ export async function makeCaptain(hero,game){
       c.globalCompositeOperation="lighter";
       c.translate(tip.x,tip.y);c.rotate(Math.atan2(dy,dx));
       c.beginPath();c.moveTo(-Math.hypot(dx,dy),0);c.lineTo(11,0);
-      c.strokeStyle="#6723ce";c.lineWidth=3.1;c.stroke();
-      c.strokeStyle="#e1cfff";c.lineWidth=.9;c.stroke();
-      c.fillStyle="#efd9ff";c.beginPath();c.moveTo(14,0);c.lineTo(8,-2.7);c.lineTo(8,2.7);c.fill();
+      c.strokeStyle=nether?"#00ce55":"#6723ce";c.lineWidth=3.1;c.stroke();
+      c.strokeStyle=nether?"#caffea":"#e1cfff";c.lineWidth=.9;c.stroke();
+      c.fillStyle=nether?"#ceffda":"#efd9ff";c.beginPath();c.moveTo(14,0);c.lineTo(8,-2.7);c.lineTo(8,2.7);c.fill();
       c.restore();
     }
     if(eclipse&&f.previewRim)eclipseClaws(c,f,t,tip.claws,1);
@@ -810,7 +845,15 @@ export async function makeCaptain(hero,game){
       // The top corner of the stowed hammer rises over the shoulder in profile.
       const stowed=profile.warlord&&f.pack&&!f.unarmed?14*(1-motion.draw):0;
       tip.headroom=scale*(42.46*leap+Math.max(stowed,clearance*motion.raise)+1.46*lift);
+      if(nether)tip.headroom+=22;
     }
     return tip;
+  }
+  // Only an equipped archer needs the wing atlas. Single-frame reduced
+  // motion previews must wait for it before transferring their first frame.
+  if(wing)render.prepareSkin=skin=>{
+    if(skin==="netherwing")return wingLoad??=loadPart("netherwing").then(preparePart)
+      .then(p=>{wings=p}).catch(error=>console.warn("Netherwing unavailable",error));
   };
+  return render;
 }

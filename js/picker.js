@@ -14,6 +14,8 @@ import {menuLoop,still} from "./portraits.js";
 import {eclipseFang} from "./eclipse-fang.js";
 export {eclipseFang};
 const skinsByHero={
+  shadowgem:{hero:"shadowgem",id:"netherwing",name:"Netherwing",storage:"sea-shadowgem-skin",
+    accent:"#20ff8a",rim:[.13,1,.48],face:"img/netherwing-face.webp"},
   rift:{...eclipseFang,storage:"sea-bloodfang-skin"},
   rogue:{hero:"rogue",id:"suncoil",name:"Suncoil",storage:"sea-phantom-skin",accent:"#ffb637",
     rim:[1,.73,.32],face:suncoilFace}
@@ -74,7 +76,7 @@ function paintSkills(f,details,guide){
     pen.scale(2,2);
     const color=i<3?kits[look.key].color:i<5?"#ffda79":"#55ffe1";
     const kingInk=i===0||i===4?"#bc56ff":i<6?"#ccd0f6":color;
-    skillArt(pen,a,i-1,38,36,look.key,look.key==="king"?kingInk:color);
+    skillArt(pen,a,i-1,38,36,look.key,look.key==="king"?kingInk:color,f.skin);
     const key=a.binding??a.key;
     const label=key+" · "+a.name;
     slot.setAttribute("aria-label",label+" · "+a.desc);
@@ -185,7 +187,7 @@ export function createShowcase(picker,lobby,calm,guide){
   const skins=picker.querySelector("#fang-skins");
   const original=skins.querySelector("#fang-original"),legendary=skins.querySelector("#fang-skin");
   // Keep the choice in memory as well, even with site storage disabled.
-  const chosen={rift:eclipseFang.id,rogue:""};
+  const chosen={rift:eclipseFang.id,rogue:"",shadowgem:""};
   for(const [key,item] of Object.entries(skinsByHero)){
     try{chosen[key]=localStorage.getItem(item.storage)??chosen[key]}catch{}
   }
@@ -212,7 +214,7 @@ export function createShowcase(picker,lobby,calm,guide){
         button.querySelector("span").lastChild.nodeValue=label;
         button.querySelector("img").src=url;
       }
-      if(key==="rogue"){
+      if(key==="rogue"||key==="shadowgem"){
         f.previewPitch=skin?[.981,.19]:undefined;
         f.angle=skin?1.32:profile.angle;
       }
@@ -229,7 +231,9 @@ export function createShowcase(picker,lobby,calm,guide){
     chosen[f.look.key]=id;
     try{localStorage.setItem(skinsByHero[f.look.key].storage,id)}catch{}
     dress(id);
+    paintSkills(f,details,guide);
     sfx.fighterSelect();
+    if(id==="netherwing")sfx.playEffect("slipstream",.52,{rate:.82,fadeAt:.73});
     present();
   }
   original.onclick=()=>equip("");
@@ -273,10 +277,11 @@ export function createShowcase(picker,lobby,calm,guide){
     const current=f;
     const id=selection;
     const ready=await profiles[current.look.key].ready().catch(()=>null);
+    if(current.skin)await ready?.prepareSkin?.(current.skin);
     if(id!==selection||!model)return;
     if(!ready){
       // The lobby is still usable if WebGL cannot allocate a preview context.
-      if(missingArt!==current.look.key&&current.skin!=="suncoil"){
+      if(missingArt!==current.look.key&&!toggle.hidden){
         model=false;
         present();
       }else{
@@ -302,7 +307,7 @@ export function createShowcase(picker,lobby,calm,guide){
     sync();
   };
   function present(){
-    toggle.hidden=f.skin==="suncoil";
+    toggle.hidden=f.skin==="suncoil"||f.skin==="netherwing";
     if(toggle.hidden)model=true;
     moves.hidden=!model||f.look.key!=="monk";
     if(!moves.hidden)moves.value=f.previewClip||monkMoves[0];
@@ -358,7 +363,7 @@ export function createShowcase(picker,lobby,calm,guide){
   function preview(t,quiet){
     if(pending)return;
     fit();
-    const {face,scale,ground}=profiles[f.look.key];
+    const {face,ground}=profiles[f.look.key],scale=previewScale();
     try{
       if(!cached.has(face)&&cached.size>=3)release();
       cached.add(face);
@@ -385,9 +390,12 @@ export function createShowcase(picker,lobby,calm,guide){
   function visible(){
     return !picker.hidden&&!picker.inert&&!document.querySelector("#preferences[open],#guide[open]")&&!lobby.classList.contains("hidden")&&!document.hidden;
   }
+  function previewScale(){
+    return f.skin==="netherwing"?5.93:profiles[f.look.key].scale;
+  }
   function paint(t,quiet){
     fit();
-    const key=f.look.key,{scale,ground}=profiles[key];
+    const key=f.look.key,{ground}=profiles[key],scale=previewScale();
     ctx.clearRect(0,0,canvas.width,canvas.height);
     stage(ctx,key,accentFor(),t,quiet);
     if(!model)return;
@@ -428,7 +436,8 @@ export function createShowcase(picker,lobby,calm,guide){
     await Promise.all([...new Set(keys)].map(key=>profiles[key]?.ready()));
   },async prepareCrew(){
     release();
-    await profiles[f.look.key].ready();
+    const render=await profiles[f.look.key].ready();
+    if(f.skin)await render?.prepareSkin?.(f.skin);
   },async select(look){
     picker.querySelector("#play").setAttribute("aria-label",picker.querySelector("#play").textContent+" · "+look.name);
     if(f?.look===look){sync();return}

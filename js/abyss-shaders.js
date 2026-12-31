@@ -8,6 +8,7 @@ precision highp int;
 uniform vec4 clock; // signed impact age, charge, release progress, seed
 uniform vec4 bounds; // radius/extent, segment half length/radius, hostile, quality
 uniform int spell;
+uniform bool nether;
 const float tau=6.2831853;
 mat2 turn(float a){float s=sin(a),c=cos(a);return mat2(c,s,-s,c);}
 float pulse(float d){return exp(-d*d);}
@@ -90,9 +91,10 @@ void main(){
         +vec3(.94,.18,1.46)*(.63*rune+shock*gash*(.24+hit+.72*beat))
         +vec3(.57,.23,1.1)*wake*(.8+.65*shard));
     light+=mask*vec3(1.,.29,.98)*beat*pulse(r*3.5);
+    if(nether)light=vec3(light.g*.55,light.b,light.r*.82+light.g*.45);
   }
   float clocked=step(fract(angle/tau+.25),fill);
-  vec3 edgeColor=mix(water()?vec3(.11,1.56,1.34):vec3(1.31,.45,1.93),vec3(2.4,.36,.19),bounds.z);
+  vec3 edgeColor=mix(water()?vec3(.11,1.56,1.34):nether?vec3(.21,1.93,.77):vec3(1.31,.45,1.93),vec3(2.4,.36,.19),bounds.z);
   light+=edgeColor*(edge*(.75+.48*clocked)+.18*pulse((r-1.)*14.))*(1.-smoothstep(0.,.44,u));
   outColor=vec4(max(vec3(0.),light)*.25,min(.94,absorb))*fade;
 }`;
@@ -145,8 +147,8 @@ out vec4 outColor;
 void main(){
   float rim=1.-smoothstep(.03,.24,abs(local.z));
   float glint=pulse((local.y+.34-.55*sin(clock.x*15.+brightness*11.))*12.);
-  vec3 surface=water()?vec3(.026,.56,.67):vec3(.055,.014,.134);
-  vec3 edge=water()?vec3(.78,1.77,1.63):vec3(1.42,.25,2.38);
+  vec3 surface=water()?vec3(.026,.56,.67):nether?vec3(.002,.134,.068):vec3(.055,.014,.134);
+  vec3 edge=water()?vec3(.78,1.77,1.63):nether?vec3(.22,2.38,1.08):vec3(1.42,.25,2.38);
   vec3 light=surface*(1.2+local.x)+edge*(rim*.96+glint*.63+.28*abs(local.y));
   outColor=vec4(.25*light,.91)*(1.-smoothstep(.48,1.,clock.z));
 }`;
@@ -155,10 +157,11 @@ export async function makeAbyssEmitter(gl){
   const [field,shards]=await Promise.all([linkAsync(gl,fieldVertex,fieldFragment),linkAsync(gl,shardVertex,shardFragment)]);
   function bind(program){
     const uniform=name=>gl.getUniformLocation(program,name);
-    const clock=uniform("clock"),bounds=uniform("bounds"),spell=uniform("spell");
+    const clock=uniform("clock"),bounds=uniform("bounds"),spell=uniform("spell"),nether=uniform("nether");
     return (fx,detail,calm)=>{
       gl.useProgram(program);
       gl.uniform4f(clock,fx.age,fx.fill,fx.fade,fx.seed);
+      gl.uniform1i(nether,fx.nether?1:0);
       gl.uniform4f(bounds,fx.r/fx.extent,fx.span,fx.enemy?1:0,calm?-1:detail);
       gl.uniform1i(spell,fx.abyss);
     };

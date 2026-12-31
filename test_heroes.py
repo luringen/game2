@@ -1312,6 +1312,17 @@ class Deathmatch(TestCase):
         self.assertEqual(heroes.movement(p,self.now+1.99),2)
         self.assertEqual(heroes.movement(p,self.now+2),1)
 
+    def test_netherwing_is_optional_and_cosmetic_for_shadowgem(self):
+        self.assertEqual(server.selected_skin({"look":"shadowgem"}),"")
+        for key in server.LOOKS:
+            skin=server.selected_skin({"look":key,"skin":"netherwing"})
+            self.assertEqual(skin,"netherwing" if key=="shadowgem" else "")
+        self.wick.update(look="shadowgem")
+        heroes.reset(self.wick)
+        original=server.public_player(self.room,self.wick)
+        self.wick["skin"]="netherwing"
+        self.assertEqual(server.public_player(self.room,self.wick),{**original,"skin":"netherwing"})
+
     def test_playable_roster(self):
         expected={"wick","rook","hex","pearl","brine","dredge","jarl","jet","astra","echo","riptide","tick"}
         self.assertEqual(server.LOOKS, ("jarl","rift","wick","ember","king","rogue","siren","shadowgem","monk"))

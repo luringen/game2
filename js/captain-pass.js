@@ -84,7 +84,8 @@ void main(){
     for(int i=0;i<8;i++){
       float a=float(i)*.785398;
       vec3 tap=texture(albedo,uv+d*vec2(cos(a),sin(a))*(i%2==0?.62:1.55)).rgb;
-      if(bloom==2)hot+=max(0.,tap.g-tap.r-.44)*vec3(.016,1.,.6);
+      if(bloom==3)hot+=max(0.,tap.g-tap.r-.28)*vec3(.042,1.48,.61);
+      else if(bloom==2)hot+=max(0.,tap.g-tap.r-.44)*vec3(.016,1.,.6);
       else hot+=max(0.,tap.b-tap.r-.47)*vec3(.025,.29,1.);
     }
     pixel.rgb+=hot*(fidelity>=2?.044:.062);
@@ -200,7 +201,7 @@ export function portraitPass(gl,size,program,bloom=0,fire=false){
   const resolve=link(gl,screenVertex,screenFragment(fire));
   gl.useProgram(resolve);
   gl.uniform1i(gl.getUniformLocation(resolve,"depths"),1);
-  gl.uniform1i(gl.getUniformLocation(resolve,"bloom"),bloom);
+  const enchantment=gl.getUniformLocation(resolve,"bloom");
   const showcase=gl.getUniformLocation(resolve,"showcase");
   const fidelity=gl.getUniformLocation(resolve,"fidelity");
   const illuminate=bindActorLights(gl,resolve);
@@ -236,10 +237,11 @@ export function portraitPass(gl,size,program,bloom=0,fire=false){
       gl.viewport(edge,edge,span,span);gl.enable(gl.DEPTH_TEST);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     },
-    finish(speed=0,angle=0,centres,quality=0,span=320,field=null){
+    finish(speed=0,angle=0,centres,quality=0,span=320,field=null,glow=bloom){
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.disable(gl.DEPTH_TEST);
       gl.useProgram(resolve);gl.bindVertexArray(null);
+      gl.uniform1i(enchantment,glow);
       if(fire){
         gl.uniform4fv(coals,centres);
         gl.uniform1f(crop,magnification);

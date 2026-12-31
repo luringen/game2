@@ -1360,7 +1360,7 @@ def hub_spawn(room):
     return HUB_SPAWNS[len(players)%len(HUB_SPAWNS)]
 
 
-HERO_SKINS = {"rift":"eclipse_fang", "rogue":"suncoil"}
+HERO_SKINS = {"rift":"eclipse_fang", "rogue":"suncoil", "shadowgem":"netherwing"}
 
 
 def selected_skin(msg):
