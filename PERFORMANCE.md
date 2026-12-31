@@ -106,3 +106,16 @@ Retested the synthetic 86-shot overload over 1800 steps. Total p99 was 7.156, pe
 |Medium, open|Two pre-existing animation-related test failures and no exhaustive visual diff for every effect.|Check the intended fixture and attachment contract separately. Retain the exact rig and occlusion tests.|
 
 Production recommendation is hardware-accelerated WebGL2, normal display scheduling, existing visual presets, Python 3.12 on this Windows host, 20 Hz and negotiated streaming deflate. Leave F10 off except while sampling. Keep static asset serving, rank storage and the tunnel on their existing paths. Capacity for concurrent full rooms, remote-region routing, all cosmetic variants and physical monitor latency have not been certified.
+
+## Public release verification
+
+Gameplay revision 86d0b9ee33fee1557ba3cf86a3ae73bafcf56156 was confirmed at origin/master. The Windows panel showed zero players and zero matches before restart and Online afterwards. The public instance matched port 8736, the local test service responded at 127.0.0.1 port 8734 and all 18 changed JS modules matched local bytes through the public import map.
+
+|Real public lobby via Chrome|Updates|Median gap|p95|p99|Maximum|
+|---|---:|---:|---:|---:|---:|
+|Single guest before|189|49.5|67.5|71.1|74.0|
+|Single guest after|190|50.0|51.6|56.5|57.5|
+|Two simultaneous guests after, first|192|50.0|52.4|54.1|54.4|
+|Two simultaneous guests after, second|192|49.9|51.5|54.1|54.3|
+
+Each sample lasted about 9.5 seconds. The guests in the pair each received 192 binary frames and saw each other through the production decoder. Nine echo probes in the single-guest run gave median RTT 6.3 and maximum 10.9. Sampled server work had median 0.13 and max 0.25. An additional visit through the real menu verified F10 opening, receipt of live tick 1629, zero cumulative overruns or skipped steps at that point, and clean overlay removal. No public stress test or competitive game was started. Do not extrapolate these short lobby measurements to distant players or a busy match.
