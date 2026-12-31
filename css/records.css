@@ -129,6 +129,7 @@ body:has(#port-menu[open]:not(.live)) #records::backdrop {background:transparent
 #records :is(td,th):first-child {width:7%}
 #records td:first-child {color:#ebc08a}
 #records td:nth-child(2) {overflow:hidden;max-width:9em;text-overflow:ellipsis}
+#records td .demo {margin-left:.65em;color:#9ebfc7;font-size:.64em;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle}
 #records td[data-tier] {font:italic 700 1.54em var(--heading);text-transform:uppercase;text-align:left;padding-left:1em}
 #records td[data-tier] i {width:1.66em;margin-right:.64em}
 #records tbody tr:is(:hover,.self,:first-child) td {background:#0b2833;border-color:#418589}

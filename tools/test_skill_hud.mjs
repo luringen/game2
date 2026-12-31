@@ -49,15 +49,20 @@ for(const key of captains){
   const list=abilities(state(key));
   const dock=dockSkills(state(key,{sniper:1.75}));
   if(key==="monk"){
-    assert.deepEqual(dock.map(a=>a.binding),["M1","Q","E","R","M2","SHIFT+SPACE","SPACE"]);
+    assert.deepEqual(dock.map(a=>a.binding),["M1","Q","E","R","M2","SHIFT","SPACE"]);
     assert.equal(dock[0].cd,0);
     assert.equal(dock[4].cd,1.75);
     assert.match(list[1].desc,/60% max HP.*80% less/);
     assert.match(list[2].desc,/40 damage.*0\.6s/);
-    assert.match(list[4].desc,/Stun a melee target for 2s/);
+    assert.match(list[4].desc,/8 damage per punch × 12.*3s.*stuns for 1s/);
+    assert.match(list[2].desc,/within 156/);
+    assert.match(list[5].desc,/up to 630/);
+    const melee=dockSkills(state(key,{fangReady:true,fangCd:1}));
+    assert.equal(melee[0].name,"Jade Flurry");
+    assert.equal(melee[4].name,"Jade Barrage");
     assert.match(list[5].desc,/stun for 0\.7s/);
     assert.equal(dockSkills(state(key,{monkAction:"q",monkAge:1}))[1].timer,"2.0");
-    assert.equal(dockSkills(state(key,{monkAction:"s",monkAge:.5}))[4].timer,"1.5");
+    assert.equal(dockSkills(state(key,{monkAction:"s",monkAge:.5}))[4].timer,"2.5");
     list.forEach((a,i)=>assert.equal(paintedSkill(pen,key,i-1,0,0,96),i<=5));
     continue;
   }

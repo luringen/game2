@@ -411,14 +411,14 @@ export function muster(c,h,w,height,portrait){
       gem(c,9,9,4,false);c.restore();
     }
     const tx=-side*111;
-    text(c,ship.bot?row.name.replace(/\s*\[BOT\]$/,""):row.name,tx,38,27,row.isPlayer?mint:ivory,194);
+    text(c,row.name,tx,38,27,row.isPlayer?mint:ivory,194);
     text(c,row.look.name||row.look.key,tx,68,19,gold,192);
     if(Number.isFinite(row.rating)){
       const [rank,tint]=rankOf(row.rating);
       wings(c,tx,120,40,.75);rankCrest(c,tx,118,row.rating,2.4);
       text(c,rank,tx,162,20,tint);
     }
-    text(c,(ship.bot?"BOT    ·    ":"")+(job.trial?"SPAWN   ":"BASE   ")+["NW","NE","SE","SW"][i],tx,201,17,col);
+    text(c,(job.trial?"SPAWN   ":"BASE   ")+["NW","NE","SE","SW"][i],tx,201,17,col);
     const value=ship.bot||job.loaded.includes(row.id)||row.isPlayer&&job.sent?100:
       row.isPlayer?job.reported||0:job.byId?.[row.id]||0;
     frame(c,-197,234,322,21,10);

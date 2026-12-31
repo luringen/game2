@@ -210,7 +210,7 @@ def draining(p,now):
     return now<p.get("drain_end",0)
 
 def stationary(p,now):
-    if p.get("monk",{}).get("cast"):return True
+    if monk.active(p,now) in ("q","e","move","r"):return True
     jump=p.get("veil_action")
     return bool(p.get("dive") or (jump and jump["cue"]["travel"]) or scoped(p,now)
                 or channeling(p,now) or in_shadowform(p,now))
@@ -249,8 +249,8 @@ def public(p,now):
                roundMax=SCOPE_DELAY) if scoped(p,now) else {}
     darkness=rogue.public(p,now) if p["look"]=="rogue" else {}
     if p["look"]=="monk":darkness=monk.public(p,now)
-    if p["look"]=="rift":
-        darkness=dict(fangReady=bool(p.get("fang_ready")),fangCd=left(p.get("fang_next",0)))
+    if p["look"] in ("rift","monk"):
+        darkness.update(fangReady=bool(p.get("fang_ready")),fangCd=left(p.get("fang_next",0)))
     if p["look"] in legends.HEROES:
         darkness=dict(legendStep=p.get("legend_step",0),legendTravel=p.get("legend_until",0)>now)
     if p["look"] in combat.STORM_MAGES:
@@ -476,7 +476,7 @@ class Arena:
                                  impact=hitboxes.impact_code(a,critical,contact))
         if hp_before>v["hp"]:
             for actor in (p,v):
-                if actor.get("look")=="rift" and not actor.get("npc") and actor["hp"]>0:
+                if actor.get("look") in ("rift","monk") and not actor.get("npc") and actor["hp"]>0:
                     actor["fang_until"]=now+CAMPAIGN["recovery"]["combat"]
             self.magic.echo(p,v,hp_before-v["hp"],a,slot)
         if v.get("npc"):
@@ -523,27 +523,16 @@ class Arena:
                   shot=b["id"],duration=max(0,reach-hitboxes.MONSTER_RADIUS-b["r"])/b["speed"])
         return True
 
-    def barrage_bounces(self,p,v,act,i):
-        # Monk M2 is a channel. Keep one chain for all eight hits and split
-        # cumulative damage so rounding never overpays the last monster.
+    def barrage_bounces(self,p,v,power):
+        # A moving barrage can have a different primary target on every beat.
         if not self.port or self.port.phase!="islands" or v.get("npc") not in CAMPAIGN["roles"]:return
-        if not i:
-            hits={v["id"]}
-            source=v
-            act["chain"]=[]
-            for _ in range(FARM["rangedTargets"]-1):
-                _,next_mob=self.next_crew(p,source,hits)
-                if not next_mob:break
-                hits.add(next_mob["id"])
-                act["chain"].append((next_mob,next_mob.get("life")))
-                source=next_mob
-        for leg,(mob,life) in enumerate(act.get("chain",()),2):
-            if (mob.get("life")!=life or mob["hp"]<=0 or mob.get("hidden",0)>self.now or
-                dist(pos(v),pos(mob))>FARM["bounceReach"] or not self.api.clear_shot(self.room,pos(v),pos(mob))
-                or self.magic.crossed(pos(v),pos(mob),5)):break
-            total=round(act["power"]*FARM["lastScale"]) if leg==FARM["rangedTargets"] else act["power"]
-            damage=monk.punch_damage(total,i)
-            if damage and not self.hit(p,mob,damage,"monk_s",arcana.angle(pos(v),pos(mob))):break
+        hits={v["id"]}
+        for leg in range(2,FARM["rangedTargets"]+1):
+            _,mob=self.next_crew(p,v,hits)
+            if not mob:break
+            hits.add(mob["id"])
+            damage=round(power*FARM["lastScale"]) if leg==FARM["rangedTargets"] else power
+            if not self.hit(p,mob,damage,"monk_s",arcana.angle(pos(v),pos(mob))):break
             self.emit("fork",id=p["id"],x=v["x"],y=v["y"],tx=mob["x"],ty=mob["y"],duration=.10)
             v=mob
 
@@ -688,9 +677,10 @@ class Arena:
         if not in_shadowform(p,self.now):del p["salvo"]
 
     def heavy_shot(self,p,a,origin,damage,length):
-        wave=p["look"]=="rift"
+        wave=p["look"] in ("rift","monk")
         radius=SHOTS["tempest"][1] if wave or p["look"] in combat.STORM_MAGES else VOID[2]
-        shot=self.projectile(p,a,"shockwave" if wave else "r",damage,length,VOID[0],radius)
+        slot="jadePalm" if p["look"]=="monk" else "shockwave" if wave else "r"
+        shot=self.projectile(p,a,slot,damage,length,VOID[0],radius)
         shot.update(x=origin[0]+20*cos(a),y=origin[1]+20*sin(a),muzzle=50)
         return shot
 
@@ -859,11 +849,7 @@ class Arena:
             return
         if key=="rift" and slot=="s":
             # Either mouse button may start a flurry during Shockwave's reload.
-            if now>=p.get("fang_next",0) and self.in_fang_range(p,a):
-                if not self.practice:p["safe"]=0
-                p["fang_next"]=now+FANG["period"]
-                p["fang_combo"]=dict(start=now,aim=a,event=0)
-                self.advance_fangs(p)
+            self.start_flurry(p,a)
         if now<p["cd"].get(slot,0):return
         if key=="rift" and slot=="move":
             if now<p["dash_end"]:return
@@ -1108,12 +1094,21 @@ class Arena:
 
     def can_swing(self,p):
         return (p["alive"] and p["hp"]>0 and not p["dodge"] and not p.get("caught")
+                and not (p["look"]=="monk" and monk.active(p,self.now))
                 and not (self.port and self.port.locked) and not disoriented(p,self.now)
                 and max(p.get(k,0) for k in ("stun_end","root","dash_end","wall_end"))<=self.now)
 
     def in_fang_range(self,p,a):
         return (self.now<p.get("fang_until",0) and self.can_swing(p)
                 and any(self.fang_targets(p,a)))
+
+    def start_flurry(self,p,a):
+        # A click arriving on the finisher tick must not overwrite its hit.
+        if "fang_combo" not in p and self.now+1e-8>=p.get("fang_next",0) and self.in_fang_range(p,a):
+            if not self.practice:p["safe"]=0
+            p["fang_next"]=self.now+FANG["period"]
+            p["fang_combo"]=dict(start=self.now,aim=a,event=0)
+            self.advance_fangs(p)
 
     def advance_fangs(self,p):
         # The six events share one clock. Recheck the hitboxes at contact,
@@ -1128,14 +1123,15 @@ class Arena:
             if not contact and swing and self.now<p.get("fang_hold",0):
                 combo["aim"]=p["a"]
             a=combo["aim"]
-            info=dict(id=p["id"],look="rift",slot="a",swing=swing,x=p["x"],y=p["y"],a=a)
+            key=p["look"]
+            info=dict(id=p["id"],look=key,slot="a",swing=swing,x=p["x"],y=p["y"],a=a)
             if not contact:
-                self.emit("riftCast",duration=wind,**info)
+                self.emit(key+"Cast",duration=wind,**info)
             else:
                 contacts=[]
                 for v in list(self.fang_targets(p,a)):
-                    if self.hit(p,v,FANG["damage"],"rift_a",a):contacts.append(pos(v))
-                self.emit("riftHit",contacts=contacts,r=FANG["reach"],**info)
+                    if self.hit(p,v,FANG["damage"],key+"_a",a):contacts.append(pos(v))
+                self.emit(key+"Hit",contacts=contacts,r=FANG["reach"],**info)
         p.pop("fang_combo",None)
 
     def fang_tick(self,p):
@@ -1145,9 +1141,10 @@ class Arena:
         # Releasing finishes only the committed three strikes. Holding never
         # auto-pokes on approach, outside combat or after losing the target.
         p["fang_ready"]=self.in_fang_range(p,p["a"])
+        slot=combat.basic_attack(p["look"])
         if (p["fang_ready"] and self.now<p.get("fang_hold",0)
-                and self.now>=min(p.get("fang_next",0),p["cd"].get("s",0))):
-            self.cast(p,"s",p["a"])
+                and self.now+1e-8>=min(p.get("fang_next",0),p["cd"].get(slot,0))):
+            self.cast(p,slot,p["a"])
 
     def rift_cast(self,p,slot,a,d):
         damage,cd,reach=spec(p,slot)
@@ -1371,7 +1368,7 @@ class Arena:
                     self.sonic_burst(b)
                     return False
                 continue
-            if (b["slot"] not in ("r","shockwave") or self.port) and self.blocked(x,y,5):
+            if (b["slot"] not in ("r","shockwave","jadePalm") or self.port) and self.blocked(x,y,5):
                 if not self.port and not self.practice and self.room["mode"]=="dm" and not p.get("npc"):
                     for i,box in enumerate(self.api.CARGO):
                         if self.room["cargo"][i] and self.api.circle_hits(x,y,5,box):
@@ -1398,7 +1395,7 @@ class Arena:
                 contact=hitboxes.sweep(shape,dx,dy,vx,vy,b["r"])
                 if contact is None or contact>=first:continue
                 point=(start_x+sx*contact,start_y+sy*contact)
-                if (b["slot"] not in ("r","shockwave") or self.port) and not self.api.clear_shot(self.room,point,pos(v)):continue
+                if (b["slot"] not in ("r","shockwave","jadePalm") or self.port) and not self.api.clear_shot(self.room,point,pos(v)):continue
                 if v.get("dodge"):
                     if (not p.get("npc") and v.get("dashes") and v.get("dash_end",0)>self.now
                             and v.get("evaded_at")!=v["dash_end"]):
@@ -1666,7 +1663,7 @@ class Arena:
                 if now<=until:self.cast(p,slot,a,d,drag,fire_view=view)
             if "primary_burst" in p:self.primary_burst(p)
             if p["look"]=="monk":monk.tick(self,p)
-            if p["look"]=="rift":self.fang_tick(p)
+            if p["look"] in ("rift","monk"):self.fang_tick(p)
             if p["look"]=="rogue":rogue.tick(self,p,cap,disoriented)
             if p["look"]=="king":self.king_tick(p)
             if p.get("tempest_form")==TEMPEST_BLUE:self.blue_regen(p)

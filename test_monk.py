@@ -1,4 +1,6 @@
 """Exercise the server arena, not the reference simulation."""
+import asyncio
+from math import pi
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -40,36 +42,87 @@ class Monk(TestCase):
                     self.sim.cast(self.p,slot,0,50)
                     self.assertEqual(heroes.public(self.p,self.now)["cds"]["aqer".index(slot)],delay)
 
-    def test_eight_hits_and_two_second_hold(self):
+    def test_twelve_hits_refresh_one_second_from_each_contact(self):
         self.cast("s")
-        self.assertAlmostEqual(self.v["stun_end"]-self.now,2)
-        self.advance(35)
-        self.assertGreater(self.v["stun_end"],self.now)
-        self.advance(6)
-        self.assertEqual([m["i"] for m in self.hits()],list(range(8)))
-        self.assertEqual(self.v["hp"],80)
-        self.assertLess(self.v["stun_end"],self.now)
+        for i in range(12):
+            self.assertAlmostEqual(self.v["stun_end"]-self.now,1)
+            self.assertEqual(self.v["hp"],100-8*(i+1))
+            self.assertFalse(heroes.stationary(self.p,self.now))
+            self.advance(5)
+        self.assertEqual([m["i"] for m in self.hits()],list(range(12)))
         self.assertFalse(monk.active(self.p,self.now))
+        self.assertAlmostEqual(self.v["stun_end"]-self.now,.75)
+        self.advance(16)
+        self.assertLess(self.v["stun_end"],self.now)
         self.assertAlmostEqual(combat.stun(self.hex,self.now,9)-self.now,1.5)
 
-    def test_cancel_only_own_control_at_900ms(self):
+    def test_move_turn_and_retarget_without_restarting(self):
+        self.hex.update(x=1065,hp=100)
         self.cast("s")
-        self.advance(18)
-        self.cast("cancel")
-        self.assertLessEqual(self.v["stun_end"],self.now)
-        self.advance(30)
-        self.assertEqual((len(self.hits()),self.v["hp"]),(4,90))
-
-    def test_cleanse_and_loss_of_target(self):
+        self.advance(2)
         self.cast("s")
-        self.v.update(stun_end=0,root=0)
-        self.advance(10)
-        self.assertEqual(len(self.hits()),1)
+        asyncio.run(server.on_state(self.room,self.p,dict(x=1110,y=1220,a=pi,monkMove=True)))
+        self.assertAlmostEqual(self.p["x"],1110)
+        self.advance(3)
+        self.assertAlmostEqual(self.v["stun_end"]-self.now,.75)
+        self.assertEqual((self.v["hp"],self.hex["hp"]),(92,92))
+        self.assertEqual(len(self.hits("monkCast")),1)
+        self.assertAlmostEqual(self.hits()[-1]["a"],pi)
+        combat.stun(self.p,self.now,.5)
+        self.advance(15)
         self.assertFalse(monk.active(self.p,self.now))
-        self.v.update(x=1180)
-        self.p["cd"].clear()
+        self.assertAlmostEqual(self.hex["stun_end"]-self.now,.25)
+
+    def test_misses_are_spent_and_kill_does_not_cancel(self):
+        self.v.update(x=1180,hp=8)
         self.cast("s")
-        self.assertFalse(self.p["cd"])
+        self.advance(9)
+        self.assertFalse(self.hits())
+        self.v["x"]=1150
+        self.advance()
+        self.assertEqual(self.v["hp"],0)
+        self.hex.update(x=1145,hp=80)
+        self.advance(5)
+        self.assertEqual(self.hex["hp"],72)
+        self.assertEqual([m["i"] for m in self.hits()],[2,3])
+
+    def test_melee_flurry_and_wave_share_bloodfang_cadence(self):
+        self.v.update(hp=118)
+        self.p.update(fang_hold=self.now+3,a=0)
+        self.cast("a")
+        shot=self.sim.shots[0]
+        self.assertEqual((shot["slot"],shot["damage"],shot["r"],shot["speed"]),
+                         ("jadePalm",40,heroes.SHOTS["tempest"][1],heroes.VOID[0]))
+        self.assertNotIn("fang_combo",self.p)
+        self.advance(3)
+        self.assertTrue(heroes.public(self.p,self.now)["fangReady"])
+        self.advance(18)
+        self.assertEqual(self.v["hp"],118-40-3*3)
+        self.assertEqual([m["swing"] for m in self.hits() if "swing" in m],[0,1,2])
+        self.assertNotIn("s",self.p["cd"])
+        self.advance(23)
+        self.assertEqual(len([m for m in self.hits("monkCast") if "swing" not in m]),2)
+        self.assertEqual(self.v["hp"],118-80-7*3)
+
+    def test_held_flurries_restart_on_the_finisher_for_both_heroes(self):
+        for key in ("rift","monk"):
+            with self.subTest(key=key):
+                self.p.update(look=key)
+                heroes.reset(self.p)
+                self.p.update(fang_hold=self.now+5,fang_until=self.now+5,a=0)
+                self.p["cd"][combat.basic_attack(key)]=self.now+6
+                self.v.update(hp=100)
+                self.events.reset_mock()
+                self.advance()
+                for n in range(1,5):
+                    self.advance(18)
+                    self.assertEqual(self.v["hp"],100-n*9)
+                    self.assertEqual(self.p["fang_combo"]["event"],1)
+                    self.assertAlmostEqual(self.p["fang_combo"]["start"],self.now)
+                self.p["fang_hold"]=0
+                self.advance(38)
+                self.assertEqual(self.v["hp"],55)
+                self.assertNotIn("fang_combo",self.p)
 
     def test_other_stun_survives_death(self):
         self.cast("s")
@@ -157,23 +210,22 @@ class Monk(TestCase):
         self.advance(20)
         self.assertEqual(len(self.hits("monkWave")),1)
 
-    def test_thunderkick_and_barrage_leave_a_single_normal_poke(self):
+    def test_thunderkick_radius_and_followup(self):
         self.v.update(hp=118)
+        self.hex.update(x=1112+156,hp=100)
+        self.pearl.update(x=1112+157,hp=100)
         self.cast("e",12)
+        self.assertEqual(self.hits("monkCast")[0]["r"],130*1.2)
         self.assertTrue(monk.public(self.p,self.now)["legendTravel"])
         self.advance(9)
         self.assertAlmostEqual(self.p["x"],1112)
         self.assertEqual(self.v["hp"],78)
+        self.assertEqual((self.hex["hp"],self.pearl["hp"]),(60,100))
         self.assertAlmostEqual(self.v["stun_end"]-self.now,.6)
         self.advance(12)
         self.cast("s")
-        self.assertLessEqual(self.v["stun_end"]-self.now,1.4+1e-6)
-        self.advance(41)
-        self.cast("a")
-        self.assertAlmostEqual(self.p["cd"]["a"]-self.now,2)
-        self.advance(8)
-        self.assertEqual(self.v["hp"],118-40-20-40)
-        self.assertFalse(self.sim.shots)
+        self.assertAlmostEqual(self.v["stun_end"]-self.now,1)
+        self.assertEqual(self.v["hp"],70)
 
     def test_breaker_stops_before_wall_and_stuns_only_in_front(self):
         self.hex.update(x=1130,hp=100)
@@ -186,14 +238,27 @@ class Monk(TestCase):
         self.assertEqual(self.hex["hp"],100)
         self.assertGreater(self.v["stun_end"],self.now)
         self.assertLessEqual(self.hex.get("stun_end",0),self.now)
-        self.assertGreater(self.p["dashes"][0],self.now)
+        self.assertFalse(self.p["dashes"])
         self.assertFalse(self.p["dodge"])
         self.assertEqual(monk.public(self.p,self.now)["legendStep"],1)
+        self.cast("dash")
+        self.assertTrue(self.p["dodge"])
         self.advance(15)
         self.assertLessEqual(self.v["stun_end"],self.now)
 
-    def test_wall_blocks_selection(self):
+    def test_long_shift_with_space_on_cooldown(self):
+        self.p["dashes"]=[self.now+3]
+        with patch.object(self.sim,"blocked",return_value=False),patch.object(self.sim,"water",return_value=False):
+            self.cast("move",900)
+            self.advance(6)
+        self.assertAlmostEqual(self.p["x"],1100+heroes.RIFT["move"][2])
+
+    def test_wall_blocks_punches(self):
         with patch.object(server,"clear_shot",return_value=False):
-            self.cast("s")
             self.cast("r")
             self.assertFalse(self.p["cd"])
+            self.cast("s")
+            self.advance(60)
+            self.assertIn("s",self.p["cd"])
+            self.assertEqual(self.v["hp"],100)
+            self.assertFalse(self.hits())

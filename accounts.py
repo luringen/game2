@@ -17,6 +17,22 @@ writes=asyncio.Lock()
 GOLD_PLACEMENT=225
 OPENING_GAMES=10
 
+# Read-only leaderboard accounts. They have no credentials, sessions, rivals
+# or match records and can never award SR or XP to a player.
+# Display name, games, wins, kills, deaths, SR.
+DEMO_ACCOUNTS=(
+    ("Nyxwake",30,10,109,66,472),
+    ("RookVale",27,9,92,59,441),
+    ("Zephra",24,8,83,56,412),
+    ("ThornFin",28,7,84,71,383),
+    ("KairoX",21,6,62,47,357),
+    ("MiraVex",18,5,58,50,335),
+    ("Silverskye",23,5,63,61,311),
+    ("JettAsh",16,3,44,41,284),
+    ("Tidehex",13,2,34,37,258),
+    ("VelaRune",10,1,24,29,227),
+)
+
 
 def placement_change(row,place,count,won,average_damage):
     """Signed regular SR for a completed match. Place is one-based."""
@@ -156,7 +172,7 @@ def contacts(name, operation="list", label=""):
 
 def stats(name):
     if cloud:
-        return rpc("stats",name=name)
+        return with_demos(rpc("stats",name=name))
     with closing(database()) as db:
         rows=db.execute("""SELECT label,games,wins,coalesce(k.total,0),coalesce(d.total,0),rank_sr
           FROM users LEFT JOIN (SELECT killer,sum(n) total FROM duels GROUP BY killer) k ON name=k.killer
@@ -165,4 +181,13 @@ def stats(name):
           LEFT JOIN meetings m ON m.player=? AND m.other=name
           LEFT JOIN duels a ON a.killer=? AND a.victim=name
           LEFT JOIN duels b ON b.victim=? AND b.killer=name WHERE m.games OR a.n OR b.n ORDER BY 2 DESC,1""",(name,name,name)).fetchall()
-        return dict(t="stats",rows=rows[:100],personal=[r for r in rows if r[0].casefold()==name],rivals=rivals[:100])
+        return with_demos(dict(t="stats",rows=rows,personal=[r for r in rows if r[0].casefold()==name],rivals=rivals[:100]))
+
+
+def with_demos(data):
+    if not data or "rows" not in data:return data
+    # A real account with the same name always takes precedence.
+    names={r[0].casefold() for r in data["rows"]+data["personal"]}
+    demos=[r for r in DEMO_ACCOUNTS if r[0].casefold() not in names]
+    rows=sorted(data["rows"]+demos,key=lambda r:(-(r[5] if r[5] is not None else -1),-r[2],r[0]))[:100]
+    return dict(data,rows=rows,demos=[r[0] for r in demos if r in rows])

@@ -637,7 +637,7 @@ export async function makeCaptain(hero,game){
   function render(c,f,t,sky,flash){
     if(replacement)return replacement(c,f,t,sky,flash);
     const heading=hero==="tempest"||hero==="shadowgem"||profile.colossus||profile.fortune||profile.water||profile.shadow?f.archonFacing:undefined;
-    const a=profile.monk&&f.monkCast&&t-f.monkCast.at<(f.monkCast.duration??.25)?f.monkCast.a:heading??f.visualAim??f.angle;
+    const a=profile.monk?(f.monkSpirit?f.monkCast.a:f.archonFacing??f.visualAim??f.angle):heading??f.visualAim??f.angle;
     const motion=move(f,t,a);
     const {pose,power,tip,leap,glide=0}=motion;
     const hover=glide?motion.hover:0,lift=hover*.875*31.2;

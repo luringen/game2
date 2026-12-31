@@ -1,5 +1,7 @@
-import {decode,sample,worldPose,matrix,closeLoop,turn} from "./skin.js";
+import {decode,sample,worldPose,matrix,closeLoop,multiply,blend,turn} from "./skin.js";
+import {voidStride} from "./void-stride.js";
 import {combat} from "./combat-rules.js";
+import {movement} from "./movement.js";
 
 const rules=combat.monk;
 const beat=rules.barrage/rules.punches;
@@ -31,6 +33,10 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
   const bind=Object.values(anchors),names=Object.keys(anchors),count=bind.length;
   const frame=()=>({rot:bind.map(()=>[0,0,0,1]),root:[0,0,0],pos:[]});
   const local=frame(),world=frame(),pose=new Float32Array(count*16),bank={};
+  const id=Object.fromEntries(names.map((name,i)=>[name,i]));
+  const legs=voidStride(bind,id,offsets,true),step={voidStep:{}};
+  const spine=[],inverse=[];
+  world.scratch=bind.map(()=>[0,0,0]);
   // The Jade Storm Guardian takes are sampled at the exported 30 Hz.
   // Keep the non-uniform seated pose, summoning seal and ground slam.
   for(const name of ["Boxing_Practice","Punch_Combo_1","Lunge_Spin_Kick","Sweeping_Kick",
@@ -43,6 +49,20 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
   function perform(cast,age){
     const slot=cast.slot;
     if(slot==="a"){
+      if(cast.swing!=null){
+        const finisher=cast.swing===combat.fangCombo.hits-1;
+        const wind=cast.duration,tail=age-wind;
+        const linked=cast.followThrough!=null;
+        const weight=ease(age/(linked?.095:.055))*ease(((finisher?.2:.16)-tail)/.12);
+        // Carry the last kick into the next jab instead of snapping to guard.
+        if(linked&&age<.095){
+          const follow=Math.max(0,age+cast.followThrough);
+          key("Sweeping_Kick",40+follow*62,ease((.2-follow)/.12));
+        }
+        if(finisher)key("Sweeping_Kick",20+20*ease(age/wind)+Math.max(0,tail)*62,weight);
+        else key(punch,19+7*cast.swing+(tail<0?-5*ease(-tail/wind):tail*29),weight);
+        return linked&&age<.095?1:weight;
+      }
       const weight=ease((age+.016)/.054)*ease((.32-age)/.125);
       key(punch,(cast.left?19:26)+Math.min(5,(age-.042)*36),weight);
       return weight;
@@ -51,9 +71,10 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
       if(age>=rules.barrage)return 0;
       // The four maximal fist extensions in Punch_Combo_1 are frames
       // 19, 26, 33 and 40. Crossfade through the guard between groups.
-      const hit=age/beat,part=hit%4,weight=ease((rules.barrage-age)/.095);
-      key(punch,19+7*part,weight);
-      if(part>3&&hit<rules.punches-1)key(punch,12+7*(part-3),ease((part-3.1)/.7));
+      const hit=age/beat,part=hit%4,weight=ease((rules.barrage-age)/.14);
+      const u=Math.floor(part)+ease(part%1);
+      key(punch,19+7*u,weight);
+      if(part>3&&hit<rules.punches-1)key(punch,12+7*(u-3),ease((part-3.1)/.7));
       return weight;
     }
     if(slot==="e"){
@@ -92,28 +113,41 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
     const ageKey=f.monkSpirit?t-f.monkCast.at:-1;
     const echo=f.monkSpirit&&(echoes[f.monkCast.slot]??={pose:new Float32Array(count*16),tip:{x:0,y:0},leap:0,glide:0});
     if(echo&&echo.age===ageKey)return echo;
-    const gait=f.gait||0,stride=(f.stride||0)/(Math.PI*2);
+    const gait=ease(f.gait||0),stride=(f.stride||0)/(Math.PI*2);
     // Plant the feet in guard, then mix in breathing and raised hands
     // from the quiet interval between boxing drills.
     const breath=.5-.5*Math.cos(t*1.94);
     key(punch,2+9*breath);
     key("Boxing_Practice",147+27*breath,.38);
     if(gait){
-      const forward=(f.walkX||0)*Math.cos(a)+(f.walkY||0)*Math.sin(a);
-      const sideways=(f.walkY||0)*Math.cos(a)-(f.walkX||0)*Math.sin(a);
       sample(local,bank.Walking,stride,gait);
       sample(local,bank.Running,stride,gait*(f.runWeight??1));
-      const bankAngle=.65*gait*sideways;
-      turn(local.rot[0],bankAngle,-.19*gait*(1-Math.max(0,forward)),0);
-      turn(local.rot[1],-bankAngle,0,0);
     }
     const cast=f.monkCast;
     let power=0;
     if(cast)power=perform(cast,Math.max(0,t-cast.at));
-    if(f.dodgeT>0)sample(local,bank.Run_Jump_and_Roll,1-f.dodgeT/.2,.82,false);
+    // Plant the legs along the actual travel vector while the upper body
+    // faces the strike. Preserve the authored spine rotation in world space.
+    const punching=cast?.slot==="s"||cast?.slot==="a"&&cast.swing!==combat.fangCombo.hits-1;
+    const drive=gait*(punching?1:1-power);
+    if(drive>0&&!f.previewRim){
+      step.voidStep.x=f.footX??f.walkX??0;
+      step.voidStep.y=f.footY??f.walkY??0;
+      step.voidStep.length=2.04+1.63*(f.runWeight||0);
+      step.turnLean=f.turnLean;
+      const hip=local.rot[id.Hips],back=local.rot[id.Spine];
+      multiply(spine,hip,back);
+      legs(local,step,stride,drive,f.runWeight||0,Math.cos(a),Math.sin(a));
+      for(let j=0;j<4;j++)inverse[j]=j===3?hip[j]:-hip[j];
+      multiply(spine,inverse,spine);
+      blend(back,spine,drive);
+      const forward=step.voidStep.x*Math.cos(a)+step.voidStep.y*Math.sin(a);
+      turn(back,0,-.19*drive*(1-power)*(1-Math.max(0,forward)),0);
+    }
+    if(f.dodgeT>0&&!(cast?.slot==="s"&&power))sample(local,bank.Run_Jump_and_Roll,1-f.dodgeT/movement.player.dodgeTime,.82,false);
     if(f.previewRim&&f.previewClip){
       const name=f.previewClip;
-      const keys=times[name],end=keys[keys.length-1];
+      const keys=times[name],end=name===clipNames.s?rules.barrage:keys[keys.length-1];
       const u=t?(Math.max(0,t-f.previewStart)%(end+.5)):end*.5;
       if(previews[name])power=perform(previews[name],u);
       else if(u<end){

@@ -16,7 +16,7 @@ async function emitters(gl){
     bakeCompass(gl).catch(e=>console.warn("Compass fallback",e))
   ]);
   return (fx,detail,calm,count)=>{
-    if(fx.slot==="shockwave")return fang(fx,detail,calm);
+    if(fx.slot==="shockwave"||fx.slot==="jadePalm")return fang(fx,detail,calm);
     if(fx.abyss)return abyss(fx,detail,calm,count);
     if(fx.undertow)return undertow(fx,detail,calm,count);
     const emit=fx.veil!=null?veil:fx.element?element:fx.shadow?shadow:fx.extent?aura:shot;

@@ -1,7 +1,8 @@
-"""Monk's palm projectile, melee channel, meditation, leaps and spirit copies."""
+"""Monk's jade wave, mobile barrage, meditation, leaps and spirit copies."""
 from math import ceil, cos, dist, radians
 import arcana
 import combat
+import hitboxes
 from arcana import xy, point, angle
 
 EPS=1e-7
@@ -12,20 +13,8 @@ RADIUS={"e":RULES["kickRadius"],"move":RULES["slamRadius"]}
 STUN={"e":RULES["kickStun"],"move":RULES["slamStun"]}
 
 
-def release(action):
-    v=action.get("victim")
-    end=action.get("stun")
-    if v and end and v.get("monk_lock") is action["token"]:
-        v.pop("monk_lock",None)
-        if v.get("stun_end")==end:
-            v["stun_end"]=0
-            if v.get("root")==end:v["root"]=0
-
-
 def clear(p):
-    state=p.pop("monk",None)
-    if state:release(state.get("cast",{}))
-    p.pop("monk_lock",None)
+    p.pop("monk",None)
 
 
 def interrupt(sim,p):
@@ -33,7 +22,6 @@ def interrupt(sim,p):
     if not state:return
     act=state.pop("cast",None)
     if act:
-        release(act)
         if act["slot"]=="r":state.pop("spirits",None)
         if "to" in act:p["monk_step"]=p.get("monk_step",0)+1
         sim.emit("monkStop",id=p["id"],seq=act["seq"])
@@ -71,12 +59,13 @@ def sight(sim,o,t):
             and (not sim.port or sim.port.nav.clear(o,t)))
 
 
-def nearby(sim,p,r,o=None):
+def nearby(sim,p,r,o=None,*,include_radius=False):
     if o is None:o=xy(p)
     for v in sim.targets(p):
         if (v.get("dodge") or v.get("hidden",0)>sim.now or sim.api.allies(p,v)
                 or v.get("god") or v.get("safe",0)>sim.now):continue
-        if dist(o,xy(v))<=r and sight(sim,o,xy(v)):yield v
+        reach=r+hitboxes.monster_radius(v) if include_radius else r
+        if dist(o,xy(v))<=reach and sight(sim,o,xy(v)):yield v
 
 
 def priority(p,v):
@@ -86,16 +75,18 @@ def priority(p,v):
 def stun(sim,v,act):
     if not v["hp"]:return
     now=sim.now
-    # Only an uninterrupted M2 may hold its own target for the full channel.
-    channel=act["slot"]=="s"
-    cap=CHANNELS["s"] if channel else combat.CC["maxStun"]
-    duration=cap if channel else STUN[act["slot"]]
-    if channel and now<v.get("stun_end",0):return
-    if not combat.control(v,now,duration,cap=cap):return
-    end=arcana.stop(v,now,duration,cap=cap)
-    if channel and end>now:
-        act.update(stun=end,token=object())
-        v["monk_lock"]=act["token"]
+    if act["slot"]=="s":
+        # Each landed punch refreshes one second from contact. Never bank
+        # unused time, release someone else's stun or bypass stun immunity.
+        duration=RULES["punchStun"]
+        if not combat.control(v,now,duration,chained=True):return
+        cap=duration+max(0,now-v.get("stun_start",now))
+        end=arcana.stop(v,now,duration,cap=cap)
+        if not v.get("npc"):
+            v["resolve_until"]=max(v.get("resolve_until",0),end+combat.TEMPO["grace"])
+    else:
+        duration=STUN[act["slot"]]
+        if combat.control(v,now,duration):arcana.stop(v,now,duration)
 
 
 def path(sim,p,a,length):
@@ -114,28 +105,25 @@ def cast(sim,p,slot,a,d):
     now=sim.now
     state=p.setdefault("monk",{})
     if slot=="cancel":
-        if active(p,now) in ("s","q"):interrupt(sim,p)
+        if active(p,now)=="q":interrupt(sim,p)
         return
     if slot not in ("a","s","q","e","r","move","dash"):return
-    if p.get("caught") or p.get("dodge") or now<p.get("stun_end",0) or now<p["cd"].get(slot,0):return
+    if p.get("caught") or p.get("dodge") or now<p.get("stun_end",0):return
     if state.get("cast") and state["cast"]["end"]<=now+EPS:tick(sim,p)
+    if slot=="dash" and active(p,now)=="s":return True
     if state.get("cast") and state["cast"]["slot"]!="q":return
-    if slot in ("dash","move") and (p["dash_end"]>now or any(t>now for t in p["dashes"])):return
+    if slot=="a":sim.start_flurry(p,a)
+    if now<p["cd"].get(slot,0):return
+    if slot in ("dash","move") and p["dash_end"]>now:return
     if slot=="dash":
+        if any(t>now for t in p["dashes"]):return
         interrupt(sim,p)
         return True
     power,cd,length=combat.spec(p,slot)
     o=xy(p)
     act=dict(start=now,slot=slot,a=a,origin=o,power=power,length=length,n=0)
     extra={}
-    if slot=="s":
-        options=(v for v in nearby(sim,p,length) if cos(angle(o,xy(v))-a)>=0 or dist(o,xy(v))<1)
-        v=min(options,key=lambda t:(-cos(angle(o,xy(t))-a),priority(p,t)),default=None)
-        if not v:return
-        a=angle(o,xy(v))
-        act.update(victim=v,a=a)
-        extra["target"]=v["id"]
-    elif slot in ("e","move"):
+    if slot in ("e","move"):
         target=path(sim,p,a,min(max(0,d),length))
         if slot=="move" and target==o:return
         act["to"]=target
@@ -147,12 +135,13 @@ def cast(sim,p,slot,a,d):
     if slot=="a":
         state["left"]=not state.get("left",False)
         extra["left"]=state["left"]
-        sim.projectile(p,a,"jadePalm",power,length,*combat.SHOTS["precision"])
+        extra["overlay"]="fang_combo" in p
+        sim.heavy_shot(p,a,o,power,length)
     else:
+        p.pop("fang_combo",None)
         duration=CHANNELS[slot]
         if slot=="move":
-            duration=max(.05,duration*dist(o,target)/length)
-            if not sim.practice:p["dashes"]=[now+combat.TEMPO["dodge"]]
+            duration=max(.12,duration*dist(o,target)/length)
         act.update(end=now+duration,duration=duration)
         extra["duration"]=duration
         state["cast"]=act
@@ -164,31 +153,19 @@ def cast(sim,p,slot,a,d):
     if slot=="s":barrage(sim,p,act,0)
 
 
-def punch_damage(power,i):
-    count=RULES["punches"]
-    return (i+1)*power//count-i*power//count
-
-
 def barrage(sim,p,act,age):
-    v=act["victim"]
-    if (not any(t is v for t in nearby(sim,p,act["length"]))
-        or (sim.now+EPS<act.get("stun",0) and v.get("stun_end",0)+EPS<act["stun"])):
-        interrupt(sim,p)
-        return
+    # Aim and position can change between punches. A miss still spends its beat.
+    a=act["a"]=p["a"]
     while act["n"]<RULES["punches"] and age+EPS>=act["n"]*act["duration"]/RULES["punches"]:
         i=act["n"]
-        # Integer HP. Distribute the remainder instead of rounding eight times.
-        damage=punch_damage(act["power"],i)
-        if not sim.hit(p,v,damage,"monk_s",act["a"]):
-            interrupt(sim,p)
-            return
-        sim.barrage_bounces(p,v,act,i)
-        if not i:stun(sim,v,act)
-        sim.emit("monkHit",id=p["id"],slot="s",seq=act["seq"],x=v["x"],y=v["y"],a=act["a"],i=i)
         act["n"]+=1
-        if not v["hp"]:
-            interrupt(sim,p)
-            return
+        o=xy(p)
+        options=(v for v in nearby(sim,p,act["length"]) if cos(angle(o,xy(v))-a)>=0 or dist(o,xy(v))<1)
+        v=min(options,key=lambda t:(-cos(angle(o,xy(t))-a),priority(p,t)),default=None)
+        if not v or not sim.hit(p,v,act["power"],"monk_s",a):continue
+        stun(sim,v,act)
+        sim.barrage_bounces(p,v,act["power"])
+        sim.emit("monkHit",id=p["id"],slot="s",seq=act["seq"],x=v["x"],y=v["y"],a=a,i=i)
 
 
 def spirits(sim,p,state):
@@ -230,7 +207,7 @@ def travel(sim,p,act,age):
     p["monk_step"]=p.get("monk_step",0)+1
     e=act["slot"]=="e"
     sim.emit("monkHit",slot=act["slot"],id=p["id"],seq=act["seq"],x=t[0],y=t[1],a=act["a"])
-    for v in list(nearby(sim,p,RADIUS[act["slot"]])):
+    for v in list(nearby(sim,p,RADIUS[act["slot"]],include_radius=e)):
         if not e and dist(t,xy(v))>1 and cos(angle(t,xy(v))-act["a"])<cos(radians(50)):continue
         if not sim.hit(p,v,act["power"],"monk_"+act["slot"],angle(t,xy(v))):continue
         stun(sim,v,act)
@@ -263,5 +240,4 @@ def tick(sim,p):
             act["n"]+=1
     elif slot in ("e","move"):travel(sim,p,act,age)
     if sim.now+EPS>=act["end"]:
-        release(act)
         state.pop("cast",None)

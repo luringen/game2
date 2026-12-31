@@ -11,7 +11,7 @@ import {prepareActorLight} from "./captain-light.js";
 import {twisterLifetime} from "./firestorm.js";
 import {breathDuration,dragonBreath,flameFunnel,cinderSeal,cinderHit} from "./dragon-breath.js";
 import {soulPrison,brokenChain} from "./soul-prison.js";
-import {monkGround,monkShot} from "./monk.js";
+import {monkGround} from "./monk.js";
 import {riftAuras,fissure,hammerImpact,drawFangWaves,fangImpact,ghostWake,bloodWake,hellfire,rubyRound} from "./rift.js";
 import {prepareVeil,drawVeil} from "./veil-art.js";
 import {drawEffects,drawShadows} from "./spell-vfx.js";
@@ -277,7 +277,6 @@ function shot(c,data,g,t){
   const s=positionShot(data,g);
   if(!s)return;
   const {x,y,id,owner,key,slot,a,r,speed,special,color,source,muzzle}=s;
-  if(key==="monk"&&slot.startsWith("jade"))return monkShot(c,s,g);
   if(g.port?.phase==="islands"&&g.detail&&!g.calm)shotGlow(c,s);
   if(abyssHero(key))return abyssBolt(c,s,t,g.calm,g.detail);
   if(elementArt[key])return elementArt[key].shot(c,s,t,g.calm);
@@ -777,7 +776,7 @@ export function battleArt(c,g,view,plates=null){
   drawShadows(c,g);
   if(!drawEffects(c,g.matter.waves,g))fallbackUndertow(c,g.matter.waves);
   riftAuras(c,g,view);
-  monkGround(c,g,view,positionShot);
+  monkGround(c,g,view);
   // Ground fractures and loose chain links go beneath practice actors too.
   for(const m of g.heroFX||[]){
     const age=g.time-m.start;
@@ -843,7 +842,7 @@ export function battleArt(c,g,view,plates=null){
   const fangs=g.fangWaves??=[];
   fangs.length=0;
   for(const s of b.shots){
-    if(s[2]==="rift"&&s[3]==="shockwave"){
+    if(s[2]==="rift"&&s[3]==="shockwave"||s[2]==="monk"&&s[3]==="jadePalm"){
       if(onDeck(view,s[4],s[5],290)){
         const wave=positionShot(s,g);
         if(wave)fangs.push(wave);

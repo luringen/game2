@@ -1346,13 +1346,20 @@ def fill_bots(room, now):
     target = min(MATCH_SIZE, humans + room["bot_limit"])
     while len(room["players"]) > target:
         detach_fighter(room, bots.pop())
+    names={p["name"].casefold() for p in room["players"].values()}
     for i, name in enumerate(("Koko", "Fenris", "Mango")):
         if len(room["players"]) >= target:
             break
         pid = f"bot{i}"
         if pid in room["players"]:
             continue
-        bot = new_player(room, pid, name + " [BOT]", (0,0) if room["mode"] in PORT_MODES else pick_spawn(room))
+        base=name
+        suffix=2
+        while name.casefold() in names:
+            name=f"{base}{suffix}"
+            suffix+=1
+        names.add(name.casefold())
+        bot = new_player(room, pid, name, (0,0) if room["mode"] in PORT_MODES else pick_spawn(room))
         bot.update(bot=True, think=0, fire_at=now+.65, strafe=random.choice((-1, 1)),
                    switch=now+1, path=[], dodge_until=0, dodge_ready=now+1, aim_error=0)
         if room["mode"]=="ctf":
@@ -1474,9 +1481,9 @@ async def on_state(room, player, msg):
     if player.get("root",0)>now or heroes.disoriented(player,now):return
     if player["look"]=="monk":
         action=player.get("monk",{}).get("cast")
-        if action and action["slot"] in ("s","q") and msg.get("monkMove") is True:
+        if action and action["slot"]=="q" and msg.get("monkMove") is True:
             heroes.monk.interrupt(room["battle"],player)
-        if player.get("monk_step",0)!=msg.get("legendStep",0) or action:return
+        if player.get("monk_step",0)!=msg.get("legendStep",0) or (action and action["slot"]!="s"):return
     # Ignore stale movement in transit from before a server-driven leap or blink.
     if player["look"] in heroes.legends.HEROES:
         if player.get("legend_until",0)>now or player.get("legend_step",0)!=msg.get("legendStep",0):return
@@ -1565,7 +1572,7 @@ async def on_state(room, player, msg):
         player["state_ack"]=seq
     if room["mode"]=="ctf" and room["phase"]=="play":vault_crossing(player,old,now)
     player["a"] = num(msg.get("a"), player["a"])
-    if player["look"]=="rift":
+    if player["look"] in ("rift","monk"):
         # A dropped connection must not keep the primary firing.
         player["fang_hold"]=now+.2 if msg.get("fangHeld") is True else 0
     rope=msg.get("rope")

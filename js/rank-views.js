@@ -84,7 +84,17 @@ export function crewRecords(root){
         const cell=tr.insertCell();
         if(!duels&&i===2)rankCell(cell,value);
         else if(!duels&&i===3)cell.textContent=rankScore(value);
-        else if(i===1){cell.textContent=value;cell.title=value;}
+        else if(i===1){
+          cell.textContent=value;
+          cell.title=value;
+          if(!duels&&data.demos?.includes(value)){
+            const tag=document.createElement("small");
+            tag.className="demo";
+            tag.textContent="Demo";
+            cell.append(tag);
+            cell.title=value+" · Demo account";
+          }
+        }
         else cell.textContent=value==null?"—":fmt(value)+(i===row.length-1?"%":"");
       });
     }

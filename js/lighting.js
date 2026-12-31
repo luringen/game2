@@ -303,7 +303,8 @@ export function animateCrew(f,dt,time,zoom=.8){
   const dread=reaper||siren||!!legends[f.look?.key];
   const mage=colossus||!!combat.variants[f.look?.key]||dread;
   const tempest=f.look?.key==="jarl",rogue=f.look?.key==="rogue",ember=f.look?.key==="ember";
-  const stormStride=tempest||ranger||colossus||fortune||siren||reaper;
+  const monk=f.look?.key==="monk";
+  const stormStride=tempest||ranger||colossus||fortune||siren||reaper||monk;
   // A short world-space history lets the vapour keep curving through turns.
   // Never connect a previous position to a respawn or Shadowstep destination.
   if(f.look?.key==="king"&&!f.hero?.diveLeft&&d<=160&&!f.respawn){
@@ -328,7 +329,7 @@ export function animateCrew(f,dt,time,zoom=.8){
       f.restFade=null;
       f.archonRest=f.legYaw=f.reverseStep=0;
     }
-    if(ranger||colossus){f.stormStep=null;f.archonFacing=a}
+    if(ranger||colossus||monk){f.stormStep=null;f.archonFacing=a}
     if(f.look?.key==="wick"){
       f.wickAim=f.glaive=null;
       f.launches=f.hookAt=f.chainSeen=f.scatterAt=f.caughtAt=f.prisonAt=undefined;
@@ -412,7 +413,7 @@ export function animateCrew(f,dt,time,zoom=.8){
     // Keep visualAim (reticle and effects) separate from the travelling rig.
     const moving=d>dt*4&&!palm&&!stormCast&&!f.hero?.wrath&&!(f.dodgeT>0);
     let heading=moving?Math.atan2(dy/.484,dx):aim;
-    let response=turning;
+    let response=monk?warlordTurn:turning;
     if(harbor||!tempest){
       // The torso can track a cast independently of the feet. Ignore tiny
       // residual braking velocities and keep a burst on a single heading.
@@ -424,9 +425,10 @@ export function animateCrew(f,dt,time,zoom=.8){
       const archery=ranger&&(f.legendSlot!=="move"&&time-f.legendAt<.52||
         f.rangerRoll&&time-f.rangerRoll.at<f.rangerRoll.duration);
       const hook=colossus&&(tether||volley&&time<volley.until||time-f.prisonAt<1.08||time-f.hookAt<.59);
-      const casting=palm||stormCast||f.hero?.wrath||time-f.firedAt<.32||archery||hook;
+      const strike=monk&&f.monkCast&&time-f.monkCast.at<(f.monkCast.duration??.32);
+      const casting=palm||stormCast||f.hero?.wrath||time-f.firedAt<.32||archery||hook||strike;
       const surfing=siren&&f.surfAim!=null&&time-f.surfAt<combat.surf.duration&&f.surfStop==null;
-      const target=surfing?f.surfAim:aim??a;
+      const target=strike?(f.monkCast.slot==="s"?a:f.monkCast.a):surfing?f.surfAim:aim??a;
       heading=casting||time-step.lastMove>.1?Math.atan2(Math.sin(target)/.484,Math.cos(target)):step.axis;
       if(casting)response=stormCastTurn;
       step.scale=scale;
@@ -458,7 +460,7 @@ export function animateCrew(f,dt,time,zoom=.8){
     dread?scale*(1.9+1.28*f.runWeight):
     mage?scale*(1.72+1.93*f.runWeight):pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
   // Projection affects facing only. Every stride uses actual map travel.
-  const stepping=tempest||lord||rogue||ember||mage;
+  const stepping=tempest||lord||rogue||ember||mage||monk;
   const limit=f.dodgeT>0?(stepping?525:0):700;
   let strideTravel=air||f.grapple||lord&&f.leap?0:Math.min(speed,limit)*dt;
   if(stepping){
@@ -509,9 +511,9 @@ export function animateCrew(f,dt,time,zoom=.8){
   f.stride=((f.stride||0)+strideTravel*2*Math.PI/length)%(2*Math.PI);
   if(f.leap?.travel!=null)f.stride=(f.leap.stride+f.leap.travel*2*Math.PI/length)%(2*Math.PI);
   const direction=-Math.expm1(-dt*(harbor?pose.bodyRate:14));
-  if(harbor||lord){
+  if(harbor||lord||monk){
     // Let the planted foot lead the heavier torso into a change of heading.
-    const foot=-Math.expm1(-dt*(lord?34:pose.footRate)),drive=Math.min(1,speed/150);
+    const foot=-Math.expm1(-dt*(lord||monk?34:pose.footRate)),drive=Math.min(1,speed/150);
     f.footX=(f.footX||0)+(drive*x-(f.footX||0))*foot;
     f.footY=(f.footY||0)+(drive*y-(f.footY||0))*foot;
   }
@@ -529,7 +531,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   f.lunge=approach(f.lunge,f.dodgeT>0?1:f.grapple ? .65 : 0);
   // Use actual travel relative to the rendered facing, including remote players.
   // A grapple shares the lunge animation but does not trigger a dash pose.
-  const ahead=Math.max(0,tempest||reaper?x*Math.cos(a)+y*Math.sin(a):x*c+y*s)*Math.min(1,speed/150);
+  const ahead=Math.max(0,tempest||reaper||monk?x*Math.cos(a)+y*Math.sin(a):x*c+y*s)*Math.min(1,speed/150);
   f.dashLean=approach(f.dashLean,f.dodgeT>0?ahead:0);
   if(f.look?.key==="ember")f.blazeLean=approach(f.blazeLean,f.hero?.storm>0?ahead:0);
   f.kick=approach(f.kick,Math.min(1,(f.recoil||0)/6));

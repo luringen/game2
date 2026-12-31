@@ -947,6 +947,7 @@ class PortTest(unittest.TestCase):
         self.assertEqual(g.snapshot(self.now)["huntIn"],30)
         command("bot2")
         self.assertEqual(len(g.players),3)
+        self.assertEqual({q["name"] for q in g.players.values() if q.get("bot")},{"Koko","Fenris"})
         self.assertEqual({q["port"] for q in g.players.values()},{0,1,2})
         server.hurt_player(room,p,room["players"]["bot0"],200)
         self.assertEqual(p["hp"],118)

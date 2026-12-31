@@ -794,15 +794,15 @@ class Deathmatch(TestCase):
             self.assertNotIn("q",p["cd"])
             self.advance(24)
         actions=[(c.args[0],c.kwargs) for c in send.call_args_list if c.args[0].startswith("rift")]
-        self.assertEqual([m["swing"] for kind,m in actions if kind=="riftHit"],[0,1,2])
+        self.assertEqual([m["swing"] for kind,m in actions if kind=="riftHit"],[0,1,2,0,1,2,0])
         shots=[i for i,(kind,m) in enumerate(actions) if m["slot"]=="s"]
         self.assertEqual(len(shots),2)
         self.assertTrue(actions[shots[1]][1]["overlay"])
-        self.assertTrue(any(kind=="riftCast" and m["slot"]=="a" and m["swing"]==0
+        self.assertTrue(any(kind=="riftCast" and m["slot"]=="a" and m["swing"]==1
                             for kind,m in actions[shots[1]+1:]))
-        self.assertEqual(v["hp"],hp-80-9)
+        self.assertEqual(v["hp"],hp-80-21)
         self.advance(3)
-        self.assertEqual(v["hp"],hp-80-12)
+        self.assertEqual(v["hp"],hp-80-24)
 
     def test_bloodfang_tap_finishes_one_flurry_but_rechecks_contacts(self):
         p,v=self.spawn_rift(),self.rook

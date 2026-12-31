@@ -21,6 +21,7 @@ export function values(key,slot,rank,level=1,hero){
     if(fixedUlt)parts.push(damage+" damage");
     else if(key==="monk"&&slot==="r")parts.push("2 waves · 10 damage per spirit · 30 max on one target");
     else if(key==="monk"&&slot==="q")parts.push("Heal "+combat.monk.heal*100+"% max HP");
+    else if(key==="monk"&&slot==="s")parts.push(damage+" damage per punch × "+combat.monk.punches);
     else if(slot==="r"&&key==="rift")parts.push(power[i]+" inner / "+combat.shipbreaker.outerDamage+" outer damage");
     else if(slot==="r"&&key==="king")parts.push(power[i]+" damage per bullet × 3 × 3");
     else if(slot==="r"&&hits)parts.push(power[i]+" damage × "+hits);
@@ -50,8 +51,8 @@ export function detail(a,key,slot,f){
   const cc=controls[combat.variants[key]??key]?.[slot];
   const locked=rank===0;
   let desc=a.desc;
-  if(key==="monk"&&slot==="a")desc="Fire a jade bolt in your aim direction.";
-  if(slot==="s")desc=key==="monk"?"Stun a melee target for 2s and strike eight times with alternating fists. Move or press M2 again to cancel.":key==="rogue"?`Fire instantly. Each clone echoes ${Math.round(combat.echoPower*100)}%.`:
+  if(key==="monk"&&slot==="a")desc=`Fire a jade wave. In melee combat, hold M1 for two punches and a spinning kick, dealing ${combat.fangCombo.damage} damage each. The wave fires when ready.`;
+  if(slot==="s")desc=key==="monk"?`Tap or hold M2 to alternate fists for ${combat.monk.barrage}s. Move and aim freely. Each direct hit stuns for ${combat.monk.punchStun}s.`:key==="rogue"?`Fire instantly. Each clone echoes ${Math.round(combat.echoPower*100)}%.`:
     key==="rift"?`Fire a shockwave. In melee combat, hold M1 or M2 for two quick slashes and a spinning strike, dealing ${combat.fangCombo.damage} damage each. Shockwave fires whenever ready.`:"Fire one high-speed precision shot.";
   const [start,finish,bonus,name]=combat.profiles[key].chain??[];
   const label=s=>s==="s"?"M2":s.toUpperCase();

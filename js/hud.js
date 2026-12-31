@@ -259,7 +259,6 @@ export function abilities(h){
   }
   if(!h.touch)for(const item of list){
     item.binding=item.action==="Mouse2"?shotKeys(h):mappedLabel(f.look.key,item.action,item.key);
-    if(f.look.key==="monk"&&item.action==="ShiftLeft")item.binding+="+"+mappedLabel("monk","Space","SPACE");
   }
   return list;
 }
@@ -459,12 +458,12 @@ export function dockSkills(h){
   const list=abilities(h),hero=h.player.look.key;
   const primary=list[0],secondary=list[4];
   if(primary.unbound)list[0]={...secondary,icon:primary.icon};
-  // Either button drives both attacks. Keep Shockwave's own timer on M2.
-  if(hero==="rift"&&h.player.hero?.fangReady&&!secondary.locked){
+  if((hero==="rift"||hero==="monk")&&h.player.hero?.fangReady&&!list[0].locked){
     const max=combat.fangCombo.period,elapsed=Math.max(0,h.time-(h.player.heroAt??h.time));
     const cd=Math.max(0,h.player.hero.fangCd-elapsed);
-    Object.assign(list[0],{id:"flurry",icon:"claw",name:"Fang Flurry",on:true,cd,max,fill:1-cd/max,
-      timer:"×3",damage:combat.fangCombo.damage,desc:`Hold M1 or M2 for two quick slashes and a spinning strike every ${max}s. Shockwave fires automatically.`});
+    const monk=hero==="monk";
+    Object.assign(list[0],{id:"flurry",icon:monk?primary.icon:"claw",name:monk?"Jade Flurry":"Fang Flurry",on:true,cd,max,fill:1-cd/max,
+      timer:"×3",damage:combat.fangCombo.damage,desc:monk?primary.desc:`Hold M1 or M2 for two quick slashes and a spinning strike every ${max}s. Shockwave fires automatically.`});
   }
   list[0].binding=mappedLabel(hero,"Mouse1","M1");
   secondary.binding=mappedLabel(hero,"Mouse2","M2");

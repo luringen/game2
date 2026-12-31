@@ -1,5 +1,6 @@
 """Checks for the dedicated home server. Never use live players or storage."""
 import asyncio
+from contextlib import closing
 import base64
 import json
 import os
@@ -187,12 +188,34 @@ class HomeServer(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(session["id"])
             self.assertEqual(len(room["players"]),2)
             await request(session,board=True)
-            self.assertEqual(len(send.await_args.args[1]["records"]["rows"]),2)
+            records=send.await_args.args[1]["records"]
+            self.assertEqual(len(records["rows"]),12)
+            self.assertEqual(len(records["demos"]),10)
             await request(session,board=True)
             self.assertEqual(send.await_count,2)
             guest = dict(id=None,room=None,account="Sailor",user=None)
             await request(guest)
             self.assertNotIn("records",send.await_args.args[1])
+
+    def test_read_only_demo_accounts(self):
+        data=accounts.stats("")
+        self.assertEqual(data,accounts.stats(""))
+        self.assertEqual(len(set(data["demos"])),10)
+        self.assertEqual({row[5]//100 for row in data["rows"]},{2,3,4})
+        self.assertEqual(data["rivals"],[])
+        for label,games,wins,kills,deaths,sr in data["rows"]:
+            self.assertIn(label,data["demos"])
+            self.assertNotIn("bot",label.lower())
+            self.assertTrue(10<=games<=30 and 0<=wins<=games)
+            self.assertFalse(accounts.stats(label.casefold())["personal"])
+        label=data["demos"][0]
+        with closing(sqlite3.connect(self.directory/"players.sqlite")) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM users").fetchone()[0],0)
+        real=label.swapcase()
+        self.assertTrue(accounts.login(real,"test-only-pw",True))
+        data=accounts.stats(real.casefold())
+        self.assertNotIn(label,data["demos"])
+        self.assertEqual(data["personal"],[(real,0,0,0,0,None)])
 
     async def test_accounts_hero_rating_rivals_and_reopen(self):
         a, reply = await self.account("Sailor")
