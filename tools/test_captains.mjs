@@ -719,6 +719,17 @@ for(const [hero,profile] of Object.entries(profiles)){
         for(const p of tip.monk)assert.ok(Number.isFinite(p.x+p.y));
       }
     }
+    // Measure the animated sockets in side view at the server contact times.
+    const {combat:{monk:rules}}=await import("../js/combat-rules.js");
+    const sockets=(slot,t)=>move({monkCast:{at:0,slot}},t,0).tip.monk;
+    for(let i=0;i<rules.punches;i++){
+      const hands=sockets("s",i*rules.barrage/rules.punches);
+      assert.ok(hands[i%2].x>30&&hands[1-i%2].x<20,"alternate the extended hand at every hit");
+    }
+    assert.ok(sockets("e",rules.kickTime)[3].x>26,"lead with left foot at Thunderkick impact");
+    assert.ok(sockets("move",rules.slamTime)[1].y>18,"slam right fist into ground");
+    assert.ok(sockets("q",rules.meditation/2).slice(2,4).every(p=>p.y<0),"both feet float");
+    assert.ok(sockets("kick",rules.flight)[2].x>26&&sockets("punch",rules.flight)[1].x>30);
     console.log(hero,"OK");
     continue;
   }

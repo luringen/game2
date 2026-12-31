@@ -221,10 +221,6 @@ export function abilities(h){
     const left=Math.max(0,state.diveLeft-elapsed);
     Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/.4});
   }
-  if(f.look.key==="monk"&&state?.beads){
-    list[0].on=state.beads===2;
-    list[0].timer||=state.beads===2?"◆◆":"◆";
-  }
   if(rift)list.at(-1).on=f.leap?.cast.slot==="move";
   if(shiftLocked(f)){
     const level=unlockLevel(f.look.key,"move");
@@ -242,6 +238,11 @@ export function abilities(h){
       }
       detail(list[i],f.look.key,slot,f);
     }
+  }
+  if(f.look.key==="monk"&&(state?.monkAction==="q"||state?.monkAction==="s")){
+    const heal=state.monkAction==="q",duration=heal?combat.monk.meditation:combat.monk.barrage;
+    const left=Math.max(0,duration-state.monkAge-elapsed);
+    if(left>0)Object.assign(list[heal?1:4],{on:true,timer:left.toFixed(1),fill:left/duration,cd:0});
   }
   if(state?.disoriented)for(const item of list){
     item.locked=true;item.on=false;item.desc="Disoriented · Damage restores control";

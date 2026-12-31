@@ -20,7 +20,7 @@ TEMPO = RULES["tempo"]
 PROFILES = RULES["profiles"]
 
 # A shot's internal tag names its visual effect. M2 is historically called "r".
-IMPACTS = {"jadePalm":"a","jadeEcho":"a","legend_ultimate":"r","r":"s","shockwave":"s","phantom":"s","buck":"q","magic":"q",
+IMPACTS = {"jadePalm":"a","legend_ultimate":"r","r":"s","shockwave":"s","phantom":"s","buck":"q","magic":"q",
            "repulsion":"q","cinderfall":"q","shadebolt":"a",
            "thunder":"e","beam":"r","prison":"r","escape":"r","twister":"r",
            "salvo":"r","undertow":"q","ambush":"r"}
@@ -171,22 +171,23 @@ def stun_immune(v,now):
     return v.get("look")=="rift" and now+1e-8<max(v.get("jump_until",0),v.get("breaker_until",0))
 
 
-def stun(v,now,duration):
+def stun(v,now,duration,*,cap=CC["maxStun"]):
     """Keep the entire uninterrupted stun, including pull and wall hits, within the cap."""
     if stun_immune(v,now):return now
     previous=v.get("stun_end",0)
     if previous<=now:v["stun_start"]=now
-    limit=v.get("stun_start",now)+CC["maxStun"]
-    end=min(limit,max(previous,now+duration))
+    limit=v.get("stun_start",now)+cap
+    # A shorter control effect must not truncate an active barrage.
+    end=max(previous,min(limit,now+duration))
     v.update(stun_end=end,root=max(end,v.get("root",0)))
     return end
 
 
-def control(v,now,duration,*,chained=False):
+def control(v,now,duration,*,chained=False,cap=CC["maxStun"]):
     """The first hard disable owns its duration plus a short escape window."""
     # A rejected disable must not grant grace after touchdown.
     if stun_immune(v,now):return False
     if chained or v.get("npc"):return True
     if now<v.get("resolve_until",0):return False
-    v["resolve_until"]=now+min(duration,CC["maxStun"])+TEMPO["grace"]
+    v["resolve_until"]=now+min(duration,cap)+TEMPO["grace"]
     return True

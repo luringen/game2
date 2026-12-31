@@ -18,10 +18,10 @@ export const arsenal = {
     ["Rift Needle","Pierce a line. Each successive target takes 50% more damage.",5,"pierce"],
     ["Gravity Rift","Hold R and drag. After 0.6s the rift pulls to its midpoint, then erupts.",25,"vortex"]],
   "monk":[
-    ["Tranquility","Meditate for 3s. Take 80% less damage and heal 3% every 0.5s. Move or attack to cancel.",20,"lotus"],
-    ["Thunderkick","Leap up to 200. Stun nearby enemies for 0.6s on landing.",11,"kick"],
-    ["Spirit Trinity","Two spirits strike twice each. Stay within 240 to mark targets. Up to 30 damage against a lone target.",45,"trinity"],
-    ["Breaker Slam","Hold Shift and press Space. Rush up to 160 and strike a forward cone for 8. Slow enemies by 30% for 0.7s.",9,"slam"]],
+    ["Tranquility","Float for 3s, healing 10% of max HP every 0.5s and taking 80% less damage. Move or attack to cancel.",20,"lotus"],
+    ["Thunderkick","Leap into a spinning kick. Stun enemies within 70 of the landing for 0.6s.",11,"kick"],
+    ["Spirit Trinity","Summon two neon copies. Each leaps twice at nearby targets, prioritizing enemy heroes.",45,"trinity"],
+    ["Breaker Slam","Hold Shift and press Space to rush up to 160. Slam enemies in front for 8 damage and stun for 0.7s.",9,"slam"]],
   "rift":[
     ["Upheaval","Immune to stuns until impact. Cleave and launch nearby enemies.",7.5,"vortex"],
     ["Groundbreaker","Immune to stuns in flight. Stun enemies within 130 on landing.",8,"anchor"],

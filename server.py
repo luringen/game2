@@ -1778,8 +1778,8 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
     if knife and heroes.active(victim,"echo",combat_time(room)):return
     if victim.get("look") in combat.STORM_MAGES and heroes.active(victim,victim["look"],combat_time(room)):amount=max(1,round(amount*.65))
     now=combat_time(room)
-    if victim.get("look")=="monk" and heroes.monk.active(victim,now)=="q" and now>=victim.get("stun_end",0):
-        amount=max(1,round(amount*.2)) if amount>0 else 0
+    if victim.get("look")=="monk" and amount>0:
+        amount=heroes.monk.mitigate(victim,amount,now)
     before=victim["hp"]
     soaked = absorb(victim, amount)
     if (attacker and attacker is not victim and victim.get("learning") and attacker.get("learning")

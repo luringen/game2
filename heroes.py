@@ -216,7 +216,6 @@ def stationary(p,now):
                 or channeling(p,now) or in_shadowform(p,now))
 
 def slow_factor(p,now):
-    if p.get("monk_slow",0)>now:return .70
     if p.get("rift_slow",0)>now:return TEMPO["shockSlow"]
     return TEMPO["exitSpeed"] if p.get("exit_slow",0)>now else 1
 
@@ -543,7 +542,7 @@ class Arena:
                 dist(pos(v),pos(mob))>FARM["bounceReach"] or not self.api.clear_shot(self.room,pos(v),pos(mob))
                 or self.magic.crossed(pos(v),pos(mob),5)):break
             total=round(act["power"]*FARM["lastScale"]) if leg==FARM["rangedTargets"] else act["power"]
-            damage=(i+1)*total//8-i*total//8
+            damage=monk.punch_damage(total,i)
             if damage and not self.hit(p,mob,damage,"monk_s",arcana.angle(pos(v),pos(mob))):break
             self.emit("fork",id=p["id"],x=v["x"],y=v["y"],tx=mob["x"],ty=mob["y"],duration=.10)
             v=mob
@@ -1428,8 +1427,7 @@ class Arena:
                     damage=(health*7+5)//10
                 landed=self.hit(p,v,damage,b["slot"],a,
                                 contact=hitboxes.surface_point(strike_shape,hit_x,hit_y))
-                if landed and "palm" in b:monk.rhythm(p,b["palm"],self.now)
-                if landed and b["slot"] in ("jadePalm","jadeEcho"):
+                if landed and b["slot"]=="jadePalm":
                     self.emit("monkHit",id=p["id"],slot="a",x=x,y=y,a=a)
                 if landed and b["slot"] in ("shadebolt","phantom"):
                     self.emit("veilHit",id=p["id"],slot=b["slot"],x=x,y=y,a=a)

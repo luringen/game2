@@ -17,8 +17,8 @@ def clamp(d,r):return min(max(0,d),r)
 def along(o,a,t):return (t[0]-o[0])*cos(a)+(t[1]-o[1])*sin(a)
 def line(o,a,d,t):return dist(t,point(o,a,clamp(along(o,a,t),d)))
 
-def stop(v,now,duration,*,air=False,lift_hitbox=True):
-    end=combat.stun(v,now,duration)
+def stop(v,now,duration,*,air=False,lift_hitbox=True,cap=combat.CC["maxStun"]):
+    end=combat.stun(v,now,duration,cap=cap)
     v.update(dodge=False,dash_end=0,hook_until=0,rope=None)
     until=min(now+duration,end)
     if air:v.update(air=until,air_duration=until-now,lift_hitbox=lift_hitbox)

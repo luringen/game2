@@ -1,7 +1,15 @@
 import {decode,sample,worldPose,matrix,closeLoop,turn} from "./skin.js";
+import {combat} from "./combat-rules.js";
+
+const rules=combat.monk;
+const beat=rules.barrage/rules.punches;
+export const punchAt=age=>Math.min(rules.punches-1,Math.floor((age+1e-7)/beat));
 
 const clipNames={s:"Monk_M2_EightfoldBarrage",e:"Monk_E_Thunderkick",q:"Monk_Q_Tranquility",
   move:"Monk_BreakerSlam",r:"Monk_R_Seal",kick:"Monk_R_SpiritKick",punch:"Monk_R_SpiritPunch"};
+const previews=Object.fromEntries(Object.entries(clipNames).map(([slot,name])=>[name,{slot}]));
+previews.Monk_M1_JadePalm_L={slot:"a",left:true};
+previews.Monk_M1_JadePalm_R={slot:"a",left:false};
 export const monkMoves=["Monk_Guard","Monk_M1_JadePalm_L","Monk_M1_JadePalm_R",...Object.values(clipNames),
   "Walking","Running","Run_03","Run_Jump_and_Roll","Basic_Jump","Boxing_Guard_Step_Knee_Strike",
   "Boxing_Practice","Flying_Fist_Kick","Lunge_Roundhouse_Kick","Lunge_Roundhouse_Kick_inplace",
@@ -23,10 +31,58 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
   const bind=Object.values(anchors),names=Object.keys(anchors),count=bind.length;
   const frame=()=>({rot:bind.map(()=>[0,0,0,1]),root:[0,0,0],pos:[]});
   const local=frame(),world=frame(),pose=new Float32Array(count*16),bank={};
-  // Source takes outside the live kit are decoded only for the 3D viewer.
-  for(const name of monkMoves.slice(0,monkMoves.indexOf("Run_Jump_and_Roll")+1)){
+  // The Jade Storm Guardian takes are sampled at the exported 30 Hz.
+  // Keep the non-uniform seated pose, summoning seal and ground slam.
+  for(const name of ["Boxing_Practice","Punch_Combo_1","Lunge_Spin_Kick","Sweeping_Kick",
+      "Walking","Running","Run_Jump_and_Roll",clipNames.q,clipNames.r,clipNames.move]){
     const take=decode(clips[name],count);
     bank[name]=name==="Walking"||name==="Running"?closeLoop(take):take;
+  }
+  const key=(name,frame,w=1)=>sample(local,bank[name],frame/(bank[name].length-1),w,false);
+  const punch="Punch_Combo_1";
+  function perform(cast,age){
+    const slot=cast.slot;
+    if(slot==="a"){
+      const weight=ease((age+.016)/.054)*ease((.32-age)/.125);
+      key(punch,(cast.left?19:26)+Math.min(5,(age-.042)*36),weight);
+      return weight;
+    }
+    if(slot==="s"){
+      if(age>=rules.barrage)return 0;
+      // The four maximal fist extensions in Punch_Combo_1 are frames
+      // 19, 26, 33 and 40. Crossfade through the guard between groups.
+      const hit=age/beat,part=hit%4,weight=ease((rules.barrage-age)/.095);
+      key(punch,19+7*part,weight);
+      if(part>3&&hit<rules.punches-1)key(punch,12+7*(part-3),ease((part-3.1)/.7));
+      return weight;
+    }
+    if(slot==="e"){
+      const duration=cast.duration||rules.kickTime,u=age/duration;
+      const weight=ease(age/.075)*ease((duration+.21-age)/.15);
+      key("Lunge_Spin_Kick",u<1?11+28*u:39+(age-duration)*46,weight);
+      // Root travel in XY belongs to the server. Lift the whole skeleton,
+      // keeping the left foot extended on the landing tick.
+      local.root[2]+=.72*Math.sin(Math.PI*ease((u-.09)/.91));
+      return weight;
+    }
+    if(slot==="kick"||slot==="punch"){
+      const u=Math.min(1,age/rules.flight),tail=Math.max(0,age-rules.flight);
+      const weight=ease(age/.055)*ease((.24-tail)/.16);
+      if(slot==="kick")key("Sweeping_Kick",20+20*u+tail*56,weight);
+      else key(punch,14+12*u+Math.min(5,tail*37),weight);
+      local.root[2]+=.82*Math.sin(Math.PI*u);
+      return weight;
+    }
+    const name=clipNames[slot];
+    if(!name)return 0;
+    const duration=cast.duration||rules.slamTime;
+    const u=slot!=="move"?age:age<duration?age*rules.slamTime/duration:age-duration+rules.slamTime;
+    const keys=times[name],end=keys[keys.length-1];
+    if(u>=end)return 0;
+    const weight=ease(u/.055)*ease((end-u)/.078);
+    sample(local,bank[name],phase(keys,u),weight,false);
+    if(slot==="q")local.root[2]+=(.34+.055*Math.sin(5.1*age))*ease(age/.48)*ease((end-age)/.4);
+    return weight;
   }
   // All spirit models use the same local rig. For simultaneous casts, share
   // the exact sampled matrices. World transforms and lighting stay per actor.
@@ -37,7 +93,11 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
     const echo=f.monkSpirit&&(echoes[f.monkCast.slot]??={pose:new Float32Array(count*16),tip:{x:0,y:0},leap:0,glide:0});
     if(echo&&echo.age===ageKey)return echo;
     const gait=f.gait||0,stride=(f.stride||0)/(Math.PI*2);
-    sample(local,bank.Monk_Guard,t/1.70,1);
+    // Plant the feet in guard, then mix in breathing and raised hands
+    // from the quiet interval between boxing drills.
+    const breath=.5-.5*Math.cos(t*1.94);
+    key(punch,2+9*breath);
+    key("Boxing_Practice",147+27*breath,.38);
     if(gait){
       const forward=(f.walkX||0)*Math.cos(a)+(f.walkY||0)*Math.sin(a);
       const sideways=(f.walkY||0)*Math.cos(a)-(f.walkX||0)*Math.sin(a);
@@ -47,33 +107,22 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
       turn(local.rot[0],bankAngle,-.19*gait*(1-Math.max(0,forward)),0);
       turn(local.rot[1],-bankAngle,0,0);
     }
-    const cast=f.monkCast,slot=cast?.slot;
-    const name=slot==="a"?"Monk_M1_JadePalm_"+(cast.left?"L":"R"):clipNames[slot];
+    const cast=f.monkCast;
     let power=0;
-    if(name){
-      const age=Math.max(0,t-cast.at);
-      const u=slot==="a"?.106+age*.68:slot==="move"&&cast.duration?
-        age<cast.duration?age*.28/cast.duration:age-cast.duration+.28:age;
-      const keys=times[name],end=keys[keys.length-1];
-      if(u<end){
-        const fast=slot==="a"||slot==="s"||f.monkSpirit;
-        power=(fast?1:ease(age/.055))*ease((end-u)/.078);
-        sample(local,bank[name],phase(keys,u),power,false);
-      }
-    }else if(f.dodgeT>0)sample(local,bank.Run_Jump_and_Roll,1-f.dodgeT/.2,.82,false);
+    if(cast)power=perform(cast,Math.max(0,t-cast.at));
+    if(f.dodgeT>0)sample(local,bank.Run_Jump_and_Roll,1-f.dodgeT/.2,.82,false);
     if(f.previewRim&&f.previewClip){
       const name=f.previewClip;
       const keys=times[name],end=keys[keys.length-1];
       const u=t?(Math.max(0,t-f.previewStart)%(end+.5)):end*.5;
-      if(u<end){
+      if(previews[name])power=perform(previews[name],u);
+      else if(u<end){
         const take=bank[name]??=decode(clips[name],count);
         sample(local,take,phase(keys,u),ease(u/.05)*ease((end-u)/.09),false);
       }
     }
     // Keep vertical action from the clips. The server owns horizontal travel.
     local.root[0]=local.root[1]=0;
-    if(slot==="punch")local.root[2]=Math.min(local.root[2],1.11);
-    if(slot==="kick")local.root[2]+=.36*Math.sin(Math.PI*Math.min(1,(t-cast.at)/.35));
     worldPose(local,parents,offsets,world);
     for(let i=0;i<count;i++)matrix(pose,16*i,world.rot[i],bind[i],world.pos[i]);
     if(echo){
@@ -85,6 +134,7 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
       const [x,y,z]=world.pos[i];
       return {x:37.44*(s*x-c*y),y:-37.44*(depth*(c*x+s*y)+up*z)-9.6};
     });
-    return {pose,power,leap:0,raise:0,tip:{...hands[1],monk:hands}};
+    const floating=power>0&&(cast?.slot==="q"||cast?.slot==="e");
+    return {pose,power,leap:0,raise:0,contacts:floating?[]:undefined,tip:{...hands[1],monk:hands}};
   };
 }
