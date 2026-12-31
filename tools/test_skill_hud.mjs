@@ -105,8 +105,8 @@ const phantom=state("rogue",{doubles:[[1,0,0,0,18]],canReturn:true,cds:[0,0,12,0
 const clone=abilities(phantom)[2];
 assert.equal(clone.cd,0);
 assert.equal(clone.recast,"RETURN");
-assert.equal(abilities(phantom)[3].damage,35);
+assert.equal(abilities(phantom)[3].damage,25);
 phantom.player.hero.canReturn=false;
 assert.equal(abilities(phantom)[2].cd,12);
 phantom.player.hero.doubles.push([2,10,20,1,20]);
-assert.equal(abilities(phantom)[3].damage,45);
+assert.equal(abilities(phantom)[3].damage,25);

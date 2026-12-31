@@ -7,13 +7,16 @@ import {makeAuraEmitter} from "./ghost-aura.js";
 import {makeShadowEmitter} from "./shadow-fields.js";
 import {makeElementEmitter} from "./element-shaders.js";
 import {makeUndertowEmitter} from "./undertow-shaders.js";
+import {makeFangEmitter} from "./fang-wave.js";
 
 async function emitters(gl){
-  const [shot,aura,shadow,element,veil,undertow,abyss]=await Promise.all([
+  const [shot,aura,shadow,element,veil,undertow,abyss,fang]=await Promise.all([
     makeMatterEmitter(gl),makeAuraEmitter(gl),makeShadowEmitter(gl),makeElementEmitter(gl),makeVeilEmitter(gl),
-    makeUndertowEmitter(gl),makeAbyssEmitter(gl),bakeCompass(gl).catch(e=>console.warn("Compass fallback",e))
+    makeUndertowEmitter(gl),makeAbyssEmitter(gl),makeFangEmitter(gl),
+    bakeCompass(gl).catch(e=>console.warn("Compass fallback",e))
   ]);
   return (fx,detail,calm,count)=>{
+    if(fx.slot==="shockwave")return fang(fx,detail,calm);
     if(fx.abyss)return abyss(fx,detail,calm,count);
     if(fx.undertow)return undertow(fx,detail,calm,count);
     const emit=fx.veil!=null?veil:fx.element?element:fx.shadow?shadow:fx.extent?aura:shot;

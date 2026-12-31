@@ -249,7 +249,7 @@ class Combat(unittest.TestCase):
             for _ in range(20):
                 self.now+=.025
                 self.sim.tick(.025,self.now)
-        self.assertEqual([u["hp"] for u in pack],[85,85,85,120])
+        self.assertEqual([u["hp"] for u in pack],[95,95,95,120])
         for pirate in (self.b,self.d):self.assertEqual(pirate["hp"],heroes.cap(pirate))
 
     def test_impact_geometry_is_attached_to_the_three_existing_damage_events(self):
@@ -462,10 +462,10 @@ class Combat(unittest.TestCase):
         hp=first["hp"]
         with patch.object(self.sim,"npcs"):
             self.sim.request_cast(p,"s",0,75,0)
-            for i in range(24):
+            for i in range(50):
                 self.now+=.05
                 self.sim.tick(.05,self.now)
-        self.assertEqual(first["hp"],hp-6)
+        self.assertEqual(first["hp"],hp-9)
         self.assertEqual([v["hp"] for v in (near,far,last)],[120]*3)
 
     def test_bloodfang_walks_into_a_camp_without_attacking(self):

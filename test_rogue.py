@@ -90,7 +90,7 @@ class Shadowstep(TestCase):
         self.assertEqual(p["x"],1145)
         self.assertEqual(p["doubles"][0]["x"],1100)
 
-    def test_ambush_counts_overlapping_clones_once_each(self):
+    def test_ambush_damage_unchanged_with_two_active_clones(self):
         self.sim.cast(self.p,"e",0)
         self.advance(14.1)
         self.p["x"]+=20
@@ -98,7 +98,7 @@ class Shadowstep(TestCase):
         self.assertEqual(len(self.p["doubles"]),2)
         self.sim.cast(self.p,"r",0,100)
         self.advance(.5)
-        self.assertEqual(self.target["hp"],heroes.cap(self.target)-45)
+        self.assertEqual(self.target["hp"],heroes.cap(self.target)-25)
         self.advance(5.5)
         self.assertEqual(len(self.p["doubles"]),1)
 

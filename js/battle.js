@@ -1,6 +1,6 @@
 import {potionArt} from "./potion.js";
 import {sparkle} from "./treasure.js";
-import {eclipseBolt,eclipseImpact} from "./eclipse-fang.js";
+import {eclipseImpact} from "./eclipse-fang.js";
 import {abyssHero,abyssBolt,abyssFields,abyssImpact,abyssEnds,abyssDodge} from "./abyss.js";
 import {stormMage} from "./combat-rules.js";
 import {elementArt} from "./elemental.js";
@@ -12,7 +12,7 @@ import {twisterLifetime} from "./firestorm.js";
 import {breathDuration,dragonBreath,flameFunnel,cinderSeal,cinderHit} from "./dragon-breath.js";
 import {soulPrison,brokenChain} from "./soul-prison.js";
 import {monkGround,monkShot} from "./monk.js";
-import {riftAuras,fissure,hammerImpact,shockBlade,ghostWake,bloodWake,hellfire,rubyRound} from "./rift.js";
+import {riftAuras,fissure,hammerImpact,drawFangWaves,fangImpact,ghostWake,bloodWake,hellfire,rubyRound} from "./rift.js";
 import {prepareVeil,drawVeil} from "./veil-art.js";
 import {drawEffects,drawShadows} from "./spell-vfx.js";
 import {collectElements} from "./elements.js";
@@ -176,7 +176,7 @@ function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t,elapsed,calm){
 function positionShot([id,owner,key,slot,x,y,a,r,speed],g){
   let muzzle;
   const special=(slot==="shell"||slot==="arc")&&shotLight(key);
-  const color=slot==="seeker"?"#42ffe3":key==="king"?(slot==="r"?"#24efdb":"#187d78"):special||kits[key]?.color||"#ff6748";
+  const color=slot==="shockwave"?"#ff1938":slot==="seeker"?"#42ffe3":key==="king"?(slot==="r"?"#24efdb":"#187d78"):special||kits[key]?.color||"#ff6748";
   const travel=Math.min(.052,Math.max(0,g.time-(g.battleAt??g.time)))*speed;
   x+=travel*Math.cos(a);y+=travel*Math.sin(a);
   // Only bridge the first snapshot. Never change server hit detection or
@@ -319,7 +319,6 @@ function shot(c,data,g,t){
   if(key==="jarl"&&slot==="gale"){
     return gale(c,x,y,r,t+id,a,g.calm);
   }
-  if(key==="rift"&&slot==="shockwave")return source?.skin==="eclipse_fang"?eclipseBolt(c,s,t):shockBlade(c,x,y,a,r,t,g.calm);
   if(slot==="salvo"){
     c.save();c.translate(x,y-54);c.rotate(a);
     glow(c,0,0,28,"#bb77ffbe");line(c,"#6b1dbd99",13,-94,0,6,0);
@@ -841,7 +840,17 @@ export function battleArt(c,g,view,plates=null){
     for(const u of visiblePirates)inhabitant(c,u,t,g);
   }
   const veil=drawVeil(c,g,view);
-  for(const s of b.shots)if(!(lances&&s[2]==="ember"&&s[3]==="r")&&!(veil&&s[2]==="rogue")&&s[2]!=="wick"&&!stormMage(s[2])&&!isMatter(s))shot(c,s,g,t);
+  const fangs=g.fangWaves??=[];
+  fangs.length=0;
+  for(const s of b.shots){
+    if(s[2]==="rift"&&s[3]==="shockwave"){
+      if(onDeck(view,s[4],s[5],290)){
+        const wave=positionShot(s,g);
+        if(wave)fangs.push(wave);
+      }
+    }else if(!(lances&&s[2]==="ember"&&s[3]==="r")&&!(veil&&s[2]==="rogue")&&s[2]!=="wick"&&!stormMage(s[2])&&!isMatter(s))shot(c,s,g,t);
+  }
+  if(fangs.length)drawFangWaves(c,fangs,g,t);
   drawMatter(c,g);
   c.save();c.textAlign="center";c.font="bold 16px sans-serif";
   const maxLevel=g.port?.carriedBank?campaign.maelstrom.maxLevel:15;
@@ -874,6 +883,12 @@ export function battleArt(c,g,view,plates=null){
       if(m.kind==="impact")abyssImpact(c,f.look.key,m,age,g.calm,g.detail);
       continue;
     }
+    if(m.kind==="impact"&&m.slot==="shockwave"&&f?.look.key==="rift"){
+      const a=m.a??Math.atan2(m.y-f.y,m.x-f.x);
+      fangImpact(c,m.x,m.y,a,age,g.calm);
+      if(f.skin==="eclipse_fang")eclipseImpact(c,m,age,g.calm);
+      continue;
+    }
     if(m.kind==="impact"&&f?.skin==="eclipse_fang"){
       eclipseImpact(c,m,age,g.calm);continue;
     }
@@ -881,11 +896,6 @@ export function battleArt(c,g,view,plates=null){
       elementArt[f.look.key].hit(c,m.x,m.y,age,g.calm);continue;
     }
     if(fields&&m.kind==="void"&&f?.look.key==="jarl")continue;
-    if(m.kind==="impact"&&m.slot==="shockwave"&&f?.look.key==="rift"){
-      const a=m.a??Math.atan2(m.y-f.y,m.x-f.x);
-      hammerImpact(c,{a,contacts:[[m.x,m.y]]},age,g.calm);
-      continue;
-    }
     if(m.kind==="impact"&&f?.look.key==="jarl")stormImpact(c,m.x,m.y,age,g.calm);
     c.save();c.translate(m.x,m.y);c.globalAlpha=1-u;
     if(m.kind==="sigil"){sigil(c,m.look,0,0,m.a,m.color,u,true)}

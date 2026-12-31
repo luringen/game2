@@ -1122,7 +1122,7 @@ class Arena:
         combo=p["fang_combo"]
         while combo["event"]<2*FANG["hits"]:
             swing,contact=divmod(combo["event"],2)
-            due=combo["start"]+swing*FANG["interval"]+contact*FANG["wind"]
+            due=combo["start"]+swing*FANG["period"]/FANG["hits"]+contact*FANG["wind"]
             if self.now+1e-8<due:return
             combo["event"]+=1
             if not contact and swing and self.now<p.get("fang_hold",0):
@@ -1187,7 +1187,7 @@ class Arena:
             self.zones.append(zone)
         p["rift_busy"]=self.now+(.25 if slot=="s" else delay)+.12
         flight=dict(tx=x,ty=y,duration=delay) if slot in ("e","move") else {}
-        if slot=="s" and "fang_combo" in p:flight["overlay"]=True
+        if slot=="s" and ("fang_combo" in p or self.now<p.get("fang_next",0)):flight["overlay"]=True
         self.emit("riftCast",id=p["id"],look="rift",slot=slot,a=a,x=p["x"],y=p["y"],**flight)
 
     def charge_contacts(self,z,start,motion):

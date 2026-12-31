@@ -443,7 +443,7 @@ export function dockSkills(h){
     const max=combat.fangCombo.period,elapsed=Math.max(0,h.time-(h.player.heroAt??h.time));
     const cd=Math.max(0,h.player.hero.fangCd-elapsed);
     Object.assign(list[0],{id:"flurry",icon:"claw",name:"Fang Flurry",on:true,cd,max,fill:1-cd/max,
-      timer:"×3",damage:combat.fangCombo.damage,desc:"Hold M1 or M2 for three claw strikes. Shockwave fires automatically."});
+      timer:"×3",damage:combat.fangCombo.damage,desc:`Hold M1 or M2 for three alternating claw strikes over ${max}s. Shockwave fires automatically.`});
   }
   list[0].binding=mappedLabel(hero,"Mouse1","M1");
   secondary.binding=mappedLabel(hero,"Mouse2","M2");

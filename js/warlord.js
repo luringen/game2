@@ -1,12 +1,12 @@
 import {combat} from "./combat-rules.js";
-export const shortLeap=cast=>cast?.slot==="e"&&cast.distance<combat.kits.rift.e[2]*2/3;
+export const shortLeap=cast=>cast?.slot==="e"&&cast.distance<300;
 import {cuts,sampleTrack} from "./titan-combo.js";
 
 // Only time the performance. Travel, cooldowns and damage stay on the server.
-const windup={a:.18,s:.13,q:.35,e:.5,r:.65};
+const windup={a:.18,s:.16,q:.35,e:.5,r:.65};
 const clamp=x=>Math.min(1,Math.max(0,x));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
-export const windTime=cast=>cast.duration||(cast.hammer?[.15,.10,.35][cast.swing||0]:0)||windup[cast.slot]||.25;
+export const windTime=cast=>cast.duration||(cast.claw?combat.fangCombo.wind:cast.hammer?[.15,.10,.35][cast.swing||0]:0)||windup[cast.slot]||.25;
 
 // A missed swing still charges the pigment. Keep the two-second ramp
 // independent of animation cuts, damage, HP and the defensive passive.
@@ -30,12 +30,13 @@ const finisher=["Axe_Spin_Attack",1,24.5,39,.15,.39];
 // and stretches the take to the longer server wind-up.
 const jump=["Basic_Jump",39,71.5,108];
 const casts={
-  s:["Attack",24,33,39,.105,.34],
+  s:["Attack",16,33,47,.16,.51],
   q:["Axe_Spin_Attack",1,29,39,.18,.44],
   e:[...jump,.145,.49],
   r:[...jump,.19,.63]
 };
-// The return stroke continues at 250 ms on the same two-handed track.
+const clawBeat=combat.fangCombo.period/combat.fangCombo.hits;
+const clawFrames=[[11,23,34],[34,45,57],[57,69,81]];
 function hammerSwing(cast,age,wind){
   const swing=cast.swing||0,spin=swing===2,after=age-wind;
   // A short pose-only hold on a confirmed contact. Catch up before
@@ -45,10 +46,13 @@ function hammerSwing(cast,age,wind){
   const drawing=swing===0&&!cast.from?.layers.some(l=>l.hammer);
   if(cast.claw){
     // One continuous left, right, left take, timed to the three hits.
-    const frame=[23,45,69][swing]+(clamp(age/(2*wind))*2-1)*12;
-    const weight=(drawing?ease(age/.06):1)*(1-ease((age-wind-.08)/.19));
+    const [start,hit,end]=clawFrames[swing];
+    const frame=age<=wind?start+(hit-start)*clamp(age/wind):
+      hit+(end-hit)*clamp((age-wind)/(clawBeat-wind));
+    const fade=spin?ease((age-clawBeat+.2)/.2):ease((age-clawBeat)/.13);
+    const weight=(drawing?ease(age/.1):1)*(1-fade);
     if(!weight)return rest;
-    const cut=ease(1+after/.075)*(1-ease(after/.11));
+    const cut=ease(1+after/.12)*(1-ease(after/.19));
     return {...rest,layers:[{slot:"a",swing,hammer:true,claw:true,frame,weight}],cut,power:weight*cut};
   }
   const weight=(drawing?ease(age/.078):1)*(1-ease((age-(spin?.5:.31))/(spin?.285:.215)));

@@ -1,7 +1,7 @@
 import {combat} from "./combat-rules.js";
 import {captainAsset,makeCaptain} from "./captains.js";
 import {drawEffects} from "./spell-vfx.js";
-import {eclipseClaws,eclipseFang} from "./eclipse-fang.js";
+import {eclipseBolt,eclipseClaws,eclipseFang} from "./eclipse-fang.js";
 import {collectAuras} from "./ghost-aura.js";
 export const riftPortrait=new Image();
 riftPortrait.src=captainAsset("moonclaw","moonclaw-face.png");
@@ -209,7 +209,7 @@ export function bloodWake(c,f,t,calm){
   }
   const swing=f.riftWave;
   if(swing&&!f.stun&&!f.down){
-    const u=(t-swing.time)/.305;
+    const u=(t-swing.time)/.38;
     if(u>=0&&u<1)releaseWave(c,f.x,f.y,swing.a,u,calm);
   }
 }
@@ -280,23 +280,61 @@ export function rubyRound(c,x,y,angle,t,id){
 
 // Two sweeps meet at the fists, then open into the travelling wave.
 function releaseWave(c,x,y,angle,u,calm){
-  const reach=1-(1-u)**3,r=26+55*reach;
+  const reach=1-(1-u)**3,r=26+72*reach;
   c.save();c.translate(x,y-8);c.rotate(angle);
   c.globalAlpha*=Math.sin(Math.PI*(u**.63))*(calm?.42:.88);
   c.globalCompositeOperation="lighter";
-  halo(c,r*.68,0,39,"#ff6c1399");
+  halo(c,r*.68,0,52,"#ff04299c");
   for(const sign of [-1,1]){
     c.save();c.scale(1,sign);
-    const start=.95*(1-reach),end=1.48-.46*reach;
+    const start=.95*(1-reach),end=1.64-.37*reach;
     c.beginPath();c.arc(-6,0,r,start,end);
-    c.arc(-6,0,r-7*(1-u),end,start,true);
+    const mid=(start+end)*.5,bend=r/Math.cos((end-start)*.5)-32*reach*(1-u);
+    c.quadraticCurveTo(-6+bend*Math.cos(mid),bend*Math.sin(mid),-6+r*Math.cos(start),r*Math.sin(start));
     const glow=c.createLinearGradient(0,0,0,r);
-    glow.addColorStop(0,"#fffaaf");glow.addColorStop(.42,"#ffae22");
-    glow.addColorStop(1,"#e32c0000");c.fillStyle=glow;c.fill();
+    glow.addColorStop(0,"#fff1e0");glow.addColorStop(.42,"#ff193b");
+    glow.addColorStop(1,"#cf002100");c.fillStyle=glow;c.fill();
     if(!calm){
-      c.beginPath();c.arc(-6,0,r+6,.16,end);stroke(c,glow,1.3);
+      for(let j=0;j<3;j++){
+        c.beginPath();c.arc(-6,0,r+6-13*j,.08+.17*j,end);
+        stroke(c,"#ef002844",7);stroke(c,glow,2-j*.45);
+      }
     }
     c.restore();
+  }
+  c.restore();
+}
+
+export function drawFangWaves(c,batch,g,t){
+  for(const s of batch)s.time=t;
+  const gpu=drawEffects(c,batch,g);
+  for(const s of batch){
+    if(!gpu)shockBlade(c,s.x,s.y,s.a,s.r,t,g.calm);
+    if(s.source?.skin==="eclipse_fang")eclipseBolt(c,s,t);
+  }
+}
+
+export function fangImpact(c,x,y,a,age,calm){
+  const u=age/.36;
+  if(u>=1)return;
+  const burst=1-(1-u)**4;
+  c.save();c.translate(x,y);c.rotate(a);
+  c.globalAlpha*=(1-u)*(calm?.52:1);
+  c.globalCompositeOperation="lighter";
+  halo(c,0,0,40+34*burst,"#ff092dcb");
+  halo(c,0,0,28*(1-u),"#fff5ce");
+  for(let i=-1;i<=1;i++){
+    const h=(46-10*Math.abs(i))*burst;
+    c.beginPath();c.moveTo(-h,i*14-h*.46);
+    c.quadraticCurveTo(8,i*17+10,1.3*h,i*14+h*.46);
+    c.quadraticCurveTo(8,i*17+28*(1-u),-h,i*14-h*.46);
+    c.fillStyle="#e80529";c.fill();stroke(c,"#ffd2c9",1.6*(1-u));
+  }
+  if(!calm)for(let i=0;i<12;i++){
+    const b=Math.sin(i*4.8)*1.47,d=(31+i*4)*burst;
+    c.save();c.rotate(b);c.translate(d,0);
+    c.beginPath();c.moveTo(-12*(1-u),0);c.lineTo(1,-2);c.lineTo(7,0);c.lineTo(1,2);
+    c.fillStyle=i%3?"#ff1438":"#ffd6cc";c.fill();c.restore();
   }
   c.restore();
 }
@@ -304,25 +342,25 @@ function releaseWave(c,x,y,angle,u,calm){
 // The glowing wings are a wake. Only the bright central jewel marks the
 // projectile itself, including when a PvE bounce changes direction.
 export function shockBlade(c,x,y,angle,r,t,calm=false){
-  c.save();c.translate(x,y);c.rotate(angle);
+  c.save();c.translate(x,y);c.rotate(angle);c.scale(1.14,1.46);
   const pulse=calm?0:Math.sin(t*23);
   const wake=c.createLinearGradient(-115,0,r,0);
-  wake.addColorStop(0,"#84240000");wake.addColorStop(.55,"#e3420044");
-  wake.addColorStop(.89,"#ff8b16b8");wake.addColorStop(1,"#fff1a4");
+  wake.addColorStop(0,"#75031700");wake.addColorStop(.55,"#e3002d44");
+  wake.addColorStop(.89,"#ff1534b8");wake.addColorStop(1,"#fff1e0");
   const molten=c.createLinearGradient(-58,0,r,0);
-  molten.addColorStop(0,"#c9360000");molten.addColorStop(.29,"#ed4808");
-  molten.addColorStop(.72,"#ffb32b");molten.addColorStop(1,"#fff9c9");
+  molten.addColorStop(0,"#bb001700");molten.addColorStop(.29,"#ed0025");
+  molten.addColorStop(.72,"#ff3851");molten.addColorStop(1,"#fff9ec");
   c.save();c.globalCompositeOperation="lighter";
-  halo(c,-12,0,58,"#ff6a0a9c");c.restore();
+  halo(c,-12,0,58,"#ff001c9c");c.restore();
   for(const sign of [-1,1]){
     c.save();c.scale(1,sign*(1+pulse*.028));
     c.beginPath();c.moveTo(r,0);c.bezierCurveTo(-3,34,-42,49,-119,38);
     c.quadraticCurveTo(-74,34,-34,19);c.lineTo(-110,5);c.lineTo(-7,0);
     c.fillStyle=wake;c.fill();
-    // A bronze spine between a hot edge and the curling secondary arc.
+    // A crimson spine between a hot edge and the curling secondary arc.
     c.beginPath();c.moveTo(r,0);c.bezierCurveTo(2,24,-22,42,-55,46);
     c.quadraticCurveTo(-29,36,-23,23);c.lineTo(-42,26);
-    c.quadraticCurveTo(-16,15,-14,0);c.fillStyle="#481704";c.fill();
+    c.quadraticCurveTo(-16,15,-14,0);c.fillStyle="#460519";c.fill();
     stroke(c,molten,1.4);
     c.beginPath();c.moveTo(r,0);c.bezierCurveTo(2,24,-22,42,-55,46);
     c.quadraticCurveTo(-13,31,-4,0);c.fillStyle=molten;c.fill();
@@ -334,14 +372,14 @@ export function shockBlade(c,x,y,angle,r,t,calm=false){
     if(!calm)for(let i=0;i<8;i++){
       const u=(i*.373+t*3.1+sign*.16+1)%1;
       const d=(i*17)%47,px=-d*.68-88*u,py=d+13*u+3*Math.sin(i+u*7);
-      c.fillStyle=i%2?"#ff8523":"#ffe792";
+      c.fillStyle=i%2?"#ff1633":"#ffb298";
       c.globalAlpha=1-u;c.fillRect(px,py,(5+i)*(1-u),i%3?.95:1.9);
     }
     c.restore();
   }
   c.beginPath();c.moveTo(r,0);c.lineTo(-3,-r);c.lineTo(-20,0);c.lineTo(-3,r);c.closePath();
-  c.fillStyle="#ff8f10";c.fill();stroke(c,"#fff4bf",2);
-  c.globalCompositeOperation="lighter";halo(c,-2,0,17,"#ffb642");
+  c.fillStyle="#ff2438";c.fill();stroke(c,"#fff4ef",2);
+  c.globalCompositeOperation="lighter";halo(c,-2,0,17,"#ff2556");
   c.restore();
 }
 

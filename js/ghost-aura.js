@@ -172,8 +172,9 @@ export function collectAuras(g,view){
     const cast=f.riftCast;
     if(cast?.slot!=="a"||f.look.key!=="rift"||f.respawn||f.stun||f.down)continue;
     // The slash shader peaks at .18. Align it to the server's contact frame.
-    const seconds=.18+(g.time-cast.time-windTime(cast))/(cast.swing===2?1.32:1);
-    if(seconds>.145&&seconds<.32)add(f.id,"a",f.x,f.y-14,combat.fangCombo.reach,0,-1,seconds,cast.a,cast.swing>=2?2:cast.swing===1?1:-1);
+    const seconds=.18+(g.time-cast.time-windTime(cast))/(cast.swing===2?1.55:1.35);
+    const side=cast.swing===1?1:-1;
+    if(seconds>.145&&seconds<.32)add(f.id,"a",f.x,f.y-14,combat.fangCombo.reach,0,-1,seconds,cast.a,side);
   }
   for(const z of g.battle.zones){
     const [id,kind,x,y,r,left]=z;

@@ -113,7 +113,7 @@ for(const fps of [30,60,144]){
     assert.ok(f.gait<.05,"settle to idle");
 
     let lastPeak=0;
-    for(const distance of [300,375,450]){
+    for(const distance of [300,375,450,675]){
       const tx=distance*Math.cos(dir),ty=distance*Math.sin(dir);
       const cast={time:0,slot:"e",a:dir,duration:.5,distance,trail:[]};
       const leap={fromX:0,fromY:0,tx,ty,start:0,duration:.5,cast};

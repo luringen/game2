@@ -188,8 +188,8 @@ def strike(sim,p,action,cap):
                 if v.get("training_bot"):v["returning"]=True
                 v["repelled"]=(sim.now,a,0)
         else:
-            # Only live E doubles count, never the temporary visual flanks.
-            damage=combat.spec(p,"r")[0]+PHANTOM["cloneBonus"]*len(p.get("doubles",()))
+            # Doubles mirror the animation. Resolve one strike per target.
+            damage=combat.spec(p,"r")[0]
             hit=sim.hit(p,v,damage,"ambush",a)
             if hit:
                 nearby=sorted(sim.nearby_crew(p,v,PHANTOM["cleaveReach"]),key=lambda pair:pair[0])

@@ -39,7 +39,7 @@ export function training(game){
       return;
     }
     const reach=!!game.port?.carriedBank;
-    const next=[key,practice,reach,f.level,s.points,s.tempestForm,!!s.shade,s.doubles?.length,...slots.map(k=>s.ranks[k])].join("/");
+    const next=[key,practice,reach,f.level,s.points,s.tempestForm,!!s.shade,...slots.map(k=>s.ranks[k])].join("/");
     if(next===signature)return;
     if(!panel.hidden&&signature&&!game.calm)sfx.feedback("gold",.45);
     signature=next;

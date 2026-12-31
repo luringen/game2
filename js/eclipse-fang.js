@@ -119,7 +119,7 @@ export function eclipseVeil(c,f,t){
 export function eclipseClaws(c,f,t,claws,scale){
   if(f.echo||f.fallen||f.quietFX||!claws)return;
   const cast=f.riftCast,age=t-cast?.time;
-  const swing=cast?.slot==="a"&&age<.39,slashQ=cast?.slot==="q"&&age<.57;
+  const swing=cast?.slot==="a"&&age<(cast.duration??.17)+.22,slashQ=cast?.slot==="q"&&age<.57;
   const pos=f.leap||f,run=f.gait>.24;
   const trails=f.clawHistory??=Array.from({length:2},()=>({n:0,buffer:new Float32Array(96)}));
   c.save();

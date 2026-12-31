@@ -2,12 +2,12 @@
 import {crew} from "./crew.js";
 import {combat} from "./combat-rules.js";
 import {drawCharacter} from "./draw.js";
-import {sirenReady,legendModels,riftReady,riftAuras,ghostWake,fissure} from "./rift.js";
+import {sirenReady,legendModels,riftReady,riftAuras,ghostWake,fissure,drawFangWaves,fangImpact,bloodWake} from "./rift.js";
 import {loadSpellFX} from "./spell-vfx.js";
 import {beginLegend,legendFields,legendBolt} from "./legend-effects.js";
 import {waterShot} from "./water-magic.js";
 import {abyssFields,abyssBolt,abyssImpact} from "./abyss.js";
-import {eclipseImpact,eclipseBolt} from "./eclipse-fang.js";
+import {eclipseImpact} from "./eclipse-fang.js";
 import {beginReaverCast} from "./warlord.js";
 
 // Tuples mirror legends.PATTERNS. This clock is separate from network time.
@@ -44,11 +44,15 @@ export function attachLab(g){
     f.x=x;f.y=y;f.angle=a;
     if(slot==="s"||slot==="a"&&key!=="rift"){
       f.fireAngle=a;f.firedAt=start;
+      if(key==="rift"){
+        f.riftWave={time:start,a};
+        beginReaverCast(f,{time:start,slot,a});
+      }
       shots.push({x,y,key,a,id:shots.length+1,start,r:11,slot:"r",strong:slot==="s",distance:reach});
       return;
     }
     if(key==="rift"){
-      const duration={a:.15,q:.35,e:.5,r:.65,move:.27}[slot];
+      const duration={a:combat.fangCombo.wind,q:.35,e:.5,r:.65,move:.27}[slot];
       const r={q:160,e:130,r:280}[slot];
       const to=slot==="move"||slot==="e";
       beginReaverCast(f,{time:start,slot,a,duration,hammer:slot==="a",claw:slot==="a",swing:0,distance:reach});
@@ -119,13 +123,13 @@ export function attachLab(g){
         const d=Math.min(age*1100,s.distance);
         const b={...s,x:s.x+Math.cos(s.a)*d,y:s.y+Math.sin(s.a)*d,n:1};
         if(u>=0){
-          if(s.key==="rift")eclipseImpact(c,b,u,false);
+          if(s.key==="rift"){fangImpact(c,b.x,b.y,b.a,u,false);eclipseImpact(c,b,u,false)}
           else abyssImpact(c,s.key,b,u,false,g.detail);
-        }else if(s.key==="rift")eclipseBolt(c,b,t);
+        }else if(s.key==="rift")drawFangWaves(c,[{...b,slot:"shockwave",source:f}],local,t);
         else if(lab.legacy)(s.key==="siren"?waterShot:legendBolt)(c,b,t,false);
         else abyssBolt(c,b,t,false,g.detail);
       }
-      if(f.look.key==="rift"){riftAuras(c,local);ghostWake(c,f,t)}
+      if(f.look.key==="rift"){riftAuras(c,local);ghostWake(c,f,t);bloodWake(c,f,t,false)}
       (lab.legacy?legendFields:abyssFields)(c,local,null,shown);
       lab.lastCost=performance.now()-mark;
       acc+=lab.lastCost;

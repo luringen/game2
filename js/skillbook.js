@@ -3,7 +3,7 @@ export const arsenal = {
   "rogue":[
     ["Shadow Repulsion","Push a foe up to 260 away. Wall hits stun for up to 1.5s including knockback. Backflip 185 away.",8,"repulse"],
     ["Shadow Clone","Create a clone for 20s. It echoes 50% of your shot. Recast once to blink to it. The clone stays.",14,"double"],
-    ["Phantom Ambush","Dive at a hero or monster with your clones. Deal 25 damage plus 10 per active clone. Cleave up to 2 more monsters.",8,"ambush"],
+    ["Phantom Ambush","Dive at a hero or monster with your clones. Deal 25 damage. Cleave up to 2 more monsters.",8,"ambush"],
     ["Shadow Flash","Blink to the cursor up to 550 units away. Stops at cover.",15,"flash"]
   ],
   "king":[
