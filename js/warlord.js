@@ -6,7 +6,8 @@ import {cuts,sampleTrack} from "./titan-combo.js";
 const windup={a:.18,s:.16,q:.35,e:.5,r:.65};
 const clamp=x=>Math.min(1,Math.max(0,x));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
-export const windTime=cast=>cast.duration||(cast.claw?combat.fangCombo.wind:cast.hammer?[.15,.10,.35][cast.swing||0]:0)||windup[cast.slot]||.25;
+export const clawFinisher=cast=>cast?.claw&&cast.swing===combat.fangCombo.hits-1;
+export const windTime=cast=>cast.duration||(clawFinisher(cast)?combat.fangCombo.finishWind:cast.claw?combat.fangCombo.wind:cast.hammer?[.15,.10,.35][cast.swing||0]:0)||windup[cast.slot]||.25;
 
 // A missed swing still charges the pigment. Keep the two-second ramp
 // independent of animation cuts, damage, HP and the defensive passive.
@@ -35,21 +36,24 @@ const casts={
   e:[...jump,.145,.49],
   r:[...jump,.19,.63]
 };
-const clawBeat=combat.fangCombo.period/combat.fangCombo.hits;
+const clawBeat=combat.fangCombo.interval;
 // Signed time from the strike, shared by the pose and its ground sweep.
 export const clawOffset=(cast,t)=>t-(cast.contact??(cast.time+windTime(cast)));
 function clawSwing(cast,t,wind){
   const swing=cast.swing||0,right=swing===1,age=t-cast.time,after=clawOffset(cast,t);
-  const weight=ease(age/.15)*(1-ease((age-wind-.116)/(clawBeat-wind-.116)));
+  // Carry the follow-through into the opposite paw's wind-up. Only
+  // return to the idle pose if no further swing arrives.
+  const chain=cast.from?.layers.some(layer=>layer.claw);
+  const weight=(chain?1:ease(age/(wind*.54)))*(1-ease((age/clawBeat-.78)/.48));
   if(!weight)return rest;
   // Sample just one forward crossing per take. Hold it over the server
   // tick boundary, then blend out before the return stroke starts.
-  const start=right?12:1.5,hit=right?17.73:9.52,end=right?21:13;
+  const start=right?14:4.5,hit=right?17.73:9.52,end=right?20.5:12;
   const draw=clamp(1+after/wind);
-  const release=clamp((after-(swing===2?.045:.032))/.17);
+  const release=clamp((after-.018)/(clawBeat*.36));
   const frame=after<0?start+(hit-start)*draw*(1+.32*draw*(1-draw)):
     hit+(end-hit)*release*(1.55-.55*release);
-  const cut=ease(1+after/.12)*(1-ease(after/.19));
+  const cut=ease(1+after/.08)*(1-ease(after/.13));
   return {...rest,layers:[{slot:"a",swing,hammer:true,claw:true,frame,weight}],cut,power:weight*cut};
 }
 function hammerSwing(cast,age,wind){
@@ -84,7 +88,9 @@ function swordHold(cast,age,wind){
 }
 function action(cast,t){
   if(!cast||t<cast.time)return rest;
-  const age=t-cast.time,wind=windTime(cast),after=age-wind,slot=cast.slot;
+  // Only the motion layer uses Q. The attack and its hit stay on slot A.
+  const spin=clawFinisher(cast),slot=spin?"q":cast.slot,wind=windTime(cast);
+  const after=spin?clawOffset(cast,t):t-cast.time-wind,age=spin?wind+after:t-cast.time;
   if(slot==="a"&&cast.claw)return clawSwing(cast,t,wind);
   if(slot==="a"&&cast.hammer)return hammerSwing(cast,age,wind);
   const hold=swordHold(cast,age,wind);
@@ -109,7 +115,7 @@ function action(cast,t){
   if(after>=recovery)return hold?{...rest,hold,guard}:rest;
   const clock=shortLeap(cast)?"r":slot;
   const reach=clock==="a"||clock==="s"||clock==="r"?Math.max(0,.4-(cast.hold||0))*drawTime(clock):0;
-  const draw=Math.min(wind*.82,.15);
+  const draw=spin?.08:Math.min(wind*.82,.15);
   const weight=ease((age-reach)/(draw-reach))*(1-ease((after-follow)/(recovery-follow)));
   // Match key velocity on both sides of contact, then ease through the
   // follow-through while fading back to the continuing distance clock.
@@ -140,7 +146,8 @@ export function beginReaverCast(f,cast){
 export function reaverMotion(f,t){
   const cast=f.riftCast,old=cast?.from,now=action(cast,t);
   if(!old)return now;
-  const blendTime=cast.hammer?(cast.swing===1?.036:.071):Math.min(.09,windTime(cast)*.6);
+  const blendTime=cast.claw?Math.min(.09,windTime(cast)*.55):
+    cast.hammer?(cast.swing===1?.036:.071):Math.min(.09,windTime(cast)*.6);
   const u=ease((t-cast.time)/blendTime);
   if(!u)return old;
   if(u===1)return now;

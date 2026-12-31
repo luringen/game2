@@ -10,9 +10,11 @@ const {collectAuras}=await import("../js/ghost-aura.js");
   const battle={fighters:[fighter],time:0,battle:{zones:[]}};
   const cast={kind:"riftCast",id:7,look:"rift",a:0};
   for(let swing=0;swing<combat.fangCombo.hits;swing++){
-    battle.time=swing*combat.fangCombo.period/combat.fangCombo.hits;
-    heroEvent(battle,{...cast,slot:"a",swing,duration:combat.fangCombo.wind});
+    const spin=swing===2;
+    battle.time=swing*combat.fangCombo.interval;
+    heroEvent(battle,{...cast,slot:"a",swing,duration:spin?combat.fangCombo.finishWind:combat.fangCombo.wind});
     const claw=fighter.riftCast;
+    if(swing)assert.ok(claw.from?.layers.some(l=>l.claw),"no idle reset between strikes");
     if(swing===1){
       battle.time+=.05;
       heroEvent(battle,{...cast,slot:"s",overlay:true});
@@ -26,9 +28,11 @@ const {collectAuras}=await import("../js/ghost-aura.js");
     const motion=reaverMotion(fighter,battle.time);
     assert.equal(motion.cut,1);
     assert.equal(motion.layers[0].swing,swing);
+    assert.equal(motion.layers[0].slot,spin?"q":"a");
+    assert.equal(claw.slot,"a");
     const [sweep]=collectAuras(battle);
     assert.equal(sweep.time,.18);
-    assert.equal(sweep.side,swing===1?1:-1);
+    assert.equal(sweep.side,spin?2:swing===1?1:-1);
   }
 }
 const {xpFill,bagDisplay,trailHp,battleText,healthFill}=await import("../js/campaign-feedback.js");

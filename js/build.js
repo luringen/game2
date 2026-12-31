@@ -52,7 +52,7 @@ export function detail(a,key,slot,f){
   let desc=a.desc;
   if(key==="monk"&&slot==="a")desc="Jade Rhythm · Hit with two different attacks within 5s. Your next palm echoes for 35% damage.";
   if(slot==="s")desc=key==="monk"?"Lock onto a nearby enemy for eight hits over 2s. Stun up to 1.5s. Move to cancel.":key==="rogue"?`Fire instantly. Each clone echoes ${Math.round(combat.echoPower*100)}%.`:
-    key==="rift"?`Fire a shockwave. In combat, hold M1 or M2 in melee range for three alternating strikes over ${combat.fangCombo.period}s, dealing ${combat.fangCombo.damage} damage each. Shockwave fires whenever ready.`:"Fire one high-speed precision shot.";
+    key==="rift"?`Fire a shockwave. In melee combat, hold M1 or M2 for two quick slashes and a spinning strike, dealing ${combat.fangCombo.damage} damage each. Shockwave fires whenever ready.`:"Fire one high-speed precision shot.";
   const [start,finish,bonus,name]=combat.profiles[key].chain??[];
   const label=s=>s==="s"?"M2":s.toUpperCase();
   if(slot===start||slot===finish)desc+=" "+name+" · "+label(start)+" → "+label(finish)+" in "+combat.tempo.chainWindow+"s for +"+bonus+" before defenses.";

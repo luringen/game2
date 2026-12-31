@@ -43,19 +43,25 @@ function clearance(pose){
 const tau=2*Math.PI;
 // Measure the projected blade itself. A clip frame number alone cannot
 // tell which arm actually reaches the target when the legs are moving.
-const {wind,period,hits}=combat.fangCombo;
+const {wind,finishWind,interval,hits}=combat.fangCombo;
 for(const gait of [0,.5,1])for(let phase=0;phase<8;phase++){
   const f={gait,skin:"eclipse_fang",runWeight:1};
   for(let swing=0;swing<hits;swing++){
-    const time=swing*period/hits,contact=time+wind+(swing===1?-.02:.03);
-    beginReaverCast(f,{slot:"a",claw:true,hammer:true,time,duration:wind,swing,contact});
+    const time=swing*interval,duration=swing===2?finishWind:wind,contact=time+duration+(swing===1?-.02:.03);
+    beginReaverCast(f,{slot:"a",claw:true,hammer:true,time,duration,swing,contact});
     const hand=swing===1?1:0;
     f.stride=phase*tau/8;
     const {pose,tip}=move(f,contact,0);
+    clearance(pose);
+    if(swing===2){
+      const actual=pose.slice();
+      const q=move({...f,riftCast:{slot:"q",time:contact-.35,duration:.35}},contact,0);
+      assert.ok(actual.every((x,i)=>Math.abs(x-q.pose[i])<1e-5),"finisher matches Q at impact");
+      continue;
+    }
     const forward=tip.claws[hand].x;
     assert.ok(forward>42&&forward>tip.claws[1-hand].x+25,"leading claw at impact");
     assert.ok(pose[16*names.indexOf("Head")+5]>.9,"look toward the target");
-    clearance(pose);
     const across=dt=>move(f,contact+dt,Math.PI/2).tip.claws[hand].x*(hand?-1:1);
     assert.ok(across(-.09)>18&&Math.abs(across(0))<5&&across(.11)<-18,"one sweep across the aim axis");
   }

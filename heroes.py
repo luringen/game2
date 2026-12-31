@@ -1122,7 +1122,8 @@ class Arena:
         combo=p["fang_combo"]
         while combo["event"]<2*FANG["hits"]:
             swing,contact=divmod(combo["event"],2)
-            due=combo["start"]+swing*FANG["period"]/FANG["hits"]+contact*FANG["wind"]
+            wind=FANG["finishWind"] if swing==FANG["hits"]-1 else FANG["wind"]
+            due=combo["start"]+swing*FANG["interval"]+contact*wind
             if self.now+1e-8<due:return
             combo["event"]+=1
             if not contact and swing and self.now<p.get("fang_hold",0):
@@ -1130,7 +1131,7 @@ class Arena:
             a=combo["aim"]
             info=dict(id=p["id"],look="rift",slot="a",swing=swing,x=p["x"],y=p["y"],a=a)
             if not contact:
-                self.emit("riftCast",duration=FANG["wind"],**info)
+                self.emit("riftCast",duration=wind,**info)
             else:
                 contacts=[]
                 for v in list(self.fang_targets(p,a)):

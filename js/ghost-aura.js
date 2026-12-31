@@ -1,6 +1,6 @@
 import {combat} from "./combat-rules.js";
 import {linkAsync} from "./captain-pass.js";
-import {clawOffset} from "./warlord.js";
+import {clawFinisher,clawOffset} from "./warlord.js";
 
 // Ground plane in units of the server radius. The skirt outside r=1
 // holds only the diffused edge light and a few drifting embers.
@@ -54,6 +54,15 @@ void main(){
     float line=bell(side*37.)+.32*bell(side*11.);
     float streak=line*smoothstep(.06,.32,p.x)*(1.-smoothstep(reach-.09,reach,p.x));
     float splash=bell((r-reach+.065)*13.)*(.25+fog);
+    if(field.w>1.5){
+      // The spin sweeps the same forward sector as the two claw hits.
+      float arc=atan(p.y,p.x+.0001)-clamp((t-.18)*22.,-1.3,1.3);
+      float edgeLight=bell((r-.72+.08*arc)*31.)*bell(arc*1.6);
+      vec3 tint=eclipse?vec3(1.,.026,.08):vec3(1.,.24,.028);
+      vec3 trail=tint*(.31*splash+.52*bell((r-.72)*9.)*bell(arc*.86));
+      result=vec4((trail+vec3(1.,.55,.31)*edgeLight)*sector,.35*splash*sector)*strength;
+      return;
+    }
     if(eclipse){
       float bend=side+.31*(p.x-.56)*(p.x-.56)-.07;
       float prongs=bell(78.*bend)+bell(78.*(bend+.085))+bell(78.*(bend-.085));
@@ -170,8 +179,9 @@ export function collectAuras(g,view){
     const cast=f.riftCast;
     if(cast?.slot!=="a"||f.look.key!=="rift"||f.respawn||f.stun||f.down)continue;
     // The slash shader peaks at .18. Align it to the server's contact frame.
-    const seconds=.18+clawOffset(cast,g.time)/(cast.swing===2?1.55:1.35);
-    const side=cast.swing===1?1:-1;
+    const spin=clawFinisher(cast);
+    const seconds=.18+clawOffset(cast,g.time)/(spin?1.55:1.05);
+    const side=spin?2:cast.swing===1?1:-1;
     if(seconds>.145&&seconds<.32)add(f.id,"a",f.x,f.y-14,combat.fangCombo.reach,0,-1,seconds,cast.a,side);
   }
   for(const z of g.battle.zones){

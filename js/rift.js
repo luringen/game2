@@ -3,7 +3,7 @@ import {captainAsset,makeCaptain} from "./captains.js";
 import {drawEffects} from "./spell-vfx.js";
 import {eclipseBolt,eclipseClaws,eclipseFang} from "./eclipse-fang.js";
 import {collectAuras} from "./ghost-aura.js";
-import {clawOffset} from "./warlord.js";
+import {clawFinisher,clawOffset} from "./warlord.js";
 export const riftPortrait=new Image();
 riftPortrait.src=captainAsset("moonclaw","moonclaw-face.png");
 const eclipsePortrait=new Image();
@@ -102,7 +102,7 @@ function clawTrails(c,f,t,claws,scale){
   c.globalCompositeOperation="lighter";
   c.lineCap="round";
   for(let hand=0;hand<2;hand++){
-    if(cast.claw&&hand!==Number(cast.swing===1))continue;
+    if(cast.claw&&!clawFinisher(cast)&&hand!==Number(cast.swing===1))continue;
     let last;
     for(const frame of trail){
       const p=frame.claws[hand];
