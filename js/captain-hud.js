@@ -1,4 +1,4 @@
-import {vertical} from "./hud-paint.js";
+import {vertical,hudTile} from "./hud-paint.js";
 import {rankCrest,loadRanks} from "./rank-crest.js";
 
 // Project the anchor only. Text and segment edges stay in square screen
@@ -7,10 +7,10 @@ const clamp=u=>Math.max(0,Math.min(1,u));
 const smooth=u=>clamp(u)**2*(3-2*clamp(u));
 const serif='Georgia, "Times New Roman", serif';
 const segments=20;
-let coins;
+let coins,ranksReady=false;
 export async function loadPlates(){
   if(coins)return;
-  loadRanks().catch(()=>{});
+  loadRanks().then(()=>{ranksReady=true}).catch(()=>{});
   const image=new Image();
   image.src="img/hud/coins.svg";
   try{
@@ -65,9 +65,10 @@ function label(c,value,x,y,width,color){
   c.fillStyle=color;c.fillText(value,x,y,width);
 }
 
-function paint(c,p,t,calm){
+function paint(c,p,t,calm,local=false){
   const {f,s}=p;
-  c.save();c.translate(p.x,p.y);c.scale(p.k,p.k);
+  c.save();
+  if(!local){c.translate(p.x,p.y);c.scale(p.k,p.k)}
   c.textAlign="center";c.textBaseline="middle";c.lineJoin="round";
   const hp=clamp(s.hp/Math.max(1,s.max)),trail=clamp(s.trail/Math.max(1,s.max));
   const heal=calm?0:clamp(1-(t-s.heal)/.38);
@@ -123,6 +124,27 @@ function paint(c,p,t,calm){
   c.restore();
 }
 
+// The six training targets usually have identical plates for many frames.
+// Each fighter owns at most one tile, released with its existing WeakMap state.
+// Transitions and continuously changing health still use the live painter.
+function plate(c,p,t,calm,dpr){
+  const {s,f,training}=p;
+  if(typeof document==="undefined"||(!training&&(!coins||(Number.isFinite(f.rating)&&!ranksReady)))||
+     (!calm&&(s.hp!==s.trail||t-s.heal<.38||t-s.gain<.58||t-s.up<.67))){
+    paint(c,p,t,calm);
+    return;
+  }
+  const scale=p.k*dpr,shield=f.shield||0;
+  let tile=s.tile;
+  if(tile?.scale!==scale||tile.training!==training||tile.name!==f.name||tile.rating!==f.rating||
+     tile.value!==s.value||tile.level!==s.level||tile.hp!==s.hp||tile.max!==s.max||tile.shield!==shield){
+    const width=training?78:Math.max(88,Math.ceil(1.1*(64+7*String(s.value).length)));
+    tile=hudTile(scale,width,36,pen=>paint(pen,p,t,calm,true));
+    s.tile=Object.assign(tile,{training,name:f.name,rating:f.rating,value:s.value,level:s.level,hp:s.hp,max:s.max,shield});
+  }
+  tile.draw(c,p.x,p.y,dpr);
+}
+
 export class CaptainHUD{
   constructor(){
     this.states=new WeakMap();
@@ -174,7 +196,7 @@ export class CaptainHUD{
     }
     for(let i=plates.length-1;i>=0;i--){
       const p=plates[i];
-      paint(c,p,t,this.calm);
+      plate(c,p,t,this.calm,this.dpr);
       c.save();c.translate(p.x,p.y);c.scale(p.k,p.k);c.translate(-p.f.x,0);
       extras(c,p.f,t,-30);
       c.restore();

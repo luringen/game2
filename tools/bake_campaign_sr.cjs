@@ -117,7 +117,7 @@ if(require.main===module)(async()=>{
       const sheets=["dockyard","rigging"].map(name=>
         "data:image/webp;base64,"+fs.readFileSync("img/harbor/"+name+"-sr.webp").toString("base64"));
       const water=await page.evaluate(async sheets=>{
-        const n=1536,canvas=document.createElement("canvas");
+        const n=2048,canvas=document.createElement("canvas");
         canvas.width=canvas.height=n;
         const ctx=canvas.getContext("2d",{willReadFrequently:true});
         ctx.imageSmoothingQuality="high";
@@ -134,8 +134,10 @@ if(require.main===module)(async()=>{
         ctx.putImageData(data,0,0);
         return canvas.toDataURL("image/webp",.98);
       },sheets);
+      if(!water.startsWith("data:image/webp"))throw Error("Wake mask packing failed");
       fs.writeFileSync(dir+"wake.webp",Buffer.from(water.split(",")[1],"base64"));
       await page.close();
+      if(process.argv[4]==="wake")return;
     }
     const newArt=["tidewatch","smugglers","standard"];
     const jobs={quarry:["flagstones","ashlar","cliff","moss"],dockyard:["timber","hull","sea","soil"],

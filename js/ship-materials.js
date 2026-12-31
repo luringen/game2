@@ -14,13 +14,11 @@ export async function readKit(url=manifest){
     if(tile.width!==2048||tile.height!==2048)throw Error("Expected 2K teak "+k);
     return tile;
   }));
-  // Size the mip chain to the maximum projected size of the rug and trim.
-  // Lower-memory devices retain all four materials at half source resolution.
-  const size=globalThis.navigator?.deviceMemory<=4?1024:1536;
-  const cabinArt=Promise.all(["night-oak-sr","mariner-sr","gilt-sr","wake"].map(async name=>{
-    const blob=await (await readAsset(url,"ship/"+name+".webp")).blob();
-    return createImageBitmap(blob,{resizeWidth:size,resizeHeight:size,resizeQuality:"high",
-      colorSpaceConversion:"none",premultiplyAlpha:"none"});
+  // Both rooms use the same 2K paintings. Preserve the authored base mip.
+  const cabinArt=Promise.all(["night-oak-sr.webp","mariner-sr.webp","gilt-sr.webp","wake.webp?v=2k"].map(async name=>{
+    const tile=await bitmap(url,"ship/"+name);
+    if(tile.width!==2048||tile.height!==2048)throw Error("Expected 2K cabin art "+name);
+    return tile;
   }));
   const files=[...new Set(config.props.map(p=>p.file))];
   const [tiles,finishes,entries]=await Promise.all([deck,cabinArt,Promise.all(files.map(async file=>
@@ -67,10 +65,11 @@ export function mountProps(items,models){
   return {props,gun,matchGun,vault};
 }
 
+const teakUnits=[1,3,6];
 export function bindDeck(gl,tiles){
   const target=gl.TEXTURE_2D_ARRAY;
   for(const [j,tile] of tiles.entries()){
-    textureArray(gl,[1,3,6][j],2048,2048,j===0);
+    textureArray(gl,teakUnits[j],2048,2048,j===0);
     gl.texSubImage3D(target,0,0,0,0,2048,2048,1,gl.RGBA,gl.UNSIGNED_BYTE,tile);
     tile.close();
     gl.generateMipmap(target);
@@ -89,8 +88,21 @@ export function bindFinishes(gl,tiles){
 }
 
 export function bindKit(gl,kit){
-  bindDeck(gl,kit.tiles);
-  return uploadLibrary(gl,kit.library);
+  const finishes=bindFinishes(gl,kit.finishes);
+  // The refitted floor reads cabinArt only. Keep the inactive array samplers
+  // complete without allocating three unused 2K mip chains in the lounge.
+  for(const unit of teakUnits){
+    gl.activeTexture(gl.TEXTURE0+unit);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY,finishes);
+  }
+  const setMaps=uploadLibrary(gl,kit.library);
+  let pending=kit.tiles;
+  function prepareTeak(){
+    if(!pending)return;
+    bindDeck(gl,pending);
+    pending=null;
+  }
+  return {setMaps,finishes,prepareTeak};
 }
 
 // Bake transforms into one static batch. X/Y are deck coordinates and Z is up.

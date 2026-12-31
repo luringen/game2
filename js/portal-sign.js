@@ -1,7 +1,9 @@
 import {HUB_MAPS} from "./map.js";
 import {mappedLabel} from "./controls.js";
+import {hudTile} from "./hud-paint.js";
 
 const gate=HUB_MAPS[0];
+let sign;
 
 export function portalSign(c,g,view){
   if(g.place!=="hub")return;
@@ -17,9 +19,21 @@ export function portalSign(c,g,view){
   const margin=105*scale;
   const x=Math.max(margin,Math.min(g.cssW-margin,center));
   const y=Math.max(24*scale,top-30*scale);
-  c.save();
-  c.translate(Math.round(x),Math.round(y));
-  c.scale(scale,scale);
+  const key=mappedLabel(g.player?.look.key,"KeyE");
+  if(typeof document==="undefined"||!g.dpr){
+    c.save();c.translate(Math.round(x),Math.round(y));c.scale(scale,scale);
+    paintSign(c,key);c.restore();
+    return;
+  }
+  const pixels=scale*g.dpr;
+  if(sign?.scale!==pixels||sign.key!==key){
+    sign=hudTile(pixels,104,23,pen=>paintSign(pen,key));
+    sign.key=key;
+  }
+  sign.draw(c,Math.round(x),Math.round(y),g.dpr);
+}
+
+function paintSign(c,key){
   const gold=c.createLinearGradient(0,-17,0,17);
   for(const [at,color] of [[0,"#ffeab2"],[.28,"#bc8742"],[.58,"#91612d"],[1,"#e8c27e"]])gold.addColorStop(at,color);
   c.lineJoin="round";
@@ -49,7 +63,6 @@ export function portalSign(c,g,view){
   }
   c.textAlign="center";c.textBaseline="middle";
   c.shadowBlur=2;c.shadowOffsetY=1;c.shadowColor="#000";
-  c.font="bold 17px Georgia, serif";c.fillText(mappedLabel(g.player?.look.key,"KeyE"),-78,1,29);
+  c.font="bold 17px Georgia, serif";c.fillText(key,-78,1,29);
   c.fillStyle="#ffeabd";c.font="bold 16px Georgia, serif";c.fillText(gate.label,19,1,137);
-  c.restore();
 }

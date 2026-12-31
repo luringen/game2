@@ -238,7 +238,7 @@ function initialize(canvas,gl,images,wick,dispose,main,baked,poster){
     firstHub=null;
     world.kraken=hub?krakenLayer(geometry.bowIndices?
       {...geometry,indices:geometry.bowIndices}:geometry):null;
-    if(hub)geometry=world.ship.attach(geometry,room.kind==="deck");
+    if(hub)geometry=world.ship.attach(geometry,room.kind==="deck",room.moored);
     ({lights,statueStart,statueEnd}=geometry);
     end=geometry.indices.length;
     gl.bufferData(gl.ARRAY_BUFFER,geometry.vertices,gl.STATIC_DRAW);

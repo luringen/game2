@@ -78,6 +78,30 @@ for(const hp of [0,1,71,148]){
   assert.equal(bars[1],120*(hp/148));
   assert.deepEqual(text,["1","$","9",fighter.name]);
 }
+// Cached target plates follow the camera, with animated damage drawn live.
+{
+  const target={...fighter,restingDummy:true,isPlayer:false};
+  const images=[];
+  globalThis.document={createElement:()=>({getContext:()=>ctx})};
+  ctx.drawImage=image=>images.push(image);
+  const frame=(t,dpr=2)=>{
+    hud.begin({dpr,cssW:1400,cssH:934,calm:false});
+    hud.project(ctx,target,550,t);
+    hud.render(ctx,t,()=>{});
+  };
+  try{
+    frame(0);target.x+=8;frame(.1);
+    assert.equal(images.length,2);
+    assert.equal(images[0],images[1]);
+    target.hp-=10;frame(.2);
+    assert.equal(images.length,2);
+    frame(.7);assert.notEqual(images.at(-1),images[0]);
+    target.name="Corsair";frame(.8);
+    target.shield=10;frame(.9);
+    frame(1,1.35);
+    assert.equal(new Set(images).size,5);
+  }finally{delete globalThis.document}
+}
 const captain={x:1285,y:360};
 prepareActorLight({place:"hub",detail:3},captain);
 assert(captain.deckLight.red>captain.deckLight.blue);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {packStatic} from "./pack-static.mjs";
 import {packLayer,readLibrary,describe} from "../js/pbr-materials.js";
-import {addProps,bindDeck,mountProps,shipBatches} from "../js/ship-materials.js";
+import {addProps,bindDeck,bindKit,mountProps,shipBatches} from "../js/ship-materials.js";
 import {makeBattery} from "../js/ship-battery.js";
 import {deckGuns,shipBounds,shipContact} from "../js/ship.js";
 import {teakFragment,shipFragment,displayFragment,seaFragment} from "../js/ship-shaders.js";
@@ -50,6 +50,22 @@ const mock={
 bindDeck(mock,tiles);
 assert.deepEqual(storage,[35907,32856,32856].map(f=>[12,f,2048,2048,1]));
 assert.deepEqual(uploads,tiles);assert.equal(mips.length,3);
+{
+  const finishes=["night-oak-sr","mariner-sr","gilt-sr","wake"].map(name=>{
+    const header=readFileSync("img/ship/"+name+".webp");
+    assert.equal(header.toString("ascii",12,16),"VP8X");
+    const width=header.readUIntLE(24,3)+1,height=header.readUIntLE(27,3)+1;
+    assert.deepEqual([width,height],[2048,2048],name);
+    return {width,height,close(){}};
+  });
+  const start=storage.length;
+  const {prepareTeak}=bindKit(mock,{finishes,tiles,library:{layers:[],images:new Map()}});
+  assert.deepEqual(storage.slice(start),[[12,35907,2048,2048,4],[1,35907,1,1,1],[1,32856,1,1,1]]);
+  assert.deepEqual(uploads.slice(3),finishes);
+  prepareTeak();prepareTeak();
+  assert.deepEqual(storage.slice(start+3),storage.slice(0,3));
+  assert.deepEqual(uploads.slice(7),tiles);
+}
 assert.doesNotMatch(teakFragment,/saloon\(|texture\w*\(timber/);
 assert.match(teakFragment,/p\/vec2\(932\.,819\.\)/);
 assert.match(teakFragment,/packedData\.g\),packedData\.b,packedData\.r/);

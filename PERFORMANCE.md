@@ -119,3 +119,16 @@ Gameplay revision 86d0b9ee33fee1557ba3cf86a3ae73bafcf56156 was confirmed at orig
 |Two simultaneous guests after, second|192|49.9|51.5|54.1|54.3|
 
 Each sample lasted about 9.5 seconds. The guests in the pair each received 192 binary frames and saw each other through the production decoder. Nine echo probes in the single-guest run gave median RTT 6.3 and maximum 10.9. Sampled server work had median 0.13 and max 0.25. An additional visit through the real menu verified F10 opening, receipt of live tick 1629, zero cumulative overruns or skipped steps at that point, and clean overlay removal. No public stress test or competitive game was started. Do not extrapolate these short lobby measurements to distant players or a busy match.
+
+## 2K lobby and Practice Range
+
+The four shared ship finishes now use 2048 × 2048 with full mip chains. The other decks upload their teak arrays on first use. Portal lettering and stable overhead plates reuse native-resolution canvas tiles. Health transitions, flashes and other animated overlays still paint live.
+
+Local Chrome 159 on NVIDIA, High, 1920 × 1080 viewport, 2592 × 1458 drawing buffer. Each run sampled 12 seconds of camera movement after warmup, with M1 held in the range. Baseline was ab5f4a7. Run `node tools/bench_lounge.cjs updated 12 <output-directory>` with playwright-core available and the local server running.
+
+|Scene|FPS before|FPS after|p95 frame gap before|p95 frame gap after|
+|---|---:|---:|---:|---:|
+|Lobby|495.3|496.4|2.1 ms|2.1 ms|
+|Practice Range|429.6|488.7|4.0 ms|2.1 ms|
+
+These rates measure headless Chrome animation callbacks. Actual display refresh and other hardware will differ. A materials-only run measured 423.7 FPS in the range. The improvement came with HUD caching. A separate cold Model Map combat run with `tools/bench_pacing.cjs` still had a 108 ms gap.

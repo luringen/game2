@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {nearbyMap} from "../js/map.js";
 import {portalSign} from "../js/portal-sign.js";
+import {controlPrefs} from "../js/controls.js";
 
 assert.equal(nearbyMap({x:2300,y:463}).label,"Enter Portal");
 assert.equal(nearbyMap({x:2300,y:464}),undefined);
@@ -27,4 +28,31 @@ positions.length=0;
 portalSign(ctx,{...game,player,chatOpen:true},{...view,camX:player.x,camY:player.y});
 assert.deepEqual(positions[0],[1095,24]);
 assert.deepEqual(labels.slice(-2),["E","Enter Portal"]);
+// With a DOM canvas, moving the camera reuses the native-size sign.
+// Both rebinding the key and switching pixel ratio invalidate the tile.
+const calls=[],made=[];
+globalThis.document={createElement(){
+  const image={getContext:()=>ctx};
+  made.push(image);
+  return image;
+}};
+try{
+  const screen={save(){},restore(){},resetTransform(){},drawImage(...args){calls.push(args)}};
+  const live={...game,dpr:1.35};
+  portalSign(screen,live,view);
+  portalSign(screen,live,{...view,camX:view.camX-5});
+  assert.equal(made.length,1);
+  assert.equal(calls[0][0],calls[1][0]);
+  assert.notEqual(calls[0][1],calls[1][1]);
+  assert(calls[0].slice(1).every(Number.isInteger));
+  controlPrefs.keys.all.KeyE="KeyF";
+  portalSign(screen,live,view);
+  assert.equal(labels.at(-2),"F");
+  portalSign(screen,{...live,dpr:2},view);
+  assert.equal(made.length,3);
+  assert(made[2].width>made[1].width);
+}finally{
+  controlPrefs.keys.all.KeyE="KeyE";
+  delete globalThis.document;
+}
 console.log("Persistent portal label, viewport edges and interaction range OK");

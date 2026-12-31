@@ -3,7 +3,7 @@ import {vertex} from "./quay-shaders.js";
 import {RISE} from "./quay-geometry.js";
 import {shipFragment,teakFragment,seaFragment,displayFragment} from "./ship-shaders.js";
 import {bakeProbe,bakeLocal} from "./pbr-light.js";
-import {bindKit,bindFinishes,addProps,shipBatches} from "./ship-materials.js";
+import {bindKit,addProps,shipBatches} from "./ship-materials.js";
 import {matchDeck} from "./lobby-plan.js";
 import {makeBattery} from "./ship-battery.js";
 import {makeBloom} from "./ship-bloom.js";
@@ -65,7 +65,7 @@ export async function prepareShipPass(gl){
 }
 
 function makeShipPass(gl,kit,solid,deck,sea,display){
-  const setMaps=bindKit(gl,kit),finishes=bindFinishes(gl,kit.finishes);
+  const {setMaps,finishes,prepareTeak}=bindKit(gl,kit);
   const lobbyGuns=kit.gun&&makeBattery(gl,kit.gun,RISE);
   const matchGuns=kit.matchGun&&makeBattery(gl,kit.matchGun,RISE,matchDeck.battery);
   const gunMaterial=kit.gun&&kit.library.materials.get(kit.gun.name);
@@ -86,7 +86,8 @@ function makeShipPass(gl,kit,solid,deck,sea,display){
   let shadows,batches,battery,duel;
   return {
     lut,bloom,
-    attach(mesh,isMatch){
+    attach(mesh,isMatch,moored=false){
+      if(isMatch||moored)prepareTeak();
       duel=isMatch;
       battery=duel?matchGuns:lobbyGuns;
       return mesh.batches?mesh:shipBatches(addProps(mesh,kit.props),RISE);
