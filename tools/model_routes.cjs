@@ -94,7 +94,7 @@ function field(){
 
 // Encode the four linear channels losslessly. No colour profile or alpha
 // conversion is appropriate for phase, lateral offset and signed distance.
-function writePlan(){
+function encodeField(raw,size){
   function chunk(name,bytes){
     const type=Buffer.concat([Buffer.from(name),bytes]);
     const size=Buffer.alloc(4),crc=Buffer.alloc(4);
@@ -102,16 +102,19 @@ function writePlan(){
     return Buffer.concat([size,type,crc]);
   }
   const header=Buffer.alloc(13);
-  header.writeUInt32BE(N);header.writeUInt32BE(N,4);header[8]=8;header[9]=6;
-  const raw=field(),row=N*4,packed=Buffer.alloc((row+1)*N);
-  for(let y=0;y<N;y++){
+  header.writeUInt32BE(size);header.writeUInt32BE(size,4);header[8]=8;header[9]=6;
+  const row=size*4,packed=Buffer.alloc((row+1)*size);
+  for(let y=0;y<size;y++){
     const o=y*(row+1);packed[o]=1;
     for(let x=0;x<row;x++)packed[o+1+x]=raw[y*row+x]-(x>=4?raw[y*row+x-4]:0);
   }
-  fs.writeFileSync("img/model-map/routes.png",Buffer.concat([
+  return Buffer.concat([
     Buffer.from([137,80,78,71,13,10,26,10]),chunk("IHDR",header),
     chunk("IDAT",deflateSync(packed)),chunk("IEND",Buffer.alloc(0))
-  ]));
+  ]);
+}
+function writePlan(){
+  fs.writeFileSync("img/model-map/routes.png",encodeField(field(),N));
 }
 if(require.main===module)writePlan();
-module.exports={routes,spline,writePlan};
+module.exports={routes,spline,writePlan,encodeField};

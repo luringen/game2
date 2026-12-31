@@ -1,5 +1,9 @@
 # Model Map • graphite paving and basalt walls
 
+This catalogue gives the dimensions of the 4K offline masters. Model Map
+and FFA use [2K runtime files](README.md) with half the width and height
+of each listed world region. The normalized UV coordinates stay the same.
+
 The server supplies the rails, posts, wings and collision footprints.
 Two flat stair approaches serve the central arena. The four outer
 staircases retain their slopes. The client subdivides the walls into
@@ -14,7 +18,7 @@ two original ImageGen paintings `cleft-basalt.png` and `silver-slate.png`
 are each 1254 × 1254. Their overlapping brush impressions use one source
 pixel per texel. The shader adds broader facets from the same fields.
 
-Each row below occupies a full 4096 × 4096 RGBA8 layer of the route array.
+Each row below occupies a full 2048 × 2048 RGBA8 layer of the route array.
 Layer zero remains the lane field. The order follows `wallLayers` in
 [the shader](../../js/model-materials.js). Decode the PNGs with straight
 alpha and no colour conversion to preserve the independent channels.
@@ -33,17 +37,18 @@ the cap, stone and leaf or frost fields. Only the eight lights at the
 base steps use the new lantern. Deck fittings keep their original art.
 The shader decodes the final pigment into linear light before shading.
 
-The five original ImageGen paintings in this folder are 1254 × 1254 pixels. The shipped 4096 × 4096 WebP images use the learned filters in `tools/bake_campaign_sr.cjs`. The two passes for `causeway.png` produce a lossless 2508 × 2508 intermediate and then `slate.webp`. Atlas sheets start at 2048 × 2048 with gutters and use one 2× pass. The table gives pixel sizes before packing and in the finished texture. [The atlas definition](../../js/model-wall-atlas.js) contains the crop origins, masks and destinations.
+The five original ImageGen paintings in this folder are 1254 × 1254 pixels. The 4096 × 4096 WebP masters use the learned filters in `tools/bake_campaign_sr.cjs`. The two passes for `causeway.png` produce a lossless 2508 × 2508 intermediate and then `slate.webp`. Atlas sheets start at 2048 × 2048 with gutters and use one 2× pass. The table gives pixel sizes before packing and in the 4K master. [The atlas definition](../../js/model-wall-atlas.js) contains the crop origins, masks and destinations.
 
 ```sh
 node tools/bake_model_map.cjs slate cooper leaves reefs orrery lumen haven routes
+node tools/pack_model_2k.cjs
 node tools/test_model_map.mjs
 python -B -m unittest test_model_terrain
 ```
 
 The baker derives `relief.webp` from the 4K slate. The linear channels store normal XY and roughness. The 4K route field is calculated directly from the lane plan. Metallic response, occlusion and light emission use the painted colours, face coordinates, geometry and analytic masks in [the material shader](../../js/model-materials.js). There are no separate metallic, AO or emission textures. The linear GGX pass samples sRGB colour and converts to display space once.
 
-| Atlas | Region | Source | Full source | Crop | In game |
+| Atlas | Region | Source | Full source | Crop | Master |
 | --- | --- | --- | --- | --- | --- |
 | reefs | quayCliff | harborbank.png | 1254 × 1254 | 338 × 1254 | 332 × 1232 |
 | reefs | fern | reefs.png | 1254 × 1254 | 627 × 627 | 1254 × 1254 |

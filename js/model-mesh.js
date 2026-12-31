@@ -1186,7 +1186,7 @@ export class ModelRenderer {
     uploadMaterials(gl,program,ctrl.signal).then(()=>{
       if(!ctrl.signal.aborted)this.loaded=true;
     }).catch(error=>{
-      if(!ctrl.signal.aborted)console.warn("Model Map 4K materials unavailable",error);
+      if(!ctrl.signal.aborted)console.warn("Model Map 2K materials unavailable",error);
     }).finally(()=>{
       if(!ctrl.signal.aborted){this.ready=true;this.last=null;this.onLoad?.()}
     });

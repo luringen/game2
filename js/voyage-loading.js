@@ -92,7 +92,7 @@ export function loadingFrame(g){
   job.stage=job.trial?(!job.rift?"Preparing the arena":!job.heroes?"Preparing captains":"Warming up the arena"):
     !job.scenery?"Loading textures and creatures":!job.heroes||!job.satchel?
     "Preparing captains and equipment":!baked?"Building terrain and lighting":"Warming up the island";
-  if(job.model)job.stage=!job.scenery?"Loading 4K materials":job.heroes?"Building terrain":"Preparing heroes";
+  if(job.model)job.stage=!job.scenery?"Loading 2K materials":job.heroes?"Building terrain":"Preparing heroes";
   const progress=Math.min(99,Math.floor(job.progress*100));
   if(progress!==job.reported){
     job.reported=progress;

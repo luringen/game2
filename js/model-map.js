@@ -98,7 +98,7 @@ function panel(g,scene){
     content.append(reset,test);
   }
   const paint=document.createElement("label");
-  paint.innerHTML='<input type="checkbox" name="materials" checked>4K materials';
+  paint.innerHTML='<input type="checkbox" name="materials" checked>2K materials';
   paint.firstChild.onchange=e=>{
     scene.renderer.textured=e.target.checked;
     scene.renderer.last=scene.chart=null;
@@ -108,7 +108,7 @@ function panel(g,scene){
     paint.firstChild.disabled=!scene.renderer.loaded;
     if(!scene.renderer.loaded){
       paint.firstChild.checked=false;
-      paint.lastChild.textContent="4K materials unavailable";
+      paint.lastChild.textContent="2K materials unavailable";
     }
   };
   content.append(paint);

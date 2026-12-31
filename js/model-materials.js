@@ -2,7 +2,7 @@ import {walls} from "./model-wall-atlas.js";
 import {radianceCodec,outputTransform} from "./pbr-shading.js";
 import {driftField,waterfallOffset} from "./model-tide.js";
 
-// Model Map only. The texture samplers decode sRGB; all lighting is linear.
+// Shared by Model Map and FFA. The texture samplers decode sRGB. All lighting is linear.
 export const surface={
   gilt:17,
   floor:0,plain:1,lamp:3,cap:4,brass:5,terrace:6,
@@ -374,7 +374,7 @@ vec3 floorLight(vec3 wood,float relief,vec4 stone){
   return (diffuse*clamp(1.+relief*4.,.75,1.27)+spec)*light.x*1.38;
 }
 // The road field and wall fields are linear RGBA8 data. Channel packing
-// keeps each drawing at full 4096 resolution using a single array sampler.
+// keeps each drawing at full 2048 resolution using a single array sampler.
 // See tools/bake_model_basalt.cjs for the artwork and channel order.
 vec4 wallField(float layer,vec2 p,vec2 dx,vec2 dy){
   return textureGrad(routes,vec3(p,layer),dx*.71,dy*.71);
@@ -903,12 +903,21 @@ void main(){
   color=painted?vec4(encodeLight(rgb),sea?0.:opacity):vec4(display(rgb),opacity);
 }`;
 
-// Keep native mip level zero on every preset. Preserve cutout alpha.
+// Model Map and FFA share the same 2K base level on every preset.
+const size=2048,levels=1+Math.log2(size);
 export const assets=["parquet","admiralty","lumen","cooper","routes","biomes","basalt","salon","reefs","ocean",
   "slate","reliefMap","leaves","orrery","crest","haven"];
 // The gate pass reserves two combined units outside the terrain's sixteen.
 export const portalAssets=["tidalArch","tidalSill"];
 export const wallLayers=["blocks","crowns","carving","mineral","lantern"];
+export function materialFile(name){
+  if(wallLayers.includes(name))return "basalt-"+name+".png";
+  if(name==="routes")return "routes.png";
+  return name==="reliefMap"?"relief.webp":name+".webp";
+}
+export function materialPath(name){
+  return (portalAssets.includes(name)?"":"2k/")+materialFile(name);
+}
 const cutouts=new Set(["lumen","cooper","reefs","biomes","leaves","orrery","crest","haven",...portalAssets]);
 const repeated=new Set(["parquet","reliefMap","slate","basalt","ocean"]);
 async function encode(worker,bitmap,signal,cutout){
@@ -927,7 +936,7 @@ export async function uploadMaterials(gl,program,signal){
   // Bind the array sampler before the first untextured frame. A sampler2D
   // and a sampler2DArray cannot share the default texture unit.
   gl.uniform1i(gl.getUniformLocation(program,"routes"),assets.indexOf("routes"));
-  if(gl.getParameter(gl.MAX_TEXTURE_SIZE)<4096)throw Error("4K textures unavailable");
+  if(gl.getParameter(gl.MAX_TEXTURE_SIZE)<size)throw Error("2K textures unavailable");
   const bptc=gl.getExtension("EXT_texture_compression_bptc");
   const af=gl.getExtension("EXT_texture_filter_anisotropic");
   const anisotropy=af?Math.min(8,gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):1;
@@ -942,16 +951,13 @@ export async function uploadMaterials(gl,program,signal){
     // Fetch compressed bytes together, decode only one bitmap at a time.
     const names=[...assets,...portalAssets];
     const files=await Promise.all([...names,...wallLayers].map(async name=>{
-      const file=wallLayers.includes(name)?"basalt-"+name+".png":
-        name==="routes"?"routes.png":name==="reliefMap"?"relief.webp":name+".webp";
-      const url=new URL("../img/model-map/"+file,import.meta.url);
+      const url=new URL("../img/model-map/"+materialPath(name),import.meta.url);
       if(versions[name])url.search="?walls="+versions[name];
       const response=await fetch(url,{signal});
       if(!response.ok)throw Error("Missing "+name);
       return response.blob();
     }));
     for(const [i,name] of names.entries()){
-      const size=i<assets.length?4096:2048;
       const blob=files[i];
       // Phase, distance, normals and roughness must bypass sRGB conversion,
       // premultiplication and the luminance-optimised colour compressor.
@@ -975,15 +981,14 @@ export async function uploadMaterials(gl,program,signal){
       const target=name==="routes"?gl.TEXTURE_2D_ARRAY:gl.TEXTURE_2D;
       gl.bindTexture(target,gl.createTexture());
       if(name==="routes"){
-        // Upload the PNG data without sRGB conversion, premultiplication,
-        // colour compression or a reduction in source resolution.
-        gl.texStorage3D(target,13,gl.RGBA8,size,size,1+wallLayers.length);
+        // All six layers contain independent linear channels, packed offline.
+        gl.texStorage3D(target,levels,gl.RGBA8,size,size,1+wallLayers.length);
         for(let layer=0;layer<=wallLayers.length;layer++){
           if(layer>0)bitmap=await createImageBitmap(files[names.length+layer-1],
             {premultiplyAlpha:"none",colorSpaceConversion:"none"});
           if(signal.aborted){bitmap.close();return}
           if(bitmap.width!==size||bitmap.height!==size){
-            bitmap.close();throw Error("Expected 4K wall field "+layer);
+            bitmap.close();throw Error("Expected 2K wall field "+layer);
           }
           gl.activeTexture(gl.TEXTURE0+i);
           gl.texSubImage3D(target,0,0,0,layer,size,size,1,gl.RGBA,gl.UNSIGNED_BYTE,bitmap);
@@ -996,7 +1001,7 @@ export async function uploadMaterials(gl,program,signal){
             packed.data.subarray(start,start+stride));
         }
       }else{
-        gl.texStorage2D(gl.TEXTURE_2D,1+Math.log2(size),linear?gl.RGBA8:gl.SRGB8_ALPHA8,size,size);
+        gl.texStorage2D(gl.TEXTURE_2D,levels,linear?gl.RGBA8:gl.SRGB8_ALPHA8,size,size);
         gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,bitmap);
         gl.generateMipmap(gl.TEXTURE_2D);
       }

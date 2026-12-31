@@ -7,7 +7,7 @@ import {editorEntry,localEditorLink} from "../js/model-zones.js";
 import {terrainMesh,coverOutline} from "../js/model-mesh.js";
 import {reachSync} from "../js/maelstrom.js";
 import {readFileSync} from "node:fs";
-import {surface,assets,portalAssets,maxLights,wallLayers} from "../js/model-materials.js";
+import {surface,assets,portalAssets,maxLights,wallLayers,materialPath} from "../js/model-materials.js";
 import {walls,retained} from "../js/model-wall-atlas.js";
 import {routes,spline} from "./model_routes.cjs";
 import {portalFrames,portalLayers,gatePart} from "../js/model-portal.js";
@@ -84,19 +84,18 @@ for(const first of [0,255]){
 
 assert.deepEqual(wallLayers,["blocks","crowns","carving","mineral","lantern"]);
 for(const name of [...assets,...portalAssets,...wallLayers]){
-  const filename=wallLayers.includes(name)?"basalt-"+name+".png":
-    name==="routes"?"routes.png":name==="reliefMap"?"relief.webp":name+".webp";
+  const filename=materialPath(name);
+  const size=2048;
   const file=readFileSync(new URL("../img/model-map/"+filename,import.meta.url));
   if(filename.endsWith(".png")){
     assert.equal(file.toString("ascii",1,4),"PNG");
-    assert.equal(file.readUInt32BE(16),4096,filename);
-    assert.equal(file.readUInt32BE(20),4096,filename);
+    assert.equal(file.readUInt32BE(16),size,filename);
+    assert.equal(file.readUInt32BE(20),size,filename);
     assert.equal(file[24],8,"8-bit samples in "+filename);
     assert.equal(file[25],6,"Four independent RGBA channels in "+filename);
     continue;
   }
   assert.equal(file.toString("ascii",8,16),"WEBPVP8X");
-  const size=portalAssets.includes(name)?2048:4096;
   assert.equal(file.readUIntLE(24,3)+1,size,name+" width");
   assert.equal(file.readUIntLE(27,3)+1,size,name+" height");
   assert.equal(!!(file[20]&16),["lumen","cooper","reefs","biomes","leaves","orrery","crest","haven",...portalAssets].includes(name),name+" alpha");

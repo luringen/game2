@@ -1,9 +1,19 @@
-# Model Map materials
+# Model Map and FFA materials
+
+Both modes load 23 materials at 2048 × 2048 on every preset. After
+rebuilding the masters, run `node tools/pack_model_2k.cjs` from the root
+with Node 22.2+, Chrome and playwright-core, then `node tools/test_model_map.mjs`.
+Ship the 21 generated files in `img/model-map/2k`. The two existing portal
+images already have the right size. Only the offline tool reads the 4K
+masters. It halves each axis and filters each packed PNG channel independently
+to preserve geometry data even where the fourth channel is zero.
+
+### Source art and offline masters
 
 The [atlas catalogue](meridian.md) records the packed regions for the
 arena, walls and coast. The [previous catalogue](walls.md)
 documents the earlier district paintings. The palms come from
-`img/harbor/Emerald_Palms.png`. The other originals live here. The runtime
+`img/harbor/Emerald_Palms.png`. The other originals live here. The master
 colour images in `img/model-map` use learned super-resolution to reach
 4096 × 4096 for world materials and 2048 × 2048 for portal layers.
 Model Map draws the hand-painted gates in a separate pass and shares
@@ -26,9 +36,10 @@ Run `node tools/bake_model_map.cjs tidalArch tidalSill lumen`
 to rebuild the gates and coastal planting. The four PNG originals are
 1254 × 1254. Each gate painting uses one learned pass to reach 2048 × 2048.
 The two coastal paintings share the existing 2048 × 2048 lumen master.
-The table gives the packed sizes after its learned 2× pass.
+The tables give the master sizes after reconstruction. Divide world
+region dimensions by two for the game. Portal region sizes are unchanged.
 
-| Original | Layer | Source region, px | Runtime region, px |
+| Original | Layer | Source region, px | Master region, px |
 | --- | --- | --- | --- |
 | tidalArch | North arch | 1254 × 1254 | 2048 × 2048 |
 | tidalSill | Side and south coping and inlay | 1254 × 1254 | 2048 × 2048 |
@@ -55,7 +66,7 @@ shadow and the fade from mist to clear paving all follow this field.
 Each district has a diamond court, two walled camps and planted beds.
 Paths end at a stair, a portal or another lane. Both data maps use linear RGBA8 and bypass BC7.
 
-| Painting | Retained source region, px | Runtime image, px | Use |
+| Painting | Retained source region, px | Master image, px | Use |
 | --- | --- | --- | --- |
 | parquet | 1052 × 1049 | 4096 × 4096 | Indoor galleries and corner terraces |
 | admiralty | 1254 × 1254 | 4096 × 4096 | Panel, lamp, cap, timber and stair atlas |
@@ -78,15 +89,15 @@ Paths end at a stair, a portal or another lane. Both data maps use linear RGBA8 
 | ocean | 1061 × 1148 | 4096 × 4096 | Two moving wave layers and shore foam |
 
 Reefs keeps two 627 × 627 foliage cells and leaves keeps four. Each
-occupies 1254 × 1254 pixels in-game. The biomes atlas uses a 2508 × 2508
+occupies 1254 × 1254 pixels in the master. The biomes atlas uses a 2508 × 2508
 master with four 1254 × 1254 paintings. A single learned pass produces
 2048 × 2048 per district. The older round beds are archived in biomes.png.
 The admiralty atlas contains a
-908 × 589 panel (2966 × 1925 in-game), a 163 × 586 lantern (532 × 1913),
+908 × 589 panel (2966 × 1925 in the master), a 163 × 586 lantern (532 × 1913),
 a 148 × 124 cap (483 × 406) and a 1179 × 621 timber panel (3850 × 2028).
 The globe and lantern in orrery use 418 × 745 and 261 × 702 regions
-(836 × 1490 and 522 × 1404 in-game). The crest
-and compass drape measure 2896 × 2172 and 4096 × 1324 in the game.
+(836 × 1490 and 522 × 1404 in the master). The crest
+and compass drape measure 2896 × 2172 and 4096 × 1324 in the master.
 The two northern bases share the transparent [windrose painting](windrose.png)
 generated from the player's reference. The bake packs it at 2048 × 662
 before the learned 2× reconstruction. Each side
@@ -97,20 +108,21 @@ which uses the entire 1254 × 1254 sedge sheet. The cask occupies
 [1774 × 887 tidefire painting](tidefire.png). The 920 × 636 brazier and
 712 × 562 relief occupy 1840 × 1272 and 1424 × 1124 pixels after the
 same 2× reconstruction. Haven retains a 627 × 297
-pennant (1254 × 594 in-game).
+pennant (1254 × 594 in the master).
 Dimensions are rounded from UV bounds. The packed wall, coast and court
 regions are listed in [meridian.md](meridian.md).
 
+### Runtime cost
+
 The renderer reads color in sRGB, shades in linear light and encodes once
-for the display. World textures have 13 mip levels and portal textures
-have 12. Both support up to 8× anisotropy.
+for the display. All textures have 12 mip levels and support up to 8× anisotropy.
 A worker compresses colour and cutout alpha to BC7 on compatible devices.
 It prioritises coverage along cutout edges and alpha-weights the mip colours.
-The fallback uses SRGB8_ALPHA8. The 23 files total about 83.1 MiB.
-The five basalt layers account for 42.0 MiB of those files and 426.7 MiB
-of GPU memory with all 13 mip levels. They bypass BC7 at every quality
-setting. Including the other map textures this takes approximately 907 MiB
-with BC7 support or 1835 MiB without it, excluding framebuffers. The F6 panel
+The fallback uses SRGB8_ALPHA8. The 23 files total 27.6 MiB, down from
+83.1 MiB. The six packed PNG layers and linear relief map bypass BC7.
+Including all mip levels, these 23 textures need about 235 MiB with BC7
+or 491 MiB without it, down from 907 MiB or 1835 MiB respectively.
+This estimate excludes framebuffers and driver overhead. The F6 panel
 can switch to grey geometry. No surface affects the physics or map data.
 
 ### Lighting and comparison view
