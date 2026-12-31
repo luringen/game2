@@ -78,7 +78,7 @@ export async function shutters(host,swap){
     sfx.sealMotion("sealed",pulse).catch(err=>console.warn("Seal sound unavailable",err));
     const hint=document.createElement("span");
     hint.className="gate-status";
-    hint.textContent="Loading lobby...";
+    hint.textContent="Loading Practice Range...";
     gate.prepend(hint);
     await Promise.all([pulse.finished,painted().then(swap).then(painted)]);
     hint.remove();

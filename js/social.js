@@ -1,4 +1,4 @@
-import {contactRequest} from "./net.js";
+import {contactRequest,menuSend} from "./net.js";
 import {showPortPanel} from "./port.js";
 import {captainFace} from "./picker.js";
 
@@ -11,8 +11,9 @@ export function socialMenu(game,canvas){
   let owner,saved=[],links=[],matches=[],offer,signature,visible=false,account,crew=[],timer,next=0;
   let guest=true,changed=()=>{};
   const choosing=()=>!el("picker").hidden&&!el("lobby").classList.contains("hidden");
+  let practicing=[];
   const roster=()=>visible?game.fighters:crew;
-  const party=(action,id)=>game.net.send({t:"party",action,id});
+  const party=(action,id)=>visible?game.net.send({t:"party",action,id}):menuSend({t:"party",action,id});
   const feedback=msg=>el("friend-feedback").textContent=msg;
   const fetchList=()=>{
     next=performance.now()+12000;
@@ -27,10 +28,11 @@ export function socialMenu(game,canvas){
   function friends(){
     const list=guest?saved.map(name=>{
       const player=roster().find(p=>norm(p.name)===norm(name));
-      return {name,player,status:player?"In lobby":"Offline",key:player?.look.key};
+      const range=practicing.find(p=>norm(p.name)===norm(name));
+      return {name,player,status:player&&!visible?"Main menu":player||range?"Practice Range":"Offline",key:(player||range)?.look.key};
     }):links.filter(f=>f[1]==="friend").map(([name,,status="Offline",key,id])=>{
-      const player=visible&&id?game.fighters.find(p=>p.id===id):null;
-      return {name,status,key,player};
+      const player=roster().find(p=>p.id===id||(!visible&&p.registered&&norm(p.name)===norm(name)));
+      return {name,status:player&&!visible?"Main menu":status,key:player?.look.key||key,player};
     });
     return list.sort((a,b)=>Number(b.status!=="Offline")-Number(a.status!=="Offline")||a.name.localeCompare(b.name));
   }
@@ -69,9 +71,9 @@ export function socialMenu(game,canvas){
   }
   function render(){
     if(!dialog.open)return;
-    const me=game.player,group=visible?me.party||[me.id]:[],players=roster();
+    const players=roster(),me=visible?game.player:crew.find(p=>p.isPlayer);
+    const group=me?.party?.length?me.party:me?[me.id]:[];
     const members=section("party-members","Party",group.length+" / 4");
-    if(!visible)members.textContent="Enter the lobby to send party invitations.";
     if(offer&&visible){
       const reply=accept=>{party(accept?"accept":"decline",offer.id);offer=null;render()};
       row(members,offer.name,"Invited you",[["Join",()=>reply(true)],["Decline",()=>reply(false)]]);
@@ -79,11 +81,14 @@ export function socialMenu(game,canvas){
     for(const id of group){
       const f=players.find(f=>f.id===id);
       row(members,f?.name||"Away",f?f.look.name:"In match",
-        id===me.id&&group.length>1?[["Leave",()=>party("leave")]]:[],f?.look.key,f?.skin);
+        id===me.id&&group.length>1&&!me.queued?[["Leave",()=>party("leave")]]:[],f?.look.key,f?.skin);
     }
     function invite(f){
-      if(!visible||!f||f.isPlayer||f.party?.length||group.length>=4)return [];
-      return [["Invite",()=>{party("invite",f.id);feedback("Party invitation requested for "+f.name+".")}]];
+      if(!f||f.isPlayer)return [];
+      const actions=visible?[]:[["Message",()=>{dialog.close();game.whisper(f.id)}]];
+      if(!f.party?.length&&!f.grouped&&!f.queued&&!me?.queued&&group.length<4)
+        actions.push(["Invite",()=>{party("invite",f.id);feedback("Party invitation requested for "+f.name+".")}]);
+      return actions;
     }
     const query=norm(input.value),known=new Set(links.map(f=>norm(f[0])));
     const results=section("friend-search","Search");
@@ -117,7 +122,7 @@ export function socialMenu(game,canvas){
       row(local,name,"",[["Request",()=>request(name)],["Remove",()=>save(saved.filter(n=>n!==name))]]);
     }
     local.hidden=local.childElementCount===1;
-    const others=section("other-players","In the lobby");
+    const others=section("other-players",visible?"Practice Range":"Main menu");
     for(const f of players){
       if(f.isPlayer||list.some(friend=>friend.player===f||norm(friend.name)===norm(f.name)))continue;
       const extra=known.has(norm(f.name))?[]:[[guest?"Save":"Add",()=>request(f.name)]];
@@ -160,13 +165,14 @@ export function socialMenu(game,canvas){
   dialog.onpointerdown=e=>e.stopPropagation();
   return {
     account(name,isGuest,onChange){
-      account=name;guest=isGuest;changed=onChange;crew=[];links=[];saved=[];offer=null;
+      account=name;guest=isGuest;changed=onChange;crew=[];practicing=[];links=[];saved=[];offer=null;
       owner=guest&&/^Guest-[\da-f]{6}$/i.test(name)?"dreadwake-guest-friends":"dreadwake-friends-"+norm(name);
       try{saved=JSON.parse(localStorage.getItem(owner)||"[]").filter(s=>typeof s==="string")}catch{}
       form.querySelector("button").textContent=guest?"Save name":"Add friend";
       input.maxLength=guest?32:16;
       fetchList();
     },
+    range(players){practicing=players;changed()},
     roster(players){crew=players;if(!visible){render();changed()}},
     friends,show,refresh:fetchList,
     incoming:()=>links.filter(f=>f[1]==="received").length+(offer?1:0),

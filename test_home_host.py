@@ -143,7 +143,7 @@ class HomeServer(unittest.IsolatedAsyncioTestCase):
             second.update(room=server.HUB_CODE, id="42")
             room = {"players":{"42":{"look":"siren"}}}
             with patch.dict(server.rooms, {server.HUB_CODE:room,"match":room}, clear=True):
-                self.assertEqual((await message(again, "list"))["links"][0][2:], ["In lobby","siren","42"])
+                self.assertEqual((await message(again, "list"))["links"][0][2:], ["Practice Range","siren","42"])
                 second["room"]="match"
                 self.assertEqual((await message(again, "list"))["links"][0][2:], ["In match","siren",None])
         self.assertEqual((await message(again, "list"))["links"], [["Captain","friend"]])

@@ -1,5 +1,6 @@
 import {installScenery} from "./citadel.js";
-import {watchBriefing} from "./net.js";
+import {watchBriefing,snapshotFormat} from "./net.js";
+import {matchmaking} from "./matchmaking.js";
 import {rankOf,ranks,rankScore,accountProgress} from "./ranks.js";
 import {captainFace} from "./picker.js";
 
@@ -46,7 +47,7 @@ export async function preparePort(game,saloon){
   }catch(e){
     failed=true;
     console.warn(e);
-    status.textContent="Lobby unavailable. Check WebGL2 and your connection.";
+    status.textContent="Practice Range unavailable. Check WebGL2 and your connection.";
     root.querySelector("small").hidden=true;
     const button=root.querySelector("button");
     button.hidden=false;button.onclick=()=>location.reload();
@@ -73,6 +74,7 @@ export function portMenu(game,social,options){
   const panel=()=>root.querySelector("dialog[open]");
   const settings=()=>{panel()?.close();options.settings()};
   let guest,name,live=false,refresh,lastRecords,timer,lastList;
+  const queue=matchmaking(game,social,options,hide);
   for(const node of document.querySelectorAll(".wordmark")){
     node.innerHTML='<svg aria-hidden="true" viewBox="0 0 80 86" fill="currentColor"><path d="M40 1Q39 9 28 24Q22 34 31 43L40 39L49 43Q58 34 52 24Q41 9 40 1ZM3 34Q8 47 29 51L40 84L51 51Q72 47 77 34L56 40L51 47L40 44L29 47L24 40ZM27 17Q12 26 19 36L24 38Q19 27 27 17ZM53 17Q68 26 61 36L56 38Q61 27 53 17ZM16 52L26 57L31 72ZM64 52L54 57L49 72Z"/></svg>Dreadwake';
   }
@@ -151,7 +153,8 @@ export function portMenu(game,social,options){
     root.classList.toggle("live",live);
     el("switch-hero").hidden=!live;
     el("leave-lobby").hidden=!live;
-    enter.textContent=live?"Resume lobby":"Enter lobby";
+    enter.lastChild.textContent=live?"Resume Practice Range":"Practice Range";
+    queue.show(live);
     const heading=root.querySelector("h1");
     heading.title=heading.textContent=name;
     root.classList.toggle("guest",guest);
@@ -161,7 +164,7 @@ export function portMenu(game,social,options){
       if(!guest)game.net.send({t:"stats"});
     }else refresh();
     friends();
-    root.showModal();enter.focus({preventScroll:true});
+    root.showModal();(live?enter:el("find-match")).focus({preventScroll:true});
     clearInterval(timer);
     timer=setInterval(()=>{if(live)friends();else refresh()},live?1000:15000);
   }
@@ -177,6 +180,8 @@ export function portMenu(game,social,options){
   root.oncancel=e=>{
     e.preventDefault();
     if(panel())panel().close();
+    else if(!el("match-search").hidden&&!el("match-search").querySelector("button").hidden)
+      el("match-search").querySelector("button").click();
     else if(live)hide();
   };
   root.addEventListener("keydown",event=>{
@@ -185,29 +190,30 @@ export function portMenu(game,social,options){
     panel().close();
   });
   root.onpointerdown=e=>e.stopPropagation();
-  enter.onclick=()=>{hide();if(!live)options.pick()};
+  enter.onclick=()=>{hide();if(!live)queue.pick(false)};
   el("model-map").onclick=()=>{
     hide();
     if(live)game.net.send({t:"mode",mode:"model",direct:true});
-    else options.pick(true);
+    else queue.pick(true);
   };
-  el("leave-lobby").onclick=()=>game.net.send({t:"leave_lobby"});
+  el("leave-lobby").onclick=()=>game.net.send({t:"leave_lobby",menu:true,snapshots:snapshotFormat()});
   el("switch-hero").onclick=()=>{hide();options.changeHero()};
   el("career").onclick=()=>options.records();
   el("show-crew").onclick=el("manage-mates").onclick=()=>social.show();
   el("add-mate").onclick=()=>social.show(true);
   el("port-options").onclick=settings;
-  el("sign-out").onclick=()=>{hide();options.signOut(live)};
+  el("sign-out").onclick=()=>{hide();queue.reset();options.signOut(live)};
   el("social").addEventListener("close",()=>{if(root.open)friends()});
   return {
     login(label,isGuest,{skipMenu=false}={}){
       guest=isGuest;name=label;lastRecords=null;
+      queue.reset();
       social.account(name,guest,friends);
       refresh=watchBriefing(({crew,records})=>{
-        social.roster(crew.map(([name,key])=>({name,look:options.looks[key]??options.looks.jarl})));
+        social.range(crew.map(([name,key])=>({name,look:options.looks[key]??options.looks.jarl})));
         if(records){update(records);options.update(records)}
         if(root.open)friends();
-      },()=>{clearInterval(timer);options.lost()},game.contacts);
+      },()=>{clearInterval(timer);queue.reset();options.lost()},game.contacts,queue.receive);
       update();
       if(!skipMenu)show(false);
     },

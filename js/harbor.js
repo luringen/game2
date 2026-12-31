@@ -228,11 +228,11 @@ export function portHud(c,h,w,height){
     if(!h.touch){
       c.save();c.translate(span/2,high+34);const zoom=Math.min(1.12,span/184);
       c.scale(zoom,zoom);
-      for(const [key,name,dx] of [[mappedLabel(h.player?.look.key,"KeyM"),"MAP",-53],["L","LOBBY",53]]){
-        plaque(c,dx-48,-14,96,28,12);
-        caption(c,key,dx-25,1,Math.min(18,45/key.length),"#ffc46a");
-        c.fillStyle="#a88759";c.fillRect(dx-10,-9,1,18);
-        caption(c,name,dx+15,1,12,"#fff8e4");
+      for(const [key,name,x,width] of [[mappedLabel(h.player?.look.key,"KeyM"),"MAP",-104,70],["L","PRACTICE RANGE",-29,134]]){
+        plaque(c,x,-14,width,28,12);
+        caption(c,key,x+16,1,Math.min(16,35/key.length),"#ffc46a");
+        c.fillStyle="#a88759";c.fillRect(x+29,-9,1,18);
+        caption(c,name,x+(width+25)/2,1,name==="MAP"?11:9,"#fff8e4");
       }
       c.restore();
     }

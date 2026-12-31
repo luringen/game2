@@ -33,7 +33,7 @@
   position:absolute;top:48.9%;left:5.3%;translate:0 -50%;
   display:grid;width:14.25em;gap:.62em;
 }
-#port-menu > nav button,#port-menu #board-ship {
+#port-menu > nav button,#port-menu #find-match {
   --angle:polygon(10% 0,100% 0,90% 100%,0 100%);
   display:flex;align-items:center;justify-content:flex-start;width:100%;height:2.05em;padding:0 0 0 1.65em;gap:1em;
   font:italic 700 1.36em/1 var(--heading);letter-spacing:.083em;text-transform:uppercase;white-space:nowrap;
@@ -49,15 +49,15 @@
 #port-menu > nav button:is(:hover,:focus-visible)::before {background:var(--aqua)}
 #port-menu > nav button:is(:hover,:focus-visible)::after {background:linear-gradient(100deg,#04727f,#06202e)}
 #port-menu > nav button svg {color:#f0d7b5;stroke-width:2}
-#port-menu #board-ship {
+#port-menu #find-match {
   height:2.14em;margin-bottom:.3em;justify-content:center;gap:.95em;padding:0 0 0 .4em;
   color:var(--ivory);font-size:1.39em;background:var(--aqua);clip-path:var(--angle);
 }
-#port-menu #board-ship::before {
+#port-menu #find-match::before {
   inset:var(--px) var(--px) var(--px) .29em;clip-path:inherit;
   background:linear-gradient(120deg,#015159,#092737 63%,#00535d);box-shadow:inset 0 0 .74em #09ecec70;
 }
-#port-menu #board-ship::after {background:currentColor}
+#port-menu #find-match::after {background:currentColor}
 #port-menu.live > nav {width:17em}
 /* Keep the portal above the account and friends panels. */
 #port-menu aside {position:absolute;right:3.2%;bottom:4%;width:33.7em;display:grid;gap:1.15em}
@@ -142,7 +142,7 @@ body:has(#records[open]) #port-menu .tide-track {width:100%;border:1px solid #71
 @media(max-height:650px){#port-menu aside{font-size:min(1em,1.48dvh)}}
 @media(max-aspect-ratio:6/5){
   #port-menu {font-size:1.586vw}
-  #port-menu #board-ship {font-size:1.5em}
+  #port-menu #find-match {font-size:1.5em}
   #port-menu .wordmark {font-size:4.2em}
   .quick-actions {font-size:2.35vw}
 }
@@ -151,7 +151,7 @@ body:has(#records[open]) #port-menu .tide-track {width:100%;border:1px solid #71
   #port-menu .wordmark {font-size:7vw;left:5%}
   #port-menu > nav,#port-menu.live > nav {translate:none;position:relative;top:auto;left:auto;margin:22vw 5vw 2em;width:90vw;display:grid;grid-template-columns:1fr 1fr}
   #port-menu > nav button:not(.launch) {font-size:max(15px,2em);width:100%;padding-left:1em;min-height:40px}
-  #port-menu #board-ship {grid-column:span 2;font-size:8vw;min-height:54px}
+  #port-menu #find-match {grid-column:span 2;font-size:8vw;min-height:54px}
   #port-menu aside {position:relative;bottom:auto;right:auto;margin:0 5vw;width:90vw;font-size:min(3vw,1.5dvh)}
   .quick-actions {font-size:4vw}
   #port-menu .vista {position:fixed}
@@ -169,12 +169,12 @@ body:has(#records[open]) #port-menu .tide-track {width:100%;border:1px solid #71
     position:absolute;inset:1dvh 2vw auto;margin:0;width:96vw;translate:none;
     grid-template-columns:repeat(3,1fr);gap:4px;
   }
-  #port-menu:has(> dialog[open]) > nav :is(button,#board-ship) {
+  #port-menu:has(> dialog[open]) > nav :is(button,#find-match) {
     grid-column:auto;margin:0;font-size:clamp(12px,3.35vw,18px);
     padding:0;gap:0;justify-content:center;min-height:36px;height:7dvh;
   }
   #port-menu:has(> dialog[open]) > nav button svg,
-  #port-menu:has(> dialog[open]) #board-ship::after {display:none}
+  #port-menu:has(> dialog[open]) #find-match::after {display:none}
   #port-menu > :is(#records,#social) {
     inset:max(17dvh,84px) 0 0;margin:auto;max-width:96vw;
     max-height:min(81dvh,100dvh - 90px);font-size:clamp(10px,2.7vw,14px);

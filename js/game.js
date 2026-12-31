@@ -1900,6 +1900,7 @@ export class Game {
     this.resetPacks();
     this.fighters = (msg.players || []).map((p) => this.fighterFromNet(p, p.id === msg.id));
     this.player = this.fighters.find((f) => f.id === msg.id) || null;
+    if(this.player)this.player.party=msg.party;
 
     const place = msg.place === "arena" ? "arena" : "hub";
     const mode = msg.mode || "dm";
@@ -2059,6 +2060,7 @@ export class Game {
     }
     if(msg.t==="rating"){if(this.victory)this.victory.rating=msg;return}
     if(msg.t==="party")return this.partyOffer?.(msg);
+    if(msg.t==="search")return this.searchUpdate?.(msg);
     if(msg.t==="contacts")return this.contacts?.(msg);
     if(msg.t==="stats")return this.records?.(msg);
     if(msg.t==="special")return specialFx(this,msg);
@@ -2135,10 +2137,11 @@ export class Game {
     }
   }
 
-  say(text) {
+  say(text,channel="room") {
     const clean = String(text || "").replace(/\s+/g, " ").trim().slice(0, 80);
     if (!clean || this.phase !== "play") return;
-    if (this.online && this.net) this.net.send({ t: "say", text: clean });
+    if (this.online && this.net) this.net.send({ t: "say", text: clean,
+      ...(["room","party"].includes(channel)?{channel}:{channel:"whisper",id:channel}) });
     else this.showSay(this.player, this.player?.name || "", clean);
   }
 
@@ -2153,6 +2156,13 @@ export class Game {
     if (!text) return;
     const name = String(msg.name || "").slice(0, 16);
     const fighter = this.fighters.find((f) => f.id === msg.id);
+    if(msg.channel){
+      const to=this.fighters.find(f=>f.id===msg.to);
+      const label=msg.channel==="party"?"[Party] "+name:msg.channel==="whisper"?
+        (msg.id===this.netId?"[To] "+(to?.name||"Captain"):"[From] "+name):"Chat";
+      this.showSay(null,label,text);
+      return;
+    }
     this.showSay(fighter, name || fighter?.name || "", text);
   }
 
@@ -2183,7 +2193,7 @@ export class Game {
         if (f.isPlayer) this.player = f;
       }
       f.rating=p.rating;
-      f.party=p.party;
+      if(msg.match?.phase==="hub"||p.party)f.party=p.party;
       const portalHop=msg.match?.port?.phase==="islands"&&f.life!==p.life&&
         msg.match.port.ships.some(s=>s.id===p.id&&s.portalLife===p.life);
       if(crossing||(msg.match?.port&&f.life!==p.life)){
@@ -3814,7 +3824,9 @@ export class Game {
     for(const p of this.particles){
       if(Math.abs(p.x-view.camX)<halfW+32&&Math.abs(p.y-view.camY)<combatView.halfH+32)drawParticle(ctx,p);
     }
-    const actors = this.fighters.filter((f) => f.respawn <= 0&&(f.isPlayer||!f.hero?.hidden))
+    // A direct match may be the first time any hero rig has been requested.
+    // Warm up the map under the loading screen until the roster is ready.
+    const actors = this.loading&&!this.loading.heroes?[]:this.fighters.filter((f) => f.respawn <= 0&&(f.isPlayer||!f.hero?.hidden))
       .sort((a, b) => Number(!!b.monster) - Number(!!a.monster) || a.y - b.y);
     const plates=this.phase==="play"&&(this.place==="hub"||this.port&&!this.port.locked)?this.captainHUD.begin(this):null;
     battleArt(ctx,this,combatView,plates);

@@ -12,6 +12,7 @@ import re
 import zlib
 from functools import lru_cache
 import heroes, harbor, combat
+from matchmaking import Matchmaker
 from ship_layout import (CABIN, DECK, SHIP, SHIP_PLANES, SHIP_BASES, CAPTAINS_VAULT,
                          CABIN_COVER, DECK_COVER, DECK_NO_HOOK)
 import sys
@@ -537,6 +538,8 @@ TYPES = {
 
 rooms = {}
 active_sessions = {}
+menu_players = {}
+ffa = Matchmaker(MATCH_SIZE)
 PUBLIC_IP = ""
 LAN_IP = "127.0.0.1"
 PORT_OPEN = False
@@ -1189,7 +1192,8 @@ def room_members(room):
     return room["players"] | room["joining"] if room.get("joining") else room["players"]
 
 
-async def remove_player(code, pid):
+async def remove_player(code, pid, keep_party=False):
+    cancel_search(pid)
     room = rooms.get(code)
     if not room:
         return
@@ -1212,7 +1216,8 @@ async def remove_player(code, pid):
     player = room["players"].pop(pid, None)
     if player is None:
         return
-    leave_party(player)
+    if not keep_party:
+        leave_party(player)
     print(f"{player['name']} left {code}", flush=True)
     task = player.get("pump")
     if task:
@@ -1402,38 +1407,38 @@ def selected_skin(msg):
     return skin if skin and msg.get("skin")==skin else ""
 
 
-async def on_hello(session, writer, msg, host):
-    if session["id"]:
-        return
-    if msg.get("heroProtocol")!=HERO_PROTOCOL:
-        await send_json(writer,dict(t="error",msg="Game version changed. Reload this page before joining."))
-        return
-    name=session.get("account")
-    special=msg.get("special")
-    if msg.get("look") not in LOOKS or not name or not isinstance(special,str) or special not in SPECIALS:
-        return
-    if any((not q.get("bot") or q.get("absent")) and q["name"].casefold()==name.casefold() and
-           bool(q.get("session",{}).get("user"))==bool(session.get("user"))
-           for r in rooms.values() for q in room_members(r).values()):
-        await send_json(writer,dict(t="error",msg="Account already playing."))
-        return
-    code=HUB_CODE
-    room=below_deck()
-    spot=hub_spawn(room)
-    pid=secrets.token_hex(8)
-    player=new_player(room,pid,name,spot,look=msg["look"])
-    player.update(session=session,special=special,skin=selected_skin(msg),resume=secrets.token_urlsafe(32))
-    player.update(writer=writer, queue=Outbox(deflate=TUNNEL and msg.get("snapshots") == "zlib1"))
-    player["pump"] = asyncio.create_task(pump(player))
+def already_playing(session):
+    return any((not q.get("bot") or q.get("absent")) and q["name"].casefold()==session["account"].casefold() and
+               bool(q.get("session",{}).get("user"))==bool(session.get("user"))
+               for r in rooms.values() for q in room_members(r).values())
+
+
+def board(session, writer, msg, code, room, spot):
+    pid=session.pop("menu_id",None) or secrets.token_hex(8)
+    peer=menu_players.pop(pid,None)
+    player=new_player(room,pid,session["account"],spot,look=msg["look"])
+    player.update(session=session,special=msg.get("special","hand"),skin=selected_skin(msg),resume=secrets.token_urlsafe(32))
+    if peer:
+        player.update(queue=peer["queue"],pump=peer["pump"],writer=writer,party=peer.get("party"))
+        # The pump checks this object on cancellation, including leave_lobby.
+        peer.clear()
+        peer.update(player)
+        player=peer
+    else:
+        player.update(writer=writer, queue=Outbox(deflate=TUNNEL and msg.get("snapshots") == "zlib1"))
+        player["pump"] = asyncio.create_task(pump(player))
     room["players"][pid] = player
-    session["id"] = pid
-    session["room"] = code
+    session.update(id=pid,room=code)
+    return player
+
+
+def welcome(player,room,host):
     origin = share_origin(host)
     enqueue(player, {
         "t": "welcome","resume":player["resume"],
         "heroProtocol": HERO_PROTOCOL,
-        "id": pid,
-        "room": code,
+        "id": player["id"],"party":sorted(player.get("party") or ()),
+        "room": player["session"]["room"],
         "share": f"{origin}/",
         "players": [public_player(room, p) for p in room["players"].values()],
         "packs": public_packs(room),
@@ -1443,6 +1448,27 @@ async def on_hello(session, writer, msg, host):
         "phase": room.get("phase") or "hub",
         "chat": [{"name": row["name"], "text": row["text"]} for row in room.get("chat", [])],
     })
+
+
+async def on_hello(session, writer, msg, host):
+    if session["id"]:
+        return
+    if msg.get("heroProtocol")!=HERO_PROTOCOL:
+        await send_json(writer,dict(t="error",msg="Game version changed. Reload this page before joining."))
+        return
+    name=session.get("account")
+    special=msg.get("special")
+    if not isinstance(msg.get("look"),str) or msg["look"] not in LOOKS or not name or not isinstance(special,str) or special not in SPECIALS:
+        return
+    if already_playing(session):
+        await send_json(writer,dict(t="error",msg="Account already playing."))
+        return
+    code=HUB_CODE
+    room=below_deck()
+    cancel_search(session.get("menu_id"))
+    player=board(session,writer,msg,code,room,hub_spawn(room))
+    welcome(player,room,host)
+    refresh_menu()
     broadcast(room, snap_of(room))
     print(f"{player['name']} joined Rogue Seas ({len(room['players'])} players)", flush=True)
 
@@ -2855,6 +2881,8 @@ def _setup_match(room,mode,now):
     snap=snap_of(room)
     if mode in PORT_MODES:
         snap["match"]["layout"]=room["portgame"].layout()
+    for pid,host in room.pop("direct_arrivals",{}).items():
+        welcome(room["players"][pid],room,host)
     broadcast(room,snap)
 
 
@@ -3667,6 +3695,8 @@ async def run_ticks(timer):
             start = time.monotonic()
             tick_stats["tick"] += 1
             tick_stats["late"] = round((start-due)*1000, 3)
+            if due>=ffa.deadline:
+                launch_searches(due)
             for room in list(rooms.values()):
                 if room["players"] or room.get("joining"):
                     update_match(room, step, due)
@@ -3717,6 +3747,112 @@ async def on_coin(room, player, msg):
     broadcast(room, snap_of(room))
 
 
+def available_captains():
+    return menu_players | rooms.get(HUB_CODE,{}).get("players",{})
+
+
+def refresh_menu():
+    if not menu_players:return
+    roster=[dict(id=p["id"],name=p["name"],look=p["look"],skin=p["skin"],
+                 registered=bool(p["session"].get("user")),grouped=bool(p.get("party")),queued=p["id"] in ffa.searching)
+            for p in menu_players.values()]
+    for pid,p in menu_players.items():
+        enqueue(p,dict(t="dock",id=pid,crew=roster,party=sorted(p.get("party") or ())))
+
+
+def enter_menu(session,writer,host,msg,previous=None):
+    pid=previous["id"] if previous else secrets.token_hex(8)
+    session["menu_id"]=pid
+    p=menu_players[pid]=dict(id=pid,name=session["account"],look=msg["look"],skin=selected_skin(msg),
+        session=session,writer=writer,host=host,party=previous.get("party") if previous else None,
+        queue=Outbox(deflate=TUNNEL and msg.get("snapshots")=="zlib1"))
+    p["pump"]=asyncio.create_task(pump(p))
+    refresh_menu()
+
+
+def exit_menu(session):
+    pid=session.pop("menu_id",None)
+    if not pid:return
+    cancel_search(pid)
+    peer=menu_players.pop(pid,None)
+    if peer:
+        leave_party(peer)
+        peer["pump"].cancel()
+        refresh_menu()
+
+
+def search_update(now):
+    for pid,(count,end) in ffa.searching.items():
+        p=menu_players.get(pid) or rooms.get(HUB_CODE,{}).get("players",{}).get(pid)
+        if p:enqueue(p,dict(t="search",count=count,remaining=round(max(0,end-now),2)))
+    refresh_menu()
+
+
+def cancel_search(pid):
+    if pid not in ffa.searching:return
+    peers=available_captains()
+    for member in ffa.cancel(pid):
+        if member in peers:enqueue(peers[member],dict(t="search",cancelled=True))
+    search_update(time.monotonic())
+
+
+def find_match(player,now):
+    pid=player["id"]
+    if pid in ffa.searching:return
+    if now<player.get("search_at",0):
+        enqueue(player,dict(t="search",error="Please wait a moment before searching again."))
+        return
+    player["search_at"]=now+.5
+    peers=available_captains()
+    ids=sorted(player.get("party") or {pid})
+    for member in ids:
+        p=peers.get(member)
+        if (not p or p.get("choosing") or p.get("resetting") or member in ffa.searching
+                or member in rooms.get(HUB_CODE,{}).get("ready",())):
+            enqueue(player,dict(t="search",error="Wait for your party to be ready."))
+            return
+        if member in menu_players and already_playing(p["session"]):
+            enqueue(player,dict(t="search",error="A party member is already playing."))
+            return
+    # Prevent a second connection from queuing the same account twice.
+    seen=set()
+    for member in (*ffa.searching,*ids):
+        p=peers[member]
+        identity=(bool(p["session"].get("user")),p["name"].casefold())
+        if identity in seen:
+            enqueue(player,dict(t="search",error="A captain with this name is already in the queue."))
+            return
+        seen.add(identity)
+    if ffa.enter(ids,now):search_update(now)
+
+
+def launch_searches(now):
+    peers=available_captains()
+    hub=rooms.get(HUB_CODE)
+    for ids in ffa.pop_ready(now):
+        if any(pid not in peers or (pid in menu_players and already_playing(peers[pid]["session"])) for pid in ids):
+            for pid in ids:
+                if pid in peers:enqueue(peers[pid],dict(t="search",error="A captain left. Search again."))
+            continue
+        code=secrets.token_hex(6)
+        arena=rooms[code]=fresh_room()
+        arena.update(return_to=HUB_CODE,direct_arrivals={})
+        for pid in ids:
+            p=peers[pid]
+            enqueue(p,dict(t="search",found=True))
+            if pid in menu_players:
+                arena["direct_arrivals"][pid]=p["host"]
+                board(p["session"],p["writer"],p,code,arena,(0,0))
+            else:
+                if hub.get("battle"):hub["battle"].clear_attacks(p)
+                forget_player(hub,pid)
+                arena["players"][pid]=hub["players"].pop(pid)
+                p["session"]["room"]=code
+        begin_match(arena,"hero",now)
+    if hub and hub["players"]:broadcast(hub,snap_of(hub))
+    search_update(now)
+
+
 async def on_say(room, player, msg):
     text = clean_chat(msg.get("text"))
     if not text:
@@ -3725,6 +3861,25 @@ async def on_say(room, player, msg):
     if now - player.get("last_say", 0) < 0.35:
         return
     player["last_say"] = now
+    channel=msg.get("channel","room")
+    if channel in ("party","whisper"):
+        # Never put private messages in the room log, speech bubbles or replay.
+        peers=room["players"]
+        if room["phase"]=="hub":peers=available_captains()
+        target=msg.get("id")
+        if channel=="party":
+            recipients=player.get("party") or set()
+        else:
+            recipients={target,player["id"]} if isinstance(target,str) else set()
+        audience=[peers[pid] for pid in recipients if pid in peers and not peers[pid].get("bot")]
+        if len(audience)<2 or player["id"] not in recipients:
+            enqueue(player,dict(t="say",channel="notice",name="Chat",text="No one available on this channel."))
+            return
+        for peer in audience:
+            enqueue(peer,dict(t="say",channel=channel,id=player["id"],name=player["name"],text=text,
+                to=target if channel=="whisper" else None))
+        return
+    if channel!="room" or player["id"] in menu_players:return
     row = {"name": player["name"], "text": text}
     log = room.setdefault("chat", [])
     log.append(row)
@@ -3846,7 +4001,7 @@ def console_message(room, player, msg):
         enqueue(player, {"t": "console", "text": "Unknown command."})
         return
     command(room)
-    enqueue(player, {"t": "console", "text": "Lobby reset for everyone."})
+    enqueue(player, {"t": "console", "text": "Practice Range reset for everyone."})
 
 
 def leave_party(player):
@@ -3857,10 +4012,12 @@ def leave_party(player):
 
 
 def party_action(room,player,msg,now):
-    """Lobby-only invitations. Membership follows a connection back from a match."""
+    """Invitations in the main menu and on the practice ship."""
     if room["phase"]!="hub":return
     action=msg.get("action")
     pid=player["id"]
+    if pid in ffa.searching:
+        return
     if action=="leave":
         leave_party(player)
         return
@@ -3870,6 +4027,7 @@ def party_action(room,player,msg,now):
     target=msg.get("id")
     other=room["players"].get(target) if isinstance(target,str) else None
     if not other or other is player or other.get("bot"):return
+    if target in ffa.searching:return
     if action=="invite":
         if now<player.get("next_party",0) or other.get("party") or len(player.get("party") or ())>=MATCH_SIZE:return
         if other.get("party_offer",(None,0))[1]>now:return
@@ -3922,7 +4080,9 @@ async def contact_message(session, writer, msg):
         player=session_player(client)
         if player and not player.get("absent"):
             hub=client["room"]==HUB_CODE
-            online[key]=["In lobby" if hub else "In match",player["look"],client["id"] if hub else None]
+            online[key]=["Practice Range" if hub else "In match",player["look"],client["id"] if hub else None]
+        elif peer:=menu_players.get(client.get("menu_id")):
+            online.setdefault(key,["Main menu",peer["look"],peer["id"]])
         else:
             online.setdefault(key,["Online",None,None])
     links=[[friend,state,*(online.get(friend.casefold(),[]) if state=="friend" else [])]
@@ -3954,6 +4114,36 @@ async def handle_message(session, writer, host, raw):
     if not isinstance(msg, dict):
         return
     kind = msg.get("t")
+    peer=menu_players.get(session.get("menu_id"))
+    if peer and kind in ("account","guest","resume"):return
+    if kind=="dock" and not session["id"] and session.get("account"):
+        if msg.get("heroProtocol")!=HERO_PROTOCOL or not isinstance(msg.get("look"),str) or msg["look"] not in LOOKS:
+            return
+        if not peer:
+            enter_menu(session,writer,host,msg)
+        elif peer["id"] not in ffa.searching:
+            peer["choosing"]=msg.get("choosing") is True
+            outfit=(msg["look"],selected_skin(msg))
+            now=time.monotonic()
+            if outfit!=(peer["look"],peer["skin"]) and now>=peer.get("outfit_at",0):
+                peer["outfit_at"]=now+.2
+                peer["look"],peer["skin"]=outfit
+                refresh_menu()
+        return
+    if kind=="search":
+        captain=peer or (session_player(session) if session.get("room")==HUB_CODE else None)
+        if captain:
+            if msg.get("cancel") is True:cancel_search(captain["id"])
+            elif msg.get("mode")=="hero":find_match(captain,time.monotonic())
+        return
+    if peer and kind in ("party","say"):
+        dock=dict(phase="hub",players=menu_players)
+        if kind=="say":await on_say(dock,peer,msg)
+        else:
+            before=set(peer.get("party") or ())
+            party_action(dock,peer,msg,time.monotonic())
+            if before!=(peer.get("party") or set()):refresh_menu()
+        return
     if kind=="contacts":
         await contact_message(session,writer,msg)
         return
@@ -4059,14 +4249,18 @@ async def handle_message(session, writer, host, raw):
         # to briefing. A later hello creates a fresh player and deflate stream.
         player.pop("writer",None)
         if room.get("battle"):room["battle"].clear_attacks(player)
-        await remove_player(code,player["id"])
+        await remove_player(code,player["id"],keep_party=msg.get("menu") is True)
         session.update(id=None,room=None)
         session.pop("briefing_at",None)
         await send_json(writer,dict(t="lobby_left"))
+        if msg.get("menu") is True:
+            enter_menu(session,writer,host,dict(look=player["look"],skin=player.get("skin"),
+                       snapshots=msg.get("snapshots")),player)
         return
     if kind=="party":
         party_action(room,player,msg,time.monotonic())
         return
+    if player["id"] in ffa.searching and kind in ("mode","ready","outfit"):return
     if room.get("loading"):
         if kind in ("asset_progress","assets_ready") and msg.get("token")==room["loading"]:
             pid=player["id"]
@@ -4321,6 +4515,7 @@ async def websocket(reader, writer, headers, rest, address=None):
         pass
     finally:
         active_sessions.pop(writer,None)
+        exit_menu(session)
         if session["room"] and session["id"]:
             await remove_player(session["room"], session["id"])
         writer.close()
@@ -4553,7 +4748,7 @@ async def main():
     world=asyncio.create_task(world_tick())
     async with server:
         if HOSTED and "--managed" in sys.argv:
-            monitor=asyncio.create_task(home_host.monitor(rooms))
+            monitor=asyncio.create_task(home_host.monitor(rooms,menu_players))
             stop=asyncio.create_task(home_host.wait_for_stop())
             done,pending=await asyncio.wait((world,stop,monitor),return_when=asyncio.FIRST_COMPLETED)
             server.close()

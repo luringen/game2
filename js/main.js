@@ -262,6 +262,13 @@ let chatArmed = false;
 function openChat() {
   if (game.phase !== "play" || game.chatOpen) return;
   chatForm.classList.remove("hidden");
+  const channels=document.getElementById("chat-channel"),previous=channels.value;
+  channels.replaceChildren(new Option(game.place==="hub"?"Practice Range":"Match","room"));
+  if(game.player?.party?.length)channels.add(new Option("Party","party"));
+  for(const f of game.fighters){
+    if(f!==game.player&&!/^bot\d+$/.test(f.id))channels.add(new Option("To "+f.name,f.id));
+  }
+  if([...channels.options].some(o=>o.value===previous))channels.value=previous;
   chatInput.value = "";
   input.clear();
   game.chatOpen = true;
@@ -298,7 +305,7 @@ window.addEventListener("keydown", (event) => {
     return;
   }
   if (event.code.startsWith("Control") || event.code.startsWith("Shift")) event.preventDefault();
-  const typing = event.target && (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA");
+  const typing = event.target?.matches?.("input,textarea,select");
   if (typing) return;
   if(builds.key(event)){event.preventDefault();return}
   if(event.code==="KeyL"&&game.port&&!game.chatOpen&&!game.consoleOpen&&!event.repeat){
@@ -322,7 +329,7 @@ chatForm.addEventListener("submit", (event) => {
   if (chatArmed) return;
   const text = chatInput.value;
   closeChat();
-  game.say(text);
+  game.say(text,document.getElementById("chat-channel").value);
 });
 chatInput.addEventListener("keyup", (event) => {
   if (event.code === "Enter") chatArmed = false;
@@ -334,7 +341,8 @@ chatInput.addEventListener("keydown", (event) => {
     closeChat();
   }
 });
-chatInput.addEventListener("blur", e => {
+document.getElementById("chat-channel").onchange=()=>chatInput.focus();
+chatForm.addEventListener("focusout", e => {
   if (!chatForm.contains(e.relatedTarget)) closeChat();
 });
 canvas.addEventListener("contextmenu", (event) => event.preventDefault());
@@ -412,6 +420,15 @@ for(const button of choices)button.onclick=()=>{
 const showcase=createShowcase(picker,lobby,calmInput,guide);
 const settings=preferencesFor(game,preferences,choices,()=>showcase.refresh());
 const port=portMenu(game,social,{
+  async matched(){
+    // Install the stream decoder synchronously before the server's welcome.
+    setBusy(true);
+    game.calm=calmInput.checked;
+    try{
+      await connectGame(game,{matched:true});
+      enterMatch();
+    }catch{location.reload()}
+  },
   pick:showPicker,changeHero,settings,looks:LOOKS,selectedHero:()=>selected.key,selectedSkin:()=>showcase.skin,
   records:()=>openRecords(false),
   update:data=>{if(records.open&&(data.rows||data.error)&&!(arcade&&guest))board.update(data)},
@@ -537,10 +554,11 @@ async function signIn(event){
   }catch(e){message.textContent=e.message;return}
   finally{form.inert=signup.inert=false}
 }
-let directModel=false;
+let directModel=false,pickOnly=false;
 function showPicker(model=false){
   directModel=model===true;
-  document.querySelector("#play").textContent=directModel?"Model Map":"Enter lobby";
+  pickOnly=model==="choose";
+  document.querySelector("#play").textContent=pickOnly?"Select hero":directModel?"Model Map":"Practice Range";
   picker.hidden=false;
   selectLook(selected);
   backName.setAttribute("aria-label","Back to main menu");
@@ -601,6 +619,11 @@ function returnToLogin(){
 const skills=document.querySelector("#skills"),ready=document.querySelector("#ready"),records=document.querySelector("#records");
 async function playSelected(){
   if(picker.inert)return;
+  if(pickOnly&&!changing){
+    pickOnly=false;
+    backName.click();
+    return;
+  }
   picker.inert=true;
   setStatus("Loading game…",true);
   showcase.warmSelected();
@@ -632,7 +655,8 @@ game.chooseMode=map=>{
   modeCards.forEach(b=>b.onclick=()=>{
     sfx.fighterSelect();
     if(b.dataset.mode==="trial")game.prepareTrial?.().catch(error=>console.warn("Trial preload",error));
-    game.net.send({t:"mode",map,mode:b.dataset.mode,direct:b.dataset.mode==="model"});
+    if(b.dataset.mode==="hero")game.net.send({t:"search",mode:"hero"});
+    else game.net.send({t:"mode",map,mode:b.dataset.mode,direct:b.dataset.mode==="model"});
     modes.close();
   });
 };

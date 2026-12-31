@@ -6,12 +6,17 @@ export function logout(){ws?.close();ws=null}
 export function contactRequest(action,name){
   if(ws?.readyState===1)ws.send(JSON.stringify({t:"contacts",action,name}));
 }
-export function watchBriefing(receive,lost,contacts){
+export function menuSend(message){
+  if(ws?.readyState===1)ws.send(JSON.stringify(message));
+}
+export const snapshotFormat=()=>typeof DecompressionStream==="function"?"zlib1":undefined;
+export function watchBriefing(receive,lost,contacts,events){
   const socket=ws;
   socket.onmessage=({data})=>{
     const msg=JSON.parse(data);
     if(msg.t==="briefing")receive(msg);
-    if(msg.t==="contacts")contacts(msg);
+    else if(msg.t==="contacts")contacts(msg);
+    else events(msg);
   };
   socket.onclose=()=>{if(socket===ws)lost()};
   return (board=false)=>{
@@ -109,10 +114,10 @@ function listen(socket,receive){
   socket.onmessage=accept;
 }
 
-export function connectGame(game,{look,special,skin}){
+export function connectGame(game,{look,special,skin,matched=false}){
   return new Promise((resolve,reject)=>{
     let socket=ws,token,stopped=false,until=0,lastInput;
-    const snapshots=typeof DecompressionStream==="function"?"zlib1":undefined;
+    const snapshots=snapshotFormat();
     if(socket?.readyState!==1)return reject(Error("Sign in again"));
     const net={
       send(obj){
@@ -153,11 +158,20 @@ export function connectGame(game,{look,special,skin}){
         socket.onclose=reconnect;
       },750);
     }
+    let arrival;
     function receive(msg){
       if(msg.t==="welcome"){
         if(msg.heroProtocol!==heroProtocol){reject(Error(versionError));socket.close();return}
         token=msg.resume;
+        // Direct FFA needs the layout and load token from the first reliable
+        // snapshot before the renderer is allowed to see the arena.
+        if(matched){arrival=msg;return}
         game.beginOnline(msg,net);game.flushConsole?.();resolve(net);
+      }else if(arrival&&msg.t==="snap"){
+        game.beginOnline({...arrival,layout:msg.match.layout,port:msg.match.port},net);
+        arrival=null;
+        game.onNet(msg);
+        game.flushConsole?.();resolve(net);
       }else if(msg.t==="no_resume")socket.close();
       else if(msg.t==="error")reject(Error(msg.msg));
       else{
@@ -172,6 +186,6 @@ export function connectGame(game,{look,special,skin}){
     }
     socket.onclose=()=>game.net===net?reconnect():reject(Error("Sign in again"));
     listen(socket,receive);
-    net.send({t:"hello",look,special,skin,heroProtocol,snapshots});
+    if(!matched)net.send({t:"hello",look,special,skin,heroProtocol,snapshots});
   });
 }

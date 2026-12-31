@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="css/dreadwake.css?v=voyage1" />
   <link rel="stylesheet" href="css/citadel.css?v=voyage2" />
   <link rel="stylesheet" href="css/port.css?v=voyage2" />
+  <link rel="stylesheet" href="css/matchmaking.css" />
   <link rel="stylesheet" href="css/crew.css?v=voyage1" />
   <link rel="stylesheet" href="css/social.css?v=summit1" />
   <link rel="stylesheet" href="css/training.css" />
@@ -53,15 +54,33 @@
     </div>
     <div class="wordmark" role="img" aria-label="Dreadwake"></div>
     <nav>
-      <button id="board-ship" class="launch" autofocus>Enter lobby</button>
+      <button id="find-match" class="launch" autofocus disabled>Play 4 FFA</button>
+      <button id="board-ship" data-icon="anchor">Practice Range</button>
       <button id="model-map" data-icon="crosshair">Model Map</button>
       <button data-icon="helm" id="switch-hero" hidden>Change hero</button>
       <button data-icon="trophy" id="career">Career</button>
       <button data-icon="crew" id="show-crew">Friends</button>
       <button data-icon="gear" id="port-options">Settings</button>
-      <button data-icon="helm" id="leave-lobby" hidden>Leave lobby</button>
+      <button data-icon="helm" id="leave-lobby" hidden>Leave Practice Range</button>
       <button data-icon="power" id="sign-out">Sign out</button>
     </nav>
+    <section id="crew-strip" aria-label="Your party">
+      <div id="crew-slots"></div>
+      <div class="crew-controls">
+        <button id="pick-captain">Change hero</button>
+        <button id="invite-crew">+ Invite</button>
+        <button id="quit-crew" hidden>Leave party</button>
+      </div>
+      <div id="crew-invite" hidden><span></span><button>Join</button><button>Decline</button></div>
+    </section>
+    <form id="crew-chat" autocomplete="off">
+      <div id="crew-log" role="log" aria-live="polite"></div>
+      <div class="chat-row">
+        <select id="crew-channel" aria-label="Send to"></select>
+        <input aria-label="Message" maxlength="80" placeholder="Write a message" disabled>
+        <button disabled>Send</button>
+      </div>
+    </form>
     <aside>
       <section class="captain">
         <div class="identity">
@@ -82,6 +101,11 @@
     </aside>
 
   </dialog>
+  <section id="match-search" hidden aria-label="Matchmaking">
+    <div><strong role="status">Looking for more players</strong>
+      <small>4 FFA <span></span> <time></time></small></div>
+    <button>Cancel</button>
+  </section>
   <output id="frame-meter" hidden aria-live="off"></output>
   <canvas id="game" tabindex="0" aria-label="Game board"></canvas>
   <div id="lobby">
@@ -146,7 +170,7 @@
           <div id="details" role="group"></div>
           <div id="skill-tip" role="tooltip" hidden></div>
         </section>
-        <button class="launch" id="play">Enter lobby</button>
+        <button class="launch" id="play">Practice Range</button>
       </div>
       <footer>
         <button id="back-name"><kbd>Esc</kbd> Back</button>
@@ -209,13 +233,13 @@
       <label>Game audio<input id="game-level" type="range"><output></output></label>
       <label>Music volume<input id="music-level" type="range"><output></output></label>
       <label>Music<select id="theme"><option>Default</option><option>On</option><option>Off</option></select></label>
-      <p>Default plays the arena score and keeps lobby music off.</p>
+      <p>Default plays the arena score and keeps Practice Range music off.</p>
     </section>
     <section id="video" hidden>
     <h3>Graphics</h3>
     <label><input id="show-fps" type="checkbox"> Show FPS · F9</label>
     <label>Graphics <select id="quality"><option value="Default" selected>Default (High)</option><option>Auto</option><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label>
-    <p>Default uses High in the lobby and Medium in matches.</p>
+    <p>Default uses High in Practice Range and Medium in matches.</p>
     </section>
     <section id="access" hidden>
     <h3>Accessibility</h3>
@@ -321,6 +345,7 @@
     <footer class="ruled"></footer>
   </dialog>
   <form id="chat" class="hidden" autocomplete="off">
+    <select id="chat-channel" aria-label="Send to"></select>
     <input id="chat-text" enterkeyhint="send" maxlength="80" placeholder="Write a message" autocomplete="off" spellcheck="false" />
     <button type="submit">Send</button>
   </form>

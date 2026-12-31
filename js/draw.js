@@ -2928,7 +2928,7 @@ function drawChatLog(ctx, hud, cssW, cssH) {
   const lines = hud.chat || [];
   if (!lines.length) return;
   const x = 18;
-  const w = 280;
+  const w = Math.min(490,cssW-36);
   const rowH = 22;
   const pad = 8;
   let bottom = hud.touch ? 190 : cssH - 200;
@@ -2951,7 +2951,7 @@ function drawChatLog(ctx, hud, cssW, cssH) {
   lines.forEach((line, i) => {
     const ly = y + pad / 2 + i * rowH + rowH / 2;
     const name = `${line.name}: `;
-    ctx.fillStyle = "#5affdf";
+    ctx.fillStyle = name.startsWith("[Party]")?"#87f792":name.startsWith("[")?"#edb6ff":"#5affdf";
     ctx.fillText(name, x + 10, ly);
     const nameW = ctx.measureText(name).width;
     ctx.fillStyle = "#effffe";
