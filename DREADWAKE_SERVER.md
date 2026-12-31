@@ -26,11 +26,17 @@ Under **Walkability** väljer du **Block** eller **Open** och drar en rektangel.
 
 ## Konton och ranking
 
+När kön till **Play 4 FFA** når fyra platser öppnas hjältevalet. Bekräfta hjälte och skin med **Lock in**. När alla har valt startar laddningen direkt. Efter 30 sekunder använder servern det tidigare valet för den som inte har svarat. En frånkopplad spelare under hjältevalet ersätts när matchen startar.
+
 Alla konton börjar orankade på den nya rankstegen. Första rankade matchen placerar spelaren på Guld med 25/100 SR. Varje steg från Bronze via Silver, Gold, Platinum och Diamond till Pirate King kräver 100 SR. Överskott följer med vid uppflyttning. Pirate King är den högsta ranken och visar intjänade SR över dess gräns. Servern sparar totalen för sortering och tillåter som lägst noll poäng i Bronze. Det gamla värdet i databasen finns kvar separat.
 
 I FFA med fyra spelare får vinnaren 30 SR och tvåan 14 SR. Trean får mellan −4 och +8 SR. Två poäng per dödande, en per assist och tre för minst medelskada vid positiv medelskada ger chansen att gå plus. Varje död kostar en bonuspoäng. Bonusen begränsas till 0–12. Sista plats ger −10 SR. I match 2–10 ökar vinsterna med cirka 20 procent och förlusterna halveras. Gäster räknas vid placering men får ingen rank.
 
-Varje rankad match ger 100 konto-XP, plus 25 vid vinst. Till och med nivå 70 kostar en nivå 100 XP. Därefter kostar varje ny nivå 175 XP. All tidigare matchhistorik räknas in. Minst två mänskliga deltagare måste slutföra en match. Oavgjorda matcher, Model Map och lokal FFA på port 8734 påverkar inte världens ranking. K/D räknar dödanden mellan konton.
+Varje rankad match ger 100 konto-XP, plus 25 vid vinst. Till och med nivå 70 kostar en nivå 100 XP. Därefter kostar varje ny nivå 175 XP. All tidigare matchhistorik räknas in.
+
+FFA räknar alla fyra placeringar även med en enda ansluten spelare. Serverstyrda kaptener har egna profiler med sparad rank, K/D och rivalhistorik. De tio tidigare profilerna behåller sina startvärden. Ingen kan logga in på dem och de räknas inte som besökare. En ersättare efter avhopp får ingen egen rankändring för den matchen och spelarens konto tilldelas inga SR. K/D räknar dödanden mellan konton.
+
+Lokala FFA-matcher på 8734 sparas i en separat lokal databas. Practice Range, Model Map, oavgjorda matcher, avbrutna matcher och lokala testvinster ger ingen SR. Kommandon som påverkar en pågående match stänger av rankningen för den matchen.
 
 **Öppna data** visar mappen med `players.sqlite`. Vid start med en befintlig databas och vid dygnsskifte skapas högst en kontrollerad säkerhetskopia per dag i `Backups`. De sju senaste sparas. Förvara även en kopia från Backups på en annan säker disk. Databasen innehåller privata kontouppgifter. Dela den inte med spelare.
 

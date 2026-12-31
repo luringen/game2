@@ -19,7 +19,7 @@ export function values(key,slot,rank,level=1,hero){
   const fixed=profile.fixedDamage||slot==="s"||fixedUlt;
   if(fixed){
     if(fixedUlt)parts.push(damage+" damage");
-    else if(key==="monk"&&slot==="r")parts.push("2 waves · 10 damage per spirit · 30 max on one target");
+    else if(key==="monk"&&slot==="r")parts.push(combat.monk.spiritCount+" spirits · "+damage+" damage per punch · "+combat.monk.spiritDuration+"s");
     else if(key==="monk"&&slot==="q")parts.push("Heal "+combat.monk.heal*100+"% max HP");
     else if(key==="monk"&&slot==="s")parts.push(damage+" damage per punch × "+combat.monk.punches);
     else if(slot==="r"&&key==="rift")parts.push(power[i]+" inner / "+combat.shipbreaker.outerDamage+" outer damage");

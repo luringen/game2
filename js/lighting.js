@@ -330,6 +330,7 @@ export function animateCrew(f,dt,time,zoom=.8){
       f.archonRest=f.legYaw=f.reverseStep=0;
     }
     if(ranger||colossus||monk){f.stormStep=null;f.archonFacing=a}
+    if(monk)f.monkRoll=null;
     if(f.look?.key==="wick"){
       f.wickAim=f.glaive=null;
       f.launches=f.hookAt=f.chainSeen=f.scatterAt=f.caughtAt=f.prisonAt=undefined;
@@ -413,8 +414,9 @@ export function animateCrew(f,dt,time,zoom=.8){
     // Keep visualAim (reticle and effects) separate from the travelling rig.
     const moving=d>dt*4&&!palm&&!stormCast&&!f.hero?.wrath&&!(f.dodgeT>0);
     let heading=moving?Math.atan2(dy/.484,dx):aim;
-    let response=monk?warlordTurn:turning;
-    if(harbor||!tempest){
+    let response=turning;
+    const strike=monk&&f.monkCast&&time-f.monkCast.at<(f.monkCast.duration??.32);
+    if(harbor||!(tempest||monk)||strike){
       // The torso can track a cast independently of the feet. Ignore tiny
       // residual braking velocities and keep a burst on a single heading.
       const step=f.stormStep??={axis:heading,plants:[],lastMove:-10};
@@ -425,7 +427,6 @@ export function animateCrew(f,dt,time,zoom=.8){
       const archery=ranger&&(f.legendSlot!=="move"&&time-f.legendAt<.52||
         f.rangerRoll&&time-f.rangerRoll.at<f.rangerRoll.duration);
       const hook=colossus&&(tether||volley&&time<volley.until||time-f.prisonAt<1.08||time-f.hookAt<.59);
-      const strike=monk&&f.monkCast&&time-f.monkCast.at<(f.monkCast.duration??.32);
       const casting=palm||stormCast||f.hero?.wrath||time-f.firedAt<.32||archery||hook||strike;
       const surfing=siren&&f.surfAim!=null&&time-f.surfAt<combat.surf.duration&&f.surfStop==null;
       const target=strike?(f.monkCast.slot==="s"?a:f.monkCast.a):surfing?f.surfAim:aim??a;
@@ -433,7 +434,15 @@ export function animateCrew(f,dt,time,zoom=.8){
       if(casting)response=stormCastTurn;
       step.scale=scale;
     }else f.stormStep=null;
-    f.archonFacing=followAim(f.archonFacing??heading,heading,dt,response);
+    if(monk){
+      if(f.monkRoll&&(time-f.monkRoll.at>=combat.monk.rollTime||strike||f.stun))f.monkRoll=null;
+      if(f.dodgeT>0&&!f.monkRoll&&!strike){
+        const axis=f.isPlayer?Math.atan2(f.dodgeVy/.484,f.dodgeVx):d?Math.atan2(dy/.484,dx):heading;
+        f.monkRoll={at:time-Math.max(0,movement.player.dodgeTime-f.dodgeT),axis};
+      }
+      if(f.monkRoll)heading=f.monkRoll.axis;
+    }
+    f.archonFacing=f.monkRoll&&monk?heading:followAim(f.archonFacing??heading,heading,dt,response);
     if(harbor&&tempest){
       const step=f.stormStep;
       const gap=f.archonFacing-heading;

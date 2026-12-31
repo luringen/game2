@@ -26,7 +26,7 @@ export function crewRecords(root){
   const section=root.querySelector("section");
   const account=root.querySelector(".account");
   const footer=root.querySelector("footer");
-  const rules="Gold after one ranked match · "+tierSize+" SR per tier · Matches 2–10 boosted · Two human finishers required";
+  const rules="Gold after your first FFA · "+tierSize+" SR per tier · Matches 2–10 boosted";
   let duels,guest,sort=3,ascending=false;
   function open(atMachine,asGuest,enabled){
     if(duels!==atMachine){
@@ -54,10 +54,6 @@ export function crewRecords(root){
       account.style.setProperty("--filled",(tier?.fraction??0)*100+"%");
     }
     const headings=duels?rivals:columns;
-    if(!duels){
-      const count=data.demos?.length||0;
-      footer.textContent=rules+(count?" · Includes "+count+" simulated "+(count===1?"profile":"profiles"):"");
-    }
     const rows=(duels?data.rivals:data.rows).map((row,i)=>entry(row,i,duels));
     const table=document.createElement("table");
     table.setAttribute("aria-label",duels?"Your duels":"Global top 100");

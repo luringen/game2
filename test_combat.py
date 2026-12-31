@@ -524,19 +524,18 @@ class Combat(unittest.TestCase):
             for rank in range(1,5):
                 self.assertEqual(combat.stats(key,combat.basic_attack(key),rank)[2],reach,key)
 
-    def test_monk_reserves_heroes_before_closer_mobs(self):
+    def test_monk_spirits_follow_the_hit_mob_in_a_crowd(self):
         self.play()
         pack=self.ranged_lane("monk",5)
-        x,y=harbor.CENTER
-        self.port.move(self.a,(x-70,y))
-        with patch.object(self.sim,"emit",wraps=self.sim.emit) as wire,patch.object(self.sim,"npcs"):
-            self.sim.cast(self.a,"r",0,120)
+        with patch.object(self.sim,"npcs"):
+            self.sim.cast(self.a,"r",0,0)
+            self.sim.hit(self.a,pack[0],8,"monk_s",0)
             for _ in range(7):
                 self.now+=.05
                 self.sim.tick(.05,self.now)
-            wave=next(c.kwargs for c in wire.call_args_list if c.args[0]=="monkWave")
-            self.assertEqual(wave["points"],[heroes.pos(self.b),heroes.pos(self.d)])
-            self.assertNotIn(heroes.pos(pack[0]),wave["points"])
+            spirits=heroes.public(self.a,self.now)["monkSpirits"]
+            self.assertEqual(spirits["target"],pack[0]["id"])
+            self.assertEqual([v["hp"] for v in pack],[106,120,120,120])
 
     def test_monk_kick_and_slam_on_arena_stairs(self):
         self.a["look"]="monk"

@@ -32,8 +32,21 @@ export function monkReady(){
 export function syncMonk(g,f,p){
   const h=p.hero;
   if(!h||!p.hp||p.life!==undefined&&f.life!==undefined&&f.life!==p.life){
-    f.monkCast=f.spirits=f.monkTrail=f.jadeWave=null;
+    f.monkCast=f.spirits=f.monkTrail=f.jadeWave=f.monkRoll=null;
     return;
+  }
+  const pack=h.monkSpirits;
+  if(!pack)f.spirits=null;
+  else{
+    if(f.spirits?.seq!==pack.seq)f.spirits={at:g.time-pack.age,seq:pack.seq};
+    const m=f.spirits;
+    if(m.target!==pack.target){
+      m.target=pack.target;
+      m.jump=g.time-(pack.attack??0);
+      for(const ghost of m.copies??[]){ghost.sx=ghost.x;ghost.sy=ghost.y}
+    }
+    m.x=pack.x;m.y=pack.y;
+    m.end=pack.left==null?Infinity:g.time+pack.left;
   }
   if(h.monkAction&&h.monkSeq!==f.monkCast?.seq){
     const [x,y,tx,ty,travel]=h.monkTravel||[p.x,p.y];
@@ -61,14 +74,11 @@ export function monkEvent(g,f,m,sfx){
         f.monkCast.followThrough=at-last.at-last.duration;
       f.monkTrail=null;
     }
-    if(m.slot==="r")f.spirits={at,seq:m.seq,wave:-1};
+    if(m.slot==="r"&&f.spirits?.seq!==m.seq)f.spirits={at,seq:m.seq,end:Infinity};
     if(f.isPlayer){
       sfx.brush(m.slot==="q"?.64:.23,230,m.slot==="e"?3400:1380,.085);
       if(m.slot==="r"||m.slot==="q")sfx.pulse(m.slot==="q"?523:330,.49,.068);
     }
-  }else if(m.kind==="monkWave"){
-    f.spirits={...m,at};
-    if(f.isPlayer)sfx.brush(rules.flight,170,1700,.08);
   }else if(m.kind==="monkHit"){
     if(m.contacts){
       if(!m.contacts.length)return;
@@ -184,36 +194,43 @@ function marker(c,x,y,r,u,enemy,color){
   }
   c.restore();
 }
-function wave(c,g,f,m,enemy){
-  const age=g.time-m.at;
-  const forming=m.wave===-1;
-  if(age>(forming?rules.summon+.15:rules.waveGap+.05)){f.spirits=null;return}
-  if(!forming&&!m.points?.length)return;
-  for(let i=0;i<2;i++){
-    const color=i?blue:red,side=i?1:-1,kick=m.wave===i;
-    const [tx,ty]=forming?[f.x,f.y]:m.points[i];
-    const out=forming?0:clip(age/rules.flight),back=clip((age-rules.flight-.05)/(rules.waveGap-rules.flight-.05));
-    const u=out*(2-out)*(1-back*back*(3-2*back)),form=forming?clip(age/rules.summon):1;
-    const a=forming?f.angle:Math.atan2(ty-m.y,tx-m.x)+side*.78;
-    const sx=f.x+side*48*form,sy=f.y-17*form;
-    const x=sx+(tx-34*cos(a)-sx)*u+side*26*sin(PI*u);
-    const y=sy+(ty-34*sin(a)-sy)*u;
-    if(!forming){
-      if(out<1){
-        if(!i||tx!==m.points[0][0]||ty!==m.points[0][1])marker(c,tx,ty,48,out,enemy,i?"#57edff":"#ff5667");
-      }else sprite(1,tx,ty,59,59,color,clip(1-(age-rules.flight)/.32),a);
-    }
-    if(!render)continue;
-    const ghost=(m.copies??=[])[i]??={look:f.look,hero:{},monkSpirit:i+1,echo:true,angle:a,
-      sceneDetail:0,gait:0,stride:0,runWeight:0,walkX:0,walkY:0,firedAt:-10,
-      monkCast:{slot:forming?"r":kick?"kick":"punch",a,at:m.at,duration:rules.flight}};
+function spirits(c,g,f,m){
+  const age=Math.max(0,g.time-m.at),attack=m.target!=null;
+  const form=clip(age/rules.summon),alpha=clip(form*2)*clip((m.end-g.time)*4);
+  if(!render||alpha<=0)return;
+  const elapsed=Math.max(0,g.time-(m.jump??m.at)),flight=clip(elapsed/rules.flight);
+  const u=flight*flight*(3-2*flight),open=form*(2-form);
+  const cycle=(elapsed-rules.flight)/rules.spiritInterval;
+  const strike=attack&&cycle>=0?clip(1-cycle%1*4):0;
+  // Ease network corrections on the target without slowing the orbit clock.
+  const blend=1-Math.exp(-26*(g.time-(m.last??g.time)));
+  m.last=g.time;
+  if(attack){
+    m.tx=m.tx==null||!flight?m.x:m.tx+(m.x-m.tx)*blend;
+    m.ty=m.ty==null||!flight?m.y:m.ty+(m.y-m.ty)*blend;
+  }
+  for(let i=0;i<rules.spiritCount;i++){
+    const color=i===0?red:i===1?blue:mint;
+    const phase=i*tau/rules.spiritCount,orbit=age*1.72+phase;
+    const ox=f.x+cos(orbit)*104*open,oy=f.y+(28+sin(orbit)*91)*open;
+    const ghost=(m.copies??=[])[i]??={look:f.look,hero:{},monkSpirit:i===2?4:i+1,echo:true,
+      firedAt:-10,monkCast:{},sx:ox,sy:oy};
+    const flank=phase-PI*.5+.17*sin(elapsed*2);
+    const tx=attack?m.tx+cos(flank)*(47-7*strike):ox;
+    const ty=attack?m.ty+sin(flank)*(41-6*strike):oy;
+    const x=ghost.x=ghost.sx+(tx-ghost.sx)*u,y=ghost.y=ghost.sy+(ty-ghost.sy)*u;
+    const a=attack?Math.atan2((m.ty-y)/.484,m.tx-x):Math.atan2(cos(orbit)*91/.484,-sin(orbit)*104);
+    ghost.monkCast.slot=attack?"spirit":"orbit";
+    ghost.monkCast.a=ghost.angle=a;
+    ghost.monkCast.at=attack?m.jump:m.at;
+    ghost.gait=attack?0:1;ghost.runWeight=.47;ghost.stride=age*6.3;
     ghost.sceneDetail=f.sceneDetail||0;
-    const alpha=clip(form*1.6)*(m.wave===1?clip((rules.waveGap-age)*4.5):1);
-    sprite(4,x,y-37,62,81,color,.32*alpha);
-    sprite(5,x,y,32,18,color,.68*alpha);
-    if(!g.calm&&g.detail>0&&out<1)for(let j=1;j<=6;j++){
-      const k=j/7;
-      sprite(4,x-(x-f.x)*k*.7,y-42-(y-f.y)*k*.7,24,17,color,.21*alpha*(1-k));
+    sprite(4,x,y-37,48,68,color,.23*alpha);
+    sprite(5,x,y,30,16,color,.66*alpha);
+    if(strike>0)sprite(1,(x+m.tx)*.5,(y+m.ty)*.5-33,29,18,color,strike*1.4,a);
+    if(attack&&flight<1&&!g.calm&&g.detail>0)for(let j=1;j<=5;j++){
+      const k=j/6;
+      sprite(4,x-(x-ghost.sx)*k*.42,y-45-(y-ghost.sy)*k*.42,24,17,color,.27*alpha*(1-k));
     }
     c.save();c.translate(x,y);c.scale(1.28,1.28);c.translate(0,-21);
     c.globalAlpha*=alpha*.9;render(c,ghost,g.time,null,0);c.restore();
@@ -249,7 +266,8 @@ export function monkGround(c,g,view){
   for(const f of g.fighters){
     if(f.look.key!=="monk"||f.respawn||f.down)continue;
     const {x,y}=f;
-    if(view&&(Math.abs(x-view.camX)>view.halfW+400||Math.abs(y-view.camY)>view.halfH+400))continue;
+    if(view&&(Math.abs(x-view.camX)>view.halfW+400||Math.abs(y-view.camY)>view.halfH+400)
+        &&!(f.spirits?.target!=null&&Math.abs(f.spirits.x-view.camX)<view.halfW+220&&Math.abs(f.spirits.y-view.camY)<view.halfH+220))continue;
     if(!load)monkReady();
     if(f.jadeWave){
       const u=(g.time-f.jadeWave.at)/.38;
@@ -258,7 +276,7 @@ export function monkGround(c,g,view){
     }
     const enemy=g.place!=="hub"&&!f.isPlayer&&!(f.team&&f.team===g.player?.team);
     const m=f.monkCast;
-    if(f.spirits){active=true;wave(c,g,f,f.spirits,enemy)}
+    if(f.spirits){active=true;spirits(c,g,f,f.spirits)}
     if(!m)continue;
     const age=g.time-m.at;
     if(age>(m.duration??.32)+(m.swing!=null?.1:0))continue;

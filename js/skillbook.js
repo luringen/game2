@@ -19,8 +19,8 @@ export const arsenal = {
     ["Gravity Rift","Hold R and drag. After 0.6s the rift pulls to its midpoint, then erupts.",25,"vortex"]],
   "monk":[
     ["Tranquility","Float for 3s, healing 10% of max HP every 0.5s and taking 80% less damage. Move or attack to cancel.",20,"lotus"],
-    ["Thunderkick","Leap into a spinning kick. Stun enemies within 156 of the landing for 0.6s.",11,"kick"],
-    ["Spirit Trinity","Summon two neon copies. Each leaps twice at nearby targets, prioritizing enemy heroes.",45,"trinity"],
+    ["Thunderkick","Leap up to 675 into a spinning kick. Stun enemies within 156 of the landing for 1.5s.",11,"kick"],
+    ["Spirit Trinity","Summon three orbiting spirits instantly. Hit an enemy to send them into battle for 10s. They leap to another nearby enemy if their target dies.",45,"trinity"],
     ["Breaker Slam","Press Shift to rush up to 630 toward your cursor. Slam enemies in front for 8 damage and stun for 0.7s.",9,"slam"]],
   "rift":[
     ["Upheaval","Immune to stuns until impact. Cleave and launch nearby enemies.",7.5,"vortex"],

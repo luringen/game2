@@ -7,7 +7,7 @@ from arcana import xy, point, angle
 
 EPS=1e-7
 RULES=combat.RULES["monk"]
-CHANNELS={"s":RULES["barrage"],"q":RULES["meditation"],"r":RULES["summon"],
+CHANNELS={"s":RULES["barrage"],"q":RULES["meditation"],
           "e":RULES["kickTime"],"move":RULES["slamTime"]}
 RADIUS={"e":RULES["kickRadius"],"move":RULES["slamRadius"]}
 STUN={"e":RULES["kickStun"],"move":RULES["slamStun"]}
@@ -22,7 +22,6 @@ def interrupt(sim,p):
     if not state:return
     act=state.pop("cast",None)
     if act:
-        if act["slot"]=="r":state.pop("spirits",None)
         if "to" in act:p["monk_step"]=p.get("monk_step",0)+1
         sim.emit("monkStop",id=p["id"],seq=act["seq"])
 
@@ -46,6 +45,13 @@ def public(p,now):
     state=p.get("monk",{})
     action=state.get("cast")
     info=dict(legendStep=p.get("monk_step",0),legendTravel=bool(action and "to" in action))
+    if spirit:=state.get("spirits"):
+        pack=dict(seq=spirit["seq"],age=round(now-spirit["start"],3))
+        if "end" in spirit:pack["left"]=round(max(0,spirit["end"]-now),3)
+        if "target" in spirit:
+            pack.update(target=spirit["target"],x=round(spirit["point"][0],1),
+                        y=round(spirit["point"][1],1),attack=round(now-spirit["jump"],3))
+        info["monkSpirits"]=pack
     if action:
         info.update(monkAction=action["slot"],monkAge=round(now-action["start"],3),
                     monkSeq=action["seq"],monkAim=round(action["a"],4))
@@ -110,6 +116,17 @@ def cast(sim,p,slot,a,d):
     if slot not in ("a","s","q","e","r","move","dash"):return
     if p.get("caught") or p.get("dodge") or now<p.get("stun_end",0):return
     if state.get("cast") and state["cast"]["end"]<=now+EPS:tick(sim,p)
+    if slot=="r":
+        if now<p["cd"].get(slot,0):return
+        power,cd,reach=combat.spec(p,slot)
+        sim.seq+=1
+        state["spirits"]=dict(start=now,power=power,seq=sim.seq,reach=reach)
+        p["hidden"]=0
+        if not sim.practice:p["safe"]=0
+        sim.start_cooldown(p,slot,cd)
+        sim.emit("monkCast",id=p["id"],slot=slot,seq=sim.seq,x=p["x"],y=p["y"],
+                 a=p["a"],duration=RULES["summon"],overlay=True)
+        return
     if slot=="dash" and active(p,now)=="s":return True
     if state.get("cast") and state["cast"]["slot"]!="q":return
     if slot=="a":sim.start_flurry(p,a)
@@ -128,7 +145,6 @@ def cast(sim,p,slot,a,d):
         if slot=="move" and target==o:return
         act["to"]=target
         extra.update(tx=target[0],ty=target[1],r=RADIUS[slot])
-    elif slot=="r" and ("spirits" in state or not any(nearby(sim,p,length))):return
     interrupt(sim,p)
     sim.seq+=1
     act["seq"]=sim.seq
@@ -145,7 +161,6 @@ def cast(sim,p,slot,a,d):
         act.update(end=now+duration,duration=duration)
         extra["duration"]=duration
         state["cast"]=act
-        if slot=="r":state["spirits"]=dict(start=now,power=power,seq=sim.seq,n=0,reach=length)
     p.update(hidden=0,a=a)
     if not sim.practice:p["safe"]=0
     sim.start_cooldown(p,slot,cd)
@@ -168,27 +183,47 @@ def barrage(sim,p,act,age):
         sim.emit("monkHit",id=p["id"],slot="s",seq=act["seq"],x=v["x"],y=v["y"],a=a,i=i)
 
 
+def mark(sim,p,v):
+    # Arm on the first damaging hit, not the summon, a miss or a bounce
+    # after another enemy has already been marked.
+    pack=p.get("monk",{}).get("spirits")
+    if not pack or "target" in pack:return
+    pack.setdefault("end",sim.now+RULES["spiritDuration"])
+    pack.update(target=v["id"],life=v.get("life"),npc=bool(v.get("npc")),point=xy(v),
+                jump=sim.now,next_hit=sim.now+RULES["flight"])
+
+
 def spirits(sim,p,state):
-    spirit=state["spirits"]
-    age=sim.now-spirit["start"]
-    while spirit["n"]<4:
-        n=spirit["n"]
-        due=CHANNELS["r"]+(n//2)*RULES["waveGap"]+(n%2)*RULES["flight"]
-        if age+EPS<due:break
-        spirit["n"]+=1
-        if not n%2:
-            targets=sorted(nearby(sim,p,spirit["reach"]),key=lambda v:priority(p,v))[:2]
-            if len(targets)==1:targets*=2
-            spirit["locks"]=[(v,xy(v),v.get("life")) for v in targets]
-            sim.emit("monkWave",id=p["id"],seq=spirit["seq"],wave=n//2,
-                     x=p["x"],y=p["y"],points=[pt for _,pt,_ in spirit["locks"]])
-        else:
-            for i,(v,pt,life) in enumerate(spirit["locks"]):
-                if (life!=v.get("life") or not any(t is v for t in nearby(sim,p,48,pt))
-                        or not sight(sim,xy(p),pt)):continue
-                half=i and v is spirit["locks"][0][0]
-                sim.hit(p,v,spirit["power"]//2 if half else spirit["power"],"monk_r",angle(xy(p),pt))
-    if age+EPS>=CHANNELS["r"]+2*RULES["waveGap"]:state.pop("spirits")
+    pack=state["spirits"]
+    if "end" not in pack:return
+    if sim.now+EPS>=pack["end"]:
+        state.pop("spirits")
+        return
+    if "target" not in pack:return
+    key=pack["target"]
+    v=(next((mob for mob in sim.units if mob["id"]==key),None) if pack["npc"]
+       else sim.room["players"].get(key))
+    if (not v or not v["hp"] or not v.get("alive",True) or v.get("life")!=pack["life"]
+            or sim.api.allies(p,v)):
+        pack.pop("target")
+        # Prefer an enemy at the last contact, then one near the summoner.
+        # With no surviving enemy, orbit until another hit within the same window.
+        for center in (pack["point"],xy(p)):
+            victim=min((t for t in nearby(sim,p,pack["reach"],center) if t is not v),
+                       key=lambda t:dist(center,xy(t)),default=None)
+            if victim:
+                mark(sim,p,victim)
+                break
+        return
+    visible=v.get("hidden",0)<=sim.now
+    if visible:pack["point"]=xy(v)
+    if sim.now+EPS<pack["next_hit"]:return
+    pack["next_hit"]+=RULES["spiritInterval"]
+    if not visible or v.get("dodge") or v.get("god") or not any(t is v for t in sim.targets(p)):return
+    # Resolve each fist separately through normal shields, kills and rewards.
+    for i in range(RULES["spiritCount"]):
+        if not v["hp"]:break
+        sim.hit(p,v,pack["power"],"monk_r",angle(xy(p),xy(v))+i*2.0943951)
 
 
 def travel(sim,p,act,age):

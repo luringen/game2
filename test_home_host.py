@@ -31,6 +31,9 @@ class HomeServer(unittest.IsolatedAsyncioTestCase):
             setting.start()
             self.addCleanup(setting.stop)
         home_host.prepare()
+        roster=patch.object(server,"bot_roster",accounts.bot_profiles())
+        roster.start()
+        self.addCleanup(roster.stop)
 
     def test_browser_origins_and_static_files(self):
         for host in ("dreadwake.cloud", "www.dreadwake.cloud"):
@@ -199,32 +202,50 @@ class HomeServer(unittest.IsolatedAsyncioTestCase):
             await request(session,board=True)
             records=send.await_args.args[1]["records"]
             self.assertEqual(len(records["rows"]),12)
-            self.assertEqual(len(records["demos"]),10)
+            self.assertNotIn("demos",records)
             await request(session,board=True)
             self.assertEqual(send.await_count,2)
             guest = dict(id=None,room=None,account="Sailor",user=None)
             await request(guest)
             self.assertNotIn("records",send.await_args.args[1])
 
-    def test_read_only_demo_accounts(self):
+    def test_roster_has_persistent_scores_without_logins(self):
         data=accounts.stats("")
-        self.assertEqual(data,accounts.stats(""))
-        self.assertEqual(len(set(data["demos"])),10)
+        self.assertEqual(len(server.bot_roster),10)
+        self.assertEqual(len(data["rows"]),10)
         self.assertEqual({row[5]//100 for row in data["rows"]},{2,3,4})
         self.assertEqual(data["rivals"],[])
         for label,games,wins,kills,deaths,sr in data["rows"]:
-            self.assertIn(label,data["demos"])
+            self.assertEqual(sr,server.bot_roster[label.casefold()]["rating"])
             self.assertNotIn("bot",label.lower())
             self.assertTrue(10<=games<=30 and 0<=wins<=games)
-            self.assertFalse(accounts.stats(label.casefold())["personal"])
-        label=data["demos"][0]
-        with closing(sqlite3.connect(self.directory/"players.sqlite")) as db:
-            self.assertEqual(db.execute("SELECT COUNT(*) FROM users").fetchone()[0],0)
-        real=label.swapcase()
-        self.assertTrue(accounts.login(real,"test-only-pw",True))
-        data=accounts.stats(real.casefold())
-        self.assertNotIn(label,data["demos"])
-        self.assertEqual(data["personal"],[(real,0,0,0,0,None)])
+        name=data["rows"][0][0]
+        self.assertIsNone(accounts.login(name,"test-only-pw",False))
+        self.assertIsNone(accounts.login(name.swapcase(),"test-only-pw",True))
+        self.assertFalse(accounts.contacts("human","search",name)["found"])
+        self.assertFalse(accounts.contacts("human","request",name)["changed"])
+
+    def test_existing_name_is_never_claimed_by_roster(self):
+        with patch.object(accounts,"directory",self.directory/"existing"):
+            self.assertTrue(accounts.login("NYXwake","test-only-pw",True))
+            profiles=accounts.bot_profiles()
+            self.assertEqual(len(profiles),10)
+            self.assertNotIn("nyxwake",profiles)
+            self.assertEqual(accounts.bot_profiles(),profiles)
+            self.assertEqual(accounts.login("nyxwake","test-only-pw",False),("NYXwake",None))
+
+    def test_simultaneous_matches_get_distinct_profiles(self):
+        used=set()
+        with patch.dict(server.rooms,clear=True):
+            for i in range(4):
+                room=server.rooms[str(i)]=self.match("hero",[{}])
+                for p in room["players"].values():
+                    if not p.get("bot"):continue
+                    profile=p["bot_account"]
+                    self.assertNotIn(profile["user"],used)
+                    used.add(profile["user"])
+        self.assertEqual(len(used),12)
+        self.assertTrue(used<=accounts.bot_profiles().keys())
 
     async def test_accounts_hero_rating_rivals_and_reopen(self):
         a, reply = await self.account("Sailor")
@@ -245,7 +266,8 @@ class HomeServer(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(again["rating"], 225)
         stats = accounts.stats("sailor")
         self.assertEqual(stats["personal"], [("Sailor",1,1,1,0,225)])
-        self.assertEqual(stats["rivals"], [("Captain",1,1,1,0)])
+        self.assertIn(("Captain",1,1,1,0),stats["rivals"])
+        self.assertEqual(len(stats["rivals"]),3)
         _, wrong = await self.account("Sailor", False, "wrong-password")
         self.assertEqual(wrong["t"], "error")
 
@@ -314,15 +336,49 @@ class HomeServer(unittest.IsolatedAsyncioTestCase):
             self.assertEqual([m["placement"] for m in changes],[first,first])
             self.assertEqual(b["rating"],225 if first else 230)
 
-    async def test_rank_requires_two_human_finishers(self):
-        for mode in ("hero","trial"):
-            room = self.match(mode,[{}])
-            self.assertFalse(await self.finish(room))
-            room = self.match(mode,[{},{}])
-            room["players"]["rift"]["absent"] = time.monotonic()
-            self.assertFalse(await self.finish(room))
-            room = self.match(mode,[{},{}])
+    async def test_solo_ffa_updates_all_four_accounts_and_duels(self):
+        captain,_=await self.account("Sailor")
+        for place in (1,2,3,4):
+            room=self.match("hero",[captain])
+            players=list(room["players"].values())
+            player=players.pop(0)
+            self.assertEqual(len({p["name"] for p in players}),3)
+            before={p["name"]:accounts.stats(p["name"].casefold())["personal"][0] for p in players}
+            for p in players:
+                self.assertEqual(server.public_player(room,p)["rating"],before[p["name"]][5])
+            victim=players[-1]
+            if place==1:
+                port=room["portgame"]
+                port.tick(port.until+.01)
+                server.kill_player(room,victim,player)
+            players.insert(place-1,player)
+            for i,p in enumerate(players):p.update(wallet=5000-i,objective=5000-i)
             self.assertTrue(await self.finish(room))
+            self.assertEqual(captain["rating"],[225,242,240,235][place-1])
+            # Reopen the world without resetting ranks or the initial K/D.
+            self.assertEqual(accounts.bot_profiles(),server.bot_roster)
+            for i,p in enumerate(players):
+                if p is player:continue
+                label,games,wins,kills,deaths,sr=before[p["name"]]
+                expected=sr+[30,14,-4,-10][i]
+                self.assertEqual(accounts.stats(label.casefold())["personal"],
+                    [(label,games+1,wins+int(i==0),kills,deaths+int(place==1 and p is victim),expected)])
+        self.assertEqual(accounts.stats("sailor")["personal"],[("Sailor",4,1,1,0,235)])
+
+    async def test_guest_finisher_counts_but_absent_and_practice_do_not_earn_sr(self):
+        a,_=await self.account("Sailor")
+        room=self.match("hero",[{},a])
+        room["players"]["rift"].update(bot=True,absent=time.monotonic())
+        self.assertTrue(await self.finish(room))
+        self.assertIsNone(a["rating"])
+        self.assertEqual(sum(r[1] for r in accounts.stats("")["rows"]),sum(r[1] for r in accounts.BOT_SEEDS)+2)
+        with patch.multiple(server,HOSTED=False,LOCAL_ONLY=True,TUNNEL=False):
+            room=self.match("hero",[a])
+            server.console_message(room,room["players"]["jarl"],dict(command="god"))
+            self.assertFalse(await self.finish(room))
+            self.assertTrue(await self.finish(self.match("hero",[a])))
+            self.assertEqual(a["rating"],225)
+            self.assertFalse(await self.finish(self.match("model",[a,{}])))
 
     def test_trial_kills_stay_in_account_history_on_return(self):
         room = self.match("hero",[{"user":"a"},{"user":"b"}])
@@ -330,13 +386,17 @@ class HomeServer(unittest.IsolatedAsyncioTestCase):
         island.tick(island.until + .01)
         a, b = room["players"]["jarl"], room["players"]["rift"]
         server.kill_player(room,b,a)
+        bot=room["players"]["bot0"]
+        profile=bot["bot_account"]
         island.credit(a,5000,0,island.start)
         for phase in ("dusk","lift","stun","seal","slam","extract","muster",
                       "scatter","battle"):
             island.tick(island.until + .01)
             self.assertEqual(island.phase,phase)
+        self.assertIs(bot["bot_account"],profile)
         server.kill_player(room,a,b)
         island.restore(island.until + .01)
+        self.assertIs(bot["bot_account"],profile)
         self.assertEqual(room["duels"], [("a","b"),("b","a")])
 
     async def test_legacy_tunnel_stays_guest_only(self):

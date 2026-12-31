@@ -17,10 +17,9 @@ writes=asyncio.Lock()
 GOLD_PLACEMENT=225
 OPENING_GAMES=10
 
-# Read-only leaderboard accounts. They have no credentials, sessions, rivals
-# or match records and can never award SR or XP to a player.
+# Opening records for server-controlled captains. Only used on first creation.
 # Display name, games, wins, kills, deaths, SR.
-DEMO_ACCOUNTS=(
+BOT_SEEDS=(
     ("Nyxwake",30,10,109,66,472),
     ("RookVale",27,9,92,59,441),
     ("Zephra",24,8,83,56,412),
@@ -80,6 +79,9 @@ def database():
         games INTEGER DEFAULT 0, wins INTEGER DEFAULT 0);
     CREATE TABLE IF NOT EXISTS meetings(player TEXT, other TEXT, games INTEGER, wins INTEGER, PRIMARY KEY(player,other));
     CREATE TABLE IF NOT EXISTS duels(killer TEXT, victim TEXT, n INTEGER, PRIMARY KEY(killer,victim));
+    CREATE TABLE IF NOT EXISTS bot_profiles(
+        seed TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL REFERENCES users(name),
+        initial_kills INTEGER NOT NULL, initial_deaths INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS friendships(
         first TEXT, second TEXT, sender TEXT NOT NULL, accepted INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY(first,second), CHECK(first < second));
@@ -93,6 +95,33 @@ def database():
                 db.execute("ALTER TABLE users ADD COLUMN rank_sr INTEGER")
                 db.execute("ALTER TABLE users ADD COLUMN rank_games INTEGER NOT NULL DEFAULT 0")
     return db
+
+
+def bot_profiles(minimum=0):
+    """Provision once per world. Never adopt a registered name or reset a score."""
+    with closing(database()) as db,db:
+        db.execute("BEGIN IMMEDIATE")
+        existing={row[0] for row in db.execute("SELECT seed FROM bot_profiles")}
+        # A busy world can need more than ten simultaneous opponents.
+        # Reserve extra names only as needed. New captains play for placement.
+        extra=max(0,minimum-len(BOT_SEEDS))
+        names=("Koko","Fenris","Mango","Skadi","Oryn","Nox","Eira","Briar","Ren","Atlas")
+        reserves=[(names[i%len(names)]+(str(1+i//len(names)) if i>=len(names) else ""),
+                   0,0,0,0,None) for i in range(extra)]
+        for seed,games,wins,kills,deaths,sr in (*BOT_SEEDS,*reserves):
+            if seed in existing:continue
+            label=seed
+            suffix=1
+            while not db.execute("""INSERT INTO users(name,label,games,wins,rank_games,rank_sr)
+                    VALUES(?,?,?,?,?,?) ON CONFLICT(name) DO NOTHING""",
+                    (label.casefold(),label,games,wins,games,sr)).rowcount:
+                suffix+=1
+                label=seed+str(suffix)
+            db.execute("INSERT INTO bot_profiles VALUES(?,?,?,?)",(seed,label.casefold(),kills,deaths))
+        return {key:dict(user=key,account=label,rating=rating)
+                for key,label,rating in db.execute("""SELECT name,label,rank_sr
+                    FROM bot_profiles JOIN users USING(name) WHERE digest IS NULL""")}
+
 
 def login(label,password,create):
     if not isinstance(label,str) or not re.fullmatch(r"[\w-]{2,16}",label) or not isinstance(password,str) or not 8<=len(password)<=128:
@@ -114,7 +143,8 @@ def login(label,password,create):
             row=(row[0],bytes.fromhex(row[1]),bytes.fromhex(row[2]),row[3])
     else:
         with closing(database()) as db:
-            row=db.execute("SELECT label,salt,digest,rank_sr FROM users WHERE name=?",(key,)).fetchone()
+            row=db.execute("""SELECT label,salt,digest,rank_sr FROM users
+                              WHERE name=? AND digest IS NOT NULL""",(key,)).fetchone()
     salt=row[1] if row else secrets.token_bytes(16)
     digest=hashlib.pbkdf2_hmac("sha256",password.encode(),salt,600000)
     if row and secrets.compare_digest(digest,row[2]):
@@ -151,7 +181,7 @@ def contacts(name, operation="list", label=""):
             pair=sorted((name,other))
             if operation=="request":
                 changed=db.execute("""INSERT OR IGNORE INTO friendships(first,second,sender)
-                    SELECT ?,?,? FROM users WHERE name=? AND
+                    SELECT ?,?,? FROM users WHERE name=? AND digest IS NOT NULL AND
                     (SELECT count(*) FROM friendships WHERE sender=? AND NOT accepted)<100""",
                     (*pair,name,other,name)).rowcount>0
             elif operation=="accept":
@@ -166,28 +196,21 @@ def contacts(name, operation="list", label=""):
         found=[]
         if operation=="search" and other:
             found=[r[0] for r in db.execute("""SELECT label FROM users
-                WHERE name<>? AND instr(name,?)>0 ORDER BY name=? DESC,name LIMIT 10""",(name,other,other))]
+                WHERE name<>? AND digest IS NOT NULL AND instr(name,?)>0 ORDER BY name=? DESC,name LIMIT 10""",(name,other,other))]
         return dict(links=links,found=found,changed=changed)
 
 
 def stats(name):
     if cloud:
-        return with_demos(rpc("stats",name=name))
+        return rpc("stats",name=name)
     with closing(database()) as db:
-        rows=db.execute("""SELECT label,games,wins,coalesce(k.total,0),coalesce(d.total,0),rank_sr
-          FROM users LEFT JOIN (SELECT killer,sum(n) total FROM duels GROUP BY killer) k ON name=k.killer
+        rows=db.execute("""SELECT label,games,wins,coalesce(k.total,0)+coalesce(initial_kills,0),
+          coalesce(d.total,0)+coalesce(initial_deaths,0),rank_sr
+          FROM users LEFT JOIN bot_profiles USING(name)
+          LEFT JOIN (SELECT killer,sum(n) total FROM duels GROUP BY killer) k ON name=k.killer
           LEFT JOIN (SELECT victim,sum(n) total FROM duels GROUP BY victim) d ON name=d.victim ORDER BY rank_sr DESC,wins DESC,label""").fetchall()
         rivals=db.execute("""SELECT label,coalesce(m.games,0),coalesce(m.wins,0),coalesce(a.n,0),coalesce(b.n,0) FROM users
           LEFT JOIN meetings m ON m.player=? AND m.other=name
           LEFT JOIN duels a ON a.killer=? AND a.victim=name
           LEFT JOIN duels b ON b.victim=? AND b.killer=name WHERE m.games OR a.n OR b.n ORDER BY 2 DESC,1""",(name,name,name)).fetchall()
-        return with_demos(dict(t="stats",rows=rows,personal=[r for r in rows if r[0].casefold()==name],rivals=rivals[:100]))
-
-
-def with_demos(data):
-    if not data or "rows" not in data:return data
-    # A real account with the same name always takes precedence.
-    names={r[0].casefold() for r in data["rows"]+data["personal"]}
-    demos=[r for r in DEMO_ACCOUNTS if r[0].casefold() not in names]
-    rows=sorted(data["rows"]+demos,key=lambda r:(-(r[5] if r[5] is not None else -1),-r[2],r[0]))[:100]
-    return dict(data,rows=rows,demos=[r[0] for r in demos if r in rows])
+        return dict(t="stats",rows=rows[:100],personal=[r for r in rows if r[0].casefold()==name],rivals=rivals[:100])

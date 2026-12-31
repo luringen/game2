@@ -40,7 +40,7 @@ TUNNEL = HOSTED or (__name__ == "__main__" and "--tunnel" in sys.argv)
 if (LOCAL_ONLY and TUNNEL) or (HOSTED and "--tunnel" in sys.argv):
     raise SystemExit("Choose one of --local, --tunnel or --hosted.")
 PORT = home_host.PORT if HOSTED else 8735 if TUNNEL else 8734
-HERO_PROTOCOL = 71
+HERO_PROTOCOL = 72
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -538,6 +538,7 @@ TYPES = {
 
 rooms = {}
 active_sessions = {}
+bot_roster = {}
 visits = None
 menu_players = {}
 ffa = Matchmaker(MATCH_SIZE)
@@ -869,6 +870,11 @@ def storm_tick(room,now):
 
 
 
+def score_profile(p):
+    # A disconnected player's stand-in never inherits their account.
+    return p.get("bot_account",{}) if p.get("bot") else p.get("session",{})
+
+
 def public_player(room, p, ult=False):
     now=combat_time(room)
     def left(p,key):return round(max(0,p.get(key,0)-now),3)
@@ -884,7 +890,7 @@ def public_player(room, p, ult=False):
         **({"party":sorted(p["party"])} if room["phase"]=="hub" and p.get("party") else {}),
         "ack":p.get("state_ack",0),
         "armed": p.get("armed", "pistol"),
-        "rating": p.get("session",{}).get("rating"),
+        "rating": score_profile(p).get("rating"),
         "level": p["level"],
         "special":p.get("special"),"specialCd":left(p,"skill_at"),"active":left(p,"active"),
         "drain":left(p,"drain_end") if room["phase"]=="play" else 0,
@@ -1352,13 +1358,27 @@ def fill_bots(room, now):
     target = min(MATCH_SIZE, humans + room["bot_limit"])
     while len(room["players"]) > target:
         detach_fighter(room, bots.pop())
+    if len(room["players"])>=target:return
     names={p["name"].casefold() for p in room["players"].values()}
+    profiles=[]
+    if bot_roster and room["mode"] in ("hero","deck","trial"):
+        busy={p["bot_account"]["user"] for r in rooms.values() for p in r["players"].values()
+              if p.get("bot_account")}
+        exclude=busy|names
+        needed=target-len(room["players"])
+        if len(bot_roster.keys()-exclude)<needed:
+            for key,profile in accounts.bot_profiles(len(exclude)+needed).items():
+                bot_roster.setdefault(key,profile)
+        profiles=[profile for key,profile in bot_roster.items() if key not in exclude]
+        random.shuffle(profiles)
     for i, name in enumerate(("Koko", "Fenris", "Mango")):
         if len(room["players"]) >= target:
             break
         pid = f"bot{i}"
         if pid in room["players"]:
             continue
+        profile=profiles.pop() if profiles else None
+        if profile:name=profile["account"]
         base=name
         suffix=2
         while name.casefold() in names:
@@ -1366,6 +1386,7 @@ def fill_bots(room, now):
             suffix+=1
         names.add(name.casefold())
         bot = new_player(room, pid, name, (0,0) if room["mode"] in PORT_MODES else pick_spawn(room))
+        if profile:bot["bot_account"]=profile
         bot.update(bot=True, think=0, fire_at=now+.65, strafe=random.choice((-1, 1)),
                    switch=now+1, path=[], dodge_until=0, dodge_ready=now+1, aim_error=0)
         if room["mode"]=="ctf":
@@ -1685,9 +1706,9 @@ def kill_player(room, victim, attacker):
     drop_coins(room, victim)
     release_items(room, victim["id"])
     if attacker is not None and attacker is not victim:
-        killer=attacker.get("session",{}).get("user")
-        killed=victim.get("session",{}).get("user")
-        if killer and killed and not attacker.get("bot") and not victim.get("bot"):
+        killer=score_profile(attacker).get("user")
+        killed=score_profile(victim).get("user")
+        if killer and killed:
             room["duels"].append((killer,killed))
         if port:=room.get("portgame"):
             port.record_kill(attacker["id"],victim["id"],time.monotonic())
@@ -2813,6 +2834,7 @@ def begin_match(room, mode, now):
 
 
 def _setup_match(room,mode,now):
+    room["practice_commands"]=any(p.get("god") for p in room["players"].values())
     room.pop("loading",None)
     room.pop("portgame",None)
     room.update(weather=None,locked=None,reel=None,shots=[],boss_won=False,history=[],events=[],cast={},clip=None,runs={},best_play=(),treasure=None,drops=[] if mode in ("dm2","deck","pit","trial") else [(45,235),(110,1243)],firstBlood=False,control="",duels=[],participants={p["id"] for p in room["players"].values() if not p.get("bot")})
@@ -2903,6 +2925,9 @@ async def save_scores(entries,duels,teams=False):
         totals={}
     for session,player,won,base,place in entries:
         saved=totals.get(session["user"])
+        if player.get("bot_account"):
+            if saved:session["rating"]=saved[0]
+            continue
         if not saved:
             enqueue(player,dict(t="rating",total=None,points=0))
             continue
@@ -3003,25 +3028,28 @@ def publish_result(room):
     result=room["result"]=room.pop("locked")
     mode,standings,winners,draw=(result[k] for k in ("mode","rows","winners","draw"))
     room.update(bombs=[],deadline=0,monster="")
-    finishers=[p for pid,p in room["players"].items() if pid in room.get("participants",())
-               and not p.get("bot") and not p.get("absent")]
-    eligible=mode not in harbor.ISLANDS or (HOSTED and mode=="hero")
-    ranked=not result.get("test") and eligible and len(finishers)>=2 and bool(standings) and not draw
+    participants=room.get("participants",())
+    # A stand-in keeps the original slot in the standings but cannot earn SR.
+    # Only matches with a connected finisher may advance the ladder.
+    finished=any(pid in participants and not p.get("bot") and not p.get("absent")
+                 for pid,p in room["players"].items())
+    eligible=mode not in harbor.ISLANDS or (mode=="hero" and (HOSTED or LOCAL_ONLY))
+    ranked=(eligible and finished and len(standings)>=2 and not draw
+            and not result.get("test") and not room.get("practice_commands"))
     room["result"]["ranked"]=ranked
     if ranked:
-        # Determine places before filtering out guests. Their results still
-        # count, while bots and disconnected players do not set the SR curve.
+        # All slots contribute to placement and the third-place damage bonus.
         teams=mode in ("ctf","monster")
-        players={p["id"]:p for p in finishers}
-        rows=[row for row in standings if row["id"] in players]
-        average=sum(row.get("damage",0) for row in rows)/max(1,len(rows))
+        average=sum(row.get("damage",0) for row in standings)/len(standings)
         entries=[]
-        for place,row in enumerate(rows,1):
-            p=players[row["id"]]
-            if not p.get("session",{}).get("user"):continue
+        for place,row in enumerate(standings,1):
+            p=room["players"].get(row["id"])
+            if not p or p.get("absent") or (p["id"] not in participants and not p.get("bot_account")):continue
+            profile=score_profile(p)
+            if not profile.get("user"):continue
             won=p["id"] in winners
-            points=(30 if won else -10) if teams else accounts.placement_change(row,place,len(rows),won,average)
-            entries.append((p["session"],p,won,points,None if teams else place))
+            points=(30 if won else -10) if teams else accounts.placement_change(row,place,len(standings),won,average)
+            entries.append((profile,p,won,points,None if teams else place))
         if entries:
             task=asyncio.create_task(save_scores(entries,room["duels"],teams))
             pending_saves.add(task)
@@ -3758,7 +3786,7 @@ def available_captains():
 def refresh_menu():
     if not menu_players:return
     roster=[dict(id=p["id"],name=p["name"],look=p["look"],skin=p["skin"],
-                 registered=bool(p["session"].get("user")),grouped=bool(p.get("party")),queued=p["id"] in ffa.searching)
+                 registered=bool(p["session"].get("user")),grouped=bool(p.get("party")),queued=p["id"] in ffa)
             for p in menu_players.values()]
     for pid,p in menu_players.items():
         enqueue(p,dict(t="dock",id=pid,crew=roster,party=sorted(p.get("party") or ())))
@@ -3793,7 +3821,7 @@ def search_update():
 
 
 def cancel_search(pid):
-    if pid not in ffa.searching:return
+    if pid not in ffa:return
     peers=available_captains()
     for member in ffa.cancel(pid,time.monotonic()):
         if member in peers:enqueue(peers[member],dict(t="search",cancelled=True))
@@ -3802,7 +3830,7 @@ def cancel_search(pid):
 
 def find_match(player,now):
     pid=player["id"]
-    if pid in ffa.searching:return
+    if pid in ffa:return
     if now<player.get("search_at",0):
         enqueue(player,dict(t="search",error="Please wait a moment before searching again."))
         return
@@ -3811,7 +3839,7 @@ def find_match(player,now):
     ids=sorted(player.get("party") or {pid})
     for member in ids:
         p=peers.get(member)
-        if (not p or p.get("choosing") or p.get("resetting") or member in ffa.searching
+        if (not p or p.get("choosing") or p.get("resetting") or member in ffa
                 or member in rooms.get(HUB_CODE,{}).get("ready",())):
             enqueue(player,dict(t="search",error="Wait for your party to be ready."))
             return
@@ -3820,7 +3848,7 @@ def find_match(player,now):
             return
     # Prevent a second connection from queuing the same account twice.
     seen=set()
-    for member in (*ffa.searching,*ids):
+    for member in (*ffa.searching,*ffa.picking,*ids):
         p=peers[member]
         identity=(bool(p["session"].get("user")),p["name"].casefold())
         if identity in seen:
@@ -3832,12 +3860,16 @@ def find_match(player,now):
 
 def launch_searches(now):
     ready=ffa.pop_ready(now)
-    if not ready:
-        search_update()
-        return
     peers=available_captains()
     hub=rooms.get(HUB_CODE)
     for ids in ready:
+        ids=[pid for pid in ids if pid in peers]
+        if not ids:continue
+        match=ffa.start_selection(ids,now)
+        for pid in ids:
+            enqueue(peers[pid],dict(t="search",count=MATCH_SIZE,pick=match.token,seconds=round(match.deadline-now)))
+    for match in ffa.take_selections(now):
+        ids=match.ids
         if any(pid not in peers or (pid in menu_players and already_playing(peers[pid]["session"])) for pid in ids):
             for pid in ids:
                 if pid in peers:enqueue(peers[pid],dict(t="search",error="A captain left. Search again."))
@@ -3847,12 +3879,13 @@ def launch_searches(now):
         arena.update(return_to=HUB_CODE,direct_arrivals={})
         for pid in ids:
             p=peers[pid]
+            if pid not in menu_players and hub.get("battle"):hub["battle"].clear_attacks(p)
+            if pid in match.choices:p["look"],p["skin"]=match.choices[pid]
             enqueue(p,dict(t="search",count=MATCH_SIZE,found=True))
             if pid in menu_players:
                 arena["direct_arrivals"][pid]=p["host"]
                 board(p["session"],p["writer"],p,code,arena,(0,0))
             else:
-                if hub.get("battle"):hub["battle"].clear_attacks(p)
                 forget_player(hub,pid)
                 arena["players"][pid]=hub["players"].pop(pid)
                 p["session"]["room"]=code
@@ -3977,6 +4010,7 @@ def console_message(room, player, msg):
         limit = room["bot_limit"] = int(name[-1])
         if HUB_CODE in rooms:rooms[HUB_CODE]["bot_limit"]=limit
         if room["place"] == "arena" and room["phase"] in ("ready","play"):
+            room["practice_commands"]=True
             fill_bots(room, combat_time(room))
             broadcast(room, snap_of(room))
             count = sum(1 for p in room["players"].values() if p.get("bot") and not p.get("absent"))
@@ -3988,6 +4022,7 @@ def console_message(room, player, msg):
         enqueue(player, {"t": "console", "text": text})
         return
     if name=="god":
+        room["practice_commands"]=True
         player["god"]=not player.get("god")
         enqueue(player,dict(t="console",text="God mode "+("ON" if player["god"] else "OFF")))
         return
@@ -3996,6 +4031,7 @@ def console_message(room, player, msg):
         if not port or port.model or port.standalone or room["phase"]!="play" or port.phase not in ("gate","islands"):
             enqueue(player,dict(t="console",text="Only available on the Campaign island."))
             return
+        room["practice_commands"]=True
         now=time.monotonic()
         if port.phase=="gate":port.start_forest(now)
         if name=="demon":port.lift(now)
@@ -4024,7 +4060,7 @@ def party_action(room,player,msg,now):
     if room["phase"]!="hub":return
     action=msg.get("action")
     pid=player["id"]
-    if pid in ffa.searching:
+    if pid in ffa:
         return
     if action=="leave":
         leave_party(player)
@@ -4035,7 +4071,7 @@ def party_action(room,player,msg,now):
     target=msg.get("id")
     other=room["players"].get(target) if isinstance(target,str) else None
     if not other or other is player or other.get("bot"):return
-    if target in ffa.searching:return
+    if target in ffa:return
     if action=="invite":
         if now<player.get("next_party",0) or other.get("party") or len(player.get("party") or ())>=MATCH_SIZE:return
         if other.get("party_offer",(None,0))[1]>now:return
@@ -4126,13 +4162,20 @@ async def handle_message(session, writer, host, raw):
         await send_json(writer,dict(t="error",msg="Maintenance in progress. Please try again shortly."))
         return
     peer=menu_players.get(session.get("menu_id"))
+    pid=session.get("menu_id") or session.get("id")
+    if pid in ffa.picking:
+        if kind=="search":
+            look=msg.get("look")
+            if isinstance(look,str) and look in LOOKS:
+                ffa.lock(pid,msg.get("pick"),look,selected_skin(msg),time.monotonic())
+        if kind in ("search","hello","dock","party","leave_lobby","mode","ready","outfit"):return
     if peer and kind in ("account","guest","resume"):return
     if kind=="dock" and not session["id"] and session.get("account"):
         if msg.get("heroProtocol")!=HERO_PROTOCOL or not isinstance(msg.get("look"),str) or msg["look"] not in LOOKS:
             return
         if not peer:
             enter_menu(session,writer,host,msg)
-        elif peer["id"] not in ffa.searching:
+        elif peer["id"] not in ffa:
             peer["choosing"]=msg.get("choosing") is True
             outfit=(msg["look"],selected_skin(msg))
             now=time.monotonic()
@@ -4271,7 +4314,7 @@ async def handle_message(session, writer, host, raw):
     if kind=="party":
         party_action(room,player,msg,time.monotonic())
         return
-    if player["id"] in ffa.searching and kind in ("mode","ready","outfit"):return
+    if player["id"] in ffa and kind in ("mode","ready","outfit"):return
     if room.get("loading"):
         if kind in ("asset_progress","assets_ready") and msg.get("token")==room["loading"]:
             pid=player["id"]
@@ -4753,6 +4796,8 @@ async def main():
     elif LOCAL_ONLY:
         accounts.cloud = False
         accounts.url = accounts.api_key = accounts.token = ""
+    if HOSTED or LOCAL_ONLY:
+        bot_roster.update(accounts.bot_profiles())
     print(f"Starting Hero Arena on {host}:{PORT} ...", flush=True)
     try:
         server = await asyncio.start_server(handle, host, PORT)

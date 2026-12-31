@@ -1,7 +1,6 @@
 import {decode,sample,worldPose,matrix,closeLoop,multiply,blend,turn} from "./skin.js";
 import {voidStride} from "./void-stride.js";
 import {combat} from "./combat-rules.js";
-import {movement} from "./movement.js";
 
 const rules=combat.monk;
 const beat=rules.barrage/rules.punches;
@@ -72,7 +71,10 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
       // The four maximal fist extensions in Punch_Combo_1 are frames
       // 19, 26, 33 and 40. Crossfade through the guard between groups.
       const hit=age/beat,part=hit%4,weight=ease((rules.barrage-age)/.14);
-      const u=Math.floor(part)+ease(part%1);
+      // Snap back to guard, then drive the opposite fist through the last
+      // 75 ms. The full extensions still land on the twelve server beats.
+      const phase=part%1;
+      const u=Math.floor(part)+.45*ease(phase/.29)+.10*phase+.45*ease((phase-.7)/.3);
       key(punch,19+7*u,weight);
       if(part>3&&hit<rules.punches-1)key(punch,12+7*(u-3),ease((part-3.1)/.7));
       return weight;
@@ -85,6 +87,20 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
       // keeping the left foot extended on the landing tick.
       local.root[2]+=.72*Math.sin(Math.PI*ease((u-.09)/.91));
       return weight;
+    }
+    if(slot==="spirit"){
+      const elapsed=age-rules.flight;
+      if(elapsed<0){
+        const u=age/rules.flight;
+        key(punch,14+5*ease(u),ease(u*4));
+        local.root[2]+=.84*Math.sin(Math.PI*u);
+      }else{
+        const cycle=elapsed/rules.spiritInterval,part=cycle%1;
+        const current=Math.floor(cycle)%2?26:19;
+        key(punch,current+3*ease(part/.26));
+        if(part>.33)key(punch,45-current-4*(1-ease((part-.72)/.28)),ease((part-.33)/.31));
+      }
+      return 1;
     }
     if(slot==="kick"||slot==="punch"){
       const u=Math.min(1,age/rules.flight),tail=Math.max(0,age-rules.flight);
@@ -129,10 +145,15 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
     // Plant the legs along the actual travel vector while the upper body
     // faces the strike. Preserve the authored spine rotation in world space.
     const punching=cast?.slot==="s"||cast?.slot==="a"&&cast.swing!==combat.fangCombo.hits-1;
-    const drive=gait*(punching?1:1-power);
+    // Keep the original Running take intact in normal locomotion. Only
+    // retarget the feet when strafing or punching independently of movement.
+    const dx=f.footX??f.walkX??0,dy=f.footY??f.walkY??0;
+    const forward=dx*Math.cos(a)+dy*Math.sin(a);
+    const strafe=ease((Math.hypot(dx,dy)-forward-.25)/.65);
+    const drive=gait*(punching?1:strafe*(1-power));
     if(drive>0&&!f.previewRim){
-      step.voidStep.x=f.footX??f.walkX??0;
-      step.voidStep.y=f.footY??f.walkY??0;
+      step.voidStep.x=dx;
+      step.voidStep.y=dy;
       step.voidStep.length=2.04+1.63*(f.runWeight||0);
       step.turnLean=f.turnLean;
       const hip=local.rot[id.Hips],back=local.rot[id.Spine];
@@ -141,10 +162,13 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
       for(let j=0;j<4;j++)inverse[j]=j===3?hip[j]:-hip[j];
       multiply(spine,inverse,spine);
       blend(back,spine,drive);
-      const forward=step.voidStep.x*Math.cos(a)+step.voidStep.y*Math.sin(a);
       turn(back,0,-.19*drive*(1-power)*(1-Math.max(0,forward)),0);
     }
-    if(f.dodgeT>0&&!(cast?.slot==="s"&&power))sample(local,bank.Run_Jump_and_Roll,1-f.dodgeT/movement.player.dodgeTime,.82,false);
+    if(f.monkRoll){
+      // Frames 54–92 contain the forward ground roll after the aerial flip.
+      const u=(t-f.monkRoll.at)/rules.rollTime;
+      key("Run_Jump_and_Roll",54+38*u,ease(u/.11)*ease((1-u)/.16));
+    }
     if(f.previewRim&&f.previewClip){
       const name=f.previewClip;
       const keys=times[name],end=name===clipNames.s?rules.barrage:keys[keys.length-1];

@@ -210,7 +210,7 @@ def draining(p,now):
     return now<p.get("drain_end",0)
 
 def stationary(p,now):
-    if monk.active(p,now) in ("q","e","move","r"):return True
+    if monk.active(p,now) in ("q","e","move"):return True
     jump=p.get("veil_action")
     return bool(p.get("dive") or (jump and jump["cue"]["travel"]) or scoped(p,now)
                 or channeling(p,now) or in_shadowform(p,now))
@@ -475,6 +475,7 @@ class Arena:
             self.api.hurt_player(self.room,v,None if p.get("npc") else p,damage,source=source,
                                  impact=hitboxes.impact_code(a,critical,contact))
         if hp_before>v["hp"]:
+            if hero=="monk" and slot!="monk_r":monk.mark(self,p,v)
             for actor in (p,v):
                 if actor.get("look") in ("rift","monk") and not actor.get("npc") and actor["hp"]>0:
                     actor["fang_until"]=now+CAMPAIGN["recovery"]["combat"]
@@ -766,6 +767,8 @@ class Arena:
         if not isinstance(slot,str):return
         if slot=="a" and (p["look"]=="rift" or p["look"] in legends.HEROES):slot="s"
         wait=p.get("recover_at",0)-self.now
+        if slot=="r" and p["look"]=="monk":
+            return self.cast(p,slot,a,d,drag,fire_view=fire_view)
         if (not self.practice and slot in ("q","e","thunder","r") and p["alive"]
                 and 0<wait<=TEMPO["buffer"] and p.get("last_attack")!="a"
                 and p["cd"].get(slot,0)<=self.now and rank(p,slot)
@@ -780,6 +783,8 @@ class Arena:
         # Recovery is an attack gate, never a movement lock. Rejected inputs
         # and reactivations must not spend any additional time or charges.
         attack="e" if slot=="thunder" else slot
+        if (p["look"],attack)==("monk","r"):
+            return self._cast(p,slot,a,d,drag,fire_view=fire_view)
         if (not self.practice and isinstance(attack,str) and attack in TEMPO["recovery"]
                 and p["look"] in combat.PROFILES):
             if p.get("stun_end",0)>self.now or p.get("dodge"):return
@@ -790,8 +795,7 @@ class Arena:
             self._cast(p,slot,a,d,drag,fire_view=fire_view)
             if p["cd"].get(slot,0)>before and (p["look"],attack)!=("rogue","e"):
                 p["last_attack"]=attack
-                delay=monk.CHANNELS["r"] if p["look"]=="monk" and attack=="r" else TEMPO["recovery"][attack]
-                p["recover_at"]=self.now+delay
+                p["recover_at"]=self.now+TEMPO["recovery"][attack]
             return
         # Instant swept steps (including Rogue's Flash) move entirely
         # inside the cast, before the next accepted movement packet.

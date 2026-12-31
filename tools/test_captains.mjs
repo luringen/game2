@@ -457,7 +457,11 @@ for(const [hero,profile] of Object.entries(profiles)){
     }
     const running=travel(.5,300);
     f.dodgeT=.17;
-    assert.ok(travel(.14,740)>running+.2,hero+" forward dash");
+    const dash=travel(.14,740);
+    if(profile.monk){
+      const {pose}=move(f,time,f.archonFacing);
+      assert.ok(point(pose,index("Head"),anchors.Head)[2]<-.4,"Monk tucks into the forward roll");
+    }else assert.ok(dash>running+.2,hero+" forward dash");
     f.dodgeT=0;
     travel(.4,0);
     assert.ok(f.dashLean<.001);
@@ -705,6 +709,27 @@ for(const [hero,profile] of Object.entries(profiles)){
   if(profile.monk){
     const {monkMoves}=await import("../js/monk-motion.js");
     assert.equal(monkMoves.length,28);
+    for(const harbor of [true,false]){
+      const runner=key=>({look:{key},hero:{harbor},angle:Math.PI,x:0,y:0,isPlayer:true});
+      const monk=runner("monk"),tempest=runner("jarl");
+      for(let i=0;i<90;i++){
+        for(const f of [monk,tempest]){
+          f.frameX=f.x;f.frameY=f.y;
+          if(i<45)f.x+=4;else f.y+=4;
+          animateCrew(f,1/60,i/60,1);
+        }
+        assert.equal(monk.archonFacing,tempest.archonFacing);
+        assert.equal(monk.stride,tempest.stride);
+      }
+      monk.dodgeT=.17;monk.dodgeVx=1;monk.dodgeVy=0;
+      animateCrew(monk,.016,2,1);
+      monk.dodgeT=0;
+      animateCrew(monk,.016,2.2,1);
+      assert.equal(monk.archonFacing,0);
+      assert.ok(move(monk,2.2,0).pose.every(Number.isFinite));
+      animateCrew(monk,.016,2.45,1);
+      assert.equal(monk.monkRoll,null);
+    }
     assert.deepEqual(new Set(Object.keys(skeleton.clips)),new Set(monkMoves));
     for(const [name,clip] of Object.entries(skeleton.clips)){
       const times=skeleton.times[name];

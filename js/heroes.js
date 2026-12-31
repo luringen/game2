@@ -241,6 +241,9 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   };
   if(h.diveLeft)return;
   if(key==="monk"){
+    const r=pressed("KeyR");
+    if(r&&!f.heldr&&!h.skillsPaused)send("r",f.angle,0);
+    f.heldr=r;
     if(h.monkAction==="s")return;
     if(h.monkAction==="q"&&pressed("KeyQ")&&!f.heldq){
       send("cancel");

@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="css/citadel.css?v=voyage2" />
   <link rel="stylesheet" href="css/port.css?v=voyage2" />
   <link rel="stylesheet" href="css/matchmaking.css" />
-  <link rel="stylesheet" href="css/crew.css?v=voyage1" />
+  <link rel="stylesheet" href="css/crew.css?v=select1" />
   <link rel="stylesheet" href="css/social.css?v=summit1" />
   <link rel="stylesheet" href="css/training.css" />
   <link rel="stylesheet" href="css/modes.css?v=alpha1" />
@@ -134,6 +134,7 @@
       <div class="muster">
         <div class="wordmark" role="img" aria-label="Dreadwake"></div>
         <h2>Select your hero</h2>
+        <div id="match-pick" hidden><span>Match found <b>4 FFA</b></span><time aria-label="Time to lock in"></time></div>
         <div class="quick-actions" role="group" aria-label="Quick actions">
           <button data-icon="crew" aria-label="Friends and party"></button>
           <button data-icon="gear" aria-label="Settings"></button>
@@ -378,8 +379,10 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/main.js": "./js/main.js?v=alpha2",
-      "./js/rank-views.js": "./js/rank-views.js?v=summit1",
+      "./js/main.js": "./js/main.js?v=select1",
+      "./js/matchmaking.js": "./js/matchmaking.js?v=select1",
+      "./js/rank-views.js": "./js/rank-views.js?v=port-rank1",
+      "./js/captain-hud.js": "./js/captain-hud.js?v=port-rank1",
       "./js/captains.js": "./js/captains.js?v=summit1",
       "./js/audio.js": "./js/audio.js?v=summit1",
       "./js/controls.js": "./js/controls.js?v=summit1",

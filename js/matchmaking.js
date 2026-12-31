@@ -58,7 +58,7 @@ export function matchmaking(game,social,options,hide){
   }
   function status(msg){
     clearTimeout(clear);
-    banner.hidden=!!msg.cancelled;
+    banner.hidden=!!(msg.cancelled||msg.pick);
     banner.classList.toggle("found",!!msg.found);
     queued=!(msg.cancelled||msg.error||msg.found);
     cancel.hidden=!queued;
@@ -67,12 +67,20 @@ export function matchmaking(game,social,options,hide){
     if(queued)invitation.hidden=true;
     else if(!msg.cancelled)clear=setTimeout(()=>banner.hidden=true,msg.found?1750:3300);
     render();
-    if(msg.found){
+    if(msg.pick||msg.found){
       game.closeChat();
       for(const dialog of document.querySelectorAll("dialog[open]"))if(dialog!==root)dialog.close();
       if(root.open)hide();
       document.body.append(banner);
+      if(msg.pick){
+        const submit=(look,skin)=>(game.phase==="play"?game.net.send:menuSend)({t:"search",pick:msg.pick,look,skin});
+        options.chooseMatchHero(msg.seconds,submit);
+        return;
+      }
+      options.closeMatchPicker();
       if(game.phase!=="play")options.matched();
+    }else if(!queued&&options.closeMatchPicker()&&game.phase!=="play"&&msg.error){
+      options.returnToMenu();
     }
   }
   function receive(msg){

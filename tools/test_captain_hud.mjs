@@ -78,6 +78,23 @@ for(const hp of [0,1,71,148]){
   assert.equal(bars[1],120*(hp/148));
   assert.deepEqual(text,["1","$","9",fighter.name]);
 }
+// Each client sees their home tint and the same hostile red, regardless of
+// roster order or whether they are in the Trial.
+{
+  const bases=["#10f9df","#ff6250","#cf83ff","#ffb728"].map(color=>({color}));
+  const self={...fighter,rating:225},foe={...fighter,id:"foe",isPlayer:false,rating:455};
+  const fills=new Set(),enemy=new Set(),layout=[];
+  layout[7]={bases};
+  for(let port=0;port<4;port++){
+    const ships=[{id:"foe",port:(port+1)%4},{id:self.id,port}];
+    hud.begin({place:"arena",player:self,layout,port:{ships,stage:port%2},dpr:1,cssW:1400,cssH:934,calm:true});
+    for(const f of [self,foe])hud.project(ctx,f,550,1);
+    const [a,b]=hud.plates;
+    assert.equal(a.rim,bases[port].color);assert.equal(b.rim,null);
+    assert.notEqual(a.fill,b.fill);fills.add(a.fill);enemy.add(b.fill);
+  }
+  assert.equal(fills.size,4);assert.equal(enemy.size,1);
+}
 // Cached target plates follow the camera, with animated damage drawn live.
 {
   const target={...fighter,restingDummy:true,isPlayer:false};

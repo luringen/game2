@@ -361,7 +361,7 @@ MUSTER=[(cx+u,cy+v) for u,v in [(-184,-124),(184,-124),(184,158),(-184,158)]]
 DECK_PHASES={"muster","ritual","scatter","battle","last","sudden","prize","recall"}
 OPEN_PHASES={"islands","battle","last","sudden"}
 # These fields belong to the connection, even across a temporary arena body.
-IDENTITY=("session","writer","pump","queue","party","special","lobby_look","bot","port","maelstrom","id","name","look","resume","absent","god")
+IDENTITY=("session","writer","pump","queue","party","special","lobby_look","bot","bot_account","port","maelstrom","id","name","look","resume","absent","god")
 
 
 # Per-room chart references keep simultaneous voyages on independent terrain.
@@ -471,7 +471,7 @@ class Harbor:
         self.hunt={}
         self.banking={}
         self.pack_timers={}
-        # Account duels omit guests and bots. Keep a separate match report
+        # Account duels omit guests. Keep a separate match report
         # across the temporary Trial bodies, including guests and bots.
         self.kill_feed=[]
         self.kill_matrix={}

@@ -53,7 +53,8 @@ for(const key of captains){
     assert.equal(dock[0].cd,0);
     assert.equal(dock[4].cd,1.75);
     assert.match(list[1].desc,/60% max HP.*80% less/);
-    assert.match(list[2].desc,/40 damage.*0\.6s/);
+    assert.match(list[2].desc,/40 damage.*1\.5s/);
+    assert.match(list[3].desc,/3 spirits.*2 damage per punch.*10s/);
     assert.match(list[4].desc,/8 damage per punch × 12.*3s.*stuns for 1s/);
     assert.match(list[2].desc,/within 156/);
     assert.match(list[5].desc,/up to 630/);

@@ -420,6 +420,7 @@ for(const button of choices)button.onclick=()=>{
 const showcase=createShowcase(picker,lobby,calmInput,guide);
 const settings=preferencesFor(game,preferences,choices,()=>showcase.refresh());
 const port=portMenu(game,social,{
+  chooseMatchHero,closeMatchPicker,returnToMenu:()=>port.back(),
   async matched(){
     // Install the stream decoder synchronously before the server's welcome.
     setBusy(true);
@@ -554,11 +555,55 @@ async function signIn(event){
   }catch(e){message.textContent=e.message;return}
   finally{form.inert=signup.inert=false}
 }
-let directModel=false,pickOnly=false;
+let directModel=false,pickOnly=false,matchPick=null;
+function chooseMatchHero(seconds,submit){
+  if(matchPick)return;
+  const badge=document.getElementById("match-pick");
+  const clock=badge.querySelector("time"),deadline=performance.now()+seconds*1000;
+  if(game.phase==="play")selected=LOOKS[game.player.look.key];
+  input.clear();game.menuOpen=true;canvas.inert=true;
+  setBusy(false);setStatus("");
+  lobby.classList.remove("hidden");
+  badge.hidden=false;
+  backName.hidden=true;
+  picker.classList.add("matched");
+  matchPick={submit,locked:false};
+  showPicker("ffa");
+  function tick(){
+    const remaining=Math.max(0,deadline-performance.now());
+    const value="0:"+String(Math.ceil(remaining/1000)).padStart(2,"0");
+    if(clock.textContent!==value)clock.textContent=value;
+    if(remaining<900)lockHero();
+  }
+  matchPick.timer=setInterval(tick,200);
+  tick();
+}
+function lockHero(){
+  if(!matchPick||matchPick.locked)return;
+  matchPick.locked=true;
+  matchPick.submit(selected.key,showcase.skin);
+  document.getElementById("pirate-choice").inert=true;
+  const play=document.getElementById("play");
+  play.disabled=true;play.textContent="Locked in";
+  play.setAttribute("aria-label",selected.name+" locked in");
+  setStatus("Waiting for the other players…",true);
+  showcase.warmSelected();
+}
+function closeMatchPicker(){
+  if(!matchPick)return false;
+  clearInterval(matchPick.timer);matchPick=null;
+  document.getElementById("match-pick").hidden=true;
+  document.getElementById("pirate-choice").inert=false;
+  picker.classList.remove("matched");
+  backName.hidden=false;
+  setBusy(false);setStatus("");
+  game.menuOpen=false;input.clear();enterMatch();
+  return true;
+}
 function showPicker(model=false){
   directModel=model===true;
   pickOnly=model==="choose";
-  document.querySelector("#play").textContent=pickOnly?"Select hero":directModel?"Model Map":"Practice Range";
+  document.querySelector("#play").textContent=matchPick?"Lock in":pickOnly?"Select hero":directModel?"Model Map":"Practice Range";
   picker.hidden=false;
   selectLook(selected);
   backName.setAttribute("aria-label","Back to main menu");
@@ -599,6 +644,7 @@ game.onLobbyLeft=()=>{
   canvas.inert=true;
 };
 backName.addEventListener("click",()=>{
+  if(matchPick)return;
   if(changing){finishChange();return}
   arrival?.cancel();
   picker.hidden=true;
@@ -619,6 +665,7 @@ function returnToLogin(){
 const skills=document.querySelector("#skills"),ready=document.querySelector("#ready"),records=document.querySelector("#records");
 async function playSelected(){
   if(picker.inert)return;
+  if(matchPick){lockHero();return}
   if(pickOnly&&!changing){
     pickOnly=false;
     backName.click();
