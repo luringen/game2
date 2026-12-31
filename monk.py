@@ -192,6 +192,7 @@ def barrage(sim,p,act,age):
         if not sim.hit(p,v,damage,"monk_s",act["a"]):
             interrupt(sim,p)
             return
+        sim.barrage_bounces(p,v,act,i)
         if not i:stun(sim,p,v,2,act)
         rhythm(p,act,sim.now)
         sim.emit("monkHit",id=p["id"],slot="s",seq=act["seq"],x=v["x"],y=v["y"],a=act["a"],i=i)

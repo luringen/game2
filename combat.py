@@ -43,6 +43,10 @@ def clear_life(p):
     p.pop("evaded_at",None)
 
 
+def fixed_damage(profile,slot):
+    return profile.get("fixedDamage") or slot=="s" or (slot=="r" and profile.get("fixedUltimate"))
+
+
 def player_hit(p,v,damage,effect,now,arena):
     """Fixed hits and direct M2 count toward pressure but keep their listed
     damage before defenses. Only scaled damage can consume leftover fractions."""
@@ -50,7 +54,7 @@ def player_hit(p,v,damage,effect,now,arena):
     slot=slot_of(effect)
     cap=KITS[v["look"]]["hp"]
     direct=0
-    if profile.get("fixedDamage") or slot=="s":
+    if fixed_damage(profile,slot):
         # The clone is already scaled at launch. Both use the same defenses.
         direct,power=damage,0
     else:
@@ -87,7 +91,7 @@ def player_hit(p,v,damage,effect,now,arena):
 def monster_hit(p,v,damage,effect,level_bonus):
     profile=PROFILES[p["look"]]
     slot=slot_of(effect)
-    if profile.get("fixedDamage") or slot=="s":return damage
+    if fixed_damage(profile,slot):return damage
     scale=profile["monster"].get(effect,profile["monster"].get(slot,1))
     if v.get("tier")=="boss":scale*=profile["boss"]
     return round(damage*(1+level_bonus)*scale)
@@ -120,12 +124,17 @@ def reset(p, island=False):
     if basic_attack(p.get("look"))!="a":p["ranks"]["a"]=0
 
 
+def unlock_level(key,slot):
+    default=RULES["shiftLevel"] if slot=="move" else GATES[slot][0]
+    return RULES["unlockLevels"].get(key,{}).get(slot,default)
+
+
 def unlock(p):
     """First ranks are granted by Campaign level, independently of spending."""
     if p.get("learning"):
-        for slot,gates in GATES.items():
+        for slot in GATES:
             if slot=="a" and basic_attack(p.get("look"))!="a":continue
-            if p["level"]>=gates[0] and not p["ranks"][slot]:
+            if p["level"]>=unlock_level(p.get("look"),slot) and not p["ranks"][slot]:
                 p["ranks"][slot]=1
 
 

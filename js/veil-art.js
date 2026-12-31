@@ -42,7 +42,7 @@ export function prepareVeil(g,view,positionShot){
   for(const f of g.fighters)if(f.look.key==="rogue"&&!f.respawn){
     solar=f.skin==="suncoil";
     wind(f);
-    if(f.double)wind(f.double);
+    if(f.doubles)for(const d of f.doubles)if(d.veilCast?.slot!=="r"||g.time<d.veilCast.at+d.veilCast.wind)wind(d);
     const copies=ambushFlanks(f,g.time,g.fighters);
     if(copies)for(const d of copies){
       // Leave the densest smoke just behind each advancing silhouette.
@@ -67,6 +67,7 @@ export function prepareVeil(g,view,positionShot){
         if(e.slot==="r"){
           add(AMBUSH,e.x,e.y-7,193,age/.425,e.a-.44,e.hit?1.5:.56);
           add(SMOKE,e.x,e.y-12,128,age/.56,0,.56);
+          for(const [x,y] of e.cleave??[])add(IMPACT,x,y-10,108,age/.32,Math.atan2(y-e.y,x-e.x),1.2);
         }
         else if(e.slot==="q")add(REPEL,e.x,e.y,203,age/.4,e.a,1.04);
         else add(IMPACT,e.x,e.y,e.slot==="phantom"?121:68,age/.33,e.a,e.slot==="phantom"?1.5:.95);
@@ -105,11 +106,12 @@ export function drawVeil(c,g,view){
     if(f.look.key!=="rogue"||f.respawn)continue;
     const copies=ambushFlanks(f,g.time);
     if(copies)for(const flank of copies){flank.skin=f.skin;echo(flank,flank.opacity,flank.fade)}
-    const d=f.double;
-    if(!d)continue;
-    d.skin=f.skin;
-    const amount=Math.max(0,Math.min(1,(g.time-d.born)*6,(d.until-g.time)*4));
-    echo(d,(.86+.028*Math.sin(tau*g.time*.63))*amount,.5*(1-amount));
+    if(!f.doubles||copies&&f.veilCast.echoes?.length)continue;
+    for(const d of f.doubles){
+      d.skin=f.skin;
+      const amount=Math.max(0,Math.min(1,(g.time-d.born)*6,(d.until-g.time)*4));
+      echo(d,(.86+.028*Math.sin(tau*g.time*.63))*amount,.5*(1-amount));
+    }
   }
   for(const e of g.veils){
     if(!e.ghost)continue;

@@ -662,7 +662,7 @@ export async function makeCaptain(hero,game){
         const age=f.riftCast?.slot==="r"?t-f.riftCast.time:2;
         gl.uniform1f(eclipsePower,f.skin==="eclipse_fang"?Math.max(0,Math.min(1,age*4,(1.13-age)*2.5)):-1);
       }
-      if(veil)gl.uniform3f(veil,f.echo?1:0,motion.dissolve,solar?1+Math.max(power,f.double?.34:0):0);
+      if(veil)gl.uniform3f(veil,f.echo?1:0,motion.dissolve,solar?1+Math.max(power,f.doubles?.length ? .34 : 0):0);
       if(form){
         gl.uniform1i(fieldLocation,!!f.hero?.harbor);
         gl.uniform1i(formLocation,form.id);

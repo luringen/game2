@@ -136,7 +136,7 @@ ACTIVE_KITS = legends.HEROES | {"rift","wick","king","rogue","ember","monk"}
 def rank(p,slot):
     if p["look"] in combat.KITS:
         if p.get("learning") and slot in ("hook","move"):
-            return int(p["level"]>=combat.RULES["shiftLevel"])
+            return int(p["level"]>=combat.unlock_level(p["look"],"move"))
         if p["look"] in combat.STORM_MAGES and slot=="e":return 0  # cast only through thunder
         if slot in combat.GATES or slot=="thunder":return combat.rank(p,slot)
     if p["look"]=="corsair" and slot in ("q","e","r"):return int(slot=="r")
@@ -495,21 +495,27 @@ class Arena:
                       n=hp_before-v["hp"],lethal=not v["hp"],**info)
         return True
 
+    def nearby_crew(self,p,first,reach,skip=()):
+        origin=pos(first)
+        for v in self.units:
+            if v is first or v["id"] in skip or v["hp"]<=0 or v.get("npc") not in CAMPAIGN["roles"]:continue
+            if abs(v["x"]-first["x"])>reach or abs(v["y"]-first["y"])>reach:continue
+            gap=dist(origin,pos(v))
+            if gap>reach or v.get("hidden",0)>self.now or self.api.allies(p,v):continue
+            if not self.api.clear_shot(self.room,origin,pos(v)) or self.magic.crossed(origin,pos(v),5):continue
+            yield gap,v
+
+    def next_crew(self,p,first,hits):
+        return min(self.nearby_crew(p,first,FARM["bounceReach"],hits),key=lambda pair:pair[0],default=(0,None))
+
     def bounce_pve(self,b,first):
-        # Keep the shot's damage and owner. Never revisit a previous target.
+        # Never revisit a previous target. Only the last leg loses power.
         b["hits"].add(first["id"])
         b["bounces"]-=1
         origin=pos(first)
-        nearest=None
-        reach=FARM["bounceReach"]
-        for v in self.units:
-            if v["id"] in b["hits"] or v["hp"]<=0 or v.get("npc") not in CAMPAIGN["roles"]:continue
-            if abs(v["x"]-first["x"])>reach or abs(v["y"]-first["y"])>reach:continue
-            gap=dist(origin,pos(v))
-            if gap>reach or v.get("hidden",0)>self.now:continue
-            if not self.api.clear_shot(self.room,origin,pos(v)) or self.magic.crossed(origin,pos(v),5):continue
-            nearest,reach=v,gap
+        reach,nearest=self.next_crew(b["p"],first,b["hits"])
         if nearest is None:return False
+        if not b["bounces"]:b["damage"]=round(b["damage"]*FARM["lastScale"])
         # A fresh visual ID prevents muzzle interpolation back to the shooter.
         self.seq+=1
         b.update(id=self.seq,x=first["x"],y=first["y"],a=arcana.angle(origin,pos(nearest)),
@@ -517,6 +523,30 @@ class Arena:
         self.emit("fork",id=b["p"]["id"],x=b["x"],y=b["y"],tx=nearest["x"],ty=nearest["y"],
                   shot=b["id"],duration=max(0,reach-hitboxes.MONSTER_RADIUS-b["r"])/b["speed"])
         return True
+
+    def barrage_bounces(self,p,v,act,i):
+        # Monk M2 is a channel. Keep one chain for all eight hits and split
+        # cumulative damage so rounding never overpays the last monster.
+        if not self.port or self.port.phase!="islands" or v.get("npc") not in CAMPAIGN["roles"]:return
+        if not i:
+            hits={v["id"]}
+            source=v
+            act["chain"]=[]
+            for _ in range(FARM["rangedTargets"]-1):
+                _,next_mob=self.next_crew(p,source,hits)
+                if not next_mob:break
+                hits.add(next_mob["id"])
+                act["chain"].append((next_mob,next_mob.get("life")))
+                source=next_mob
+        for leg,(mob,life) in enumerate(act.get("chain",()),2):
+            if (mob.get("life")!=life or mob["hp"]<=0 or mob.get("hidden",0)>self.now or
+                dist(pos(v),pos(mob))>FARM["bounceReach"] or not self.api.clear_shot(self.room,pos(v),pos(mob))
+                or self.magic.crossed(pos(v),pos(mob),5)):break
+            total=round(act["power"]*FARM["lastScale"]) if leg==FARM["rangedTargets"] else act["power"]
+            damage=(i+1)*total//8-i*total//8
+            if damage and not self.hit(p,mob,damage,"monk_s",arcana.angle(pos(v),pos(mob))):break
+            self.emit("fork",id=p["id"],x=v["x"],y=v["y"],tx=mob["x"],ty=mob["y"],duration=.10)
+            v=mob
 
     def projectile(self,p,a,slot,damage,length,speed,radius):
         self.seq+=1
@@ -526,8 +556,7 @@ class Arena:
         # Basic shots chain on island crews. The Monk echo is a separate hit.
         if (self.port and self.port.phase=="islands" and p.get("learning")
                 and (combat.slot_of(slot)=="s" or slot=="jadePalm") and p["look"] in combat.KITS):
-            targets=FARM["upgradedTargets"] if p["level"]>=FARM["upgradeLevel"] else FARM["rangedTargets"]
-            shot["bounces"]=targets-1
+            shot["bounces"]=FARM["rangedTargets"]-1
         return shot
 
     def clear_attacks(self,p):
@@ -767,7 +796,7 @@ class Arena:
             if p.get("stun_end",0)>self.now or p.get("dodge"):return
             gated=self.now+1e-8<p.get("recover_at",0) and (attack=="a" or p.get("last_attack")!="a")
             if gated and attack!="s" and not (
-                    p["look"]=="rogue" and slot=="e" and p.get("double")):return
+                    p["look"]=="rogue" and slot=="e" and rogue.return_clone(p,self.now)):return
             before=p["cd"].get(slot,0)
             self._cast(p,slot,a,d,drag,fire_view=fire_view)
             if p["cd"].get(slot,0)>before and (p["look"],attack)!=("rogue","e"):

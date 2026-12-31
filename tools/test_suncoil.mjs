@@ -30,12 +30,12 @@ for(const [slot,wind,travel] of [["a",.075,0],["s",0,0],["q",.09,.46],["r",.19,.
   veilEvent(g,f,{kind:"veilCancel"});
   assert.equal(f.veilCast,null);
 }
-veilEvent(g,f,{kind:"veilCopy",x:0,y:0,a:1});
+veilEvent(g,f,{kind:"veilCopy",clone:1,x:0,y:0,a:1});
 veilEvent(g,f,{kind:"veilBlink",tx:88,ty:44,a:1});
 assert.ok(g.veils.every(e=>e.solar));
 assert.equal(g.veils.at(-1).ghost.skin,"suncoil");
 syncVeil(g,f,{hp:0,hero:{veilStep:0}},{veilStep:0});
-assert.equal(f.double,null);
+assert.equal(f.doubles,null);
 assert.equal(f.sunBlink,null);
 assert.deepEqual(rig({},1,0).pose,base);
 console.log("Suncoil mesh, casts, cancellation, death and original pose OK");

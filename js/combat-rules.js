@@ -6,13 +6,14 @@ export const combat = {
   "variants":{"amora":"jarl"},
   "gates":{"a":[1,6,7,10],"s":[1,6,7,10],"q":[2,6,7,10],"e":[3,6,7,10],"r":[5,9,13]},
   "shiftLevel":4,
+  "unlockLevels":{"rogue":{"e":2,"r":3,"q":4,"move":5}},
   "shiftCooldown":15,
   "groundHook":600,
   "eclipseStep":{"hops":2,"dodgeLengths":1.2,"delay":0.04,"gap":0.18},
   "surf":{"duration":0.58},
   "respawnBoost":{"speed":1.4,"duration":3},
   "start":{"a":1,"s":1,"q":0,"e":0,"r":0},
-  "order":{"monk":"esqar","siren":"eqrs","shadowgem":"eqrs","jarl":"qers","wick":"eqrs","rift":"esqr","rogue":"qser","king":"qesr","ember":"eqrs"},
+  "order":{"monk":"esqar","siren":"eqrs","shadowgem":"eqrs","jarl":"qers","wick":"eqrs","rift":"esqr","rogue":"erqs","king":"qesr","ember":"eqrs"},
   "tempo":{"grace":1.25,"pressure":0.32,"recharge":0.075,"overflow":0.46,"focusWindow":1.25,
     "focusScale":0.58,"arena":1.15,"recovery":{"a":0.14,"s":0.38,"q":0.31,"e":0.30,"r":0.40},
     "dodge":4,"chainWindow":3,"stormflight":2,"gold":1.05,
@@ -26,7 +27,7 @@ export const combat = {
     "wick":{"primary":false,"speed":1.02,"fixedDamage":true,"monster":{}},
     "ember":{"primary":false,"speed":1,"fixedDamage":true,"monster":{}},
     "king":{"primary":false,"speed":1,"fixedDamage":true,"monster":{}},
-    "rogue":{"primary":false,"speed":1.04,"player":{"q":0.4,"e":0,"r":0.4},"monster":{"r":1.35},"boss":1.14,
+    "rogue":{"primary":false,"speed":1.04,"fixedUltimate":true,"player":{"q":0.4,"e":0,"r":1},"monster":{},"boss":1.14,
       "chain":["s","r",7,"Death mark"]}
   },
   "shots":{"burst":[820,8],"precision":[1220,5],"tempest":[10,6],
@@ -39,7 +40,8 @@ export const combat = {
   "beamInterval":0.2,"echoPower":0.5,"flashRange":550,"boltWind":0.075,"meteorBonus":5,
   "shade":{"duration":1.24,"volleys":[0.22,0.4,0.96],"spacing":32,"speed":1950,"recoil":22},
   "undertow":{"step":90,"interval":0.075,"width":200},
-  "farm":{"bounceReach":280,"rangedTargets":2,"upgradeLevel":6,"upgradedTargets":3},
+  "phantom":{"cloneLife":20,"cloneBonus":10,"cleaveReach":200,"cleaveExtra":2},
+  "farm":{"bounceReach":280,"rangedTargets":3,"lastScale":0.5},
   "kits":{
     "siren":{"hp":118,"a":[[0,0,0,0],[0,0,0,0],0],"s":[[40,40,40,40],[2,2,2,2],1035],
       "q":[[31,31,31,31],[5.5,5.5,5.5,5.5],740],"e":[[5,5,5,5],[7,7,7,7],645],"r":[[24,24,24],[32,32,32],680],"move":[[0,0,0,0],[15,15,15,15],800]},
@@ -54,7 +56,7 @@ export const combat = {
     "rift":{"hp":118,"a":[[0,0,0,0],[0,0,0,0],0],"s":[[40,40,40,40],[2,2,2,2],1035],
       "q":[[25,25,25,25],[7.5,7,6.5,6],160],"e":[[10,10,10,10],[8,7.6,7.2,6.8],450],"r":[[65,65,65],[24,22,20],280],"move":[[10],[15],630]},
     "rogue":{"hp":118,"a":[[0,0,0,0],[0,0,0,0],0],"s":[[40,40,40,40],[2,2,2,2],990],
-      "q":[[16,17,18,19],[8,7.6,7.2,6.8],170],"e":[[0,0,0,0],[14,13,12,11],0],"r":[[39,43,47],[8,7.5,7],570]},
+      "q":[[16,17,18,19],[8,7.6,7.2,6.8],170],"e":[[0,0,0,0],[14,13,12,11],0],"r":[[25,25,25],[8,7.5,7],570]},
     "king":{"hp":118,"a":[[0,0,0,0],[0,0,0,0],0],"s":[[40,40,40,40],[2,2,2,2],1035],
       "q":[[25,25,25,25],[6,5.5,5,4.5],1080],"e":[[0,0,0,0],[10,9.5,9,8.5],720],"r":[[35,35,35],[34,31,28],1600]},
     "ember":{"hp":118,"a":[[0,0,0,0],[0,0,0,0],0],"s":[[40,40,40,40],[2,2,2,2],1035],
@@ -71,3 +73,5 @@ for(const [hero,base] of Object.entries(combat.variants)){
   for(const table of [combat.profiles,combat.kits,combat.order])table[hero]=table[base];
 }
 export const stormMage=key=>(combat.variants[key]??key)==="jarl";
+export const unlockLevel=(key,slot)=>combat.unlockLevels[key]?.[slot]??
+  (slot==="move"?combat.shiftLevel:combat.gates[slot][0]);

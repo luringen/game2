@@ -9,20 +9,33 @@ KIT = {slot:combat.stats("rogue",slot) for slot in combat.GATES}
 KIT["move"]=(0,skill("rogue","move")[2],combat.RULES["flashRange"])
 # Time until release, travel duration. Shots allow normal movement while casting.
 TIMING = {"a":(combat.RULES["boltWind"],0), "s":(0,0), "q":(.09,.46), "r":(.19,.235)}
-CLONE_LIFE = 8
+PHANTOM = combat.RULES["phantom"]
+CLONE_LIFE = PHANTOM["cloneLife"]
+# Free casts in practice can reproduce the maximum overlap of a ranked E.
+MAX_CLONES = ceil(CLONE_LIFE/min(combat.KITS["rogue"]["e"][1]))
 
 
 def clear(p):
-    p.pop("double",None)
+    p.pop("doubles",None)
     action=p.pop("veil_action",None)
     if action and p.get("root")==action["end"]:
         p["root"]=0
 
 
+def return_clone(p,now):
+    # A ready E in a match always creates a new double, even if the previous
+    # return was unused. A return itself never spends or refreshes cooldown.
+    if not p.get("doubles") or (not p.get("practice") and now>=p["cd"].get("e",0)):return
+    clone=p["doubles"][-1]
+    if clone["end"]>now and not clone.get("returned"):return clone
+
+
 def public(p,now):
     info={"veilStep":p.get("veil_step",0)}
-    if p["alive"] and (clone:=p.get("double")) and clone["end"]>now:
-        info["double"]=[clone["x"],clone["y"],round(clone["a"],4),round(clone["end"]-now,3)]
+    if p["alive"] and p.get("doubles"):
+        info["doubles"]=[[c["id"],c["x"],c["y"],round(c["a"],4),round(c["end"]-now,3)]
+                         for c in p["doubles"] if c["end"]>now]
+        if return_clone(p,now):info["canReturn"]=True
     if (action:=p.get("veil_action")) and action["end"]>now:
         info["veil"]={**action["cue"],"age":round(now-action["start"],3)}
     return info
@@ -56,9 +69,13 @@ def sweep(sim,origin,a,length):
 
 
 def expire(sim,p):
-    clone=p.pop("double",None)
-    if clone:
-        sim.emit("veilFade",id=p["id"],x=clone["x"],y=clone["y"],a=clone["a"])
+    clone=p["doubles"].pop(0)
+    if not p["doubles"]:del p["doubles"]
+    sim.emit("veilFade",id=p["id"],clone=clone["id"],x=clone["x"],y=clone["y"],a=clone["a"])
+
+
+def expire_due(sim,p):
+    while p.get("doubles") and p["doubles"][0]["end"]<=sim.now:expire(sim,p)
 
 
 def blink(sim,p,slot,dest,a):
@@ -78,12 +95,12 @@ def cast(sim,p,slot,a,d):
             or now<p.get("stun_end",0) or p.get("pull")):return
     damage,cd,reach=KIT[slot] if slot=="move" else combat.spec(p,slot)
     origin=xy(p)
-    if p.get("double") and p["double"]["end"]<=now:expire(sim,p)
-    if slot=="e" and (clone:=p.get("double")):
+    expire_due(sim,p)
+    if slot=="e" and (clone:=return_clone(p,now)):
         dest=xy(clone)
         if not sim.valid_gate(*dest) or sim.magic.crossed(origin,dest,19):return
         if sim.port and sim.port.crosses_cliff(origin,dest):return
-        expire(sim,p)
+        clone["returned"]=True
         blink(sim,p,"e",dest,a)
         return
     if now<p["cd"].get(slot,0):return
@@ -93,8 +110,10 @@ def cast(sim,p,slot,a,d):
         if p.pop("veil_action",None):sim.emit("veilCancel",id=p["id"])
         blink(sim,p,slot,dest,a)
     elif slot=="e":
-        p["double"]=dict(x=origin[0],y=origin[1],a=a,end=now+CLONE_LIFE)
-        sim.emit("veilCopy",id=p["id"],x=origin[0],y=origin[1],a=a)
+        if len(p.get("doubles",()))>=MAX_CLONES:expire(sim,p)
+        sim.seq+=1
+        p.setdefault("doubles",[]).append(dict(id=sim.seq,x=origin[0],y=origin[1],a=a,end=now+CLONE_LIFE))
+        sim.emit("veilCopy",id=p["id"],clone=sim.seq,x=origin[0],y=origin[1],a=a)
     else:
         wait,travel=TIMING[slot]
         target=None
@@ -116,14 +135,13 @@ def cast(sim,p,slot,a,d):
         cue=dict(slot=slot,x=origin[0],y=origin[1],tx=dest[0],ty=dest[1],a=a,
                  wind=wait,travel=travel)
         if slot=="r":
-            # Visual convergence point only. Strike still resolves one target.
             cue["focus"]=xy(target)
             cue["focusId"]=target["id"]
-        if slot=="s" and (clone:=p.get("double")):
-            # Both origins converge at the cast point.
-            aim=point(origin,a,max(0,min(11000,d)))
-            clone["a"]=angle(xy(clone),aim) if dist(xy(clone),aim)>.001 else a
-            cue["echo"]=clone["a"]
+        if slot in ("s","r") and p.get("doubles"):
+            aim=xy(target) if slot=="r" else point(origin,a,max(0,min(11000,d)))
+            for clone in p["doubles"]:
+                clone["a"]=angle(xy(clone),aim) if dist(xy(clone),aim)>.001 else a
+            cue["echoes"]=[[c["id"],c["a"]] for c in p["doubles"]]
         if interrupt_bolt:
             # Finish the committed primary without delaying the right click.
             fire(sim,p,action["cue"],0)
@@ -141,18 +159,16 @@ def cast(sim,p,slot,a,d):
 def fire(sim,p,cue,elapsed):
     heavy=cue["slot"]=="s"
     damage,_,length=combat.spec(p,cue["slot"])
-    for echo in (False,True):
-        source=p
-        a=cue["a"]
-        if echo:
-            if "echo" not in cue or not (source:=p.get("double")):break
-            a=cue["echo"]
+    sources=(p,*p.get("doubles",())) if heavy else (p,)
+    for source in sources:
+        echo=source is not p
+        a=source["a"] if echo else cue["a"]
         bolt=sim.projectile(p,a,"phantom" if heavy else "shadebolt",
                             round(damage*combat.RULES["echoPower"]) if echo else damage,length,*combat.SHOTS["phantom" if heavy else "bolt"])
         bolt.update(x=source["x"],y=source["y"])
         if elapsed>0:bolt["first_dt"]=elapsed
         sim.emit("veilFire",id=p["id"],shot=bolt["id"],slot=cue["slot"],echo=echo,
-                 x=bolt["x"],y=bolt["y"],a=a)
+                 x=bolt["x"],y=bolt["y"],a=a,clone=source["id"] if echo else None)
 
 
 def strike(sim,p,action,cap):
@@ -161,6 +177,7 @@ def strike(sim,p,action,cap):
     v=next((v for v in sim.targets(p) if v["id"]==action["target"] and not sim.api.allies(p,v)),None)
     radius=170 if slot=="q" else 115
     hit=False
+    cleave=[]
     a=cue["a"]
     if v and dist(xy(p),xy(v))<=radius+hitboxes.monster_radius(v) and visible(sim,xy(p),xy(v)):
         a=angle(xy(p),xy(v))
@@ -171,9 +188,18 @@ def strike(sim,p,action,cap):
                 if v.get("training_bot"):v["returning"]=True
                 v["repelled"]=(sim.now,a,0)
         else:
-            hit=sim.hit(p,v,combat.spec(p,"r")[0],"ambush",a)
+            # Only live E doubles count, never the temporary visual flanks.
+            damage=combat.spec(p,"r")[0]+PHANTOM["cloneBonus"]*len(p.get("doubles",()))
+            hit=sim.hit(p,v,damage,"ambush",a)
+            if hit:
+                nearby=sorted(sim.nearby_crew(p,v,PHANTOM["cleaveReach"]),key=lambda pair:pair[0])
+                for _,mob in nearby:
+                    if not visible(sim,xy(p),xy(mob)):continue
+                    if sim.hit(p,mob,damage,"ambush",angle(xy(p),xy(mob))):
+                        cleave.append(xy(mob))
+                        if len(cleave)==PHANTOM["cleaveExtra"]:break
     x,y=xy(v) if slot=="r" and hit else xy(p)
-    sim.emit("veilHit",id=p["id"],slot=slot,x=x,y=y,a=a,hit=hit)
+    sim.emit("veilHit",id=p["id"],slot=slot,x=x,y=y,a=a,hit=hit,cleave=cleave)
 
 
 def recoil(sim,v):
@@ -199,7 +225,7 @@ def tick(sim,p,cap,disoriented):
     if not p["alive"]:
         clear(p)
         return
-    if p.get("double") and now>=p["double"]["end"]:expire(sim,p)
+    expire_due(sim,p)
     action=p.get("veil_action")
     if not action:return
     cue=action["cue"]

@@ -112,7 +112,6 @@ def run(key, opponent=None, level=15, order="asqer", camp="small", moving=False,
             p["a"] = aim
             if i%2:
                 for s in attacks or COMBOS[key]:
-                    if s=="e" and key=="rogue" and p.get("double"):continue
                     slot = "thunder" if key in combat.STORM_MAGES and s=="e" else s
                     if not heroes.rank(p,slot) or p["cd"].get(slot,0)>now or (once and s in fired):continue
                     view=(x-900,y-600,x+900,y+600,target["x"],target["y"],1)
@@ -197,7 +196,6 @@ def duel(left,right,spacing,level,style="even",gap=0):
                     sim.cast(p,"move",aim,d)
                     continue
                 for s in COMBOS[key]:
-                    if s=="e" and key=="rogue" and p.get("double"):continue
                     slot="thunder" if key in combat.STORM_MAGES and s=="e" else s
                     if not heroes.rank(p,slot) or p["cd"].get(slot,0)>now:continue
                     reach=heroes.spec(p,slot)[2]

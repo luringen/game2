@@ -104,8 +104,8 @@ for(const [key,kit] of Object.entries(combat.kits)){
   assert.equal(get().find(a=>a.key==="SPACE").max,4);
   for(let n=1;n<=5;n++){
     player.level=n;
-    assert.match(get()[key==="monk"?0:4].desc,/40 damage.*2 PvE targets/);
-    assert.equal(!!get()[5].locked,n<4,key);
+    assert.match(get()[key==="monk"?0:4].desc,/40 damage.*3 PvE targets.*50% damage on the third/);
+    assert.equal(!!get()[5].locked,n<(key==="rogue"?5:4),key);
     assert.equal(!!get()[0].unbound,key!=="monk",key);
   }
   player.level=15;

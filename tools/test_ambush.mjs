@@ -47,7 +47,7 @@ const game={time:6};
 const remote={};
 syncVeil(game,remote,{hp:10,hero:{veilStep:0,veil:{slot:"r",age:.32,a:0,wind:.19,travel:.235,focus:[350,20]}}});
 assert.equal(ambushFlanks(remote,6)[0].veilCast.at,5.68);
-assert.equal(remote.double,null);
+assert.equal(remote.doubles,null);
 Object.assign(remote.veilCast,{focusId:"victim",tx:310,ty:20});
 const victim={id:"victim",x:356,y:49};
 ambushFlanks(remote,6,[victim]);
@@ -58,10 +58,19 @@ assert.deepEqual(remote.veilCast.focus,[356,49],"evading target cannot pull the 
 veilEvent(game,remote,{kind:"veilHit",slot:"r",hit:true,x:354,y:33});
 assert.deepEqual(remote.veilCast.focus,[354,33]);
 assert.ok(ambushFlanks(remote,6)[0].blur<1e-8);
-const player={isPlayer:true,double:{angle:.5}};
-const snapshot={hp:10,hero:{veilStep:0,double:[30,20,1.35,6]}};
+const player={isPlayer:true,doubles:[{id:7,angle:.5}]};
+const snapshot={hp:10,hero:{veilStep:0,doubles:[[7,30,20,1.35,6],[9,60,10,.4,20]]}};
 syncVeil(game,player,snapshot,{veilStep:0});
-assert.equal(player.double.angle,.5,"local aim survives delayed snapshot");
+assert.equal(player.doubles[0].angle,.5,"local aim survives delayed snapshot");
 syncVeil(game,remote,snapshot,{veilStep:0});
-assert.equal(remote.double.angle,1.35);
+assert.equal(remote.doubles[0].angle,1.35);
+veilEvent(game,remote,{kind:"veilCast",slot:"r",wind:.19,travel:.235,a:0,focus:[350,20],echoes:[[7,0],[9,.4]]});
+const copies=ambushFlanks(remote,game.time);
+assert.deepEqual(copies.map(c=>[c.x,c.y]),[[30,20],[60,10]]);
+for(const d of remote.doubles){
+  assert.equal(d.veilCast.at,remote.veilCast.at);
+  assert.equal(d.veilCast.slot,"r");
+}
+veilEvent(game,remote,{kind:"veilFade",clone:7});
+assert.deepEqual(remote.doubles.map(d=>d.id),[9]);
 console.log("Ambush flanks, pose sync, cancellation, snapshots and clone aim OK");

@@ -212,9 +212,9 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   if(!h||!k||h.wrath||h.shade||h.disoriented)return;
   const cursor=g.screenToWorld(mouse.cssX,mouse.cssY);
   const d=touch?310:Math.hypot(cursor.x-f.x,cursor.y-f.y);
-  if(key==="rogue"&&f.double){
-    const echo=f.double,cast=echo.veilCast;
-    if(cast?.slot!=="s"||g.time>=cast.at+cast.wind){
+  if(key==="rogue"&&f.doubles)for(const echo of f.doubles){
+    const cast=echo.veilCast;
+    if(!cast||g.time>=cast.at+cast.wind+cast.travel){
       const x=touch?f.x+d*Math.cos(f.angle):cursor.x;
       const y=touch?f.y+d*Math.sin(f.angle):cursor.y;
       echo.angle=Math.atan2(y-echo.y,x-echo.x);
@@ -279,7 +279,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     for(const slot of ["q","e","r"]){
       const down=pressed("Key"+slot.toUpperCase());
       if(!secondary&&down&&!f["held"+slot]){
-        if(slot==="e"&&interact&&!h.double)g.tryUse(f);
+        if(slot==="e"&&interact&&!h.canReturn)g.tryUse(f);
         else action=slot;
       }
       f["held"+slot]=down;

@@ -1,4 +1,4 @@
-import {combat} from "./combat-rules.js";
+import {combat,unlockLevel} from "./combat-rules.js";
 import {slots,values} from "./build.js";
 import {inPractice} from "./map.js";
 import {abilities,skillArt} from "./hud.js";
@@ -39,7 +39,7 @@ export function training(game){
       return;
     }
     const reach=!!game.port?.carriedBank;
-    const next=[key,practice,reach,f.level,s.points,s.tempestForm,!!s.shade,...slots.map(k=>s.ranks[k])].join("/");
+    const next=[key,practice,reach,f.level,s.points,s.tempestForm,!!s.shade,s.doubles?.length,...slots.map(k=>s.ranks[k])].join("/");
     if(next===signature)return;
     if(!panel.hidden&&signature&&!game.calm)sfx.feedback("gold",.45);
     signature=next;
@@ -47,13 +47,15 @@ export function training(game){
     toggle.textContent=practice?"K  ·  Test ranks":reach?"K  ·  Abilities":s.points?"K  ·  "+s.points+" skill point"+(s.points===1?"":"s"):"K  ·  Build";
     if(panel.hidden)return;
     panel.querySelector("strong").textContent=practice?"Practice Range":reach?f.look.name+"  ·  Lv "+f.level:f.look.name+"  ·  "+s.points+" available";
+    const order=["q","e","r","move"].sort((a,b)=>unlockLevel(key,a)-unlockLevel(key,b))
+      .map(k=>(k==="move"?"Shift":k.toUpperCase())+" "+unlockLevel(key,k)).join("  ·  ");
     panel.querySelector("footer").textContent=practice?"Free ranks  ·  Cooldowns shown for matches":
-      reach?"Q 2  ·  E 3  ·  Shift 4  ·  R 5  ·  Lv 6  +5% speed":
-      f.level<=combat.gates.r[0]?"Auto unlocks  ·  Q 2  ·  E 3  ·  Shift 4  ·  R 5":`1–${combat.profiles[key].primary===false?4:5} to invest  ·  Choices last this raid`;
+      reach?order+"  ·  Lv 6  +5% speed":
+      f.level<=combat.gates.r[0]?"Auto unlocks  ·  "+order:`1–${combat.profiles[key].primary===false?4:5} to invest  ·  Choices last this raid`;
     const moves=abilities({player:f,port:game.port,time:game.time,calm:true,lounge:practice});
     list.replaceChildren();
     for(const [i,slot] of slots.entries()){
-      const a=moves[i],rank=s.ranks[slot],gates=combat.gates[slot],gate=gates[rank];
+      const a=moves[i],rank=s.ranks[slot],gates=combat.gates[slot],gate=rank?gates[rank]:unlockLevel(key,slot);
       if(a.unbound)continue;
       const row=document.createElement("div");
       row.innerHTML=`<canvas width="80" height="80"></canvas><div><b></b><small></small><em></em></div><button>−</button><button>+</button>`;
@@ -72,7 +74,7 @@ export function training(game){
       row.querySelector("b").textContent=reach?a.key+" · "+a.name:(list.childElementCount+1)+"  "+a.key+" · "+a.name+"   "+rank+"/"+gates.length;
       const stats=n=>values(key,slot,n,f.level,s).text;
       row.querySelector("small").textContent=rank?stats(rank):"Locked";
-      row.querySelector("em").textContent=reach?(rank?"Ready at Lv "+gates[0]:"Unlocks at Lv "+gate):gate==null?"Max rank":
+      row.querySelector("em").textContent=reach?(rank?"Ready at Lv "+unlockLevel(key,slot):"Unlocks at Lv "+gate):gate==null?"Max rank":
         (practice||f.level>=gate?"→ ":"Lv "+gate+"  ·  ")+stats(rank+1);
       list.append(row);
     }

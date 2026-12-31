@@ -1,5 +1,5 @@
 import {detail,slots,shiftLocked} from "./build.js";
-import {combat,stormMage} from "./combat-rules.js";
+import {combat,stormMage,unlockLevel} from "./combat-rules.js";
 import {inPractice} from "./map.js";
 import {monkFace} from "./monk.js";
 import {legendModels,amoraPortrait,sirenPortrait,kingPortrait,roguePortrait,suncoilPortrait,corsairPortrait,emberPortrait,wickPortrait,bloodfangFace} from "./rift.js";
@@ -184,9 +184,11 @@ export function abilities(h){
     const max=delay||1;
     add(["blade","hand","bomb"][i],key,"Key"+key,cd,max,i===2&&!!state?.buff[0]);
     Object.assign(list.at(-1),{name,desc,rank,next:gates[i][rank],icon:art,damage:base+step*Math.max(0,rank-1),max});
-    if(i===1&&state?.double){
-      const left=Math.max(0,state.double[3]-elapsed);
-      Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),fill:left/8,recast:"RETURN"});
+    if(i===1&&state?.canReturn){
+      const free=!state.cds[2];
+      const left=free?state.doubles.at(-1)[4]-elapsed:cd;
+      if(left>0)Object.assign(list.at(-1),{on:true,cd:0,timer:left.toFixed(1),
+        fill:left/(free?combat.phantom.cloneLife:combat.kits.rogue.e[1][(state.ranks?.e??1)-1]),recast:"RETURN"});
     }
     if(i===2&&state?.shade){
       const left=Math.max(0,state.shade-elapsed);
@@ -225,8 +227,9 @@ export function abilities(h){
   }
   if(rift)list.at(-1).on=f.leap?.cast.slot==="move";
   if(shiftLocked(f)){
-    Object.assign(list.at(-1),{locked:true,on:false,timer:"L"+combat.shiftLevel,
-      fill:0,desc:"Unlock at Lv "+combat.shiftLevel+" · "+move[1]});
+    const level=unlockLevel(f.look.key,"move");
+    Object.assign(list.at(-1),{locked:true,on:false,timer:"L"+level,
+      fill:0,desc:"Unlock at Lv "+level+" · "+move[1]});
   }
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||combat.tempo.dodge,f.dodgeT>0);
   Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction. Recharge in "+combat.tempo.dodge+"s.",rank:1,max:state?.dashMax??combat.tempo.dodge});

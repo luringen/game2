@@ -39,7 +39,7 @@ TUNNEL = HOSTED or (__name__ == "__main__" and "--tunnel" in sys.argv)
 if (LOCAL_ONLY and TUNNEL) or (HOSTED and "--tunnel" in sys.argv):
     raise SystemExit("Choose one of --local, --tunnel or --hosted.")
 PORT = home_host.PORT if HOSTED else 8735 if TUNNEL else 8734
-HERO_PROTOCOL = 70
+HERO_PROTOCOL = 71
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -1456,8 +1456,10 @@ async def on_state(room, player, msg):
         if player.get("legend_until",0)>now or player.get("legend_step",0)!=msg.get("legendStep",0):return
     if player["look"]=="rogue":
         if player.get("veil_step",0)!=msg.get("veilStep",0):return
-        if (clone:=player.get("double")) and not player.get("veil_action"):
-            clone["a"]=num(msg.get("echoAim"),clone["a"])
+        aims=msg.get("echoAim")
+        if isinstance(aims,dict) and not player.get("veil_action"):
+            for clone in player.get("doubles",()):
+                clone["a"]=num(aims.get(str(clone["id"])),clone["a"])
     if heroes.channeling(player,now):
         player["beam_goal"]=num(msg.get("a"),player["beam_goal"])
         return
@@ -2609,7 +2611,7 @@ def tick_bots(room, dt, now):
                 if slot=="thunder" and (bot["look"] not in combat.STORM_MAGES or d>heroes.spec(bot,slot)[2]):continue
                 if slot=="a" and d>heroes.spec(bot,"a")[2]:continue
                 if slot=="q" and bot["look"] not in ("king","monk") and d>heroes.spec(bot,"q")[2]:continue
-                if slot=="e" and bot["look"]=="rogue" and bot.get("double"):continue
+                if slot=="e" and bot["look"]=="rogue" and heroes.rogue.return_clone(bot,now):continue
                 if slot=="e" and bot["look"] in ("ember","king") and d>heroes.spec(bot,"e")[2]:continue
                 if bot["look"]=="monk" and slot in ("s","e","move") and d>heroes.spec(bot,slot)[2]+(60 if slot=="move" else 0):continue
                 if bot["look"]=="wick":

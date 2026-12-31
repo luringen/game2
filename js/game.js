@@ -1972,7 +1972,7 @@ export class Game {
     this.sentStates[seq%32]={seq,at:performance.now(),x,y,seat:p.seat,scene:this.room};
     this.net.send({
       t: "state",seq, life:p.life,voyage:this.port?.revision,veilStep:p.hero?.veilStep,legendStep:p.hero?.legendStep,
-      x,y,echoAim:p.double?.angle,
+      x,y,echoAim:p.doubles?.length?Object.fromEntries(p.doubles.map(d=>[d.id,d.angle])):undefined,
       monkMove:p.hero?.monkAction&&!this.menuOpen&&!this.chatOpen&&
         ["KeyW","KeyA","KeyS","KeyD"].some(k=>this.input.keys.has(k))||undefined,
       fangHeld:p.look.key==="rift"&&!this.chatOpen&&!this.menuOpen&&!this.consoleOpen&&
