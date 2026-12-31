@@ -1836,7 +1836,8 @@ class Arena:
                 ally.update(quarry=attacker["id"],planAt=0)
             ally["alert"]=self.now+4
 
-    def island_enemy(self,v,dt,crew):
+    def island_enemy(self,v,dt,crew,patrol=None):
+        if patrol is None:patrol={}
         now=self.now
         camp=v["camp"]
         # A detached guard pursues and returns around its own wall. Bounty,
@@ -1852,6 +1853,8 @@ class Arena:
         if v["wind"]:
             if now>=v["wind"]:
                 self.release_attack(v,stats,attack)
+                # Damage can change player eligibility mid-pass.
+                patrol.clear()
             elif stats["attack"]=="seeker":
                 target=self.room["players"].get(v["quarry"])
                 if target:v["a"]=turn(v["a"],arcana.angle(pos(v),pos(target)),dt*CREW["turnLimit"])
@@ -1869,10 +1872,18 @@ class Arena:
         if not v.get("leash"):
             # Extend pursuit only for the engaged pirate. A larger detection
             # circle would pull neighbouring camps and players at spawn.
-            target=min((p for p in self.targets(v)
-                        if dist(pos(p),center)<(reach*scale if p["id"]==quarry else reach)),
-                       key=lambda p:dist(pos(p),pos(v))-CREW["targetBias"]*(p["id"]==quarry),
-                       default=None)
+            # Idle guards share their detection circle, but score targets
+            # from their own feet. Alerted guards have individual quarries.
+            if alert:
+                options=[p for p in self.targets(v)
+                         if dist(pos(p),center)<(reach*scale if p["id"]==quarry else reach)]
+            else:
+                key=(center,reach)
+                options=patrol.get(key)
+                if options is None:
+                    options=patrol[key]=[p for p in self.targets(v) if dist(pos(p),center)<reach]
+            if options:
+                target=min(options,key=lambda p:dist(pos(p),pos(v))-CREW["targetBias"]*(p["id"]==quarry))
         if target:
             v.update(alert=now+2,quarry=target["id"])
             x,y=pos(target)
@@ -1912,6 +1923,7 @@ class Arena:
     def npcs(self,dt):
         if self.port and self.port.boarded:return
         crew=Neighbours(self.units) if self.port else None
+        patrol={}
         now=self.now
         stage=0 if self.practice or self.port else min(4,int((now-self.room["started"])/65))
         for v in self.units:
@@ -1942,7 +1954,7 @@ class Arena:
                 v.pop("returning",None)
                 v["x"],v["y"]=v["home"]
                 continue
-            if self.port:self.island_enemy(v,dt,crew)
+            if self.port:self.island_enemy(v,dt,crew,patrol)
 
     def crew_pose(self,v):
         # Optional animation clock in ms. A cancelled wind-up never emits a strike.

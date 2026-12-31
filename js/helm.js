@@ -1,4 +1,3 @@
-import {stormMage} from "./combat-rules.js";
 import {steer} from "./combat-camera.js";
 import {movement} from "./movement.js";
 const {player,camera}=movement;
@@ -90,37 +89,52 @@ export function run(g,f,x,y,speed,dt){
 
 const TICK=movement.tick;
 export function sampleRemote(f,p,now,reset){
-  const gap=now-(f.lastPacket??now);
+  const gap=now-(f.lastPacket??(now-TICK));
   const dist=Math.hypot(p.x-f.x,p.y-f.y);
   f.lastPacket=now;
   f.tx=p.x;f.ty=p.y;f.ta=p.a||0;
-  if(reset||dist>310||f.tow||f.respawn>0||f.root||gap>.16){
-    f.segment=null;return;
+  if(reset||dist>310||f.tow||f.respawn>0||f.root||gap>.32||gap<0){
+    f.segment=null;f.packetJitter=0;return;
   }
   // Server ticks at 20 Hz. Carry fractional frame time across snapshots instead
   // of restarting the movement clock whenever a packet arrives early.
   // Absorb arrival jitter in the remote presentation clock only. The local
   // predicted player, dash correction and collision solver bypass this.
-  const storm=f.hero?.harbor&&stormMage(f.look?.key)&&!f.isPlayer;
-  if(storm)f.packetJitter=(f.packetJitter||0)*.86+.14*Math.min(.04,Math.abs(gap-TICK));
-  const reserve=.016+(storm?Math.min(.022,1.4*f.packetJitter):0);
+  const jitter=f.packetJitter=(f.packetJitter||0)*.9+.1*Math.min(.08,Math.abs(gap-TICK));
+  const reserve=.016+Math.min(.032,Math.max(0,jitter-.006)*1.15);
   const s=f.segment??={x:f.x,y:f.y,age:-reserve,queue:[]};
   const q=s.queue;
-  if(q.length>=3){
-    s.x=f.x;s.y=f.y;s.age=0;q.length=0;
+  // Time spent starved is not credit for a jump when the next packet arrives.
+  if(!q.length&&s.age>0)s.age=0;
+  if(q.length>=5){
+    q.shift();
+    s.x=f.x;s.y=f.y;s.age=0;s.dx=null;s.recover=true;
   }
   q.push({x:p.x,y:p.y});
-  // Correct clock drift gradually, without predicting through walls.
-  const backlog=(q.length-1)*TICK-s.age;
-  s.rate=1+Math.max(-.1,Math.min(.25,(backlog-reserve)*3));
+  // Adjust only the presentation clock, including when several samples
+  // arrived together. Never predict a position through an obstacle.
+  // Discount some of the apparent backlog in a burst. Later samples
+  // already cover the following ticks and do not indicate clock drift.
+  if(gap>0||!s.rate)s.batch=0;
+  else s.batch=Math.min(s.batch+1,q.length-1);
+  const backlog=(q.length-1-.45*s.batch)*TICK-s.age;
+  const excess=backlog-reserve;
+  s.rate=1+Math.max(-.09,Math.min(.35,excess*2+Math.max(0,excess-TICK)+Math.max(0,q.length-4)*.08));
 }
 export function interpolate(f,dt,smooth=false){
   const s=f.segment;
   if(!s)return false;
   const q=s.queue;
+  // A burst after a transport stall can squash many ticks into the
+  // first segment. Limit that catch-up only, never an ordinary dash.
+  if(s.recover&&q.length){
+    const distance=Math.hypot(q[0].x-s.x,q[0].y-s.y);
+    if(distance>0)dt*=Math.min(1,3*player.speed*TICK/(distance*s.rate));
+  }
   s.age+=dt*s.rate;
   while(q.length&&s.age>=TICK){
     const end=q.shift();
+    s.recover=false;
     if(smooth){s.dx=end.x-s.x;s.dy=end.y-s.y}
     s.x=end.x;s.y=end.y;s.age-=TICK;
   }

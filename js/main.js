@@ -1,3 +1,4 @@
+import {diagnostics,installDiagnostics} from "./diagnostics.js";
 import {training} from "./training.js";
 import {editorEntry} from "./model-zones.js";
 import {matchReport} from "./match-report.js";
@@ -51,6 +52,7 @@ const input = {
 };
 
 const game = new Game(canvas, input);
+installDiagnostics();
 if(["localhost","127.0.0.1","[::1]"].includes(location.hostname)&&location.hash==="#vfx")
   import("./vfx-lab.js").then(({attachLab})=>attachLab(game));
 const preferences=document.getElementById("preferences");
@@ -697,6 +699,8 @@ if (!input.touch) nameInput.focus();
 
 let last = performance.now();
 function frame(now) {
+  const trace=diagnostics.active;
+  if(trace)diagnostics.begin(now);
   adapt((now-last)/1000);
   const dt = Math.max(0,Math.min(movement.frameLimit,(now-last)/1000));
   last = now;
@@ -727,15 +731,20 @@ function frame(now) {
   }
   if(!hub&&records.open&&!port.open())records.close();
   if(hub&&records.open&&accountsEnabled&&!(arcade&&guest)&&now>refresh){refresh=now+15000;game.net.send({t:"stats"})}
+  const simStart=trace?performance.now():0;
   game.update(dt);
+  if(trace)diagnostics.sim=performance.now()-simStart;
   game.nativeSight=updateSight(game);
   input.mouse.shotTap=input.mouse.secondaryTap=false;
   input.touch?.taps.clear();input.buffer?.clear();
   // Don't paint the legacy title or a second set of captains under the menu.
+  const drawStart=trace?performance.now():0;
   if(game.phase!=="title"&&!changing)game.draw();
+  if(trace)diagnostics.draw=performance.now()-drawStart;
   builds.update();
   meter(now);
   placeChat();
+  if(trace)diagnostics.end(game);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

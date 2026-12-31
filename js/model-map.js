@@ -162,6 +162,7 @@ export class ModelMap {
   }
   install(layout){
     this.layout=layout;
+    this.actorMasks=new WeakMap();
     const world=layout[7];
     this.planes=world.model.planes;
     if(world.model.settings.monsters)loadWatch();
@@ -201,9 +202,22 @@ export class ModelMap {
   }
   height(x,y){return elevation(this.planes,x,y)}
   projectActor(c,f){
-    const {x,y}=f.leap??f,z=this.height(x,y),foot=y-z;
+    const {x,y}=f.leap??f;
     const size=this.layout[2],painted=this.renderer.textured&&this.renderer.loaded;
-    for(const wall of this.renderer.obstacles){
+    const walls=this.renderer.obstacles;
+    let entry=this.actorMasks.get(f);
+    if(entry&&entry.x===x&&entry.y===y&&entry.walls===walls&&entry.painted===painted){
+      for(const mask of entry.masks)c.clip(mask,"evenodd");
+      c.translate(0,-entry.z);
+      return;
+    }
+    // Stationary guards otherwise rebuild identical partial outlines at
+    // display rate. Reuse storage while moving, never round depth or feet.
+    const z=this.height(x,y),foot=y-z;
+    if(!entry)this.actorMasks.set(f,entry={masks:[]});
+    entry.x=x;entry.y=y;entry.z=z;entry.walls=walls;entry.painted=painted;
+    entry.masks.length=0;
+    for(const wall of walls){
       if(y>=wall.front||wall.left>x+210||wall.right<x-210||
         wall.top>foot+150||wall.bottom<foot-230||(painted?wall.grey:wall.painted))continue;
       // Intersect inverse masks one at a time so overlapping piers cannot
@@ -215,6 +229,7 @@ export class ModelMap {
         path(coverOutline(wall,y),mask);
         if(y<=wall.rear)wall.mask=mask;
       }
+      entry.masks.push(mask);
       c.clip(mask,"evenodd");
     }
     c.translate(0,-z);

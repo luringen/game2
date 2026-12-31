@@ -29,6 +29,7 @@ import {grip} from "./undertow.js";
 import {voyage,tideSky,tideWater} from "./voyage.js";
 import {animateCrew,lightDeck,floorFX,finishFrame} from "./lighting.js";
 import {cameraView} from "./combat-camera.js";
+import {diagnostics} from "./diagnostics.js";
 import {follow,run,sampleRemote,interpolate,updateLeap} from "./helm.js";
 import {forecast,atmosphere,seaSpray,stormDeck,lift,warning,finalScore} from "./tempest.js";
 import {huntHud,huntWorld,huntUpdate,huntEvent,drawBoss} from "./hunt.js";
@@ -2241,6 +2242,7 @@ export class Game {
           const elapsed=performance.now()-sent.at;
           if(elapsed<500)this.roundTrip=(this.roundTrip??elapsed)*.8+elapsed*.2;
           const dx=p.x-sent.x,dy=p.y-sent.y,dist=Math.hypot(dx,dy);
+          const beforeX=f.x,beforeY=f.y;
           // Correct only small server clamps, keeping movement since this send.
           // Spawn, grapple and forced movement use dedicated authoritative paths.
           if(dist>1&&dist<12&&elapsed<200&&!p.root&&!f.root&&!f.tow&&!f.respawn&&!f.grapple&&p.hp>0){
@@ -2249,6 +2251,7 @@ export class Game {
             f.x=p.x;f.y=p.y;
             this.sentStates.length=0;
           }
+          if(diagnostics.active)diagnostics.prediction(p.ack,elapsed,dist,Math.hypot(f.x-beforeX,f.y-beforeY));
         }
       }
       if (typeof p.name === "string" && p.name) f.name = p.name;

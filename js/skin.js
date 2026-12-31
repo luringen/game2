@@ -1,6 +1,9 @@
 // Packed Mixamo clips share a rest-relative quaternion palette in captain space.
 const mix=(a,b,k)=>a+(b-a)*k;
-export function multiply(out,[x,y,z,w],[a,b,c,d]){
+export function multiply(out,left,right){
+  // Both operands can alias out. Read all components before writing.
+  const x=left[0],y=left[1],z=left[2],w=left[3];
+  const a=right[0],b=right[1],c=right[2],d=right[3];
   out[0]=w*a+x*d+y*c-z*b;out[1]=w*b+y*d+z*a-x*c;
   out[2]=w*c+z*d+x*b-y*a;out[3]=w*d-x*a-y*b-z*c;
 }
@@ -12,18 +15,29 @@ export function turn(q,yaw,pitch,roll){
   multiply(q,[0,0,Math.sin(y),Math.cos(y)],q);
 }
 
-export function rotate([x,y,z,w],[a,b,c]){
+export function rotate(q,v,out=[]){
+  const x=q[0],y=q[1],z=q[2],w=q[3],a=v[0],b=v[1],c=v[2];
   const i=2*(y*c-z*b),j=2*(z*a-x*c),k=2*(x*b-y*a);
-  return [a+w*i+y*k-z*j,b+w*j+z*i-x*k,c+w*k+x*j-y*i];
+  out[0]=a+w*i+y*k-z*j;out[1]=b+w*j+z*i-x*k;out[2]=c+w*k+x*j-y*i;
+  return out;
+}
+
+export function unpackBytes(encoded){
+  if(Uint8Array.fromBase64)return Uint8Array.fromBase64(encoded);
+  const raw=atob(encoded),bytes=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+  return bytes;
 }
 
 export function decode(encoded,count){
-  const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+  const bytes=unpackBytes(encoded);
   const frames=[],stride=12+8*count;
   for(let offset=0;offset<bytes.length;offset+=stride){
     const root=new Float32Array(bytes.buffer,offset,3);
     const packed=new Int16Array(bytes.buffer,offset+12,count*4);
-    frames.push({root,rot:Float32Array.from(packed,v=>v/32767)});
+    const rot=new Float32Array(packed.length);
+    for(let i=0;i<packed.length;i++)rot[i]=packed[i]/32767;
+    frames.push({root,rot});
   }
   return frames;
 }
@@ -52,7 +66,8 @@ export function sample(out,clip,phase,weight,loop=true){
   }
 }
 
-export function matrix(out,i,[x,y,z,w],[a,b,c],p){
+export function matrix(out,i,q,origin,p){
+  const x=q[0],y=q[1],z=q[2],w=q[3],a=origin[0],b=origin[1],c=origin[2];
   out[i]=1-2*(y*y+z*z);out[i+1]=2*(x*y+z*w);out[i+2]=2*(x*z-y*w);
   out[i+4]=2*(x*y-z*w);out[i+5]=1-2*(x*x+z*z);out[i+6]=2*(y*z+x*w);
   out[i+8]=2*(x*z+y*w);out[i+9]=2*(y*z-x*w);out[i+10]=1-2*(x*x+y*y);
@@ -78,7 +93,7 @@ export function worldPose(local,parents,offsets,out,first=0,end=parents.length){
       for(let j=0;j<4;j++)q[j]=local.rot[i][j];
     }else{
       multiply(q,out.rot[parent],local.rot[i]);
-      out.pos[i]=rotate(out.rot[parent],offsets[i]);
+      out.pos[i]=rotate(out.rot[parent],offsets[i],out.scratch?.[i]);
       for(let j=0;j<3;j++)out.pos[i][j]+=out.pos[parent][j];
     }
   }

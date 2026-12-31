@@ -1,3 +1,4 @@
+import {vertical} from "./hud-paint.js";
 import {challengeTitle} from "./challenges.js";
 import {rankOf} from "./ranks.js";
 import {rankCrest} from "./rank-crest.js";
@@ -7,7 +8,12 @@ import {campaign} from "./campaign-rules.js";
 const gold="#f4d28a",mint="#5effed",ivory="#fff5db";
 const brass=["#fff0bf","#957549","#372c20","#cc9f57","#564022","#e0b870"];
 const enamel=["#183335","#07171b","#041015","#10272c"];
+const metal=vertical(brass),inlay=vertical(enamel);
+const coinPaint=vertical(["#fff6ac","#ffcb32","#99520c"]);
+const plaquePaint=vertical(["#1b2625","#030b0de8","#061114f5"]);
 function gradient(c,y,h,colors){
+  if(colors===brass)return metal(c,y,h);
+  if(colors===enamel)return inlay(c,y,h);
   const g=c.createLinearGradient(0,y,0,y+h);
   colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));
   return g;
@@ -61,7 +67,7 @@ function medal(c,r,x,y,d,portrait){
 function coins(c,x,y){
   c.save();c.translate(x,y);
   for(const [u,v] of [[4,4],[4,1],[4,-2],[4,-5],[-5,5],[-5,2]]){
-    c.fillStyle=gradient(c,v-3,6,["#fff6ac","#ffcb32","#99520c"]);
+    c.fillStyle=coinPaint(c,v-3,6);
     c.beginPath();c.ellipse(u,v,6,3,-.24,0,7);c.fill();c.strokeStyle="#a45b0f";c.lineWidth=.65;c.stroke();
   }
   c.restore();
@@ -74,7 +80,7 @@ export function cutCorners(c,x,y,w,h,r){
 }
 export function plaque(c,x,y,w,h,r=8){
   cutCorners(c,x,y,w,h,r);
-  c.fillStyle=gradient(c,y,h,["#1b2625","#030b0de8","#061114f5"]);c.fill();
+  c.fillStyle=plaquePaint(c,y,h);c.fill();
   c.lineWidth=5;c.strokeStyle="#020505e6";c.stroke();
   c.lineWidth=1.6;c.strokeStyle=gradient(c,y,h,brass);c.stroke();
   cutCorners(c,x+2,y+2,w-4,h-4,r-1);

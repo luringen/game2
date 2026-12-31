@@ -1,3 +1,4 @@
+import {vertical} from "./hud-paint.js";
 import {rankCrest,loadRanks} from "./rank-crest.js";
 
 // Project the anchor only. Text and segment edges stay in square screen
@@ -56,11 +57,8 @@ export function readPlate(s,f,t,calm){
 function box(c,x,y,w,h,r,fill){
   c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=fill;c.fill();
 }
-function gradient(c,y,h,colors){
-  const g=c.createLinearGradient(0,y,0,y+h);
-  colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));
-  return g;
-}
+const hpPaint=vertical(["#4cf3e5","#01d6d2","#00b6b3","#009690","#007e79"]);
+const platePaint=vertical(["#1b1b1b","#090909"]);
 function label(c,value,x,y,width,color){
   c.strokeStyle="#01030aed";c.lineWidth=2.3;
   c.strokeText(value,x,y,width);
@@ -84,7 +82,7 @@ function paint(c,p,t,calm){
   box(c,-58,-7,129,14,6,"#040b0d");
   c.save();c.beginPath();c.roundRect(left,-5.7,barW,11.4,[2,5,5,2]);c.clip();
   c.fillStyle="#773933";c.fillRect(left,-6,barW*trail,12);
-  c.fillStyle=gradient(c,-6,12,["#4cf3e5","#01d6d2","#00b6b3","#009690","#007e79"]);
+  c.fillStyle=hpPaint(c,-6,12);
   c.fillRect(left,-6,barW*hp,12);
   if(heal){
     c.fillStyle="rgba(129,255,207,"+.45*heal+")";
@@ -94,7 +92,7 @@ function paint(c,p,t,calm){
   for(let i=1;i<segments;i++)c.fillRect(left+barW*i/segments-.48,-6,.96,12);
   c.restore();
   box(c,-72,-10,19,20,5,up?"#8e7241":"#262929");
-  box(c,-71,-9,17,18,4,gradient(c,-9,18,["#1b1b1b","#090909"]));
+  box(c,-71,-9,17,18,4,platePaint(c,-9,18));
   c.font="bold 13px "+serif;
   label(c,String(s.level),-62.5,.65,16,up?"#ffde81":"#fff7e9");
   c.shadowBlur=3;c.shadowColor="#000";c.shadowOffsetY=1;

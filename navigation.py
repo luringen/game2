@@ -6,11 +6,15 @@ from functools import lru_cache
 
 class Navigation:
     step = 32
+    cache_size = 4096
 
     def __init__(self, walkable):
         self.walkable = walkable
+        # A shared method LRU retains finished maps and evicts hot routes
+        # whenever another room warms its geometry.
+        self.valid = lru_cache(maxsize=self.cache_size)(self.valid)
+        self.neighbors = lru_cache(maxsize=self.cache_size)(self.neighbors)
 
-    @lru_cache(maxsize=4096)
     def valid(self, cell):
         return self.walkable(*cell)
 
@@ -45,7 +49,6 @@ class Navigation:
     def link_clear(self, cell, dest):
         return self.step <= 32 or self.clear(cell, dest)
 
-    @lru_cache(maxsize=4096)
     def neighbors(self, cell):
         x, y = cell
         options = []
@@ -80,11 +83,13 @@ class Navigation:
             return []
         if math.dist(pos, goal) < 280 and self.clear(pos, goal):
             return [goal]
-        queue = [(0, start)]
+        queue = [(0, start, 0)]
         cost = {start: 0}
         parent = {start: None}
         while queue:
-            _, current = heapq.heappop(queue)
+            _, current, spent = heapq.heappop(queue)
+            if spent != cost[current]:
+                continue
             if current == end:
                 path = []
                 while current:
@@ -95,9 +100,9 @@ class Navigation:
                     path.append(goal)
                 return path
             for nxt, distance in self.neighbors(current):
-                total = cost[current] + distance
+                total = spent + distance
                 if total < cost.get(nxt, math.inf):
                     cost[nxt] = total
                     parent[nxt] = current
-                    heapq.heappush(queue, (total + math.dist(nxt, end), nxt))
+                    heapq.heappush(queue, (total + math.dist(nxt, end), nxt, total))
         return []

@@ -1,3 +1,4 @@
+import {diagnostics} from "./diagnostics.js";
 export const heroProtocol=71;
 export const versionError="Game and server versions differ. Restart the game server and reload this page.";
 let ws;
@@ -59,28 +60,58 @@ function listen(socket,receive){
     const [,json]=await Promise.all([writer.write(data),line()]);
     return json;
   }
-  let pending=Promise.resolve();
-  socket.onmessage=({data})=>{
-    pending=pending.then(async()=>{
-      if(socket!==ws)return;
-      let msg;
-      try{
-        msg=JSON.parse(typeof data==="string"?data:await unpack(data));
-      }catch(error){
-        console.error("Could not read game update",error);
-        socket.close();
-        return;
+  // Plain traffic needs no promise chain. Once a binary frame is in flight,
+  // preserve FIFO for every event until the stream catches up.
+  let busy=false,failed=false,bytes=0;
+  const waiting=[];
+  const current=()=>!failed&&socket===ws&&socket.onmessage===accept;
+  function apply(json,at){
+    const msg=JSON.parse(json);
+    if(diagnostics.active)diagnostics.packet(msg,at);
+    if(msg.t==="diag")return;
+    try{receive(msg)}
+    catch(error){console.error("Could not apply game update",error)}
+  }
+  function fail(error){
+    failed=true;
+    waiting.length=0;
+    console.error("Game stream interrupted",error);
+    socket.close(4001,"Resync");
+  }
+  async function drain(entry){
+    busy=true;
+    try{
+      while(entry&&current()){
+        const {data,at,size}=entry;
+        const text=typeof data==="string"?data:await unpack(data);
+        bytes-=size;
+        if(current())apply(text,at);
+        entry=waiting.shift();
       }
-      if(socket===ws)receive(msg);
-    }).catch(error=>{
-      console.error("Could not apply game update",error);
-    });
-  };
+    }catch(error){fail(error)}
+    finally{busy=false}
+  }
+  function accept({data}){
+    if(!current())return;
+    const at=diagnostics.active?diagnostics.arrival(data,socket.bufferedAmount,waiting.length):0;
+    if(!busy&&typeof data==="string"){
+      try{apply(data,at)}catch(error){fail(error)}
+      return;
+    }
+    const size=typeof data==="string"?2*data.length:data.byteLength;
+    bytes+=size;
+    // A missing zlib frame would corrupt every following snapshot.
+    if(bytes>8*1024*1024||waiting.length>=512)return fail("decoder backlog");
+    const entry={data,at,size};
+    if(busy)waiting.push(entry);
+    else drain(entry);
+  }
+  socket.onmessage=accept;
 }
 
 export function connectGame(game,{look,special,skin}){
   return new Promise((resolve,reject)=>{
-    let socket=ws,token,stopped=false,until=0;
+    let socket=ws,token,stopped=false,until=0,lastInput;
     const snapshots=typeof DecompressionStream==="function"?"zlib1":undefined;
     if(socket?.readyState!==1)return reject(Error("Sign in again"));
     const net={
@@ -89,7 +120,22 @@ export function connectGame(game,{look,special,skin}){
           if(game.port.locked||game.port.phase==="gate")return;
           obj.voyage=game.port.revision;
         }
-        if(socket.readyState===1&&!until)socket.send(JSON.stringify(obj));
+        if(socket.readyState!==1||until)return;
+        if(socket.bufferedAmount>1024*1024){
+          socket.close(4001,"Resync");return;
+        }
+        if(obj.t==="state"){
+          // Thin redundant motion only. A button release, dodge, grapple,
+          // seat change or vault request must survive a congested stream.
+          if(socket.bufferedAmount>32768&&lastInput&&obj.useVault==null&&!obj.monkMove&&
+             obj.fangHeld===lastInput.fangHeld&&obj.dodge===lastInput.dodge&&obj.seat===lastInput.seat&&
+             obj.knife===lastInput.knife&&obj.laser===lastInput.laser&&!!obj.rope===!!lastInput.rope&&
+             obj.life===lastInput.life&&obj.voyage===lastInput.voyage)return;
+          lastInput=obj;
+        }
+        const text=JSON.stringify(obj);
+        socket.send(text);
+        if(diagnostics.active)diagnostics.sent(text,socket.bufferedAmount);
       },
       close(){stopped=true;socket.close()}
     };
@@ -116,7 +162,7 @@ export function connectGame(game,{look,special,skin}){
       else if(msg.t==="error")reject(Error(msg.msg));
       else{
         if(until&&msg.match){
-          until=0;
+          until=0;lastInput=null;
           game.sentStates.length=0;game.input.clear();
           if(game.player)game.player.life=-1;
           if(game.loading)game.loading.sent=false;

@@ -30,6 +30,23 @@ def settings(values):
 
 
 class TerrainField(Field):
+    # The default FFA chart is 121 by 121 navigation cells. Keep the warm
+    # links on the shared field, including across simultaneous matches.
+    cache_size = 16384
+    warm_index = 0
+
+    def warm_links(self, size):
+        side = 1 + size // self.step
+        # Spread link tests across the gate countdown. No goals, dynamic
+        # collision, bot decisions or random numbers are evaluated early.
+        end = min(side*side, self.warm_index+48)
+        for i in range(self.warm_index, end):
+            x,y = divmod(i,side)
+            cell = (x*self.step,y*self.step)
+            if self.valid(cell):
+                self.neighbors(cell)
+        self.warm_index = end
+
     def walk_factor(self, x, y):
         for index in self.arena["entries"].values():
             if inside(x, y, self.planes[index][0]):

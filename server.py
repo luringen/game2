@@ -25,7 +25,7 @@ import random
 import socket
 import struct
 import subprocess
-import time
+import game_clock as time
 import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -1031,6 +1031,7 @@ def snap_of(room):
     ult_on = bool(ult_id) and now < room.get("ult_until", 0)
     return {
         "t": "snap",
+        "tick": tick_stats["tick"],
         "battle":room["battle"].snapshot() if room.get("battle") and room["phase"] in ("hub","play","ready") else None,
         "players": [public_player(room, p, ult_on and p["id"] == ult_id) for p in room["players"].values()],
         "packs": public_packs(room),
@@ -1060,13 +1061,24 @@ async def send_json(writer, obj):
 
 class Outbox(asyncio.Queue):
     """Coalesce consecutive snapshots without crossing reliable events."""
+    LIMIT = 4 * 1024 * 1024
     def __init__(self, *, deflate=False):
-        super().__init__()
+        super().__init__(maxsize=512)
+        self.bytes = 0
+        self.overloaded = False
         self.pending = None
         self.compressor = zlib.compressobj(2, zlib.DEFLATED, 15, 6) if deflate else None
 
     def send(self, raw, snapshot):
-        if snapshot and self.pending is not None:
+        if self.overloaded:
+            return
+        replace = snapshot and self.pending is not None
+        size = self.bytes + len(raw) - (len(self.pending[0]) if replace else 0)
+        if size > self.LIMIT or (not replace and self.full()):
+            self.overloaded = True
+            raise asyncio.QueueFull
+        self.bytes = size
+        if replace:
             self.pending[0] = raw
             return
         entry = [raw, snapshot]
@@ -1078,6 +1090,7 @@ class Outbox(asyncio.Queue):
         if entry is self.pending:
             self.pending = None
         raw, snapshot = entry
+        self.bytes -= len(raw)
         # Compress after coalescing so the stream only references delivered frames.
         # Keep credentials, resume tokens and reliable events out of the stream.
         if self.compressor and snapshot and len(raw) >= 512:
@@ -1095,7 +1108,13 @@ def enqueue(player, obj, snapshot=False):
     if queue is None:
         return
     if isinstance(queue, Outbox):
-        queue.send(raw, snapshot)
+        try:
+            queue.send(raw, snapshot)
+        except asyncio.QueueFull:
+            # Interrupt this stalled stream only. Rejoin using a complete
+            # snapshot, never splice reliable combat events out of the stream.
+            if writer := player.get("writer"):
+                writer.transport.abort()
     else:
         queue.put_nowait(raw)
 
@@ -1117,7 +1136,14 @@ async def pump(player):
         while True:
             raw = await queue.get()
             writer.write(raw)
-            await writer.drain()
+            if writer.transport.get_write_buffer_size():
+                async with asyncio.timeout(10):
+                    await writer.drain()
+            else:
+                await writer.drain()
+            queue.task_done()
+    except TimeoutError:
+        writer.transport.abort()
     except (ConnectionError, OSError, RuntimeError, asyncio.CancelledError):
         if player.get("writer") is not writer:
             return  # The authenticated connection returned to the main menu.
@@ -3607,21 +3633,42 @@ async def warm_routes():
             await asyncio.sleep(.01)
 
 
+tick_stats = dict(tick=0, ms=0, late=0, overruns=0, skipped=0)
+
+
 async def world_tick():
     asyncio.create_task(warm_routes())
+    timer = time.TickTimer()
+    try:
+        await run_ticks(timer)
+    finally:
+        timer.close()
+
+
+async def run_ticks(timer):
     # Anchor 20 Hz simulation to monotonic deadlines, not tick processing time.
     # Limit catch-up to two steps after a stall to avoid a snapshot burst.
     step = TUNING["tick"]
     due = time.monotonic()+step
     while True:
-        await asyncio.sleep(max(0, due-time.monotonic()))
+        await timer.wait(due)
         now = time.monotonic()
         if now-due >= 2*step:
+            tick_stats["skipped"] += int((now-due)/step)-1
             due = now-step
         while due <= now:
+            start = time.monotonic()
+            tick_stats["tick"] += 1
+            tick_stats["late"] = round((start-due)*1000, 3)
             for room in list(rooms.values()):
                 if room["players"] or room.get("joining"):
                     update_match(room, step, due)
+            elapsed = time.monotonic()-start
+            tick_stats["ms"] = round(elapsed*1000, 3)
+            if elapsed > step:
+                tick_stats["overruns"] += 1
+                tick_stats["lastOverrun"] = dict(tick=tick_stats["tick"], ms=tick_stats["ms"],
+                                                 at=round(start*1000, 3))
             due += step
 
 
@@ -3982,6 +4029,16 @@ async def handle_message(session, writer, host, raw):
     if not player:
         return
     room = rooms[code]
+    if kind == "diag":
+        now = time.monotonic()
+        echo = msg.get("echo")
+        if (type(echo) in (float,int) and 0 <= echo < 2**53
+                and now >= session.get("probe_at",0)):
+            session["probe_at"] = now + .75
+            queue = player.get("queue")
+            enqueue(player,dict(t="diag",echo=echo,server=round(now*1000,3),
+                                backlog=queue.qsize() if queue else 0,**tick_stats))
+        return
     if player.get("model_ticket"):
         if kind=="assets_ready" and msg.get("token")==player["model_ticket"] and room["phase"]=="play":
             enter_model(room,player,time.monotonic())
@@ -4467,6 +4524,7 @@ async def discover_sharing():
 
 
 async def main():
+    harbor.preload_charts()
     host = "127.0.0.1" if LOCAL_ONLY or TUNNEL else "0.0.0.0"
     if HOSTED:
         home_host.prepare()

@@ -8,6 +8,7 @@ import {tempestForm,formCooldown} from "./tempest-forms.js";
 import {stormRenderer} from "./graphics.js";
 import {portHud} from "./harbor.js";
 import {phaseHud} from "./harbor-match.js";
+import {vertical} from "./hud-paint.js";
 import {captainHud,muster,plaque,cutCorners} from "./nautical-hud.js";
 import {xpFill} from "./campaign-feedback.js";
 import {potionArt,potionKey} from "./potion.js";
@@ -470,14 +471,12 @@ export function dockSkills(h){
   return list;
 }
 
+const badgePaint=vertical(["#ffebbc","#9c652a","#61401c","#eab15c"],[0,.33,.7,1]);
 function keyBadge(c,key,x,y,w,height,size,ink){
   c.beginPath();c.roundRect(x-w/2,y-height/2,w,height,height*.47);
   c.fillStyle="#0d0a07f7";c.fill();
   c.lineWidth=5;c.strokeStyle="#070502";c.stroke();
-  const gold=c.createLinearGradient(0,y-height/2,0,y+height/2);
-  gold.addColorStop(0,"#ffebbc");gold.addColorStop(.33,"#9c652a");
-  gold.addColorStop(.7,"#61401c");gold.addColorStop(1,"#eab15c");
-  c.lineWidth=2;c.strokeStyle=gold;c.stroke();
+  c.lineWidth=2;c.strokeStyle=badgePaint(c,y-height/2,height);c.stroke();
   label(c,key,x,y+1,size,ink,w-8);
 }
 

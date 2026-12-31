@@ -1,3 +1,4 @@
+import {unpackBytes as bytes} from "./skin.js";
 import {charm} from "./heart-magic.js";
 import {bodySample,recordPose} from "./blood-pose.js";
 import {tidalFocus} from "./water-magic.js";
@@ -425,7 +426,6 @@ void main(){
   }
   result=vec4(phased?vec3(0.):lit,1.);
 }`;
-const bytes=str=>Uint8Array.from(atob(str),ch=>ch.charCodeAt(0));
 // Rig coordinates vary between captains. Bind once between heel and toe.
 function bindSoles(keys,anchors){
   const boots=[];

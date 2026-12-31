@@ -5,8 +5,10 @@ import {trial} from "./trial-layout.js";
 const cell=v=>Math.floor(v/216);
 const key=(x,y)=>x*65536+y;
 export function inside(x,y,ring){
-  let odd=false,[a,b]=ring.at(-1);
-  for(const [u,v] of ring){
+  const last=ring[ring.length-1];
+  let odd=false,a=last[0],b=last[1];
+  for(let i=0;i<ring.length;i++){
+    const u=ring[i][0],v=ring[i][1];
     if((b>y)!==(v>y)&&x<a+(y-b)*(u-a)/(v-b))odd=!odd;
     a=u;b=v;
   }

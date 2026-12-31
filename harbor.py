@@ -1,6 +1,7 @@
 """Campaign. All positions, including scenery footings, are authored once
 in chart coordinates. The server and chart receive the same world units.
 """
+from functools import lru_cache
 from math import atan2, hypot, dist, sin, cos, pi
 from random import uniform, shuffle, random
 import heroes
@@ -396,6 +397,25 @@ def model_chart(values,zones=(),*,ffa=False):
 ISLANDS={"harbor":PACIFIC,"maelstrom":REACH_CHART,"hero":model_chart({},ffa=True),"model":model_chart({})}
 
 
+@lru_cache(maxsize=2)
+def saved_chart(ffa, zones):
+    # Only the read-only, saved geometry is shared. Each edit constructs
+    # a new chart and active matches retain their original collision field.
+    return model_chart({},[list(zone) for zone in zones],ffa=ffa)
+
+
+def preload_charts():
+    # Avoid a synchronous first build on the socket loop when another
+    # match is already in play. A missing file uses the default islands.
+    try:
+        zones=tuple(map(tuple,model_zones.load()))
+        if zones:
+            for ffa in (True,False):
+                saved_chart(ffa,zones)
+    except (OSError,ValueError):
+        pass
+
+
 def layout(standalone=False,chart=PACIFIC):
     if standalone:
         # Preserve stage index 1 without sending island meshes and navigation.
@@ -441,7 +461,7 @@ class Harbor:
             try:
                 zones=model_zones.load()
                 if zones:
-                    self.chart=model_chart({},zones,ffa=not self.model)
+                    self.chart=saved_chart(not self.model,tuple(map(tuple,zones)))
                     self.zones=self.saved_zones=zones
             except (ValueError,OSError) as exc:
                 print("Model Map zones unavailable:",exc,flush=True)
@@ -1149,7 +1169,10 @@ class Harbor:
         if self.phase=="victory":
             self.finished=real>=self.until
             return
-        if self.phase=="gate" and real>=self.until:self.start_forest(self.until)
+        if self.phase=="gate":
+            if real>=self.until:self.start_forest(self.until)
+            elif self.terrain and any(p.get("bot") for p in self.players.values()):
+                self.chart.nav.warm_links(self.chart.size)
         if self.phase=="islands":
             now=self.clock(real)
             self.settle_banks(now if self.terrain or self.tried else self.clock(min(real,self.until)))

@@ -1,3 +1,4 @@
+import {vertical} from "./hud-paint.js";
 import {campaign} from "./campaign-rules.js";
 import {sfx} from "./audio.js";
 
@@ -93,6 +94,7 @@ export function trailDamage(f,hp,now){
   f.damageAt=now;
 }
 
+const healthPaint=vertical(["#ff9983","#eb5546","#a61f23"],[0,.24,1]);
 // Shared fill for the compact crew plate and the captain's level / XP plate.
 export function healthPlate(c,f,now,x,y,width,hp,max,edge){
   const hero=!!f.hero,bar=hero?10:5,badge=hero?20:0;
@@ -104,9 +106,9 @@ export function healthPlate(c,f,now,x,y,width,hp,max,edge){
   c.fillStyle="#100f18";c.fillRect(left+1,y-1,width-2,hero?17:7);
   c.fillStyle="#36171b";c.fillRect(px,y,w,bar);
   if(lost>live){c.fillStyle="#ffe372";c.fillRect(px,y,lost,bar)}
-  const red=c.createLinearGradient(0,y,0,y+bar);
-  red.addColorStop(0,"#ff9983");red.addColorStop(.24,"#eb5546");red.addColorStop(1,"#a61f23");
-  c.fillStyle=red;c.fillRect(px,y,live,bar);
+  c.translate(0,y);
+  c.fillStyle=healthPaint(c,0,bar);c.fillRect(px,0,live,bar);
+  c.translate(0,-y);
   if(edge){c.fillStyle=edge;c.fillRect(px,y,live,1.3)}
   if(hero){
     c.fillStyle="#240d15b8";

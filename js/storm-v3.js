@@ -1,3 +1,4 @@
+import {unpackBytes} from "./skin.js";
 import {drawModel} from "./model-art.js";
 import {Container,Mesh,MeshGeometry,Shader,Texture,WebGLRenderer} from "./vendor/pixi-8.6.6.js";
 
@@ -141,7 +142,7 @@ void main(){
 }`;
 
 function geometry(data){
-  const decode=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0)).buffer;
+  const decode=s=>unpackBytes(s).buffer;
   const src=new DataView(decode(data.vertices)),count=src.byteLength/18;
   const positions=new Float32Array(count*2),uvs=new Float32Array(count*2);
   const normals=new Float32Array(count*3),skin=new Float32Array(count*4),map=new Float32Array(count*2);

@@ -1,4 +1,5 @@
 """Campaign movement in world units. Keep the sweep in sync with harbor-collision.js."""
+from functools import lru_cache
 from math import floor, hypot, sqrt
 from navigation import Navigation
 
@@ -44,6 +45,9 @@ class Field(Navigation):
                 for key in cells(min(xs), min(ys), max(xs), max(ys)):
                     self.interiors.setdefault(key, []).append((kind, points))
         self.ring("coast", boundary)
+        # Edge membership is immutable after construction. Cache small
+        # cell rectangles, never the result of an actual collision test.
+        self._candidates = lru_cache(maxsize=1024)(self._candidates)
         # A complete winding test is only needed in cells touched by the
         # coastline. Interior cells are very hot during crew pathfinding.
         xs, ys = zip(*boundary)
@@ -65,11 +69,18 @@ class Field(Navigation):
         for key in cells(min(x,u)-r, min(y,v)-r, max(x,u)+r, max(y,v)+r):
             self.grid.setdefault(key, []).append(i)
 
+    def _candidates(self, l, t, a, b):
+        return tuple(dict.fromkeys(i for x in range(l,a+1) for y in range(t,b+1)
+                                   for i in self.grid.get((x,y), ())))
+
     def nearby(self, x, y, u, v, r):
-        l, t, a, b = min(x,u)-r, min(y,v)-r, max(x,u)+r, max(y,v)+r
-        if l//CELL == a//CELL and t//CELL == b//CELL:
-            return self.grid.get((l//CELL,t//CELL), ())
-        return dict.fromkeys(i for cell in cells(l,t,a,b) for i in self.grid.get(cell, ()))
+        l, t = floor((min(x,u)-r)/CELL), floor((min(y,v)-r)/CELL)
+        a, b = floor((max(x,u)+r)/CELL), floor((max(y,v)+r)/CELL)
+        if l == a and t == b:
+            return self.grid.get((l,t), ())
+        if a-l>3 or b-t>3:
+            return Field._candidates(self,l,t,a,b)
+        return self._candidates(l,t,a,b)
 
     def blocked(self, x, y, r, coast=False, flying=False):
         for i in self.nearby(x,y,x,y,r):

@@ -1,4 +1,4 @@
-import {blend,closeLoop,decode,matrix,sample,turn,worldPose} from "./skin.js";
+import {blend,closeLoop,decode,matrix,sample,turn,worldPose,unpackBytes} from "./skin.js";
 
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
 
@@ -12,7 +12,7 @@ export function lyraRig(anchors,sk){
   function clip(key,loop=true){
     const keys=decode(sk.clips[key],n);
     const tracks=Object.entries(sk.translations[key]).map(([j,bytes])=>
-      [+j,new Int16Array(Uint8Array.from(atob(bytes),c=>c.charCodeAt(0)).buffer)]);
+      [+j,new Int16Array(unpackBytes(bytes).buffer)]);
     return {keys:loop?closeLoop(keys):keys,tracks,loop};
   }
   const idle=clip("Idle"),combat=clip("CombatIdle"),run=clip("Run_F"),walk=clip("Walk_F");

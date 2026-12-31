@@ -1,11 +1,10 @@
-import {blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
+import {blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose,unpackBytes as bytes} from "./skin.js";
 import {tideclawRig} from "./tideclaw.js";
 import {campaign} from "./campaign-rules.js";
 import {linkAsync} from "./captain-pass.js";
 import {bodySample,recordGuard} from "./blood-pose.js";
 
 const ease=x=>{const t=Math.max(0,Math.min(1,x));return t*t*(3-2*t)};
-const bytes=data=>Uint8Array.fromBase64?Uint8Array.fromBase64(data):Uint8Array.from(atob(data),c=>c.charCodeAt(0));
 
 // The imported quick draw points an ordinary pistol down the forearm.
 // Gizmo's barrel is part of the hand, at an angle to the wrist. Register
