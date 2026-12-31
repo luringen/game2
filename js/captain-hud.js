@@ -124,6 +124,13 @@ function paint(c,p,t,calm,local=false){
   c.restore();
 }
 
+export function preparePlatePaint(c){
+  const f={look:{key:"jarl"},hp:79,maxHp:100,level:2,name:"Captain",powerups:100};
+  const s=readPlate(null,f,0,false);
+  s.gain=0;s.bonus=50;
+  paint(c,{f,s,x:260,y:75,k:1.13},0,false);
+}
+
 // The six training targets usually have identical plates for many frames.
 // Each fighter owns at most one tile, released with its existing WeakMap state.
 // Transitions and continuously changing health still use the live painter.

@@ -70,27 +70,29 @@ function paintGlow(c,radius,tint,tail){
   }
 }
 
-let arrowGlow;
-export function shotGlow(c,{x,y,a,r,color:tint,source,speed,slot}){
-  const radius=Math.min(63,31+r),tail=source?0:Math.min(42,speed*.08);
+// Bake the falloff at three samples per world unit. Rotation, position and
+// additive blending still follow the live projectile, including the gale.
+const glows=new Map();
+export function shotGlow(c,{x,y,a,r,color:tint,source,speed}){
+  const radius=Math.min(63,31+r),tail=source?0:Math.min(42,(speed??0)*.08);
+  const key=tint+"/"+radius+"/"+tail;
+  let glow=glows.get(key);
+  if(!glow){
+    const tile=document.createElement("canvas"),half=Math.ceil(Math.max(radius,tail))+1;
+    tile.width=tile.height=6*half;
+    const pen=tile.getContext("2d",{willReadFrequently:true});
+    pen.setTransform(3,0,0,3,3*half,3*half);
+    pen.globalCompositeOperation="lighter";
+    paintGlow(pen,radius,tint,tail);
+    if(glows.size>=16)glows.delete(glows.keys().next().value);
+    glow={tile,half};
+    glows.set(key,glow);
+  }
+  const {tile,half}=glow;
   c.save();
   c.translate(x,y);c.rotate(a);
   c.globalCompositeOperation="lighter";
-  if(slot==="seeker"){
-    // Both archer rigs share this glow. Rotate a small sprite instead of
-    // compiling a rotated gradient on the full effect surface at first fire.
-    if(arrowGlow?.radius!==radius||arrowGlow.tint!==tint||arrowGlow.tail!==tail){
-      const tile=document.createElement("canvas"),half=Math.ceil(Math.max(radius,tail))+1;
-      tile.width=tile.height=4*half;
-      const pen=tile.getContext("2d",{willReadFrequently:true});
-      pen.setTransform(2,0,0,2,2*half,2*half);
-      pen.globalCompositeOperation="lighter";
-      paintGlow(pen,radius,tint,tail);
-      arrowGlow={tile,half,radius,tint,tail};
-    }
-    const {tile,half}=arrowGlow;
-    c.drawImage(tile,-half,-half,half*2,half*2);
-  }else paintGlow(c,radius,tint,tail);
+  c.drawImage(tile,-half,-half,half*2,half*2);
   c.restore();
 }
 
@@ -138,6 +140,8 @@ export function prepareCrew(c,g,units,visible){
     }
     const start=f.holdUntil>=f.fell?f.heldFrame:f.frame;
     c.save();
+    // Keep the live sprite's sampling path across the lethal hit.
+    c.imageSmoothingQuality="medium";
     if(g.time-f.hurt<effects.flash)c.filter="brightness(1.28)";
     if(f.tile)drawTide(c,f,f.height);
     else transition(c,f,f.view*48+40+Math.floor(age*8),f.height,start,age*8);
@@ -186,7 +190,7 @@ export function watchArrow(c,x,y,angle,length,clan){
   c.restore();
 }
 
-function attackLight(c,f,gun,size){
+export function attackLight(c,f,gun,size){
   const u=f.strike/.18;
   if(u>=1)return;
   c.save();

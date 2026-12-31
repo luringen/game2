@@ -1,20 +1,33 @@
 // Real page, real input. No prototype hooks or extra GL contexts in the timed loop.
 // node tools/bench_pacing.cjs 30 hub model
+// COLD_START=1 starts each scene in its own browser and includes first use.
 const {chromium}=require("playwright-core");
 const seconds=Number(process.argv[2]||30);
 const modes=process.argv.length>3?process.argv.slice(3):["hub","model"];
+const cold=process.env.COLD_START==="1";
 
 async function sample(browser,mode){
   const page=await browser.newPage({viewport:{width:1600,height:900}});
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
+  page.on("console",m=>{if(m.text().includes("Combat paint preparation skipped"))errors.push(m.text())});
   try{
+    // Expose the local instance only in this test page, as in bench_lounge.
+    if(cold)await page.route("**/js/main.js*",async route=>{
+      const response=await route.fetch();
+      const body=(await response.text()).replace("const game = new Game(canvas, input);",
+        "const game = window.demo = new Game(canvas, input);");
+      await route.fulfill({response,body});
+    });
     await page.goto("http://127.0.0.1:8734/");
     await page.locator("#guest").click();
     await page.locator(mode==="model"?"#model-map":"#board-ship").click();
     await page.locator("#play").click();
     await page.waitForFunction(()=>document.querySelector("#lobby").classList.contains("hidden"));
-    await page.waitForTimeout(mode==="hub"?4500:7500);
+    if(cold){
+      await page.waitForFunction(mode=>window.demo?.player&&demo.phase==="play"&&!demo.loading&&
+        (mode==="hub"?demo.phaseName==="hub":demo.model?.renderer?.loaded),mode,{timeout:60000});
+    }else await page.waitForTimeout(mode==="hub"?4500:7500);
     const session=await page.context().newCDPSession(page);
     const events=[];
     if(process.env.PACE_TRACE){
@@ -63,9 +76,12 @@ async function sample(browser,mode){
         if(dt>=20||gap>=20)peaks.push([data[i-2]-start,dt,gap]);
       }
       const c=document.querySelector("#game");
+      const hero=window.demo?.player?.hero;
       frame.sort((a,b)=>a-b);
       gaps.sort((a,b)=>a-b);
       return {pixels:[c.width,c.height],n:frame.length,sec:(data.at(-1)-start)/1e3,
+        detail:window.demo?.detail,xp:hero?.xp,gold:hero?.wallet,
+        callbackOver:[1000/60,25,40,50].map(b=>gaps.filter(v=>v>b).length),
         callbackMs:[.5,.95,.99,.999,1].map(q=>gaps[Math.ceil(q*gaps.length)-1]),
         ms:[.5,.95,.99,.999,1].map(q=>frame[Math.ceil(q*frame.length)-1]),
         over:[1000/240,1000/120,1000/60,25,40,50].map(b=>frame.filter(v=>v>b).length),
@@ -84,10 +100,14 @@ async function sample(browser,mode){
   }finally{await page.close()}
 }
 
-(async()=>{
+async function run(scenes){
   const browser=await chromium.launch({channel:"chrome"});
   try{
     console.log("Chrome",browser.version());
-    for(const mode of modes)await sample(browser,mode);
+    for(const mode of scenes)await sample(browser,mode);
   }finally{await browser.close()}
+}
+(async()=>{
+  if(cold)for(const mode of modes)await run([mode]);
+  else await run(modes);
 })().catch(err=>{console.error(err);process.exitCode=1});

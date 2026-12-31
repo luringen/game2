@@ -17,7 +17,7 @@ import {kits,xp,beamDuration,gates as baseGates,portGates} from "./heroes.js";
 import {portraitSources} from "./crew.js";
 import {chapters} from "./voyage.js";
 import {seaBeast} from "./pirate.js";
-import {drawCharacter,compassSight,musicPanelY,dockScale} from "./draw.js";
+import {drawCharacter,compassSight,musicPanelY,dockScale,LOOKS} from "./draw.js";
 import {mappedLabel,shotLabel} from "./controls.js";
 
 const mint="#55ffe1", gold="#ffda79", hot="#ff7952", dim="#83a6b6";
@@ -286,7 +286,7 @@ function kingTiles(row,w,h){
   if(voidTiles)return voidTiles;
   const tiles=document.createElement("canvas");
   tiles.width=sheet.naturalWidth;tiles.height=h;
-  const pen=tiles.getContext("2d");
+  const pen=tiles.getContext("2d",{willReadFrequently:true});
   pen.drawImage(sheet,0,row*h,tiles.width,h,0,0,tiles.width,h);
   const data=pen.getImageData(0,0,tiles.width,h),pixels=data.data;
   for(let i=0;i<pixels.length;i+=4){
@@ -306,7 +306,7 @@ function jadeSkills(image){
   if(jadeAtlas)return jadeAtlas;
   jadeAtlas=document.createElement("canvas");
   jadeAtlas.width=image.naturalWidth;jadeAtlas.height=image.naturalHeight;
-  const pen=jadeAtlas.getContext("2d");
+  const pen=jadeAtlas.getContext("2d",{willReadFrequently:true});
   pen.drawImage(image,0,0);
   const data=pen.getImageData(0,0,jadeAtlas.width,jadeAtlas.height),pixels=data.data;
   for(let i=0;i<pixels.length;i+=4){
@@ -564,6 +564,18 @@ function bar(c,h,w,height){
   }
   c.restore();
 }
+// Prime the actual clipping, text shadows, cooldown overlays and XP glass.
+// The sample is separate from all real players and their cooldown caches.
+export function prepareHudPaint(c){
+  const player={look:LOOKS.jarl,name:"Captain",level:1,hp:79,x:0,y:0,
+    hero:{cap:100,xp:22,buff:[],cds:[.4,1,0,0]}};
+  c.save();
+  c.textAlign="center";c.textBaseline="middle";
+  c.scale(1.35,1.35);
+  bar(c,{player,lounge:true,rows:[],time:1,uiScale:1.75},1200,480);
+  c.restore();
+}
+
 function header(c,h,w){
   if(h.lounge){
     if(h.player.drain>0)label(c,"LIFESTEAL  "+Math.ceil(h.player.drain)+"s",w/2,65,14,mint);

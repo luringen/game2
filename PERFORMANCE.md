@@ -132,3 +132,31 @@ Local Chrome 159 on NVIDIA, High, 1920 × 1080 viewport, 2592 × 1458 drawing bu
 |Practice Range|429.6|488.7|4.0 ms|2.1 ms|
 
 These rates measure headless Chrome animation callbacks. Actual display refresh and other hardware will differ. A materials-only run measured 423.7 FPS in the range. The improvement came with HUD caching. A separate cold Model Map combat run with `tools/bench_pacing.cjs` still had a 108 ms gap.
+
+## Cold lobby and island combat at 2K
+
+A Chrome GPU trace placed the longest gaps in command buffer flushes during 2D rasterization. The client now exercises the HUD, damage flash, dash and combat effects on a temporary canvas during loading. The lobby waits for the hero snapshot and first draw before revealing the deck. A missing snapshot has a one-second fallback. Direct Model Map entry keeps its existing loading flow.
+
+Projectiles share up to 16 light textures, keyed by color, radius and tail. Pickup flights share three light textures. The animation, position, lighting blend and game rules are unchanged. Palette conversions run on temporary CPU canvases. The main canvas, WebGL settings, environment textures and resolution budgets are unchanged.
+
+At 1×, 1.35×, 1.65× and 2.4× scale, the mean absolute difference per affected RGB channel against the previous canvas painters was 0.33/255 for a hero projectile, 0.35/255 for a projectile with a tail and 0.94/255 for a pickup flight. Maximum channel differences were 2, 27 and 6 respectively. Cached light textures are resampled when drawn.
+
+Run with a local server, Chrome and playwright-core on NODE_PATH.
+
+```powershell
+$env:COLD_START="1"
+$env:CASTS="1"
+$env:PACE_TRACE="1"
+node tools/bench_pacing.cjs 30 hub model
+```
+
+Local Chrome 159, NVIDIA RTX 5070 Ti, 1600 × 900 viewport. Each scene starts in a fresh browser, moving in a square with M1 held and Q, E, R and Space in sequence. The timer starts on entry to play, excluding menu and loading time. Measurements use the gap between actual animation callbacks. Both versions use 2K.
+
+|Scene and drawing buffer|Build|Seconds|Mean callbacks/s|p99 ms|Max ms|Over 40 ms|
+|---|---|---:|---:|---:|---:|---:|
+|Lobby High, 2160 × 1215|2360297|18.15|491|2.5|102.2|2|
+|Lobby High, 2160 × 1215|Updated|30.19|498|2.6|10.2|0|
+|Model Map Medium, 1600 × 900|2360297|18.16|430|4.2|66.8|3|
+|Model Map Medium, 1600 × 900|Updated|30.24|438|4.1|24.6|0|
+
+The baseline used the same local game with the previous JS files served to the test page from Git. The updated Model Map run earned 424 gold and had one callback gap over 16.7 ms. The two builds saw different encounters in the shared instance. An earlier intermediate lobby run still had an isolated 108.6 ms pause. These are sample maxima and headless browser callback rates. They do not establish physical display latency, a sustained FPS gain or a guarantee of zero stalls on every machine. Model Map uses the FFA renderer. No four-player match was measured.

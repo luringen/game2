@@ -642,6 +642,20 @@ function treasureTrails(c,g,f,bag){
   }
 }
 
+// A kill can start several overlapping coin flights on the same frame.
+// Share the soft light across all of them. The coins themselves stay live.
+const lootLights=new Map();
+function lootLight(c,x,y,r,color){
+  let tile=lootLights.get(color);
+  if(!tile){
+    tile=document.createElement("canvas");
+    tile.width=tile.height=192;
+    flare(tile.getContext("2d",{willReadFrequently:true}),96,96,96,color);
+    lootLights.set(color,tile);
+  }
+  c.drawImage(tile,x-r,y-r,r*2,r*2);
+}
+
 export function backpack(c,g,f){
   // Model Map has no worn pack. Keep loot feedback aimed at the fighter.
   if((f.pack||g.model)&&(f.lootFlights?.length||f.deposit||f.plunder?.length)){
@@ -661,11 +675,11 @@ export function backpack(c,g,f){
         const y=mix(b.y-10,point.y,u)-(62+i*9)*arc;
         if(i===treasure){
           const col="#c19aff";
-          flare(c,x,y,24,col);
+          lootLight(c,x,y,24,col);
           label(c,"»",x,y,25,col);
           continue;
         }
-        flare(c,x,y,15,gem?ice:gold);
+        lootLight(c,x,y,15,gem?ice:gold);
         if(gem)label(c,"♦",x,y,19,ice);
         else{
           const w=2+4*Math.abs(Math.cos(t*10));

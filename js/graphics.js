@@ -28,7 +28,9 @@ export function graphics(game){
     world=null;
   }
   game.prepareWorld=()=>game.worldReady??=Promise.all([
-    import("./quay-3d.js").then(m=>m.makeQuay()),loadSpellFX(),loadPlates()
+    import("./quay-3d.js").then(m=>m.makeQuay()),loadSpellFX(),loadPlates(),
+    import("./combat-paint.js").then(m=>m.prepareCombatPaint())
+      .catch(error=>console.warn("Combat paint preparation skipped",error))
   ]).then(async ([renderer])=>{
     world=renderer;
     game.blood.pass=world.blood;

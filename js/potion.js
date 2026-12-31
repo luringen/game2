@@ -6,7 +6,7 @@ export const isPotionKey=code=>code==="Digit"+potionKey||code==="Numpad"+potionK
 function islandPotion(sprite){
   const tile=document.createElement("canvas");
   tile.width=sprite.naturalWidth;tile.height=sprite.naturalHeight;
-  const c=tile.getContext("2d");
+  const c=tile.getContext("2d",{willReadFrequently:true});
   c.drawImage(sprite,0,0);
   const pixels=c.getImageData(0,0,tile.width,tile.height),p=pixels.data;
   for(let i=0;i<p.length;i+=4){
@@ -21,6 +21,11 @@ function islandPotion(sprite){
 
 // Model Map can show the bottle without loading the Trial renderer.
 let bottle,red;
+export async function preparePotion(){
+  if(potionArt())return;
+  await bottle.decode();
+  potionArt();
+}
 export function potionArt(){
   if(!bottle){
     bottle=new Image();

@@ -360,6 +360,17 @@ function enterMatch() {
   canvas.focus();
 }
 
+// The welcome packet creates a fighter. Its first snapshot supplies the
+// actual hero, HP and abilities. Present the complete deck in one swap.
+async function firstDeckFrame(){
+  const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+  const until=performance.now()+1000;
+  while(game.phaseName==="hub"&&!game.player?.hero&&performance.now()<until)await nextFrame();
+  // Let the game draw with the snapshot, then yield for presentation.
+  await nextFrame();
+  await nextFrame();
+}
+
 async function enterDeck(){
   if(changing){
     try{await showcase.prepareCrew()}
@@ -376,8 +387,10 @@ async function enterDeck(){
   try {
     const [ready]=await Promise.all([game.prepareWorld(),saloon,showcase.prepareCrew()]);
     if(!ready)throw Error("Could not load the WebGL2 world. Please reload the game.");
-    await connectGame(game,{special:"hand",look:selected.key,skin:showcase.skin});
+    const net=await connectGame(game,{special:"hand",look:selected.key,skin:showcase.skin});
     if(directModel)game.net.send({t:"mode",mode:"model",direct:true});
+    else if(game.phaseName==="hub")await firstDeckFrame();
+    if(game.net!==net||game.phase!=="play"){setBusy(false);return}
     setStatus("");
     enterMatch();
   } catch(err){
