@@ -9,8 +9,8 @@ export function matchmaking(game,social,options,hide){
   const log=el("crew-log"),chat=el("crew-chat"),channel=el("crew-channel");
   const input=chat.querySelector("input"),send=chat.querySelector("button");
   const banner=el("match-search"),title=banner.querySelector("strong");
-  const cancel=banner.querySelector("button"),clock=banner.querySelector("time");
-  let self,players=[],queued=false,timer,clear,expire;
+  const cancel=banner.querySelector("button");
+  let self,players=[],queued=false,clear,expire;
   const dock=choosing=>menuSend({t:"dock",heroProtocol,snapshots:snapshotFormat(),
     look:options.selectedHero(),skin:options.selectedSkin(),choosing});
   const search=cancel=>(game.phase==="play"?game.net.send:menuSend)({t:"search",mode:"hero",cancel});
@@ -57,20 +57,15 @@ export function matchmaking(game,social,options,hide){
       b.disabled=queued;
   }
   function status(msg){
-    clearInterval(timer);clearTimeout(clear);
+    clearTimeout(clear);
     banner.hidden=!!msg.cancelled;
     banner.classList.toggle("found",!!msg.found);
     queued=!(msg.cancelled||msg.error||msg.found);
     cancel.hidden=!queued;
-    banner.querySelector("span").textContent=queued?" · "+msg.count+" / 4":"";
+    banner.querySelector("span").textContent=msg.count?" · "+msg.count+" / 4":"";
     title.textContent=msg.found?"Match found":msg.error||"Looking for more players";
-    clock.textContent="";
-    if(queued){
-      invitation.hidden=true;
-      const end=performance.now()+msg.remaining*1000;
-      const countdown=()=>clock.textContent=" · 0:"+String(Math.max(0,Math.ceil((end-performance.now())/1000))).padStart(2,"0");
-      countdown();timer=setInterval(countdown,250);
-    }else if(!msg.cancelled)clear=setTimeout(()=>banner.hidden=true,msg.found?1750:3300);
+    if(queued)invitation.hidden=true;
+    else if(!msg.cancelled)clear=setTimeout(()=>banner.hidden=true,msg.found?1750:3300);
     render();
     if(msg.found){
       game.closeChat();

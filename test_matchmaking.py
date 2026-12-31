@@ -8,18 +8,41 @@ from matchmaking import Matchmaker
 
 
 class SearchTests(unittest.TestCase):
-    def test_fill_early_and_wait_twenty_seconds(self):
+    @patch("matchmaking.uniform", return_value=92)
+    def test_staged_reservations_then_fill(self, delay):
         queue = Matchmaker()
-        queue.enter(["a", "b"], 10)
-        queue.enter(["c"], 12)
+        queue.enter(["a"], 10)
         self.assertFalse(queue.enter(["a"], 13))
-        self.assertEqual(queue.searching["c"], (3, 30))
-        self.assertEqual(queue.pop_ready(29.99), [])
-        self.assertEqual(queue.pop_ready(30), [["a", "b", "c"]])
-        queue.enter(["e", "f"], 33)
-        queue.enter(["g", "h"], 34)
-        self.assertEqual(queue.pop_ready(34), [["e", "f", "g", "h"]])
+        self.assertEqual(queue.pop_ready(39.99), [])
+        self.assertEqual(queue.searching["a"], 1)
+        self.assertEqual(queue.pop_ready(40), [])
+        self.assertEqual(queue.searching["a"], 2)
+        self.assertEqual(queue.next_event, 55)
+        self.assertEqual(queue.pop_ready(55), [])
+        self.assertEqual(queue.searching["a"], 3)
+        self.assertEqual(queue.pop_ready(101.99), [])
+        self.assertEqual(queue.pop_ready(102), [["a"]])
+        delay.assert_called_once_with(60, 120)
         self.assertFalse(queue.searching)
+
+    def test_real_players_replace_reservations_until_launch(self):
+        queue = Matchmaker()
+        queue.enter(["a"], 0)
+        end = queue.tickets[0].deadline
+        queue.pop_ready(46)
+        queue.enter(["b","c"], 47)
+        self.assertEqual(queue.searching, dict.fromkeys("abc", 3))
+        self.assertEqual(queue.next_event, end)
+        queue.enter(["d"], end-.1)
+        self.assertEqual(queue.pop_ready(end-.1), [["a","b","c","d"]])
+
+    def test_full_real_parties_have_priority(self):
+        queue = Matchmaker()
+        queue.enter(["a"], 0)
+        queue.enter(["b","c"], 15)
+        queue.enter(["d","e"], 16)
+        self.assertEqual(queue.pop_ready(16), [["b","c","d","e"]])
+        self.assertEqual(queue.searching, {"a":1})
 
     def test_cancellation_and_no_split(self):
         queue = Matchmaker()
@@ -28,8 +51,8 @@ class SearchTests(unittest.TestCase):
         queue.enter(["f"], 10)
         self.assertEqual(queue.pop_ready(10), [["a", "b", "c", "f"]])
         queue.enter(["g"], 11)
-        self.assertEqual(queue.cancel("e"), ("d", "e"))
-        self.assertEqual(queue.searching, {"g": (1, 31)})
+        self.assertEqual(queue.cancel("e",12), ("d", "e"))
+        self.assertEqual(queue.searching, {"g": 1})
 
 
 class CrewTests(unittest.IsolatedAsyncioTestCase):
@@ -97,7 +120,7 @@ class CrewTests(unittest.IsolatedAsyncioTestCase):
     async def test_duo_timeout_adds_two_opponents(self):
         a,b,_,_ = await self.party()
         await self.send("A", "search", mode="hero")
-        server.launch_searches(server.ffa.deadline)
+        server.launch_searches(server.ffa.tickets[0].deadline)
         room = server.rooms[self.sockets["B"][0]["room"]]
         self.assertEqual(room["participants"], {a,b})
         self.assertEqual(len(room["players"]), 4)

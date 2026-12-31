@@ -15,7 +15,7 @@ if ((Test-Path -LiteralPath $link) -and $shortcut.TargetPath -ne $exe) {
 }
 if (Get-Process DreadwakeServer -ErrorAction SilentlyContinue) { throw 'Close Dreadwake Server before updating.' }
 New-Item -ItemType Directory -Force -Path $folder | Out-Null
-& $compiler /nologo /target:winexe /codepage:65001 /optimize+ /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Security.dll "/out:$exe" $source
+& $compiler /nologo /target:winexe /codepage:65001 /optimize+ /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Security.dll /r:System.Web.Extensions.dll "/out:$exe" $source
 if ($LASTEXITCODE) { throw 'Build failed' }
 [IO.File]::WriteAllLines((Join-Path $folder 'launcher.ini'),[string[]]@($root,$python,$cloud))
 $buildIcon = Start-Process -FilePath $exe -ArgumentList '--icon' -WindowStyle Hidden -Wait -PassThru

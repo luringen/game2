@@ -13,6 +13,7 @@ from unittest.mock import patch, AsyncMock
 
 import accounts
 import home_host
+import host_activity
 import server
 
 
@@ -59,6 +60,8 @@ class HomeServer(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(limit.allow("one"))
 
     async def test_hosted_websocket_account_round_trip(self):
+        visits=host_activity.Visits(self.directory)
+        self.enterContext(patch.object(server, "visits", visits))
         listener = await asyncio.start_server(server.handle, "127.0.0.1", 0)
         async with listener:
             async def connect(origin):
@@ -87,6 +90,12 @@ class HomeServer(unittest.IsolatedAsyncioTestCase):
                                  bytes(x ^ mask[i%4] for i,x in enumerate(data)))
                     _, raw = await asyncio.wait_for(server.read_frame(reader, bytearray()), 6)
                     self.assertEqual(json.loads(raw), {"t":"account", "name":"Ranger"})
+                    data = json.dumps(dict(t="dock",heroProtocol=server.HERO_PROTOCOL,look="monk")).encode()
+                    writer.write(bytes([129,128+len(data)]) + mask +
+                                 bytes(x ^ mask[i%4] for i,x in enumerate(data)))
+                    _, raw = await asyncio.wait_for(server.read_frame(reader, bytearray()), 3)
+                    self.assertEqual(json.loads(raw)["t"],"dock")
+                    self.assertTrue(any(v["account"] for v in visits.live.values()))
                 finally:
                     writer.close()
                     await writer.wait_closed()
@@ -323,7 +332,7 @@ class HomeServer(unittest.IsolatedAsyncioTestCase):
         server.kill_player(room,b,a)
         island.credit(a,5000,0,island.start)
         for phase in ("dusk","lift","stun","seal","slam","extract","muster",
-                      "hush","ritual","scatter","battle"):
+                      "scatter","battle"):
             island.tick(island.until + .01)
             self.assertEqual(island.phase,phase)
         server.kill_player(room,a,b)

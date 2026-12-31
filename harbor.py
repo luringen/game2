@@ -358,7 +358,7 @@ REACH,BANK_REACH=150,360
 LOOT_LIFETIME=100
 BOOST_DURATION,BOOST_SPEED=3,1.12
 MUSTER=[(cx+u,cy+v) for u,v in [(-184,-124),(184,-124),(184,158),(-184,158)]]
-DECK_PHASES={"muster","hush","ritual","scatter","battle","last","sudden","prize","recall"}
+DECK_PHASES={"muster","ritual","scatter","battle","last","sudden","prize","recall"}
 OPEN_PHASES={"islands","battle","last","sudden"}
 # These fields belong to the connection, even across a temporary arena body.
 IDENTITY=("session","writer","pump","queue","party","special","lobby_look","bot","port","maelstrom","id","name","look","resume","absent","god")
@@ -892,6 +892,46 @@ class Harbor:
             self.credit(p,gold,gems,now)
             del self.loot[n]
 
+    def duel_plan(self,bot,previous,now):
+        # Sample on decision ticks, never per frame. An error lasts one
+        # aim correction, while a movement decision lasts a whole strafe.
+        target=bot["target"]
+        if not target:
+            bot["aim_error"]=0
+            bot.pop("duel_range",None)
+            return
+        if "caution" not in bot:
+            bot["caution"]=random()
+        caution=bot["caution"]
+        farm=target.get("npc",False)
+        if previous is not target:
+            reaction=uniform(.08,.16) if farm else uniform(.18,.36)
+            bot["fire_at"]=max(bot.get("fire_at",0),now+reaction)
+        if previous is not target or now>=bot.get("footwork_until",0):
+            bot["footwork_until"]=now+uniform(.68,1.42)
+            if random()<.7:bot["strafe"]=-bot.get("strafe",1)
+            melee=bot["look"] in ("rift","monk")
+            reach=85 if melee else 265+60*caution
+            if not farm:
+                # Back off while wounded, except for occasional overcommitment.
+                if now>=bot.get("risk_after",0) and random()<.16-.07*caution:
+                    reach=45 if melee else 129
+                    bot["risk_after"]=now+4
+                elif bot["hp"]<heroes.cap(bot)*.37 and target["hp"]>bot["hp"]:
+                    reach+=135
+            bot["duel_range"]=reach+uniform(-20,20)
+
+        # Account for lateral motion without tracking a dodge instantly.
+        dx,dy=target["x"]-bot["x"],target["y"]-bot["y"]
+        distance=max(1,hypot(dx,dy))
+        side=(dx*target.get("vy",0)-dy*target.get("vx",0))/distance
+        lead=max(-.18,min(.18,side/1400))
+        error=uniform(-.043,.043)+lead*uniform(.15,.83)
+        if not farm and now>=bot.get("slip_after",0) and random()<.10+min(.09,abs(side)/2400):
+            error=uniform(.19,.32)*(-1 if random()<.5 else 1)
+            bot["slip_after"]=now+1.55
+        bot["aim_error"]=error*min(1,distance/180)
+
     def plan(self,bot,now):
         # Use the normal attack, steering and swept movement paths. Expensive
         # A* routes are retained while a distant objective stays in place.
@@ -933,7 +973,10 @@ class Harbor:
         elif target:
             goal=(target["x"],target["y"])
         else:goal=(cx,cy) if self.boarded else self.chart.center
+        previous=bot.get("target")
         bot["target"]=target if target and distance(target)<640 and self.nav.clear(here,(target["x"],target["y"])) else None
+        if self.chart.name=="hero":
+            self.duel_plan(bot,previous,now)
         # M2 has no windup. A bot can dodge a visible incoming shot only
         # on its normal decision tick and spends its real Space cooldown.
         if bot["target"] and not target.get("npc") and not heroes.stationary(bot,now):
@@ -943,6 +986,8 @@ class Harbor:
                 along=cos(shot["a"])*dx+sin(shot["a"])*dy
                 across=cos(shot["a"])*dy-sin(shot["a"])*dx
                 if 0<along<shot["left"] and abs(across)<48:
+                    if self.chart.name=="hero" and random()>.66+.19*bot["caution"]:
+                        break
                     self.room["battle"].cast(bot,"dash",0)
                     break
         if goal==self.chart.center and dist(here,goal)<90:
@@ -958,7 +1003,7 @@ class Harbor:
 
     def transfer(self,phase,now):
         self.revision+=1
-        duration=RULES["standaloneMuster" if phase=="muster" and self.standalone else phase]
+        duration=RULES[phase]
         self.set_phase(phase,now,duration)
 
     def treasure(self,now):
@@ -1055,7 +1100,7 @@ class Harbor:
             self.ashore[p["id"]]=self.chart.ports[i]
         if self.boarded:
             p["life"]+=1
-            self.move(p,MUSTER[i] if self.phase in ("loading","muster","hush","ritual") else self.spawn(p))
+            self.move(p,MUSTER[i] if self.phase in ("loading","muster","ritual") else self.spawn(p))
             heroes.combat.reset(p)
             self.equip_challenger(p)
             if self.phase in ("last","sudden"):
@@ -1213,9 +1258,8 @@ class Harbor:
         elif self.phase=="seal":self.transfer("slam",at)
         elif self.phase=="slam":self.transfer("extract",at)
         elif self.phase=="extract":self.summon(at)
-        elif self.phase=="muster":self.transfer("ritual" if self.standalone else "hush",at)
-        elif self.phase=="hush":self.transfer("ritual",at)
-        elif self.phase=="ritual":
+        elif self.phase=="muster" and self.standalone:self.transfer("ritual",at)
+        elif self.phase in ("muster","ritual"):
             self.transfer("scatter",at)
             for p in self.players.values():self.move(p,self.spawn(p))
         elif self.phase=="scatter":

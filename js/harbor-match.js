@@ -1,6 +1,6 @@
 import {challengeTitle,isChallenge} from "./challenges.js";
 // Match controls, camera and world effects. Only the server grants loot or changes phase.
-import {omenLead,riftSound} from "./rift-audio.js";
+import {descentTime,riftSound} from "./rift-audio.js";
 import {isPotionKey} from "./potion.js";
 import {trial} from "./trial-layout.js";
 import {campaign} from "./campaign-rules.js";
@@ -135,7 +135,7 @@ export function harborView(g,scale){
   const view=(camX,camY)=>({camX,camY,scale});
   if(p.stage){
     if(p.phase==="recall")return view(f.x,f.y-40);
-    if(["muster","hush","ritual","scatter"].includes(p.phase)){
+    if(["muster","ritual","scatter"].includes(p.phase)){
       const [x,y]=arenaCenter,u=p.phase==="scatter"?ease(progress(p)):0;
       return view(mix(x,f.x,u),mix(y-44,f.y,u));
     }
@@ -211,15 +211,59 @@ function ward(c,x,y,t,r,col,opacity=1,points=null){
   c.restore();
 }
 
-// Each pair of heartbeats in the ascent sound lights one more point.
+// The outer wards are a single ground-plane constellation around the viewer.
+// Each star is inscribed on its own beat, then pulled into the same aperture.
+function constellation(c,p,k,x,y,calm){
+  const age=descentTime(p,(1-k)*p.duration),pull=p.phase==="extract"?ease(k):0;
+  const breath=calm?0:Math.sin(age*3.2);
+  const surge=p.phase==="slam"&&!calm?Math.exp(-k*5)+.6*Math.exp(-Math.abs(k-.53)*10):0;
+  const radius=(235+breath*7+surge*35)*(1-.86*pull);
+  c.save();c.translate(x,y);c.scale(1,.65);
+  c.globalCompositeOperation="lighter";
+  c.rotate(calm?0:age*.14+pull*1.6);
+  c.lineJoin="round";
+  for(let i=0;i<5;i++){
+    const lit=(age-campaign.rift.dusk-campaign.rift.lift)*5/campaign.rift.stun-i;
+    if(lit<0)break;
+    const a=i*tau*.4,flash=calm?0:Math.exp(-lit*2.7),ink=ease(lit*1.5);
+    c.save();c.rotate(a);
+    c.globalAlpha=ease(lit*6)*(1-pull);
+    c.strokeStyle="#f62a4d";c.lineWidth=1.6+flash*3;
+    c.beginPath();c.moveTo(0,-95);c.lineTo(0,-radius+42);c.stroke();
+    c.translate(0,-radius);
+    const r=(52+flash*22+surge*10)*(1-.8*pull);
+    flare(c,0,0,r*(1.55+flash),"#c50e33");
+    c.beginPath();
+    c.arc(0,0,r,0,tau*ink);c.moveTo(r*.86,0);c.arc(0,0,r*.86,0,tau*ink);
+    for(let n=0;n<12;n++){
+      c.rotate(tau/12);c.moveTo(0,-r*.87);c.lineTo(0,-r*(n%3===0?1.18:.95));
+    }
+    c.strokeStyle="#ff5c46";c.stroke();
+    c.beginPath();
+    for(let n=0;n<=5;n++){
+      const b=n*tau*.4;
+      c.lineTo(Math.sin(b)*r*.83,-Math.cos(b)*r*.83);
+    }
+    c.lineWidth=6;c.strokeStyle="#ac0d42";c.stroke();
+    c.lineWidth=1.8+surge;c.strokeStyle="#ffcc94";c.stroke();
+    c.restore();
+  }
+  c.globalAlpha=ease((age-2.37)*3)*(1-pull);
+  c.beginPath();
+  for(let i=0;i<5;i++)c.lineTo(Math.sin(i*tau*.4)*radius,-Math.cos(i*tau*.4)*radius);
+  c.closePath();
+  c.lineWidth=6;c.strokeStyle="#a109274f";c.stroke();
+  c.lineWidth=1.2+surge;c.strokeStyle="#ff5c52ad";c.stroke();
+  c.restore();
+}
+
+// Five seal strikes in the cue, followed by the plunge on the last beat.
 function suspension(c,g,f,k,t,x,y){
   const phase=g.port.phase,rising=phase==="lift",falling=phase==="seal";
-  const age=k*g.port.duration;
-  const pulseTime=age%1;
-  const pulse=g.calm||rising||falling||age>=5?0:
-    Math.exp(-pulseTime*10)+.55*Math.exp(-Math.abs(pulseTime-.177)*16);
+  const age=k*g.port.duration,beat=k*5;
+  const pulse=g.calm||rising||falling?0:Math.exp(-(beat%1)*5);
   const height=rising?ease(k):falling?1-k*k*(g.calm?1:k):1;
-  const charge=rising?0:falling?1:Math.min(1,(Math.floor(age)+ease(pulseTime*6))/5);
+  const charge=rising?0:falling?1:(Math.floor(beat)+ease(beat%1*3))/5;
   const radius=rising?79+41*ease(age/.64):falling?120-24*k*k:120+4*pulse;
   f.trialLift=148*height+(!rising&&!falling&&!g.calm?4*Math.sin(k*tau*2):0);
   ward(c,x,y,t,radius,"#c20935",.67+.12*height+.2*pulse,charge);
@@ -376,6 +420,7 @@ export function liftPirate(c,g,f){
   const p=g.port,k=progress(p),t=g.calm?0:g.time,x=f.x,y=f.y+32;
   const ember="#db1949",sea="#14cbb7";
   f.riftLight=null;
+  if(f===g.player&&["stun","seal","slam","extract"].includes(p.phase))constellation(c,p,k,x,y,g.calm);
   switch(p.phase){
     case "lift":case "stun":case "seal":
       suspension(c,g,f,k,t,x,y);break;
@@ -407,8 +452,8 @@ export function liftPirate(c,g,f){
       }
       break;
     }
-    case "hush":case "ritual":
-      ward(c,x,y,t,82+(p.phase==="hush"?0:8*Math.sin(k*5*Math.PI)**2),ember);
+    case "ritual":
+      ward(c,x,y,t,82+8*Math.sin(k*5*Math.PI)**2,ember);
       break;
     case "scatter":{
       const [sx,sy]=g.layout[7].rules.muster[mine(p,f).port];
@@ -449,11 +494,10 @@ function apparitionArt(art){
 
 function omen(c,g,view,halfW,halfH,k){
   if(!g.riftLord?.naturalWidth)return;
-  const speech=3.07,age=speech+omenLead-(1-k)*g.port.duration;
-  if(age<0)return;
-  const voice=ease(age/.18)*ease((.83-age)/.43)+ease((age-.96)/.28)*ease((2.43-age)/.58);
-  const opacity=ease(age/.39)*ease((2.93-age)/.83);
-  const size=Math.min(halfW*1.14,halfH*1.95)*(g.calm?1:.91+.14*age/speech);
+  const speech=g.port.duration,age=speech*k;
+  const voice=ease(age/.09)*ease((.8-age)/.43)+ease((age-.96)/.18)*ease((1.95-age)/.32);
+  const opacity=ease(age/.16)*ease((speech-age)/.32);
+  const size=Math.min(halfW*1.14,halfH*1.95)*(g.calm?1:.91+.14*k);
   c.save();c.translate(view.camX,view.camY-halfH*.84);
   c.scale(size/512,size/512);
   c.globalAlpha=opacity*(g.calm?.21:.27+.13*voice);
@@ -470,9 +514,9 @@ function omen(c,g,view,halfW,halfH,k){
 // A hand-painted apparition over a world-space summoning circle.
 function tribunal(c,g,k){
   const [x,y]=arenaCenter,t=g.calm?0:g.time,p=g.port.phase,blast=p==="scatter";
-  const summoning=!g.port.standalone&&(p==="muster"||p==="hush");
-  const reveal=p==="hush"?ease((k-.22)/.69):summoning?0:1;
-  const apparition=summoning&&p==="muster"?ease((k-.36)/.64):1;
+  const summoning=!g.port.standalone&&p==="muster";
+  const reveal=summoning?ease((k-.15)/.7):1;
+  const apparition=summoning?ease(k*2.7):1;
   c.save();c.translate(x,y);
   if(blast){
     c.globalAlpha=1-ease(k);
@@ -534,7 +578,7 @@ function tribunal(c,g,k){
     }
   }
   c.globalCompositeOperation="lighter";
-  const eyes=summoning?(p==="hush"?ease(k*7):0):1;
+  const eyes=summoning?ease(k*6):1;
   if(!g.calm&&shroud>0&&eyes>0){
     c.save();c.globalAlpha*=eyes*shroud;
     c.translate(0,-103);c.scale(1,.056);flare(c,0,0,134,"#4ebcfe");c.restore();
@@ -832,7 +876,7 @@ export function portObjects(c,g,view,halfW,halfH){
     c.fillRect(view.camX-halfW,view.camY-halfH,2*halfW,2*halfH);
   }
   if(p.phase==="slam")omen(c,g,view,halfW,halfH,k);
-  if(["muster","hush","ritual","scatter"].includes(p.phase))tribunal(c,g,k);
+  if(["muster","ritual","scatter"].includes(p.phase))tribunal(c,g,k);
   if(p.phase==="gate"||p.phase==="islands"&&p.elapsed<.62){
     for(const [a,b] of world.gates){
       if(Math.min(a[0],b[0])>view.camX+halfW+30||Math.max(a[0],b[0])<view.camX-halfW-30||
@@ -940,7 +984,7 @@ function trialFrame(c,w,h,p,k,calm){
   const bar=Math.min(62,h*.076)*amount;
   c.save();
   if(p.stage){
-    const veil=phase==="muster"?1:phase==="hush"?1-ease(k):0;
+    const veil=phase==="muster"?1-ease(k):0;
     const shade=c.createRadialGradient(mid,h*.48,h*.15,mid,h*.48,Math.min(w,h)*.69);
     shade.addColorStop(0,"#04011800");shade.addColorStop(.59,"#09042180");shade.addColorStop(1,"#030211fb");
     c.globalAlpha=amount*(.63+.37*veil);
@@ -951,21 +995,6 @@ function trialFrame(c,w,h,p,k,calm){
   }
   c.globalAlpha=.95;c.fillStyle="#020108";
   c.fillRect(0,0,w,bar);c.fillRect(0,h-bar,w,bar);
-  if(phase==="ritual"){
-    const title="THE  DEMON’S  TRIAL    ◆    "+Math.max(1,Math.ceil(p.duration*(1-k)));
-    c.globalAlpha=1;
-    const y=Math.max(bar/2,13),size=Math.min(19,w/18,h*.035);
-    const span=Math.min(size*8,w*.36);
-    for(const sign of [-1,1]){
-      const start=mid+sign*span,end=mid+sign*Math.min(w*.49,span+116);
-      const stroke=c.createLinearGradient(start,0,end,0);
-      stroke.addColorStop(0,"#e7aa68");stroke.addColorStop(1,"#00000000");
-      c.fillStyle=stroke;c.fillRect(start,y,end-start,1);
-    }
-    label(c,title,mid,y+1,size,"#f5d0a6",span*1.88);
-    c.globalAlpha=ease(k*14)*ease((1-k)*14);
-    label(c,"Fight for my amusement, mortals!",mid,h-y,Math.min(20,w/19,h*.037),"#ffe1bb",w*.94);
-  }
   c.restore();
 }
 export function phaseHud(c,h,w,height){
@@ -996,7 +1025,7 @@ export function phaseHud(c,h,w,height){
         "Banking  ·  "+(f.powerups+home.gems*rules.gem)+" gold left",home.bankWait>0?"#ffa07a":ice,at);
   }else if(["dusk","lift","stun","seal","slam","extract"].includes(phase)){
     const heat=phase==="dusk"?0:phase==="lift"?ease(k):1;
-    tempest(c,w,height,h.time,phase==="dusk"?k*p.duration:campaign.rift.dusk,h.calm,heat);
+    tempest(c,w,height,h.time,descentTime(p,(1-k)*p.duration),h.calm,heat);
   }else if(phase==="ritual"&&p.standalone){
     hint("THE  DEMON’S  TRIAL    ◆    "+Math.max(1,seconds),"#ffe4b9",height*.12,21);
     label(c,"Fight for my amusement, mortals!",mid,height*.85,20,"#ffce94");
@@ -1021,18 +1050,18 @@ export function phaseHud(c,h,w,height){
       hint((home.alive?"Alive":"Spectating")+"    /    "+names,ice,83,15,true);
     }
   }
-  if(!p.standalone&&["dusk","lift","stun","seal","slam","extract","muster","hush","ritual","scatter"].includes(phase)){
+  if(!p.standalone&&["dusk","lift","stun","seal","slam","extract","muster","ritual","scatter"].includes(phase)){
     trialFrame(c,w,height,p,k,h.calm);
   }
   if(["extract","muster","recall","return"].includes(phase)){
     const enter=phase==="muster"||phase==="return";
     const crossing=!p.standalone&&(phase==="muster"||phase==="extract");
-    const fade=crossing?.54:.12;
+    const fade=crossing?.16:.12;
     const remaining=(enter?k:1-k)*p.duration;
     c.save();
-    if(crossing&&!h.calm&&remaining<1.17){
+    if(crossing&&!h.calm&&remaining<.38){
       // Collapse into the island seal, then open out from the arena centre.
-      const aperture=ease(remaining/1.17),r=aperture*Math.hypot(w,height)*.58;
+      const aperture=ease(remaining/.38),r=aperture*Math.hypot(w,height)*.58;
       const y=height*.5+(enter?0:Math.min(height*.1,65));
       const rim=c.createRadialGradient(mid,y,r*.54,mid,y,r+height*.18);
       rim.addColorStop(0,"#01020b00");

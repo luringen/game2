@@ -218,7 +218,7 @@ class ChallengeRules(ChallengeChecks):
 
     def trial(self):
         g=self.game
-        for phase in ("dusk","lift","stun","seal","slam","extract","muster","hush","ritual","scatter","battle"):
+        for phase in ("dusk","lift","stun","seal","slam","extract","muster","scatter","battle"):
             self.now=g.until+.01
             g.tick(self.now)
             self.assertEqual(g.phase,phase)
@@ -333,6 +333,33 @@ class MaelstromTests(ChallengeRules,LegacyGeometry,unittest.TestCase):
 
 class HeroChallengeTests(ChallengeRules,unittest.TestCase):
     mode="hero"
+
+    def test_decisions_are_bounded_and_recover_after_a_miss(self):
+        bot,target=self.a,self.b
+        bot.update(x=0,y=0,target=target,look="jarl",caution=.5,fire_at=0)
+        target.update(x=360,y=0,vx=0,vy=0)
+        with patch("harbor.random",return_value=0):
+            self.game.duel_plan(bot,None,self.now)
+            self.assertTrue(.18<=bot["fire_at"]-self.now<=.36)
+            self.assertTrue(.19<=abs(bot["aim_error"])<=.32)
+            self.assertLess(bot["duel_range"],160)
+            first=bot["fire_at"]
+            self.game.duel_plan(bot,target,self.now+.4)
+            self.assertEqual(first,bot["fire_at"])
+            self.assertLess(abs(bot["aim_error"]),.05)
+            self.game.duel_plan(bot,target,self.now+1.5)
+            self.assertGreater(bot["duel_range"],250)
+        bot["target"]=None
+        self.game.duel_plan(bot,target,self.now+2)
+        self.assertNotIn("duel_range",bot)
+        self.assertEqual(bot["aim_error"],0)
+
+    def test_melee_bots_close_and_still_aim_at_mobs(self):
+        for key in ("rift","monk"):
+            self.a.update(x=0,y=0,look=key,target=dict(x=100,y=0,npc=True))
+            self.game.duel_plan(self.a,None,self.now)
+            self.assertLess(self.a["duel_range"],110)
+            self.assertLess(abs(self.a["aim_error"]),.03)
 
     def test_trial_requires_5000_gold_and_can_only_start_once(self):
         g=self.game

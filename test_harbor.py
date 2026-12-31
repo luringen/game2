@@ -843,7 +843,7 @@ class PortTest(unittest.TestCase):
         self.assertEqual(self.game.phase,expected)
 
     def board(self):
-        for phase in ("dusk","lift","stun","seal","slam","extract","muster","hush","ritual","scatter","battle"):
+        for phase in ("dusk","lift","stun","seal","slam","extract","muster","scatter","battle"):
             self.next_phase(phase)
 
     def test_gate_encloses_only_the_four_bases(self):
@@ -999,7 +999,7 @@ class PortTest(unittest.TestCase):
             for kind in ("drift","state"):
                 raw=json.dumps(dict(t=kind,voyage=g.revision,x=self.a["x"]+50,y=self.a["y"],dodge=1))
                 asyncio.run(server.handle_message(session,None,None,raw))
-                self.advance(.5)
+                self.advance(.1)
                 self.assertEqual({pid:server.position(p) for pid,p in g.players.items()},positions)
         self.assertFalse(self.sim.hit(self.b,self.a,10,"a",0))
         for phase in ("lift","stun","seal","slam","extract"):
@@ -1050,19 +1050,17 @@ class PortTest(unittest.TestCase):
         self.assertEqual(sorted([self.a["wallet"],self.b["wallet"]]),[0,1000])
         self.assertFalse(self.a["objective"]+self.b["objective"])
 
-    def test_trial_launches_on_the_end_of_the_judge_line(self):
+    def test_trial_launches_immediately_after_arrival(self):
         g=self.game
         g.lift(self.now)
-        for phase in ("lift","stun","seal","slam","extract","muster","hush"):
+        for phase in ("lift","stun","seal","slam","extract","muster"):
             self.next_phase(phase)
         self.assertTrue(g.locked and g.boarded)
         self.assertIs(g.nav,harbor.trial_nav)
         self.assertFalse(self.room["battle"].hit(self.a,self.b,10,"a",0))
-        self.next_phase("ritual")
-        # The verdict lasts 2.4 seconds, including after the longer hush.
-        launch=g.until-g.duration+2.4
+        launch=g.until
         g.tick(launch-.001)
-        self.assertEqual(g.phase,"ritual")
+        self.assertEqual(g.phase,"muster")
         for p in g.players.values():
             self.assertEqual(server.position(p),harbor.MUSTER[p["port"]])
         g.tick(launch+.001)
@@ -1087,22 +1085,12 @@ class PortTest(unittest.TestCase):
         frozen=g.clock(self.now)
         self.assertEqual(frozen,g.start+300)
         self.assertFalse(self.sim.hit(self.a,self.b,10,"a",0))
-        for phase,seconds in [("dusk",4),("lift",2.65),("stun",6.56),("seal",.46),("slam",5.37),
-                              ("extract",3.04),("muster",3.05),("hush",2.95),("ritual",2.4),("scatter",.55)]:
+        cue=g.until-g.duration
+        for phase in ("dusk","lift","stun","seal","slam","extract","muster","scatter"):
             self.assertEqual(g.phase,phase)
             self.assertTrue(g.locked)
-            self.assertEqual(g.duration,seconds)
-            if phase=="lift":
-                cue=g.until-g.duration
-                self.assertAlmostEqual(3.35-(g.until-cue),.7)
-            if phase=="stun":self.assertAlmostEqual((g.until-cue)-9.01,.2)
-            if phase=="slam":
-                impact=g.until-g.duration
-                self.assertAlmostEqual(impact-cue,9.67)
-                self.assertAlmostEqual(11.47-(impact-cue),1.8)
-                self.assertAlmostEqual(g.until-cue,15.04)
-            if phase=="muster":self.assertAlmostEqual(g.until-impact,11.46)
-            if phase=="hush":self.assertAlmostEqual(g.until-cue,24.08)
+            if phase=="seal":self.assertAlmostEqual(g.until-cue,3)
+            if phase=="scatter":self.assertAlmostEqual(g.until-cue,6.6)
             self.advance(g.until-self.now+.01)
         trial=self.room["battle"]
         self.assertIsNot(trial,self.sim)

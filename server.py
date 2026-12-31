@@ -538,6 +538,7 @@ TYPES = {
 
 rooms = {}
 active_sessions = {}
+visits = None
 menu_players = {}
 ffa = Matchmaker(MATCH_SIZE)
 PUBLIC_IP = ""
@@ -2471,7 +2472,8 @@ def move_bot(room, bot, dt, now):
         angle = math.atan2(path[0][1]-y,path[0][0]-x)
     elif target:
         dx,dy = target["x"]-x,target["y"]-y
-        radial = 0 if bot["dodge"] else clamp((math.hypot(dx,dy)-(96 if bot["look"]=="rift" else 106 if bot["look"]=="rook" else 290))/115,-1,1)
+        spacing=bot.get("duel_range",96 if bot["look"]=="rift" else 106 if bot["look"]=="rook" else 290)
+        radial = 0 if bot["dodge"] else clamp((math.hypot(dx,dy)-spacing)/115,-1,1)
         angle = math.atan2(dy,dx) + math.atan2(.82*bot["strafe"],radial)
     else:
         return
@@ -2651,7 +2653,7 @@ def tick_bots(room, dt, now):
         if target and target.get("hidden",0)<=now and target.get("alive",True) and now>=bot["fire_at"]:
             dx,dy=target["x"]-bot["x"],target["y"]-bot["y"]
             d=math.hypot(dx,dy)
-            aim=math.atan2(dy,dx)+bot["aim_error"]*.46
+            aim=math.atan2(dy,dx)+bot["aim_error"]*(1 if room["mode"]=="hero" else .46)
             if heroes.channeling(bot,now):
                 bot["beam_goal"]=aim
                 continue
@@ -2683,10 +2685,12 @@ def tick_bots(room, dt, now):
                     view=None
                     if slot=="a" and bot["look"] in heroes.HOMING:
                         x,y=position(bot)
-                        view=(x-850,y-650,x+850,y+650,target["x"],target["y"],1)
+                        mx,my=position(target)
+                        if room["mode"]=="hero":mx,my=x+d*math.cos(aim),y+d*math.sin(aim)
+                        view=(x-850,y-650,x+850,y+650,mx,my,1)
                     room["battle"].cast(bot,slot,bot["a"],d,fire_view=view)
                     if slot!="move" and bot["cd"].get(slot,0)<=now:continue
-                    bot["fire_at"]=now+.17
+                    bot["fire_at"]=now+(random.uniform(.16,.29) if room["mode"]=="hero" else .17)
                     break
     room["bot_shots"] = [s for s in room["bot_shots"] if advance_bot_shot(room,s,dt,now)]
 
@@ -3695,7 +3699,7 @@ async def run_ticks(timer):
             start = time.monotonic()
             tick_stats["tick"] += 1
             tick_stats["late"] = round((start-due)*1000, 3)
-            if due>=ffa.deadline:
+            if due>=ffa.next_event:
                 launch_searches(due)
             for room in list(rooms.values()):
                 if room["players"] or room.get("joining"):
@@ -3781,19 +3785,19 @@ def exit_menu(session):
         refresh_menu()
 
 
-def search_update(now):
-    for pid,(count,end) in ffa.searching.items():
+def search_update():
+    for pid,count in ffa.searching.items():
         p=menu_players.get(pid) or rooms.get(HUB_CODE,{}).get("players",{}).get(pid)
-        if p:enqueue(p,dict(t="search",count=count,remaining=round(max(0,end-now),2)))
+        if p:enqueue(p,dict(t="search",count=count))
     refresh_menu()
 
 
 def cancel_search(pid):
     if pid not in ffa.searching:return
     peers=available_captains()
-    for member in ffa.cancel(pid):
+    for member in ffa.cancel(pid,time.monotonic()):
         if member in peers:enqueue(peers[member],dict(t="search",cancelled=True))
-    search_update(time.monotonic())
+    search_update()
 
 
 def find_match(player,now):
@@ -3823,13 +3827,17 @@ def find_match(player,now):
             enqueue(player,dict(t="search",error="A captain with this name is already in the queue."))
             return
         seen.add(identity)
-    if ffa.enter(ids,now):search_update(now)
+    if ffa.enter(ids,now):search_update()
 
 
 def launch_searches(now):
+    ready=ffa.pop_ready(now)
+    if not ready:
+        search_update()
+        return
     peers=available_captains()
     hub=rooms.get(HUB_CODE)
-    for ids in ffa.pop_ready(now):
+    for ids in ready:
         if any(pid not in peers or (pid in menu_players and already_playing(peers[pid]["session"])) for pid in ids):
             for pid in ids:
                 if pid in peers:enqueue(peers[pid],dict(t="search",error="A captain left. Search again."))
@@ -3839,7 +3847,7 @@ def launch_searches(now):
         arena.update(return_to=HUB_CODE,direct_arrivals={})
         for pid in ids:
             p=peers[pid]
-            enqueue(p,dict(t="search",found=True))
+            enqueue(p,dict(t="search",count=MATCH_SIZE,found=True))
             if pid in menu_players:
                 arena["direct_arrivals"][pid]=p["host"]
                 board(p["session"],p["writer"],p,code,arena,(0,0))
@@ -3850,7 +3858,7 @@ def launch_searches(now):
                 p["session"]["room"]=code
         begin_match(arena,"hero",now)
     if hub and hub["players"]:broadcast(hub,snap_of(hub))
-    search_update(now)
+    search_update()
 
 
 async def on_say(room, player, msg):
@@ -4114,6 +4122,9 @@ async def handle_message(session, writer, host, raw):
     if not isinstance(msg, dict):
         return
     kind = msg.get("t")
+    if visits and visits.paused and kind in ("account","guest") and not session.get("account"):
+        await send_json(writer,dict(t="error",msg="Maintenance in progress. Please try again shortly."))
+        return
     peer=menu_players.get(session.get("menu_id"))
     if peer and kind in ("account","guest","resume"):return
     if kind=="dock" and not session["id"] and session.get("account"):
@@ -4153,7 +4164,7 @@ async def handle_message(session, writer, host, raw):
             if not room.get("portgame") or room["phase"]!="play":continue
             for pid,p in room_members(room).items():
                 if not token or not p.get("absent") or p.get("resume")!=token:continue
-                session.update(p["session"])
+                session.update((k,v) for k,v in p["session"].items() if k!="address")
                 p.update(session=session,writer=writer,bot=False,travel=0,state_ack=0,
                          queue=Outbox(deflate=TUNNEL and msg.get("snapshots") == "zlib1"))
                 p.pop("absent")
@@ -4511,10 +4522,15 @@ async def websocket(reader, writer, headers, rest, address=None):
                 continue
             if opcode == 1:
                 await handle_message(session, writer, host, payload.decode("utf-8", "replace"))
+                if visits and session.get("account") and writer not in visits.live:
+                    visits.observe(writer,session,rooms,menu_players,ffa.searching)
     except (ConnectionError, OSError, asyncio.IncompleteReadError, RuntimeError):
         pass
     finally:
         active_sessions.pop(writer,None)
+        if visits and writer in visits.live:
+            visits.observe(writer,session,rooms,menu_players,ffa.searching)
+            visits.close(writer)
         exit_menu(session)
         if session["room"] and session["id"]:
             await remove_player(session["room"], session["id"])
@@ -4726,10 +4742,14 @@ async def discover_sharing():
 
 
 async def main():
+    global visits
     harbor.preload_charts()
     host = "127.0.0.1" if LOCAL_ONLY or TUNNEL else "0.0.0.0"
     if HOSTED:
         home_host.prepare()
+        if "--managed" in sys.argv:
+            from host_activity import Visits
+            visits = Visits(accounts.directory)
     elif LOCAL_ONLY:
         accounts.cloud = False
         accounts.url = accounts.api_key = accounts.token = ""
@@ -4748,11 +4768,15 @@ async def main():
     world=asyncio.create_task(world_tick())
     async with server:
         if HOSTED and "--managed" in sys.argv:
-            monitor=asyncio.create_task(home_host.monitor(rooms,menu_players))
-            stop=asyncio.create_task(home_host.wait_for_stop())
+            stopping=asyncio.Event()
+            monitor=asyncio.create_task(home_host.monitor(visits,rooms,menu_players,active_sessions,ffa,stopping))
+            stop=asyncio.create_task(home_host.wait_for_stop(visits,stopping,active_sessions,rooms))
             done,pending=await asyncio.wait((world,stop,monitor),return_when=asyncio.FIRST_COMPLETED)
             server.close()
-            for task in pending:task.cancel()
+            stopping.set()
+            for task in pending:
+                if task is not monitor:task.cancel()
+            await monitor
             if pending_saves:await asyncio.gather(*list(pending_saves))
             for task in done:task.result()
         else:

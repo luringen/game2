@@ -10,6 +10,14 @@ Krysset och **Minimera** döljer fönstret. Klicka på ankaret vid klockan för 
 
 Låt datorn vara vaken och ansluten till internet. Undvik stora uppladdningar under matcher. Om **Tillåt spel via dreadwake.cloud** är avmarkerad körs bara den lokala anslutningen. Valet sparas till nästa start. **Starta minimerad** styr bara fönstret när du öppnar programmet.
 
+## Spelare och drift
+
+- **Anslutna** visar inloggade spelklienter varannan sekund. En gäst räknas när gästinloggningen har lyckats. Bottar, reserverade köplatser och frånkopplade spelare räknas inte. Två inloggningar i olika flikar kan ge två besök.
+- **Historik** visar avslutade besök. Sök på namn, hjälte, gäst, konto, aktivitet, lokalt eller online. Markera en rad för att se anslutningstider, senaste gruppstorlek, antal matcher, matchtid, senaste nivå och guld samt de fem senaste aktiviteterna. Tiderna i aktivitetslistan räknas från anslutningen. Matchtid inkluderar laddning och resultat.
+- Dagens siffror summerar sparade besök som började idag enligt värddatorns klocka. Historiken börjar när den nya serverversionen startas. Den sparas i `World/visits.json` i högst 30 dagar och omfattar de senaste 500 besöken. Pågående besök sparas med cirka 30 sekunders intervall och vid avstängning. Chatten, IP-adresser, lösenord och anslutningsnycklar ingår inte. Dela inte besöksfilen.
+- **Pausa inloggning** blockerar nya gäst- och kontoinloggningar. Anslutna spelare kan fortsätta spela och återansluta till sin match. Klicka på **Öppna inloggning** för att släppa in nya spelare. Pausen gäller fram till nästa serverstart.
+- **Starta om** är tillgänglig när inga spelare eller matcher är aktiva. Servern kontrollerar detta igen efter bekräftelsen. Vid koduppdateringar ska du fortfarande stänga av först och sedan starta med genvägen.
+
 ## Redigera Model Map
 
 **Spela lokalt** öppnar den delade världen på port 8736. Välj **F6 → Open local editor** i Model Map eller öppna [redigeringskartan](http://127.0.0.1:8734/#model-editor) direkt. Den öppnas som gäst i den separata utvecklingsservern. Om port 8734 inte svarar startar du `python -B server.py --local` i projektmappen.

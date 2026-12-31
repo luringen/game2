@@ -14,8 +14,8 @@ export const campaign = {
     "goal":10000, "bankRate":500, "bankDelay":2, "gate":20, "respawn":0.5, "potionFraction":0.30, "killGold":140, "mobGoldScale":8,
     "huntWarning":30, "huntInterval":600, "huntRadius":169, "huntHold":8, "huntGold":1000,
     "firstHunt":180, "trialGold":5000, "lastHuntGold":8000, "lastWarning":15,
-    "awakening":300, "dusk":4, "lift":2.65, "stun":6.56, "seal":0.46,
-    "slam":5.37, "extract":3.04, "muster":3.05, "standaloneMuster":0.45, "hush":2.95, "ritual":2.4, "scatter":0.55,
+    "awakening":300, "dusk":0.32, "lift":0.63, "stun":1.73, "seal":0.32,
+    "slam":1.98, "extract":0.62, "muster":0.45, "ritual":2.4, "scatter":0.55,
     "battle":60, "last":30, "sudden":12, "prize":3, "bonus":2000,
     "recall":0.78, "return":0.52, "protection":2.5, "loadTimeout":120
   },

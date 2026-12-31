@@ -99,15 +99,24 @@ def prepare():
         db.execute("PRAGMA journal_mode=WAL")
 
 
-async def monitor(rooms,menu_players):
+async def monitor(visits, rooms, menu, sessions, ffa, stopping):
     # Private pipe, no network management routes or credentials.
     last = date.today()
     while True:
-        players = len(menu_players) + sum(not p.get("bot") for r in rooms.values()
-                      for group in (r["players"],r.get("joining",{})) for p in group.values())
-        matches = sum(r.get("place") == "arena" for r in rooms.values())
-        print(f"DW_STATUS {INSTANCE} {players} {matches}", flush=True)
-        await asyncio.sleep(2)
+        matches = visits.sample(sessions, rooms, menu, ffa.searching)
+        print(f"DW_STATUS {INSTANCE} {len(visits.live)} {matches} {int(visits.paused)}", flush=True)
+        final = stopping.is_set()
+        try:
+            await asyncio.to_thread(visits.publish, *visits.packet(final))
+        except OSError:
+            visits.changed = True
+            print("DW_LOG_ERROR", flush=True)
+        if final:
+            return
+        try:
+            await asyncio.wait_for(stopping.wait(), timeout=2)
+        except asyncio.TimeoutError:
+            pass
         if date.today() != last:
             last = date.today()
             try:
@@ -116,22 +125,38 @@ async def monitor(rooms,menu_players):
                 print("DW_BACKUP_ERROR", flush=True)
 
 
-async def wait_for_stop():
+async def wait_for_stop(visits, stopping, sessions, rooms):
     # A blocking read on the default executor would keep the Python process
     # alive if the simulation failed. Only the owning panel writes this pipe.
     loop = asyncio.get_running_loop()
-    stopped = asyncio.Event()
+    def restart():
+        if (any(s.get("account") for s in sessions.values())
+                or any(r.get("place") == "arena" for r in rooms.values())):
+            print("DW_BUSY", flush=True)
+            return
+        visits.paused = True
+        stopping.set()
 
     def listen():
         try:
+            pending = b""
             while True:
-                command = os.read(sys.stdin.fileno(), 64)
-                if not command or command.strip() == b"stop":
+                data = os.read(sys.stdin.fileno(), 64)
+                if not data:
                     break
+                *commands, pending = (pending+data).split(b"\n")
+                if any(command.strip()==b"stop" for command in commands):
+                    break
+                for command in commands:
+                    command = command.strip()
+                    if command == b"restart":
+                        loop.call_soon_threadsafe(restart)
+                    if command in (b"pause", b"open"):
+                        loop.call_soon_threadsafe(setattr, visits, "paused", command == b"pause")
         except OSError:
             pass
         if not loop.is_closed():
-            loop.call_soon_threadsafe(stopped.set)
+            loop.call_soon_threadsafe(stopping.set)
 
     threading.Thread(target=listen, name="server-panel", daemon=True).start()
-    await stopped.wait()
+    await stopping.wait()

@@ -3,37 +3,17 @@ import {campaign} from "./campaign-rules.js";
 
 const clips=new Map(),active=new Set();
 let descent=null,gateTake=null;
-export const omenLead=.5;
-
-// Edit the decoded voice cue once, keeping the bell and every later cue in sync.
-// The original fall and impact share the same recording as the dialogue.
-function prepareDescent(buffer){
-  const at=t=>Math.round(t*buffer.sampleRate);
-  for(let i=0;i<buffer.numberOfChannels;i++){
-    const data=buffer.getChannelData(i);
-    const fade=(a,b)=>{
-      for(let j=a;j<b;j++)data[j]*=(b-j)/(b-a);
-    };
-    fade(at(9.04),at(9.17));
-    data.fill(0,at(9.17),at(11.9));
-    const start=at(11.9),end=at(15.01),advance=at(omenLead);
-    fade(at(14.94),end);
-    data.copyWithin(start-advance,start,end);
-    data.fill(0,end-advance,end);
-  }
-}
 export function loadVoices(standalone=false){
   if(!sfx.ctx)return;
   const keys=["herald","verdict","events","chest","battle"];
-  if(!standalone)keys.push("welcome","prepare","descent");
+  if(!standalone)keys.push("welcome","prepare","summon");
   return Promise.all(keys.map(async key=>{
     if(clips.has(key))return;
-    const extension=key==="descent"?".mp3?v=10":key==="verdict"||key==="battle"?".mp3":
-      key==="prepare"?".wav?v=2":".wav";
+    const extension=key==="verdict"||key==="battle"?".mp3":
+      key==="prepare"?".wav?v=solo3":".wav";
     const res=await fetch("sfx/rift-"+key+extension);
     if(!res.ok)throw Error(key);
     const buffer=await sfx.ctx.decodeAudioData(await res.arrayBuffer());
-    if(key==="descent")prepareDescent(buffer);
     clips.set(key,buffer);
   }));
 }
@@ -52,7 +32,7 @@ function play(name,a,b,gain=1,rate=1,delay=0){
   return src;
 }
 
-// Rhea at 10s, then the original gate herald at 5, 4, 3, 2 and 1.
+// One dry solo voice for both the 10s call and the last five seconds.
 // Schedule the entire take at gate entry. Joining late skips elapsed
 // words instead of playing half a syllable or shifting the gate opening.
 function syncGate(p){
@@ -67,27 +47,27 @@ function syncGate(p){
   if(offset<10)gateTake=play("prepare",offset,10,.96,1,Math.max(0,offset-elapsed));
 }
 
-// From liftoff: speech 3.35–9.01, silent drop 9.21, visual impact 9.67,
-// Domi 11.47, bell and extraction 15.04.
-// Seek once, including on a mid-transition reconnect.
+// The single 6.05 s cue puts the runes on the audio clock and Domi at 3.00.
+// Seeking on reconnect skips all elapsed beats, including the first syllable.
 const cueEnds=new Map();
 let cueLength=0;
-for(const phase of ["lift","stun","seal","slam","extract","muster","hush"]){
+for(const phase of ["dusk","lift","stun","seal","slam","extract","muster"]){
   cueLength+=campaign.rift[phase];
   cueEnds.set(phase,cueLength);
 }
+export function descentTime(p,left){
+  return Math.max(0,cueEnds.get(p.phase)-left);
+}
 function syncDescent(p){
   if(p.standalone||!cueEnds.has(p.phase)){
-    if(descent&&active.has(descent))descent.stop();
+    if(active.has(descent))descent.stop();
     descent=null;
     return;
   }
   if(descent)return;
-  const offset=Math.max(0,cueEnds.get(p.phase)-p.left);
-  if(offset<cueLength)descent=play("descent",offset,cueLength);
+  const offset=descentTime(p,p.left);
+  if(offset<cueLength)descent=play("summon",offset,cueLength);
 }
-// Standalone skips hush and goes straight from muster into the verdict.
-// Both paths use one continuous recording through the last possible fight.
 const scoreEnds=new Map();
 let scoreLength=0;
 for(const phase of ["ritual","scatter","battle","last","sudden"]){
@@ -95,15 +75,16 @@ for(const phase of ["ritual","scatter","battle","last","sudden"]){
   scoreEnds.set(phase,scoreLength);
 }
 function syncTrialMusic(p){
-  const before=p?.phase==="hush"||p?.phase==="muster"&&p.standalone;
+  const before=p?.phase==="muster";
   const end=before?0:scoreEnds.get(p?.phase);
   if(end==null){
     sfx.stopTrialMusic();
     return;
   }
-  // Start under the fading rumble. Standalone has only its short muster.
-  const lead=p.standalone?campaign.rift.standaloneMuster:1.5;
-  sfx.startTrialMusic(clips.get("battle"),lead+end-p.left,lead+scoreEnds.get("ritual"));
+  const lead=campaign.rift.muster;
+  const verdict=p.standalone?campaign.rift.ritual:0;
+  const elapsed=before?lead-p.left:lead+end-p.left+verdict-campaign.rift.ritual;
+  sfx.startTrialMusic(clips.get("battle"),elapsed,lead+verdict);
 }
 export function riftSound(prev,p){
   syncTrialMusic(p);
@@ -136,10 +117,8 @@ export function riftSound(prev,p){
       if(welcome&&p.left>10+(welcome.duration||4.13))play("welcome",0,welcome.duration||4.13,.92);
       break;
     }
-    case "islands":if(prev?.phase==="gate"&&!warning){fx(0,2.4,.39);play("herald",17.8,20.45,.76,.94)}break;
-    case "dusk":fx(7.56,13.55,.76);sfx.brush(p.left,190,1150,.14);break;
-    // Let the rumble fill 2.35 s without catching the next metallic strike.
-    case "lift":play("events",13.85,15.93,.32,2.08/2.35);break;
+    // The old gate-opening announcement has two voices baked into the take.
+    case "islands":if(prev?.phase==="gate"&&!warning)fx(0,2.4,.39);break;
     case "muster":if(p.standalone)fx(14.1,15.32);break;
     case "ritual":{
       // The isolated verdict fills the ritual, including in standalone Trial.
