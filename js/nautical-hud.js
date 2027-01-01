@@ -1,4 +1,4 @@
-import {vertical} from "./hud-paint.js";
+import {vertical,baseTint,homePaint} from "./hud-paint.js";
 import {challengeTitle} from "./challenges.js";
 import {rankOf} from "./ranks.js";
 import {rankCrest} from "./rank-crest.js";
@@ -126,14 +126,14 @@ function bust(c,r,x,y,art,small=false){
   }
   c.restore();
 }
-function health(c,ratio,trail){
+function health(c,ratio,trail,paint){
   c.save();c.translate(149,47);c.transform(1,0,-.83,1,0,0);
   // Align the slanted ends of the bar with the edge of the portrait.
   plaque(c,0,0,269,29,2);
   c.fillStyle="#173636";c.fillRect(4,4,261,21);
   c.fillStyle="#00090d";c.fillRect(5,5,259,19);
   if(trail>ratio){c.fillStyle="#bc6030";c.fillRect(5,5,259*trail,19)}
-  c.fillStyle=gradient(c,5,19,ratio<.35?["#841833","#ff8466","#d32233","#8a1429"]:
+  c.fillStyle=paint?paint(c,5,19):gradient(c,5,19,ratio<.35?["#841833","#ff8466","#d32233","#8a1429"]:
     ["#007b72","#46ffcc","#00cca5","#04d3b6","#006355"]);
   if(ratio>0)c.fillRect(5,5,259*Math.min(1,ratio),19);
   c.restore();
@@ -257,7 +257,7 @@ export function captainHud(c,h,w,height,art,dock,bottom=height){
   if(!active){
     if(h.xpLabel)experienceBar(c,h.xpLabel,h.xpRatio);
     const display=h.port&&!h.port.stage?healthFill(f,h.time):f.hp;
-    health(c,display/cap,h.port?trailHp(f,display,h.time)/cap:f.hp/cap);
+    health(c,display/cap,h.port?trailHp(f,display,h.time)/cap:f.hp/cap,homePaint[baseTint(h)]);
     c.textAlign="left";
     text(c,"LV "+(f.level||1),134,28,18,gold,57);
     text(c,f.name.toUpperCase(),200,28,19,ivory,156);

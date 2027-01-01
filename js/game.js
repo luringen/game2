@@ -1,3 +1,4 @@
+import {bowLight} from "./sovereign-colors.js";
 import {isVoyage} from "./challenges.js";
 import {syncLoading,loadingFrame} from "./voyage-loading.js";
 import {movement} from "./movement.js";
@@ -1038,7 +1039,7 @@ export class Game {
         life: 0.22,
         max: 0.22,
         s: 3 + Math.random() * 3,
-        color: i % 2 ? "#fffaf0" : f.skin==="suncoil"?"#ffb637":f.skin==="emerald_sovereign"?"#00e5c3":f.skin==="netherwing"?"#24ff83":f.look.accent,
+        color: i % 2 ? "#fffaf0" : f.skin==="suncoil"?"#ffb637":bowLight(f.skin)??f.look.accent,
         kind: "spark",
         rot: Math.random() * 6,
       });

@@ -1324,7 +1324,9 @@ class Deathmatch(TestCase):
         self.assertEqual(server.public_player(self.room,self.wick),{**original,"skin":"netherwing"})
 
     def test_legendary_skins_only_change_the_matching_hero_skin(self):
-        for look,skin in (("shadowgem","emerald_sovereign"),("rift","celestial_bronze")):
+        for look,skin in (("shadowgem","emerald_sovereign"),("rift","celestial_bronze"),
+                          ("shadowgem","crimson_sovereign"),("shadowgem","lime_sovereign"),
+                          ("shadowgem","azure_sovereign"),("shadowgem","violet_sovereign")):
             for key in server.LOOKS:
                 choice=server.selected_skin({"look":key,"skin":skin})
                 self.assertEqual(choice,skin if key==look else "")
@@ -2025,6 +2027,14 @@ class Deathmatch(TestCase):
         self.assertTrue(bot["alive"])
         self.assertEqual(bot["hp"],heroes.cap(bot))
         self.assertFalse(bot["root"] or bot["brine"] or bot["stun_end"])
+
+    def test_practice_stun_timer(self):
+        sim=heroes.Arena(server,self.room,True)
+        sim.now=self.now
+        sim.units[0]["stun_end"]=sim.now+1.5
+        for elapsed,remaining in ((0,1.5),(.88,.62),(1.6,0)):
+            sim.now=self.now+elapsed
+            self.assertEqual(sim.snapshot()["units"][0][10],remaining)
 
     def test_training_control(self):
         sim=heroes.Arena(server,self.room,True)

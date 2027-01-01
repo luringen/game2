@@ -58,6 +58,7 @@ const fragment=wolf=>`#version 300 es
 precision highp float;
 uniform vec4 clock;
 uniform sampler2D turbulence;
+uniform vec3 tint;
 in vec2 uv;
 in vec4 stamp;
 out vec4 result;
@@ -90,7 +91,7 @@ void main(){
   float wisp=exp(-58.*line*line)*smoothstep(.20,.59,fine);
   float alpha=min(.72,veil*(1.25+.39*wisp)+.21*wisp*(1.-d)*stamp.y);
   vec3 soot=mix(vec3(.009,.010,.014),vec3(.086,.098,.105),fine*.62);
-  soot+=vec3(.036,.32,.30)*wisp*(.77+.20*sin(t*1.8));
+  soot+=tint*wisp*(.77+.20*sin(t*1.8));
   result=vec4(soot*alpha,alpha);
   `}
 }`;
@@ -147,9 +148,11 @@ export async function makeSkinFX(gl,actor,anchors,wolf){
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.useProgram(prog);gl.uniform1i(uniform("turbulence"),4);gl.useProgram(actor);
   }
-  let time,windX,windY,hidden,quiet,detail;
+  const tint=wolf?null:uniform("tint");
+  let time,windX,windY,hidden,quiet,detail,hue;
   return {
-    update(f,{pose,power},t,a,calm){
+    update(f,{pose,power},t,a,calm,color){
+      hue=color;
       time=calm?0:t;
       hidden=f.fallen||f.trialDepth||f.echo||f.down;
       quiet=calm||f.quietFX;
@@ -215,7 +218,11 @@ export async function makeSkinFX(gl,actor,anchors,wolf){
       gl.uniform4f(clock,time,this.run,this.attack,lod===3?.79:1.);
       gl.uniform2f(drift,windX,windY);
       if(wolf)gl.uniform3fv(history,points);
-      else{gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,smoke)}
+      else{
+        if(hue)gl.uniform3f(tint,hue[0]*.78,hue[1]*.78,hue[2]*.78);
+        else gl.uniform3f(tint,.036,.32,.30);
+        gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,smoke);
+      }
       gl.depthMask(false);gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE,wolf?gl.ONE:gl.ONE_MINUS_SRC_ALPHA);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,wolf?(lod?16+lod*6:2):lod*5);

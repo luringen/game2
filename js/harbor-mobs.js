@@ -5,6 +5,7 @@ import {tideLook,tideBatch,drawTide} from "./tidebound.js";
 import {muzzle} from "./gillblaster.js";
 import {actorLight} from "./harbor-terrain.js";
 import {campaign} from "./campaign-rules.js";
+import {stunBadge,stunLeft} from "./stun-badge.js";
 import {healthPlate} from "./campaign-feedback.js";
 import {lastHit} from "./harbor-light.js";
 import {sfx} from "./audio.js";
@@ -311,10 +312,11 @@ export function inhabitant(c,unit,t,g){
   // Keep the overview legible. In combat or in range, show the normal plate.
   if(!g.model||current<max||wind||stun||dizzy||Math.hypot(f.x-g.player.x,f.y-g.player.y)<650)
     healthPlate(c,f,g.time,0,top,width,current,max,slow?"#92efff":wind?"#ffb260":null);
-  if(boss||elite||stun||current<max&&!dizzy&&!g.battle.cursed?.includes(id)){
-    const name=stun?"✦ ✦ ✦":boss?g.layout[7].camps[Number(id.slice(4,id.indexOf("-")))].name:elite?"Elite":String(current);
+  if(stun)stunBadge(c,f,g.time,stunLeft(f,g.time,stun,g.battleAt),width/2+4,top+2,26);
+  if(boss||elite||current<max&&!dizzy&&!g.battle.cursed?.includes(id)){
+    const name=boss?g.layout[7].camps[Number(id.slice(4,id.indexOf("-")))].name:elite?"Elite":String(current);
     c.font="bold 14px Arial,sans-serif";c.textAlign="center";c.lineWidth=3;c.strokeStyle="#100920";
-    c.strokeText(name,0,top-7);c.fillStyle=elite?"#edb7ff":boss||stun?"#fff0b8":"#ffffff";c.fillText(name,0,top-7);
+    c.strokeText(name,0,top-7);c.fillStyle=elite?"#edb7ff":boss?"#fff0b8":"#ffffff";c.fillText(name,0,top-7);
   }
   c.restore();
 }

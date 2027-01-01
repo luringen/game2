@@ -1,6 +1,8 @@
 import {stormMage} from "./combat-rules.js";
 import {elementArt} from "./elemental.js";
 import {compass} from "./compass-ring.js";
+import {bowLight} from "./sovereign-colors.js";
+import {stunBadge,stunLeft} from "./stun-badge.js";
 import {healthPlate} from "./campaign-feedback.js";
 import {profiles} from "./captain-motion.js";
 import {shadeWake} from "./dark-matter.js";
@@ -2511,7 +2513,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
   if(f.dodgeT>0&&!(f.look.key==="jarl"&&stormFrame(ctx,"space",(.17-f.dodgeT)*.2/.17,f.x,f.y,.83,dashAngle))){
     ctx.translate(f.x,f.y);
     ctx.rotate(dashAngle);
-    const tint=f.skin==="suncoil"?"#ffab25":f.skin==="emerald_sovereign"?"#00e5c3":f.skin==="netherwing"?"#24ff83":kits[f.look.key]?.color||"#62eaff";
+    const tint=f.skin==="suncoil"?"#ffab25":bowLight(f.skin)??kits[f.look.key]?.color??"#62eaff";
     const trail=ctx.createLinearGradient(-94,0,-8,0);
     trail.addColorStop(0,"transparent");trail.addColorStop(.67,tint);trail.addColorStop(1,f.skin==="suncoil"||f.look.key==="rift"?"#ffe4a0":"#e3fffd");
     ctx.globalCompositeOperation="lighter";
@@ -2790,7 +2792,8 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
     ctx.fillStyle = INK;
     ctx.fillText(label, f.x, ly + 8);
   }
-  drawSay(ctx,f,plateY-((f.bounty||f.stun||f.brine)?47:20));
+  stunBadge(ctx,f,time,stunLeft(f,time),bx+bw+5,by+bh/2,30);
+  drawSay(ctx,f,plateY-((f.bounty||f.brine)?47:20));
   ctx.restore();
 }
 
@@ -2799,13 +2802,13 @@ function drawStatus(ctx,f,time,plateY,starsY=plateY+34){
   if(f.hero?.stepLeft||f.hero?.diveLeft||f.hero?.shade){
     ctx.save();ctx.textAlign="center";ctx.font="bold 13px sans-serif";
     ctx.lineWidth=4;ctx.strokeStyle="#070611";ctx.fillStyle="#dedfff";
-    const y=plateY-(f.stun||f.brine?35:17);
+    const y=plateY-(f.brine?35:17);
     const text=f.hero.stepLeft||f.hero.diveLeft?"IMMUNE":"SHADOWFORM";
     ctx.strokeText(text,f.x,y);ctx.fillText(text,f.x,y);ctx.restore();
   }
-  if(f.stun>0||f.brine>0){
+  if(f.brine>0){
     ctx.save();ctx.textAlign="center";ctx.font="bold 14px sans-serif";
-    ctx.fillStyle=f.stun?"#ffcd65":"#8affff";ctx.fillText(f.stun?"STUN":"SLOW",f.x,plateY-17);ctx.restore();
+    ctx.fillStyle="#8affff";ctx.fillText("SLOW",f.x,plateY-17);ctx.restore();
   }
   if (f.bounty) {
     ctx.save();
@@ -2832,7 +2835,7 @@ function drawStatus(ctx,f,time,plateY,starsY=plateY+34){
 
 export function plateExtras(ctx,f,time,top){
   drawStatus(ctx,f,time,top,29);
-  drawSay(ctx,f,top-((f.bounty||f.stun||f.brine||f.hero?.shade)?48:8));
+  drawSay(ctx,f,top-((f.bounty||f.brine||f.hero?.shade)?48:8));
 }
 
 function wrapLines(ctx, text, maxW) {

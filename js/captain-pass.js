@@ -87,14 +87,15 @@ void main(){
       if(bloom>=4){
         // Keep the low-energy obsidian, skin and antique brass out of bloom.
         vec3 radiance=max(tap-.71,0.);
-        float threshold=smoothstep(.18,.48,max(tap.r,tap.g)-min(tap.r,tap.b));
-        hot+=radiance*threshold;
+        float chroma=max(tap.r,tap.g)-min(tap.r,tap.b);
+        if(bloom==6)chroma=max(max(tap.r,tap.g),tap.b)-min(min(tap.r,tap.g),tap.b);
+        hot+=radiance*smoothstep(.18,.48,chroma);
       }else if(bloom==3)hot+=max(0.,tap.g-tap.r-.28)*vec3(.042,1.48,.61);
       else if(bloom==2)hot+=max(0.,tap.g-tap.r-.44)*vec3(.016,1.,.6);
       else hot+=max(0.,tap.b-tap.r-.47)*vec3(.025,.29,1.);
     }
-    pixel.rgb+=hot*(bloom>=4?.039:fidelity>=2?.044:.062);
-    pixel.a=min(1.,pixel.a+.012*max(hot.g,hot.b));
+    pixel.rgb+=hot*(bloom==6?.085:bloom>=4?.039:fidelity>=2?.044:.062);
+    pixel.a=min(1.,pixel.a+.012*max(bloom==6?hot.r:0.,max(hot.g,hot.b)));
     vec3 excess=max(pixel.rgb-.74,0.);
     pixel.rgb=min(pixel.rgb,vec3(.74))+.26*(1.-exp(-3.85*excess));
   }

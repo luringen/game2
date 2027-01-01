@@ -8,7 +8,8 @@ import {tempestForm,formCooldown} from "./tempest-forms.js";
 import {stormRenderer} from "./graphics.js";
 import {portHud} from "./harbor.js";
 import {phaseHud} from "./harbor-match.js";
-import {vertical} from "./hud-paint.js";
+import {sovereigns,sovereign} from "./sovereign-colors.js";
+import {vertical,cooldownSweep} from "./hud-paint.js";
 import {captainHud,muster,plaque,cutCorners} from "./nautical-hud.js";
 import {xpFill} from "./campaign-feedback.js";
 import {potionArt,potionKey} from "./potion.js";
@@ -87,11 +88,17 @@ function icon(c,key,x,y,size,color){
 for(const image of portraitSources)image.addEventListener("load",()=>portraits.clear(),{once:true});
 const tempestPortrait=new Image();
 tempestPortrait.src="img/tempest-face.png";
+const jewelPortraits=new Map(sovereigns.map(item=>{
+  const image=new Image();image.src=item.face;
+  return [item.id,image];
+}));
 const emeraldPortrait=new Image();
 emeraldPortrait.src="img/emerald-face.webp";
 const netherPortrait=new Image();
 netherPortrait.src="img/netherwing-face.webp";
 export function portraitArt(r){
+  const jewel=jewelPortraits.get(r.skin);
+  if(r.look.key==="shadowgem"&&jewel?.naturalWidth)return jewel;
   if(r.look.key==="shadowgem"&&r.skin==="emerald_sovereign"&&emeraldPortrait.naturalWidth)return emeraldPortrait;
   if(r.look.key==="shadowgem"&&r.skin==="netherwing"&&netherPortrait.naturalWidth)return netherPortrait;
   if(r.look.key==="monk"&&monkFace.naturalWidth)return monkFace;
@@ -307,19 +314,26 @@ function kingTiles(row,w,h){
   pen.putImageData(data,0,0);
   return voidTiles=tiles;
 }
-let jadeAtlas;
-function jadeSkills(image){
-  if(jadeAtlas)return jadeAtlas;
-  jadeAtlas=document.createElement("canvas");
-  jadeAtlas.width=image.naturalWidth;jadeAtlas.height=image.naturalHeight;
+const bowSheets=new Map();
+function bowSkills(image,skin){
+  if(bowSheets.has(skin))return bowSheets.get(skin);
+  const hue=sovereign(skin)?.rim;
+  const jadeAtlas=document.createElement("canvas");
+  jadeAtlas.width=hue?480:image.naturalWidth;jadeAtlas.height=hue?320:image.naturalHeight;
   const pen=jadeAtlas.getContext("2d",{willReadFrequently:true});
-  pen.drawImage(image,0,0);
+  pen.drawImage(image,0,0,jadeAtlas.width,jadeAtlas.height);
   const data=pen.getImageData(0,0,jadeAtlas.width,jadeAtlas.height),pixels=data.data;
   for(let i=0;i<pixels.length;i+=4){
     const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
-    pixels[i]=g;pixels[i+1]=b;pixels[i+2]=.84*r+.16*g;
+    if(hue){
+      const base=Math.min(r,g,b),ink=Math.max(r,g,b)-base;
+      for(let j=0;j<3;j++)pixels[i+j]=base+hue[j]*ink;
+    }else{
+      pixels[i]=g;pixels[i+1]=b;pixels[i+2]=.84*r+.16*g;
+    }
   }
   pen.putImageData(data,0,0);
+  bowSheets.set(skin,jadeAtlas);
   return jadeAtlas;
 }
 // Reuse the painted kick, mirrored and jade-lit, with a circular sweep.
@@ -356,8 +370,8 @@ export function paintedSkill(c,hero,i,x,y,size,skin){
   const row=image===sheet?skillRows.indexOf(hero):0;
   if(row<0||i<0||i>=5||!image.naturalWidth||!image.complete)return false;
   if(hero==="shadowgem"||hero==="amora"){
-    const w=image.naturalWidth/3,h=image.naturalHeight/2;
-    const atlas=skin==="netherwing"&&hero==="shadowgem"?jadeSkills(image):image;
+    const atlas=hero==="shadowgem"&&(skin==="netherwing"||sovereign(skin))?bowSkills(image,skin):image;
+    const w=(atlas.naturalWidth||atlas.width)/3,h=(atlas.naturalHeight||atlas.height)/2;
     c.drawImage(atlas,i%3*w+3,Math.floor(i/3)*h+3,w-6,h-6,x,y,size,size);
     return true;
   }
@@ -428,12 +442,7 @@ function skillTile(c,a,i,x,y,hero,color,skin){
   }
   if(a.locked||waiting){
     c.fillStyle=a.locked?"#03070bd0":"#04081566";c.fillRect(-48,-48,96,96);
-    if(!a.locked){
-      const progress=Math.max(0,Math.min(1,a.fill));
-      c.beginPath();c.moveTo(0,0);
-      c.arc(0,0,70,-Math.PI/2,Math.PI*(1.5-2*progress));
-      c.fillStyle="#01050c78";c.fill();
-    }
+    if(!a.locked)cooldownSweep(c,70,1-a.fill);
   }
   const time=a.locked&&!a.timer?"—":a.timer;
   if(time){

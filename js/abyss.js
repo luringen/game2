@@ -1,3 +1,4 @@
+import {sovereign} from "./sovereign-colors.js";
 import {drawEffects} from "./spell-vfx.js";
 
 const tau=Math.PI*2;
@@ -6,7 +7,7 @@ const sea=["#011d2d","#006968","#19ebda","#dffffa"];
 const night=["#10091e","#4b1385","#be48ff","#ffe2ff"];
 const venom=["#001911","#006843","#24ff83","#dbffe6"];
 const emerald=["#031311","#00635c","#00e5c3","#72ffe5"];
-const palette=(wet,skin)=>wet?sea:skin==="emerald_sovereign"?emerald:skin==="netherwing"?venom:night;
+const palette=(wet,skin)=>wet?sea:skin==="emerald_sovereign"?emerald:skin==="netherwing"?venom:sovereign(skin)?.palette??night;
 export const abyssHero=key=>key==="siren"||key==="shadowgem";
 function stroke(c,color,w){
   c.strokeStyle=color;c.lineWidth=w;c.stroke();
@@ -141,7 +142,7 @@ function movement(c,m,age,wet,g){
   c.save();c.globalAlpha*=fade;
   for(let i=0;i<2;i++){
     const x=i?tx:m.x,y=i?ty:m.y;
-    halo(c,x,y-31,72,p===emerald?"#00635ccd":p===venom?"#005639cd":"#45126bcd");
+    halo(c,x,y-31,72,p===emerald?"#00635ccd":p===venom?"#005639cd":p===night?"#45126bcd":p[1]+"cd");
     for(let j=0;j<5;j++){
       const a=j*2.4+(g.calm?0:age*6);
       crystal(c,x+Math.cos(a)*31,y-32+Math.sin(a)*21,a*.23,12+26*fade,p);
@@ -150,7 +151,7 @@ function movement(c,m,age,wet,g){
   c.restore();
 }
 function accent(c,fx,calm){
-  const {age:u,r,abyss:id}=fx,wet=id%2===1,p=fx.emerald?emerald:fx.nether?venom:night;
+  const {age:u,r,abyss:id}=fx,wet=id%2===1,p=fx.variant?.palette??(fx.emerald?emerald:fx.nether?venom:night);
   if(calm||u<0&&id!==4)return;
   c.save();c.translate(fx.x,fx.y);c.rotate(fx.a);c.globalAlpha*=1-fx.fade;
   if(id===1){
@@ -166,7 +167,7 @@ function accent(c,fx,calm){
     const dx=r*(1-fx.fill),x=Math.sin(fx.seed*11)*r*.38;
     crystal(c,x+dx*.33,-dx,.33,13+24*fx.fill,p);
     c.beginPath();c.moveTo(x+dx*.33,-dx);c.lineTo(x+dx*.33+41,-dx-110);
-    stroke(c,fx.emerald?"#00b49983":fx.nether?"#00aa5783":"#62109e83",11);stroke(c,fx.emerald?"#72ffe5dc":fx.nether?"#abffccdc":"#ffa1ffdc",1.6);
+    stroke(c,fx.variant?p[2]+"83":fx.emerald?"#00b49983":fx.nether?"#00aa5783":"#62109e83",11);stroke(c,fx.variant?p[3]+"dc":fx.emerald?"#72ffe5dc":fx.nether?"#abffccdc":"#ffa1ffdc",1.6);
   }else if(id===2){
     for(let j=0;j<6;j++){
       const a=tau*j/6,d=r*.69;
@@ -177,7 +178,7 @@ function accent(c,fx,calm){
     for(let i=-1;i<=1;i++){
       c.beginPath();c.moveTo(-l,i*r*.51);
       c.bezierCurveTo(-l*.3,i*r*.74,l*.6,i*r*.27,l,i*r*.54);
-      stroke(c,wet?"#15dacc97":fx.emerald?"#00e5c388":fx.nether?"#12ff7588":"#8010ff88",9);stroke(c,wet?sea[3]:p[2],1.75);
+      stroke(c,wet?"#15dacc97":fx.variant?p[2]+"88":fx.emerald?"#00e5c388":fx.nether?"#12ff7588":"#8010ff88",9);stroke(c,wet?sea[3]:p[2],1.75);
       if(!wet)crystal(c,l,i*r*.54,Math.PI*.5,19,p);
       else for(let j=0;j<4;j++){
         const x=l*(.76-.49*j),y=i*r*.6,h=15+11*Math.sin(j+u*6);
@@ -239,6 +240,7 @@ export function abyssFields(c,g,view,visible){
       const fx=pool[batch.length]??={frame:{},extent:0};
       fx.abyss=wet?(line?5:wave?3:1):(line?6:m.slot==="r"?4:2);
       fx.nether=!wet&&f?.skin==="netherwing";
+      fx.variant=wet?null:sovereign(f?.skin);
       fx.emerald=!wet&&f?.skin==="emerald_sovereign";
       fx.span=span;fx.r=r;fx.a=wave||line?m.a:0;
       const d=line?span*r:wave?Math.max(-m.reach,(i-1)*110):0;
@@ -255,8 +257,8 @@ export function abyssFields(c,g,view,visible){
     c.save();c.translate(fx.x,fx.y);c.rotate(fx.a);
     const l=fx.span*fx.r,r=fx.r;
     c.beginPath();c.roundRect(-l-r,-r,2*(l+r),2*r,r);
-    c.fillStyle=fx.abyss%2?"#009f9b46":fx.emerald?"#00635c6a":fx.nether?"#01572f6a":"#4907846a";c.fill();
-    stroke(c,fx.enemy?"#ff6a41":fx.abyss%2?sea[2]:fx.emerald?emerald[2]:fx.nether?venom[2]:night[2],2.4);c.restore();
+    c.fillStyle=fx.abyss%2?"#009f9b46":fx.variant?fx.variant.palette[1]+"6a":fx.emerald?"#00635c6a":fx.nether?"#01572f6a":"#4907846a";c.fill();
+    stroke(c,fx.enemy?"#ff6a41":fx.abyss%2?sea[2]:fx.variant?fx.variant.accent:fx.emerald?emerald[2]:fx.nether?venom[2]:night[2],2.4);c.restore();
   }
   for(const fx of batch)accent(c,fx,g.calm);
 }

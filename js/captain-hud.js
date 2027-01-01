@@ -1,4 +1,5 @@
-import {vertical,hudTile} from "./hud-paint.js";
+import {stunBadge,stunLeft} from "./stun-badge.js";
+import {baseTint,homePaint,vertical,hudTile} from "./hud-paint.js";
 import {rankCrest,loadRanks} from "./rank-crest.js";
 
 // Project the anchor only. Text and segment edges stay in square screen
@@ -58,14 +59,8 @@ function box(c,x,y,w,h,r,fill){
   c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=fill;c.fill();
 }
 const hpPaint=vertical(["#4cf3e5","#01d6d2","#00b6b3","#009690","#007e79"]);
-// The assigned home survives entry into the Trial. Its coral bar has a
-// warm rim to distinguish it from the deeper red of opposing captains.
-const homePaint={
-  "#10f9df":vertical(["#aeffef","#10f9df","#06d4c2","#00a696","#00776d"]),
-  "#ff6250":vertical(["#ffe1ac","#ff9871","#ff6250","#e8432e","#b22e1c"]),
-  "#cf83ff":vertical(["#f6dfff","#d99bff","#bf6aff","#993fe4","#6e28ad"]),
-  "#ffb728":vertical(["#fff4bd","#ffda62","#ffb728","#eb8c12","#b35a08"])
-};
+const rightExtent=p=>p.stun?114:p.training?75:1.1*Math.max(76,61+7*String(p.s.value).length);
+const belowBar=p=>p.stun?21:ranked(p)?16:13;
 const enemyPaint=vertical(["#ff9186","#ff4a42","#f22332","#c00e27","#840e24"]);
 const ranked=p=>!p.training&&Number.isFinite(p.f.rating);
 const leftExtent=p=>ranked(p)?111:81;
@@ -90,7 +85,7 @@ function paint(c,p,t,calm,local=false){
   box(c,-60,-9,133,18,8,"#03070a");
   box(c,-73,-11,21,22,6,"#04070a");
   c.shadowColor="transparent";c.shadowOffsetY=0;
-  box(c,-59,-8,131,16,7,"#1b2326");
+  box(c,-59,-8,131,16,7,p.rim||"#1b2326");
   box(c,-58,-7,129,14,6,"#040b0d");
   c.save();c.beginPath();c.roundRect(left,-5.7,barW,11.4,[2,5,5,2]);c.clip();
   c.fillStyle="#773933";c.fillRect(left,-6,barW*trail,12);
@@ -173,8 +168,7 @@ export class CaptainHUD{
     this.dpr=g.dpr;
     this.width=g.cssW;this.height=g.cssH;
     this.arena=g.place==="arena"&&!!g.port;
-    const port=this.arena?g.port.ships.find(a=>a.id===g.player?.id)?.port:null;
-    this.home=g.layout?.[7]?.bases?.[port]?.color;
+    this.home=this.arena?baseTint(g):null;
     return this;
   }
   project(c,f,y,t){
@@ -190,7 +184,8 @@ export class CaptainHUD{
     const rim=this.arena&&f.isPlayer?this.home:null;
     const fill=enemy?enemyPaint:homePaint[rim]||hpPaint;
     const k=Math.max(.82,Math.min(1.55,Math.hypot(m.a,m.b)/d*.76))*(f.isPlayer?1:training?.79:.9);
-    this.plates.push({f,s,k,training,fill,rim,dt,x:Math.round(x*d)/d,y:Math.round(top*d)/d});
+    const stun=stunLeft(f,t);
+    this.plates.push({f,s,k,training,fill,rim,dt,stun,x:Math.round(x*d)/d,y:Math.round(top*d)/d});
   }
   render(c,t,extras){
     // Reserve room upwards only. A label must never be displaced down
@@ -205,9 +200,9 @@ export class CaptainHUD{
         const before=y;
         for(let j=0;j<i;j++){
           const q=plates[j],left=p.x<q.x?p:q,right=left===p?q:p;
-          if(right.x-left.x>(left.training?75:1.1*Math.max(76,61+7*String(left.s.value).length))*left.k+leftExtent(right)*right.k)continue;
-          const above=q.y-34*q.k-(ranked(p)?16:13)*p.k;
-          const below=q.y+(ranked(q)?16:13)*q.k+34*p.k;
+          if(right.x-left.x>rightExtent(left)*left.k+leftExtent(right)*right.k)continue;
+          const above=q.y-34*q.k-belowBar(p)*p.k;
+          const below=q.y+belowBar(q)*q.k+34*p.k;
           if(y>above&&y<below)y=above;
         }
         if(y===before)break;
@@ -220,7 +215,9 @@ export class CaptainHUD{
     for(let i=plates.length-1;i>=0;i--){
       const p=plates[i];
       plate(c,p,t,this.calm,this.dpr);
-      c.save();c.translate(p.x,p.y);c.scale(p.k,p.k);c.translate(-p.f.x,0);
+      c.save();c.translate(p.x,p.y);c.scale(p.k,p.k);
+      if(p.stun)stunBadge(c,p.f,t,p.stun,77,3);
+      c.translate(-p.f.x,0);
       extras(c,p.f,t,-30);
       c.restore();
     }

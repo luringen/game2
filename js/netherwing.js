@@ -1,72 +1,39 @@
-// The Meshy mesh has a narrow root on either side of x=0. Fold each half
-// around that root, then let the distal feathers lag behind the shoulder.
-export const wingPose=`
-uniform vec4 wing; // material, travel, stride, release
-uniform vec3 socket;
+// The Meshy collar is weighted to Spine2 and the lower folds to Hips.
+// Stream the loose cloth behind the body, folding it in for the roll.
+export const capePose=`
+uniform vec4 cloak; // material, travel, stride, release
 uniform float tuck;
-uniform float crop;
-out vec2 spark;
-mat2 swivel(float a){
+void drape(inout vec3 p,inout vec3 normalDir){
+  float t=storm.x,run=cloak.y;
+  float drop=clamp((.47-p.z)/1.2,0.,1.);
+  float free=drop*drop*(3.-2.*drop);
+  float sweep=sin(4.2*t-5.8*drop+3.*p.x);
+  float stepBeat=sin(cloak.z-4.1*drop);
+  float wind=.047*sweep+.088*stepBeat*run;
+  float a=free*(.067+.36*run+.10*cloak.w+wind);
   float c=cos(a),s=sin(a);
-  return mat2(c,s,-s,c);
-}
-void flight(inout vec3 p,inout vec3 normalDir){
-  spark=vec2(0.);
-  bool mote=wing.x>3.5;
-  float age=0.;
-  if(mote){
-    // Sample the same deformation at the three longest feather tips.
-    int feather=(gl_VertexID/9)%3,index=gl_VertexID%9;
-    vec2 root=feather==0?vec2(.884,.458):feather==1?vec2(.764,.103):vec2(.676,-.145);
-    p=vec3(root.x*(gl_VertexID<27?-1.:1.),0.,root.y);
-    float seed=float(gl_VertexID)*.618;
-    age=index==0?0.:fract(storm.x*.92+seed);
-    float life=index==0?1.:sin(age*3.14159);
-    float heat=.55+.25*sin(storm.x*3.+seed)+.6*wing.w;
-    spark=vec2(life*heat,index==0?1.:0.);
-    gl_PointSize=crop*(index==0?89.+43.*heat:6.+12.*life);
-  }
-  float side=sign(p.x),span=abs(p.x),t=storm.x;
-  t-=age*.4;
-  float run=mix(wing.y,1.,tuck),roll=tuck;
-  float delay=span*1.35+.38*p.z;
-  float breath=sin(t*2.35-delay+.12*side);
-  float stepBeat=sin(wing.z*2.-delay);
-  float beat=mix(breath,stepBeat*.56+.44*sin(5.4*t-delay),run);
-  float sweep=.34+.18*beat+run*.49+.24*span*span-.29*wing.w;
-  float flare=.015+.116*beat+.066*wing.w-.22*run;
-  // Counter the bow draw at the hinge. Keep the root on the spine even
-  // during the transition from a sprint to a sideways shooting stance.
-  float yaw=(.73-.25*run+.45*light.y)*(1.-roll);
-  mat2 lift=swivel(side*flare),fold=swivel(side*sweep+yaw);
-  p*=1.43-.61*roll;
-  p.xz=lift*p.xz;
-  p.xy=fold*p.xy;
-  normalDir.xz=lift*normalDir.xz;
-  normalDir.xy=fold*normalDir.xy;
-  // A soft bow across the vane keeps both wings legible in profile.
-  p.y+=.21*p.z*p.z+.065*sin(8.*span-t*3.5)*span*span;
-  p.z+=span*span*(.048*sin(5.*t+side-6.*span)+.08*wing.w);
-  p.x+=side*.036;
-  if(mote){
-    p.x+=side*age*.15*sin(7.*age+4.*span);
-    p.z+=age*(.34+.1*cos(t*4.+side));
-    p.y+=age*(.12+run*.57);
-  }
-  p=socket+p;
+  mat2 billow=mat2(c,s,-s,c);
+  p.yz=vec2(.24,.47)+billow*(p.yz-vec2(.24,.47));
+  normalDir.yz=billow*normalDir.yz;
+  p.x+=free*(.032*sweep+.09*stepBeat*run);
+  p.z+=free*(.023*sin(5.3*t-10.*p.x)+.05*run);
+  p=mix(p,vec3(.69*p.x,.18+.43*p.y,.24+.42*p.z),free*tuck);
 }
 `;
 
-export const wingSurface=`
-uniform vec4 wing;
-in vec2 spark;
-vec4 wisp(){
-  vec2 p=gl_PointCoord*2.-1.;
-  float d=dot(p,p);
-  float glow=exp(-5.*d)*(.22+.78*exp(-19.*d));
-  float flicker=exp(-11.*(abs(p.x)+.38*abs(p.y)));
-  vec3 energy=mix(vec3(.33,1.3,.74)*flicker,vec3(.02,.85,.39)*glow,spark.y);
-  return vec4(energy,.19*glow)*spark.x;
+export const capeSurface=`
+uniform vec4 cloak;
+vec3 midnight(vec3 normalDir){
+  float key=smoothstep(-.56,.90,dot(normalDir,normalize(vec3(-.43,.67,.68))));
+  float edge=pow(1.-abs(normalDir.z),3.);
+  float satin=pow(max(0.,dot(normalDir,normalize(vec3(-.43,.53,.73)))),8.);
+  float border=min(tex.x,tex.y+.005+smoothstep(.067,.20,rest.y)*.044);
+  float hem=(1.-smoothstep(.004,.023,abs(border-.036)))*(1.-smoothstep(.33,.51,rest.z));
+  float thread=1.-smoothstep(.001,.009,abs(tex.x-.075));
+  float ripple=.63+.29*sin(storm.x*2.7+rest.x*6.+rest.z*4.)+.39*cloak.w;
+  vec3 velvet=mix(vec3(.016,.017,.031),vec3(.084,.109,.137),key);
+  velvet+=vec3(.06,.13,.14)*satin+vec3(.024,.068,.07)*edge;
+  return velvet+vec3(.024,.93,.49)*(.51*hem+.34*thread)*ripple;
 }
 vec3 nightGlass(vec3 base,vec3 lit,float key,float glint,float rim){
   float value=dot(base,vec3(.29,.48,.23));
@@ -74,26 +41,15 @@ vec3 nightGlass(vec3 base,vec3 lit,float key,float glint,float rim){
   float x=abs(rest.x),t=storm.x;
   float phase=8.*x+rest.z*4.-3.2*t;
   float wave=.5+.5*sin(phase+.44*sin(rest.y*17.+4.*t));
-  float pulse=.82+.17*wave+.46*wing.w;
+  float pulse=.82+.17*wave+.46*cloak.w;
   float bevel=pow(rim,2.)*.62+.4*glint;
-  if(wing.x>2.5){
-    float gold=smoothstep(.03,.33,base.r-base.b);
-    float bright=smoothstep(.27,.93,value);
-    float tip=smoothstep(.42,.93,x+.32*abs(rest.z));
-    float vein=pow(wave,6.)*(.25+.75*tip);
-    float edge=bevel+.35*bright+.54*vein;
-    vec3 plate=mix(vec3(.006,.025,.038),vec3(.02,.35,.19),bright);
-    plate*=.76+.36*key;
-    float fire=gold*.81+edge*.88+bright*tip*.97+.11*tip;
-    return plate+jade*fire*pulse+frost*(.37*glint+.46*pow(fire,4.));
-  }
   float ink=smoothstep(.018,.19,base.b-base.g);
   float gem=ink*smoothstep(.15,.55,base.b);
   float spark=dot(lit,vec3(.26,.54,.2));
   vec3 armor=vec3(.006,.012,.02)+vec3(.82,.93,.97)*spark*(.81-.44*ink);
   float trace=pow(max(0.,sin(21.*rest.z+7.*rest.x+3.*sin(rest.y*15.+rest.z*11.)-t*3.)),14.);
   float emission=gem*(.34+.85*value+.64*trace);
-  if(wing.x>1.5){
+  if(cloak.x>1.5){
     emission+=smoothstep(.24,.62,value)*(.48+.58*wave)+bevel*.54;
     armor*=vec3(.43,.64,.65);
   }

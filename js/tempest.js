@@ -203,7 +203,7 @@ export function lift(c,f){
   if(!f.stun)return;
   const h=94*Math.sin(Math.PI*sat((f.stun-.7)/2));
   oval(c,f.x,f.y,26,12,"#05132c91");
-  c.translate(0,-h);label(c,f.stun>.7?"AIRBORNE":"STUNNED",f.x,f.y-79,17,gold);
+  c.translate(0,-h);
 }
 
 export function seaSpray(c,g,left,top,width,height){

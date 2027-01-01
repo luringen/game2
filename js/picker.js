@@ -1,3 +1,4 @@
+import {sovereigns} from "./sovereign-colors.js";
 import {captainAsset} from "./captains.js";
 import {fighterFX} from "./fighter-fx.js";
 import {sfx} from "./audio.js";
@@ -16,7 +17,8 @@ export {eclipseFang};
 const skinsByHero={
   shadowgem:[
     {id:"netherwing",name:"Netherwing",accent:"#20ff8a",rim:[.13,1,.48],face:"img/netherwing-face.webp"},
-    {id:"emerald_sovereign",name:"Emerald Sovereign",accent:"#00e5c3",rim:[.06,.87,.75],face:"img/emerald-face.webp"}
+    {id:"emerald_sovereign",name:"Emerald Sovereign",accent:"#00e5c3",rim:[.06,.87,.75],face:"img/emerald-face.webp"},
+    ...sovereigns
   ],
   rift:[eclipseFang,
     {id:"celestial_bronze",name:"Celestial Bronze",accent:"#ffbf5d",rim:[1,.69,.32],face:"img/celestial-face.webp"}
@@ -197,9 +199,14 @@ export function createShowcase(picker,lobby,calm,guide){
   for(const [key,item] of Object.entries(storage)){
     try{chosen[key]=localStorage.getItem(item)??chosen[key]}catch{}
   }
-  const buttons=[legendary,legendary.cloneNode(true)];
-  buttons[1].id="legendary-skin";
-  skins.append(buttons[1]);
+  const buttons=[legendary];
+  const count=Math.max(...Object.values(skinsByHero).map(list=>list.length));
+  while(buttons.length<count){
+    const button=legendary.cloneNode(true);
+    button.id=buttons.length===1?"legendary-skin":"outfit-"+buttons.length;
+    skins.append(button);
+    buttons.push(button);
+  }
   const accentFor=()=>outfit(f.look.key,f.skin)?.accent??profiles[f.look.key].accent;
   function setPortrait(button,key,skin){
     if(key==="monk")skin={face:captainFace(key),accent:profiles[key].accent};
@@ -225,6 +232,11 @@ export function createShowcase(picker,lobby,calm,guide){
         const option=options[index];
         button.hidden=!option;
         if(!option)return;
+        button.dataset.outfit=option.id;
+        if(option.palette){
+          button.style.setProperty("--edge",option.accent);
+          button.style.setProperty("--tone",option.palette[1]);
+        }
         button.querySelector("span").lastChild.nodeValue=option.name;
         button.querySelector("img").src=option.face;
         button.setAttribute("aria-pressed",String(skin===option));
@@ -406,7 +418,7 @@ export function createShowcase(picker,lobby,calm,guide){
     return !picker.hidden&&!picker.inert&&!document.querySelector("#preferences[open],#guide[open]")&&!lobby.classList.contains("hidden")&&!document.hidden;
   }
   function previewScale(){
-    return f.skin==="netherwing"?5.93:profiles[f.look.key].scale;
+    return profiles[f.look.key].scale;
   }
   function paint(t,quiet){
     fit();

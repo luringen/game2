@@ -1967,7 +1967,7 @@ class Arena:
                     shadows=[[*p["origin"],round(p["shadow"]-self.now,2)] for p in self.room["players"].values() if p.get("shadow",0)>self.now],
                     units=[[v["id"],v["npc"],round(v["x"]),round(v["y"]),v["hp"],v["cap"],round(v["a"],2),int(bool(v.get("wind"))),
                             v["caught"][0]["id"] if v.get("caught") else None,
-                            int(v.get("brine",0)>self.now),int(v.get("stun_end",0)>self.now),round(max(0,v.get("air",0)-self.now)*.75/v.get("air_duration",.75),3)]
+                            int(v.get("brine",0)>self.now),round(max(0,v.get("stun_end",0)-self.now),3),round(max(0,v.get("air",0)-self.now)*.75/v.get("air_duration",.75),3)]
                            +(self.crew_pose(v) if self.port else [])
                            for v in units if v["hp"]],
                     shots=[[b["id"],b["p"]["id"],b["p"].get("look","npc"),"seeker" if "lock" in b else b["slot"],

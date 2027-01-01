@@ -87,6 +87,17 @@
 [data-active="rogue"] #fang-skins #fang-skin {--edge:#ffcd63;--tone:#8c4618}
 [data-active="shadowgem"] #fang-skins #fang-skin {--edge:#21ff95;--tone:#04543a}
 [data-skin="suncoil"] #show-model,[data-skin="netherwing"] #show-model {display:none}
+#picker[data-active="shadowgem"] #fang-skins:not([hidden]) {
+  left:50%;gap:.38em;font-size:min(.88em,.81vw);top:15.7%;
+}
+[data-active="shadowgem"] #fang-skins button {width:14.5em;height:4.7em}
+[data-active="shadowgem"] #fang-skins button span {font-size:1.26em}
+[data-active="shadowgem"] #fang-skins button img {width:4.15em}
+@media(max-aspect-ratio:1/1){
+  #picker[data-active="shadowgem"] #fang-skins:not([hidden]){
+    width:55em;justify-content:center;flex-wrap:wrap;font-size:.95em;top:15%
+  }
+}
 #fang-skins button::before {
   content:"";position:absolute;inset:1px;z-index:-1;clip-path:var(--cut);
   background:linear-gradient(115deg,var(--tone),#0b1824 48%,#040c16);

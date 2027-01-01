@@ -1,3 +1,4 @@
+import {bowLight} from "./sovereign-colors.js";
 import {legends} from "./legends.js";
 import {combat} from "./combat-rules.js";
 import {shadeLifetime,shadowGlide,profiles} from "./captain-motion.js";
@@ -43,7 +44,7 @@ function combatLight(c,g,t,q,visible){
         if(muzzle)pool(c,muzzle.x,muzzle.y,82,"#939dc9",f.recoil*.036);
         continue;
       }
-      const light=f.skin==="emerald_sovereign"?"#00e5c3":king?"#30f2de":f.look?.key==="wick"?"#1ff795":f.look?.key==="jet"&&f.spell!=="e"?(kind==="arc"?"#51ffde":"#a6ff38"):tone[kind]||fire;
+      const light=bowLight(f.skin)??(king?"#30f2de":f.look?.key==="wick"?"#1ff795":f.look?.key==="jet"&&f.spell!=="e"?(kind==="arc"?"#51ffde":"#a6ff38"):tone[kind]||fire);
       pool(c,muzzle?.x??x+Math.cos(a)*53,muzzle?.y??y+Math.sin(a)*53,kind==="sniper"?165:102,light,g.calm?.1:f.recoil*.09);
     }
   }

@@ -1423,7 +1423,8 @@ def hub_spawn(room):
 HERO_SKINS = {
     "rift": ("eclipse_fang", "celestial_bronze"),
     "rogue": ("suncoil",),
-    "shadowgem": ("netherwing", "emerald_sovereign"),
+    "shadowgem": ("netherwing", "emerald_sovereign", "crimson_sovereign", "lime_sovereign",
+                  "azure_sovereign", "violet_sovereign"),
 }
 
 

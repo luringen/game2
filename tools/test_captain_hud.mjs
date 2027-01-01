@@ -95,6 +95,22 @@ for(const hp of [0,1,71,148]){
   }
   assert.equal(fills.size,4);assert.equal(enemy.size,1);
 }
+// The timer runs between snapshots and the next plate clears its right edge.
+for(const training of [true,false]){
+  const target={...fighter,restingDummy:training?false:undefined,stun:1.5,heroAt:3};
+  const neighbor={...fighter,isPlayer:false,x:440,id:"other",restingDummy:true};
+  const labels=[];
+  ctx.fillText=value=>labels.push(value);
+  for(const [t,timer] of [[3,"1.5"],[3.74,"0.8"],[4.49,"0.1"],[4.5,null]]){
+    hud.begin({dpr:2,cssW:1400,cssH:934,calm:true});
+    labels.length=0;
+    for(const f of [target,neighbor])hud.project(ctx,f,550,t);
+    hud.render(ctx,t,()=>{});
+    assert.deepEqual(labels.filter(v=>String(v).includes(".")),timer?[timer]:[]);
+    if(!training)assert.equal(hud.plates[1].y<hud.plates[0].y,!!timer);
+  }
+  assert.equal(target.stun,1.5);
+}
 // Cached target plates follow the camera, with animated damage drawn live.
 {
   const target={...fighter,restingDummy:true,isPlayer:false};
