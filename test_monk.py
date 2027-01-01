@@ -42,12 +42,12 @@ class Monk(TestCase):
                     self.sim.cast(self.p,slot,0,50)
                     self.assertEqual(heroes.public(self.p,self.now)["cds"]["aqer".index(slot)],delay)
 
-    def test_24_punches_in_three_seconds_without_control(self):
+    def test_16_punches_in_two_seconds_without_control(self):
         for rank in range(1,5):
             self.assertEqual(combat.stats("monk","q",rank)[::2],(4,160))
         self.v.update(x=1260)
         self.cast("q")
-        for i in range(24):
+        for i in range(16):
             self.assertLessEqual(self.v.get("stun_end",0),self.now)
             self.assertLessEqual(self.v.get("root",0),self.now)
             self.assertTrue(monk.guarding(self.p,self.now))
@@ -55,9 +55,9 @@ class Monk(TestCase):
             self.assertFalse(heroes.stationary(self.p,self.now))
             # The 125 ms punch interval alternates between 3 and 2 server ticks.
             self.advance(3 if i%2==0 else 2)
-        self.assertEqual([m["i"] for m in self.hits()],list(range(24)))
+        self.assertEqual([m["i"] for m in self.hits()],list(range(16)))
         self.assertFalse(monk.active(self.p,self.now))
-        self.assertEqual(self.v["hp"],4)
+        self.assertEqual(self.v["hp"],36)
         self.assertFalse(monk.guarding(self.p,self.now))
 
     def test_barrage_hits_wide_angles_but_not_behind_or_beyond_reach(self):
@@ -76,7 +76,7 @@ class Monk(TestCase):
         self.assertFalse(self.hits())
         self.assertFalse(self.sim.hit(self.v,self.p,17,"beam",0))
         self.assertEqual((self.p["hp"],self.v["hp"]),(118,83))
-        self.advance(59)
+        self.advance(39)
         self.v.update(x=1590)
         self.assertFalse(self.sim.hit(self.v,self.p,9,"rift_a",pi))
         self.assertEqual((self.p["hp"],self.v["hp"]),(118,74))

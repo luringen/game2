@@ -55,7 +55,7 @@ for(const key of captains){
     assert.match(list[4].desc,/60% max HP.*80% less/);
     assert.match(list[2].desc,/40 damage.*1\.5s/);
     assert.match(list[3].desc,/3 spirits.*2 damage per punch.*10s/);
-    assert.match(list[1].desc,/4 damage per punch × 24.*3s.*Range 160/);
+    assert.match(list[1].desc,/4 damage per punch × 16.*2s.*Range 160/);
     assert.doesNotMatch(list[1].desc,/stun/i);
     assert.match(list[1].desc,/deflect.*No target needed/);
     assert.match(list[2].desc,/within 156/);
@@ -65,7 +65,7 @@ for(const key of captains){
     assert.equal(melee[1].name,"Jade Barrage");
     assert.equal(melee[4].name,"Tranquility");
     assert.match(list[5].desc,/stun for 0\.7s/);
-    assert.equal(dockSkills(state(key,{monkAction:"q",monkAge:1}))[1].timer,"2.0");
+    assert.equal(dockSkills(state(key,{monkAction:"q",monkAge:1}))[1].timer,"1.0");
     assert.equal(dockSkills(state(key,{monkAction:"s",monkAge:.5}))[4].timer,"2.5");
     list.forEach((a,i)=>assert.equal(paintedSkill(pen,key,i-1,0,0,96),i<=5));
     continue;

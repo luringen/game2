@@ -37,7 +37,7 @@ export const combat = {
   "homing":["wick","ember"],
   "hammerArc":160,"shipbreaker":{"innerRadius":140,"outerDamage":40},
   "fangCombo":{"damage":3,"reach":112,"wind":0.15,"interval":0.30,"finishWind":0.30,"period":0.90,"hits":3},
-  "monk":{"barrage":3,"punches":24,"meditation":3,"heal":0.60,"reduction":0.80,
+  "monk":{"barrage":2,"punches":16,"meditation":3,"heal":0.60,"reduction":0.80,
     "kickTime":0.45,"kickRadius":156,"kickStun":1.5,"slamTime":0.28,"slamRadius":80,"slamStun":0.7,
     "summon":0.30,"flight":0.35,"spiritCount":3,"spiritInterval":0.6,"spiritDuration":10,"rollTime":0.43,
     "flipAir":0.45,"flipRebound":48},

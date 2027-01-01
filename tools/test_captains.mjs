@@ -723,7 +723,7 @@ for(const [hero,profile] of Object.entries(profiles)){
         }
         assert.equal(monk.archonFacing,tempest.archonFacing);
         const step=(monk.stride-m+tau)%tau,base=(tempest.stride-t+tau)%tau;
-        assert.ok(Math.abs(step-base*(1+.2*monk.runWeight))<1e-6);
+        assert.ok(Math.abs(step-base*(1+.44*monk.runWeight))<1e-6);
       }
       monk.dodgeT=.17;monk.dodgeVx=1;monk.dodgeVy=0;
       animateCrew(monk,.016,2,1);
@@ -751,7 +751,8 @@ for(const [hero,profile] of Object.entries(profiles)){
     // One contact per damage beat. Every fourth is a rising right uppercut.
     const {handCount,handTime}=await import("../js/monk-motion.js");
     const {combat:{monk:rules}}=await import("../js/combat-rules.js");
-    assert.equal(handCount,24);
+    assert.equal(handCount,16);
+    assert.equal(handTime,.125);
     assert.equal(handCount*handTime,rules.barrage);
     const sockets=(slot,t)=>move({monkCast:{at:0,slot}},t,0).tip.monk;
     for(let i=0;i<handCount;i++){
