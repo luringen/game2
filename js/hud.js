@@ -211,6 +211,7 @@ export function abilities(h){
   Object.assign(list.at(-1),{name:k.secondary,desc:"Precision shot"+(h.lounge?"":" · "+(state?.m2Max??2)+"s"),icon:f.look.key==="king"?"matter":f.look.key==="ember"?"lance":rift?"wave":"pierce"});
 
   if(f.look.key==="rogue")list.at(-1).icon="phantom";
+  if(f.look.key==="monk")list.at(-1).icon="lotus";
   const move=k.move||["Grappling Hook",f.look.key==="wick"
     ?`Pull yourself to cover or hook the ground up to ${combat.groundHook} units ahead.`
     :"Pull yourself to solid cover.",combat.shiftCooldown,"hook"];
@@ -244,9 +245,9 @@ export function abilities(h){
     }
   }
   if(f.look.key==="monk"&&(state?.monkAction==="q"||state?.monkAction==="s")){
-    const heal=state.monkAction==="q",duration=heal?combat.monk.meditation:combat.monk.barrage;
+    const heal=state.monkAction==="s",duration=heal?combat.monk.meditation:combat.monk.barrage;
     const left=Math.max(0,duration-state.monkAge-elapsed);
-    if(left>0)Object.assign(list[heal?1:4],{on:true,timer:left.toFixed(1),fill:left/duration,cd:0});
+    if(left>0)Object.assign(list[heal?4:1],{on:true,timer:left.toFixed(1),fill:left/duration,cd:0});
   }
   if(state?.disoriented)for(const item of list){
     item.locked=true;item.on=false;item.desc="Disoriented · Damage restores control";
@@ -318,7 +319,7 @@ function jadeSkills(image){
 export function paintedSkill(c,hero,i,x,y,size,skin){
   const image=extraSheets.get(hero)??sheet;
   if(hero==="monk"&&i>=-1&&i<=4&&image.naturalWidth&&image.complete){
-    const tile=[0,3,2,4,1,5][i+1];
+    const tile=[0,1,2,4,3,5][i+1];
     c.drawImage(image,tile%3*512+5,Math.floor(tile/3)*512+5,502,502,x,y,size,size);
     return true;
   }

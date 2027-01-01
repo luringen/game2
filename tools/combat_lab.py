@@ -15,7 +15,7 @@ DT = .05
 COMBOS = {
     "jarl": "esqr", "siren": "esqr", "amora": "esqr", "wick": "erqs", "king": "eqsr", "ember": "qesr",
     "rift": "eqsr", "rogue": "esrq",
-    "shadowgem":"eqsr","monk":"eras"
+    "shadowgem":"eqsr","monk":"eraq"
 }
 
 

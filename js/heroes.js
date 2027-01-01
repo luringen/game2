@@ -48,7 +48,7 @@ kits.corsair={color:"#70ebff",gun:"pistol",basic:"Azure Shot",secondary:"Piercin
     [salvo,scopeHelp,0,0,scopeCd,scopeIcon]]};
 kits.ember={color:"#ff631a",gun:"pistol",basic:"Fireball",secondary:"Inferno Lance",hz:148,
   move:arsenal.ember[3],skills:arsenal.ember.slice(0,3).map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
-kits.monk={color:"#22e59a",gun:"pistol",basic:"Jade Palm",secondary:"Jade Barrage",hz:262,
+kits.monk={color:"#22e59a",gun:"pistol",basic:"Jade Palm",secondary:"Tranquility",hz:262,
   move:arsenal.monk[3],skills:arsenal.monk.slice(0,3).map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
 kits.rift={color:crew.rift.body,gun:"axe",basic:"Unbound",secondary:"Shockwave",hz:122,
   move:arsenal.rift[3],skills:arsenal.rift.slice(0,3).map(([name,desc,cd,art])=>[name,desc,0,0,cd,art])};
@@ -91,6 +91,7 @@ export const beamDuration=2.8,beamLive=2.4;
 export function syncHero(g,f,p,phase,port=g.port){
   if(!p.hero?.cap)return;
   if(p.look==="monk")syncMonk(g,f,p);
+  else if(f.monkFlight)f.monkFlight=null;
   const prev=f.hero;
   if(p.look==="siren"&&f.surfAt!=null&&f.surfStop==null&&!p.hero.legendTravel&&
      (prev?.legendTravel||p.stun||!p.hp||p.hero.legendStep!==prev?.legendStep)){
@@ -244,10 +245,12 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     const r=pressed("KeyR");
     if(r&&!f.heldr&&!h.skillsPaused)send("r",f.angle,0);
     f.heldr=r;
-    if(h.monkAction==="s")return;
-    if(h.monkAction==="q"&&pressed("KeyQ")&&!f.heldq){
-      send("cancel");
+    if(h.monkAction==="q"){
       f.heldq=pressed("KeyQ");
+      return;
+    }
+    if(h.monkAction==="s"&&(mouse.secondaryTap||touch?.taps.has("Mouse2"))){
+      send("cancel");
       return;
     }
   }
@@ -304,7 +307,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
       f.primaryRetry=g.time+.085;
     }
   }
-  if(!sharedShot&&!prioritise&&(!h.monkAction||h.monkAction==="q")&&(tap||(firing&&!h.fangReady&&!h.scope&&ready&&!(h.recovery>g.time-f.heroAt)&&g.time>=(f.primaryRetry??0)))){
+  if(!sharedShot&&!prioritise&&(!h.monkAction||h.monkAction==="s")&&(tap||(firing&&!h.fangReady&&!h.scope&&ready&&!(h.recovery>g.time-f.heroAt)&&g.time>=(f.primaryRetry??0)))){
     const point=touch?null:tap?mouse.targetPoint:cursor;
     const angle=point?Math.atan2(point.y-f.y,point.x-f.x):f.angle;
     const range=point?Math.hypot(point.y-f.y,point.x-f.x):d;
@@ -313,7 +316,7 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
   }
   if(h.scope||key==="rogue"){f.vector=null;return}
   if(secondary&&key==="monk"){
-    // The guard is a self cast. Each punch tracks live aim independently.
+    // Tranquility needs no target.
     send("s",f.angle,0);
   }else if(secondary){
     const point=shotPoint;
@@ -348,7 +351,8 @@ export function controls(g,f,pressed,firing,touch,mouse,interact){
     if(h.skillsPaused&&!(slot==="q"&&h.qReady)&&!(slot==="e"&&h.eReady))continue;
     if(!touch&&g.input.keys.has(code)&&((slot==="r"&&key==="hex")||(slot==="q"&&key==="pearl"))){
       f.vector={slot,key,x:cursor.x,y:cursor.y};
-    }else send(slot);
+    }else if(key==="monk"&&slot==="q")send(slot,f.angle,0);
+    else send(slot);
   }
 }
 

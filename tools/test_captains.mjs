@@ -744,34 +744,50 @@ for(const [hero,profile] of Object.entries(profiles)){
         for(const p of tip.monk)assert.ok(Number.isFinite(p.x+p.y));
       }
     }
-    // Both hands must extend on every damage beat, even without a target.
+    // Three alternating contacts per damage beat, even without a target.
     const {handCount,handTime}=await import("../js/monk-motion.js");
     const {combat:{monk:rules}}=await import("../js/combat-rules.js");
-    assert.equal(handCount,24);
+    assert.equal(handCount,36);
     assert.equal(handCount*handTime,rules.barrage);
     const sockets=(slot,t)=>move({monkCast:{at:0,slot}},t,0).tip.monk;
     for(let i=0;i<handCount;i++){
-      const hands=sockets("s",i*handTime);
+      const hands=sockets("q",i*handTime);
       assert.ok(hands[i%2].x>30&&hands[1-i%2].x<20,"alternate the extended hand at every hit");
     }
     const {combat:{fangCombo}}=await import("../js/combat-rules.js");
     for(let i=0;i<3;i++){
       const duration=i===2?fangCombo.finishWind:fangCombo.wind;
       const cast={at:0,slot:"a",swing:i,duration};
-      const hands=move({monkCast:cast,gait:1,footX:0,footY:1},duration,0).tip.monk;
+      const hands=move({monkCast:cast,gait:0},duration,0).tip.monk;
       assert.ok(hands[i].x>29,"jab, cross, then right kick at melee contact");
     }
     for(let i=0;i<handCount;i++){
       const running={gait:1,runWeight:1,footX:0,footY:1,stride:i*.7};
       const t=i*handTime;
       const legs=move(running,t,0).tip.monk.slice(2,4);
-      const hands=move({...running,monkCast:{at:0,slot:"s"}},t,0).tip.monk;
-      assert.ok(hands[i%2].x>30&&hands[1-i%2].x<20,"alternate while strafing");
+      const hands=move({...running,monkCast:{at:0,slot:"q"}},t,0).tip.monk;
+      assert.ok(hands[i%2].x>26&&hands[1-i%2].x<20,"alternate while strafing");
       for(let j=0;j<2;j++)assert.ok(Math.hypot(legs[j].x-hands[2+j].x,legs[j].y-hands[2+j].y)<.01,"preserve the stride");
     }
+    // Every moving M1 contact, including the finisher, and the whole Q
+    // must retain exactly the same pelvis, legs and feet as normal travel.
+    for(const [footX,footY] of [[1,0],[0,1],[-1,0],[.6,-.8]]){
+      for(const gait of [.35,1])for(let i=0;i<36;i++){
+        const f={gait,runWeight:gait,footX,footY,stride:i*.31};
+        const t=i/120,base=move(f,t,0).pose.slice();
+        for(const cast of [{slot:"a"},{slot:"q"},{slot:"a",swing:0,duration:.15},
+            {slot:"a",swing:1,duration:.15},{slot:"a",swing:2,duration:.30}]){
+          const pose=move({...f,monkCast:{...cast,at:0}},t,0).pose;
+          for(const name of ["Hips","Spine2","LeftUpLeg","LeftFoot","RightLeg","RightFoot"]){
+            const start=index(name);
+            assert.deepEqual(pose.subarray(start,start+16),base.subarray(start,start+16),name+" during "+cast.slot);
+          }
+        }
+      }
+    }
     assert.ok(sockets("e",rules.kickTime)[3].x>26,"lead with left foot at Thunderkick impact");
-    assert.ok(sockets("move",rules.slamTime)[1].y>18,"slam right fist into ground");
-    assert.ok(sockets("q",rules.meditation/2).slice(2,4).every(p=>p.y<0),"both feet float");
+    assert.ok(sockets("move",rules.slamTime)[2].x>30,"right foot leads the spinning Shift kick");
+    assert.ok(sockets("s",rules.meditation/2).slice(2,4).every(p=>p.y<0),"both feet float");
     assert.ok(sockets("kick",rules.flight)[2].x>26&&sockets("punch",rules.flight)[1].x>30);
     console.log(hero,"OK");
     continue;

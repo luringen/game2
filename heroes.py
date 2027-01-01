@@ -210,7 +210,7 @@ def draining(p,now):
     return now<p.get("drain_end",0)
 
 def stationary(p,now):
-    if monk.active(p,now) in ("q","e","move"):return True
+    if monk.active(p,now) in ("s","e","move"):return True
     jump=p.get("veil_action")
     return bool(p.get("dive") or (jump and jump["cue"]["travel"]) or scoped(p,now)
                 or channeling(p,now) or in_shadowform(p,now))
@@ -536,7 +536,7 @@ class Arena:
             if not mob:break
             hits.add(mob["id"])
             damage=round(power*FARM["lastScale"]) if leg==FARM["rangedTargets"] else power
-            if not self.hit(p,mob,damage,"monk_s",arcana.angle(pos(v),pos(mob))):break
+            if not self.hit(p,mob,damage,"monk_q",arcana.angle(pos(v),pos(mob))):break
             self.emit("fork",id=p["id"],x=v["x"],y=v["y"],tx=mob["x"],ty=mob["y"],duration=.10)
             v=mob
 

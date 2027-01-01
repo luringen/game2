@@ -63,14 +63,18 @@ for(const key of Object.keys(combat.kits)){
     assert.equal(events.at(-1).aimX,undefined);
     f.hero.monkAction="s";
     controls(game,f,()=>false,false,null,{secondaryTap:true,cssX:35,cssY:20},false);
-    assert.deepEqual(events.map(m=>m.slot),["a","s"]);
+    assert.deepEqual(events.map(m=>m.slot),["a","s","cancel"]);
+    events.length=0;
     f.hero.monkAction=null;
     game.time+=3;
     controls(game,f,()=>false,false,null,{right:true,cssX:35,cssY:20},false);
-    assert.deepEqual(events.map(m=>m.slot),["a","s","s"]);
-    f.hero.monkAction="s";
+    assert.deepEqual(events.map(m=>m.slot),["s"]);
+    controls(game,f,k=>k==="KeyQ",false,null,{cssX:35,cssY:20},false);
+    assert.equal(events.at(-1).d,0);
+    f.hero.monkAction="q";
+    controls(game,f,()=>false,false,null,{secondaryTap:true,cssX:35,cssY:20},false);
     for(let i=0;i<2;i++)controls(game,f,key=>key==="KeyR",false,null,{cssX:35,cssY:20},false);
-    assert.deepEqual(events.map(m=>m.slot),["a","s","s","r"]);
+    assert.deepEqual(events.map(m=>m.slot),["s","q","r"]);
     assert.equal(events.at(-1).d,0);
     continue;
   }

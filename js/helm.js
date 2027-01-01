@@ -35,6 +35,22 @@ export function updateLeap(f,time,now){
   if(u===1&&(leap.landed||elapsed>leap.duration+.2))f.leap=null;
 }
 
+// Server-driven travel normally trails by one snapshot. Monk already has
+// the whole path, so render it continuously and brake over the last 28%.
+export function advanceMonkFlight(f,time){
+  const m=f.monkFlight;
+  const u=Math.max(0,Math.min(1,(time-m.at)/m.duration));
+  const brake=.28,span=1-brake/2;
+  const k=u<1-brake?u/span:1-(1-u)**2/(2*brake*span);
+  f.x=m.x+(m.tx-m.x)*k;
+  f.y=m.y+(m.ty-m.y)*k;
+  f.moving=u<1;
+}
+
+export function brakeWeight(brake,time){
+  return Math.max(0,1-(time-brake.at)/.055)**2;
+}
+
 export function follow(g,dt){
   const f=g.phaseName==="triumph"?g.fighters.find(p=>p.monster):(g.chase&&g.watching)||g.player;
   if(!f)return;
@@ -51,9 +67,12 @@ export function follow(g,dt){
   const tracking=f.respawn?camera.revive:f.grapple||f.dodgeT?camera.dash:camera.follow;
   const rate=1-Math.exp(-dt*tracking);
   const focus=f.leap||f;
-  const dist=Math.hypot(focus.x-cam.x,focus.y-cam.y);
+  const brake=f.legendBrake;
+  const k=brake?.monk?brakeWeight(brake,g.time):0;
+  const dx=focus.x+(k?brake.x*k:0)-cam.x,dy=focus.y+(k?brake.y*k:0)-cam.y;
+  const dist=Math.hypot(dx,dy);
   const a=dist>300||g.calm||g.combatCamera?.mode==="locked"?1:Math.max(rate,1-camera.maxLag/(dist||1));
-  cam.x+=(focus.x-cam.x)*a;cam.y+=(focus.y-cam.y)*a;
+  cam.x+=dx*a;cam.y+=dy*a;
 }
 
 // Integrate acceleration analytically so direction changes feel the same at

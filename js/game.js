@@ -31,7 +31,7 @@ import {voyage,tideSky,tideWater} from "./voyage.js";
 import {animateCrew,lightDeck,floorFX,finishFrame} from "./lighting.js";
 import {cameraView} from "./combat-camera.js";
 import {diagnostics} from "./diagnostics.js";
-import {follow,run,sampleRemote,interpolate,updateLeap} from "./helm.js";
+import {follow,run,sampleRemote,interpolate,updateLeap,advanceMonkFlight,brakeWeight} from "./helm.js";
 import {forecast,atmosphere,seaSpray,stormDeck,lift,warning,finalScore} from "./tempest.js";
 import {huntHud,huntWorld,huntUpdate,huntEvent,drawBoss} from "./hunt.js";
 import {hall} from "./grand-hall.js";
@@ -629,7 +629,7 @@ export class Game {
     const living = this.fighters.filter((f) => f.respawn <= 0&&(f.isPlayer||!f.hero?.hidden));
     if (this.online) {
       const me = this.player;
-      if (me && me.respawn <= 0 && !me.hero?.scope && !me.hero?.wrath && !me.hero?.shade && !me.hero?.disoriented) {
+      if (me && me.respawn <= 0 && !me.monkFlight && !me.hero?.scope && !me.hero?.wrath && !me.hero?.shade && !me.hero?.disoriented) {
         const beforePush=this.port?[me.x,me.y]:null;
         for (const other of living) {
           if (other !== me && !this.chase&&!me.root&&!other.root) pushOnly(me, other);
@@ -656,7 +656,7 @@ export class Game {
     for(const f of this.fighters){
       const previous=f.gait;
       animateCrew(f,dt,this.time,this.combatZoom);
-      if(f.monkCast?.slot==="s"&&f.look.key==="monk")barrageAudio(this,f,sfx);
+      if(f.monkCast?.slot==="q"&&f.look.key==="monk")barrageAudio(this,f,sfx);
       if(f.isPlayer&&f.skin==="netherwing"&&previous<.7&&f.gait>=.7&&
           !f.dodgeT&&!f.down&&!f.respawn&&this.time>=(f.wingBeatAt??0)){
         sfx.playEffect("slipstream",.2,{rate:.93,fadeAt:.26});
@@ -818,12 +818,13 @@ export class Game {
 
   updatePlayer(f, dt) {
     if(f.hero?.disoriented||f.hero?.legendTravel){
-      // Follow server-authored footwork with the same interpolation as remote actors.
+      // Use the validated kick path when available, otherwise follow snapshots.
       const keys=this.input.keys;
       f.spaceLock=keys.has("Space");
       f.hookLock=keys.has("ShiftLeft")||keys.has("ShiftRight");
       for(const slot of "qer")f["held"+slot]=keys.has("Key"+slot.toUpperCase());
-      this.updateRemote(f,dt);
+      if(f.monkFlight)advanceMonkFlight(f,this.time);
+      else this.updateRemote(f,dt);
       return;
     }
     // Clamp the final step to the fraction of dash time still available.
@@ -935,7 +936,7 @@ export class Game {
       else if(f.dodgeT>0){
         const step=dashStep||dashDistance(f,dt);
         this.moveEntity(f,f.dodgeVx*step,f.dodgeVy*step);
-      }else if(!f.hero?.monkAction||f.hero.monkAction==="s")run(this,f,mx,my,speed,dt);
+      }else if(!f.hero?.monkAction||f.hero.monkAction==="q")run(this,f,mx,my,speed,dt);
       this.pendingControls=pressed;
       this.pendingFire=firing;
       return;
@@ -1989,7 +1990,7 @@ export class Game {
     this.net.send({
       t: "state",seq, life:p.life,voyage:this.port?.revision,veilStep:p.hero?.veilStep,legendStep:p.hero?.legendStep,
       x,y,echoAim:p.doubles?.length?Object.fromEntries(p.doubles.map(d=>[d.id,d.angle])):undefined,
-      monkMove:p.hero?.monkAction==="q"&&!this.menuOpen&&!this.chatOpen&&
+      monkMove:p.hero?.monkAction==="s"&&!this.menuOpen&&!this.chatOpen&&
         ["KeyW","KeyA","KeyS","KeyD"].some(k=>this.input.keys.has(k))||undefined,
       fangHeld:!this.chatOpen&&!this.menuOpen&&!this.consoleOpen&&
         (p.look.key==="rift"&&(this.input.mouse.down||this.input.mouse.right)||
@@ -2213,7 +2214,7 @@ export class Game {
         if(p.hp>0){f.respawn=0;f.down=false;f.hp=p.hp;f.moving=false}
         if(f.isPlayer){this.spawnWait=0;this.camera=null}
         f.x=f.tx=p.x;f.y=f.ty=p.y;f.shore=[p.x,p.y];
-        f.segment=f.tow=f.leap=f.riseView=f.riftCast=f.grapple=f.vector=null;
+        f.segment=f.tow=f.leap=f.riseView=f.riftCast=f.grapple=f.vector=f.monkFlight=f.legendBrake=null;
         f.ghostInk=null;
         if(msg.match?.port?.locked){
           f.ascend=undefined;f.hitFlash=0;
@@ -2234,12 +2235,15 @@ export class Game {
         if(f.isPlayer)this.sentStates.length=0;
       }else if(f.isPlayer&&(p.hero?.disoriented||f.hero?.disoriented||p.hero?.legendTravel||f.hero?.legendTravel||
                (p.hero?.legendStep!=null&&p.hero.legendStep!==f.hero?.legendStep))){
-        if(p.hero?.disoriented||p.hero?.legendTravel)sampleRemote(f,p,this.time,!f.hero?.disoriented&&!f.hero?.legendTravel);
+        if(p.hero?.monkTravel&&!p.stun&&!p.hero.disoriented){
+          f.segment=null;
+          f.angle=p.hero.monkAim;
+        }else if(p.hero?.disoriented||p.hero?.legendTravel)sampleRemote(f,p,this.time,!f.hero?.disoriented&&!f.hero?.legendTravel);
         else{
           // The last confirmed dash sample releases input immediately. Ease
-          // the remaining interpolation gap on the model only.
+          // the remaining gap on the model and track it for Monk kicks.
           if(f.hero?.legendTravel&&p.hp&&!p.stun&&Math.hypot(f.x-p.x,f.y-p.y)<100){
-            f.legendBrake={at:this.time,x:f.x-p.x,y:f.y-p.y};
+            f.legendBrake={at:this.time,x:f.x-p.x,y:f.y-p.y,monk:!!f.monkFlight};
           }
           f.segment=null;
           f.x=f.tx=p.x;f.y=f.ty=p.y;
@@ -3205,7 +3209,7 @@ export class Game {
       const {mouse,touch}=this.input;
       // Like Space, prefer movement and fall back to the current aim.
       const moving=f.look.key==="shadowgem"&&(mx||my);
-      const point=touch||moving?null:this.screenToWorld(mouse.cssX,mouse.cssY);
+      const point=touch||moving||f.look.key==="monk"?null:this.screenToWorld(mouse.cssX,mouse.cssY);
       const a=moving?Math.atan2(my,mx):point?Math.atan2(point.y-f.y,point.x-f.x):f.angle;
       const d=point?Math.hypot(point.x-f.x,point.y-f.y):legend?.[2]??(f.look.key==="rogue"?combat.flashRange:310);
       if(this.stateAcc>=.033){this.stateAcc=.05;this.sendState(0)}
@@ -3861,9 +3865,10 @@ export class Game {
       if(this.port?.stage&&!this.port.ships.find(a=>a.id===f.id)?.alive||this.port?.locked&&liftPirate(ctx,this,f)){ctx.restore();continue}
       if(f.look.key==="rogue")travelOffset(ctx,f,this.time);
       const brake=f.legendBrake;
-      if(brake&&this.time-brake.at<.055){
-        const k=(1-(this.time-brake.at)/.055)**2;
-        ctx.translate(brake.x*k,brake.y*k);
+      if(brake){
+        const k=brakeWeight(brake,this.time);
+        if(k)ctx.translate(brake.x*k,brake.y*k);
+        else f.legendBrake=null;
       }
       if(f.leap)ctx.translate(f.leap.x-f.x,f.leap.y-f.y);
       f.quietFX=this.calm;

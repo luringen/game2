@@ -351,7 +351,7 @@ export function campaignImpact(g,f,m){
     actor.heavy=m.heavy||m.lethal;
     actor.critical=m.crit;
     if(f?.isPlayer&&actor.heavy&&!g.calm){
-      if(m.heavy&&m.lethal)g.shake=Math.max(g.shake||0,1.8);
+      if(m.heavy&&m.lethal&&m.slot!=="monk_e")g.shake=Math.max(g.shake||0,1.8);
       actor.holdUntil=g.time+effects.hitStop;
       actor.heldFrame=actor.frame;
     }

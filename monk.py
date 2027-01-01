@@ -7,7 +7,7 @@ from arcana import xy, point, angle
 
 EPS=1e-7
 RULES=combat.RULES["monk"]
-CHANNELS={"s":RULES["barrage"],"q":RULES["meditation"],
+CHANNELS={"q":RULES["barrage"],"s":RULES["meditation"],
           "e":RULES["kickTime"],"move":RULES["slamTime"]}
 RADIUS={"e":RULES["kickRadius"],"move":RULES["slamRadius"]}
 STUN={"e":RULES["kickStun"],"move":RULES["slamStun"]}
@@ -32,7 +32,7 @@ def active(p,now):
 
 
 def guarding(p,now):
-    return (p.get("look")=="monk" and active(p,now)=="s" and p.get("alive",True)
+    return (p.get("look")=="monk" and active(p,now)=="q" and p.get("alive",True)
             and p["hp"]>0 and now>=p.get("stun_end",0) and not p.get("caught"))
 
 
@@ -59,7 +59,7 @@ def deflect(sim,p,attacker,damage,slot,a):
 
 
 def mitigate(p,amount,now):
-    if active(p,now)!="q" or now<p.get("stun_end",0):return amount
+    if active(p,now)!="s" or now<p.get("stun_end",0):return amount
     # Carry fractional HP across small hits only within this meditation.
     act=p["monk"]["cast"]
     reduced=act.get("remainder",0)+amount*(1-RULES["reduction"])
@@ -108,7 +108,7 @@ def priority(p,v):
 def stun(sim,v,act):
     if not v["hp"]:return
     now=sim.now
-    if act["slot"]=="s":
+    if act["slot"]=="q":
         # Each landed punch refreshes one second from contact. Never bank
         # unused time, release someone else's stun or bypass stun immunity.
         duration=RULES["punchStun"]
@@ -138,7 +138,7 @@ def cast(sim,p,slot,a,d):
     now=sim.now
     state=p.setdefault("monk",{})
     if slot=="cancel":
-        if active(p,now)=="q":interrupt(sim,p)
+        if active(p,now)=="s":interrupt(sim,p)
         return
     if slot not in ("a","s","q","e","r","move","dash"):return
     if p.get("caught") or p.get("dodge") or now<p.get("stun_end",0):return
@@ -154,8 +154,8 @@ def cast(sim,p,slot,a,d):
         sim.emit("monkCast",id=p["id"],slot=slot,seq=sim.seq,x=p["x"],y=p["y"],
                  a=p["a"],duration=RULES["summon"],overlay=True)
         return
-    if slot=="dash" and active(p,now)=="s":return True
-    if state.get("cast") and state["cast"]["slot"]!="q":return
+    if slot=="dash" and active(p,now)=="q":return True
+    if state.get("cast") and state["cast"]["slot"]!="s":return
     if slot=="a":sim.start_flurry(p,a)
     if now<p["cd"].get(slot,0):return
     if slot in ("dash","move") and p["dash_end"]>now:return
@@ -168,7 +168,7 @@ def cast(sim,p,slot,a,d):
     act=dict(start=now,slot=slot,a=a,origin=o,power=power,length=length,n=0)
     extra={}
     if slot in ("e","move"):
-        target=path(sim,p,a,min(max(0,d),length))
+        target=path(sim,p,a,length if slot=="move" else min(max(0,d),length))
         if slot=="move" and target==o:return
         act["to"]=target
         extra.update(tx=target[0],ty=target[1],r=RADIUS[slot])
@@ -192,7 +192,7 @@ def cast(sim,p,slot,a,d):
     if not sim.practice:p["safe"]=0
     sim.start_cooldown(p,slot,cd)
     sim.emit("monkCast",id=p["id"],slot=slot,seq=sim.seq,x=o[0],y=o[1],a=a,**extra)
-    if slot=="s":barrage(sim,p,act,0)
+    if slot=="q":barrage(sim,p,act,0)
 
 
 def barrage(sim,p,act,age):
@@ -204,10 +204,10 @@ def barrage(sim,p,act,age):
         o=xy(p)
         options=(v for v in nearby(sim,p,act["length"]) if cos(angle(o,xy(v))-a)>=0 or dist(o,xy(v))<1)
         v=min(options,key=lambda t:(-cos(angle(o,xy(t))-a),priority(p,t)),default=None)
-        if not v or not sim.hit(p,v,act["power"],"monk_s",a):continue
+        if not v or not sim.hit(p,v,act["power"],"monk_q",a):continue
         stun(sim,v,act)
         sim.barrage_bounces(p,v,act["power"])
-        sim.emit("monkHit",id=p["id"],slot="s",seq=act["seq"],x=v["x"],y=v["y"],a=a,i=i)
+        sim.emit("monkHit",id=p["id"],slot="q",seq=act["seq"],x=v["x"],y=v["y"],a=a,i=i)
 
 
 def mark(sim,p,v):
@@ -290,8 +290,8 @@ def tick(sim,p):
     if not act:return
     age=sim.now-act["start"]
     slot=act["slot"]
-    if slot=="s":barrage(sim,p,act,age)
-    elif slot=="q":
+    if slot=="q":barrage(sim,p,act,age)
+    elif slot=="s":
         cap=sim.api.max_hp(sim.room,p)
         # Round the cumulative amount so the six pulses add up to 60% even
         # when maximum HP is not divisible by ten.

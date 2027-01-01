@@ -6,6 +6,7 @@ globalThis.Path2D=class {lineTo(){} moveTo(){} arc(){} rect(){} bezierCurveTo(){
 const {Game}=await import("../js/game.js");
 const {controls}=await import("../js/heroes.js");
 const {follow}=await import("../js/helm.js");
+const {syncMonk}=await import("../js/monk.js");
 const {cameraOptions}=await import("../js/combat-camera.js");
 const near=(a,b,e=1e-6)=>assert.ok(Math.abs(a-b)<e,a+" vs "+b);
 
@@ -27,6 +28,37 @@ function tick(g,u,v,dt=.05){
   near((aim.y-camY)*scale*g.pitchScale+g.cssH/2,g.input.mouse.cssY);
   near(g.player.angle,Math.atan2(aim.y-g.player.y,aim.x-g.player.x));
   return [(camX-g.player.x)*scale/g.cssW,(camY-g.player.y)*scale*g.pitchScale/g.cssH];
+}
+
+// A 20 Hz snapshot cadence must not carry a buffered step past the
+// Thunderkick landing or jump the camera on the first frame of control.
+for(const fps of [30,60,144,240]){
+  const g=fixture(1920,1080,"locked"),f=g.player,dt=1/fps;
+  f.look.key="monk";
+  const x=f.x,tx=x+675;
+  follow(g,dt);
+  let prev=x,lastStep=0;
+  for(let i=0;i<=Math.ceil(.45*fps);i++){
+    g.time=i/fps;
+    const age=Math.floor(g.time*20)/20;
+    f.hero={monkAction:"e",monkAim:0,monkSeq:1,monkAge:age,legendTravel:true,monkTravel:[x,f.y,tx,f.y,.45]};
+    syncMonk(g,f,{hero:f.hero,hp:100});
+    g.updatePlayer(f,dt);
+    follow(g,dt);
+    const step=g.camera.x-prev;
+    assert.ok(step>=0&&step<=1800*dt,"continuous forward motion");
+    if(g.time>.39)assert.ok(step<=lastStep+.001,"decelerate into landing");
+    lastStep=step;
+    prev=g.camera.x;
+  }
+  near(prev,tx);
+  syncMonk(g,f,{hero:{},hp:100});
+  assert.equal(f.monkFlight,null);
+  f.hero={};
+  f.angle=Math.PI/2;
+  g.fireGrapple(f);
+  assert.equal(g.sent.at(-1).d,630);
+  near(g.sent.at(-1).a,f.angle);
 }
 
 for(const [w,h] of [[1280,720],[1920,1080],[3440,1440],[5120,1440],[412,860]]){

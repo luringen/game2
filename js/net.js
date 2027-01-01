@@ -1,5 +1,5 @@
 import {diagnostics} from "./diagnostics.js";
-export const heroProtocol=72;
+export const heroProtocol=73;
 export const versionError="Game and server versions differ. Restart the game server and reload this page.";
 let ws;
 export function logout(){ws?.close();ws=null}

@@ -40,7 +40,7 @@ TUNNEL = HOSTED or (__name__ == "__main__" and "--tunnel" in sys.argv)
 if (LOCAL_ONLY and TUNNEL) or (HOSTED and "--tunnel" in sys.argv):
     raise SystemExit("Choose one of --local, --tunnel or --hosted.")
 PORT = home_host.PORT if HOSTED else 8735 if TUNNEL else 8734
-HERO_PROTOCOL = 72
+HERO_PROTOCOL = 73
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -1529,9 +1529,10 @@ async def on_state(room, player, msg):
     if player.get("root",0)>now or heroes.disoriented(player,now):return
     if player["look"]=="monk":
         action=player.get("monk",{}).get("cast")
-        if action and action["slot"]=="q" and msg.get("monkMove") is True:
+        if action and action["slot"]=="s" and msg.get("monkMove") is True:
             heroes.monk.interrupt(room["battle"],player)
-        if player.get("monk_step",0)!=msg.get("legendStep",0) or (action and action["slot"]!="s"):return
+            action=None
+        if player.get("monk_step",0)!=msg.get("legendStep",0) or (action and action["slot"]!="q"):return
     # Ignore stale movement in transit from before a server-driven leap or blink.
     if player["look"] in heroes.legends.HEROES:
         if player.get("legend_until",0)>now or player.get("legend_step",0)!=msg.get("legendStep",0):return
@@ -2691,7 +2692,7 @@ def tick_bots(room, dt, now):
                 priority=("r","e","q","s","a")
             elif bot["look"]=="corsair":
                 priority=("round",) if heroes.scoped(bot,now) else ("r","s","a")
-            elif bot["look"]=="monk":priority=("q","s","r","e","move","a") if bot["hp"]<60 else ("s","r","e","move","a")
+            elif bot["look"]=="monk":priority=("s","q","r","e","move","a") if bot["hp"]<60 else ("q","r","e","move","a")
             elif bot["look"]=="rift":priority=("move","r","q","e","s")
             for slot in priority:
                 if bot["look"]=="rift" and slot=="move" and (d<=100 or bot["dodge"]):continue
@@ -2702,7 +2703,9 @@ def tick_bots(room, dt, now):
                 if slot=="q" and bot["look"] not in ("king","monk") and d>heroes.spec(bot,"q")[2]:continue
                 if slot=="e" and bot["look"]=="rogue" and heroes.rogue.return_clone(bot,now):continue
                 if slot=="e" and bot["look"] in ("ember","king") and d>heroes.spec(bot,"e")[2]:continue
-                if bot["look"]=="monk" and slot in ("s","e","move") and d>heroes.spec(bot,slot)[2]+(60 if slot=="move" else 0):continue
+                if bot["look"]=="monk" and slot in ("q","e","move"):
+                    reach=heroes.spec(bot,slot)[2]
+                    if (abs(d-reach)>60 if slot=="move" else d>reach):continue
                 if bot["look"]=="wick":
                     if slot=="e" and not 125<d<=heroes.spec(bot,"e")[2]:continue
                     hook_age=now-(bot["cd"].get("e",0)-heroes.spec(bot,"e")[1])

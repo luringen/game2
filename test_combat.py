@@ -529,7 +529,7 @@ class Combat(unittest.TestCase):
         pack=self.ranged_lane("monk",5)
         with patch.object(self.sim,"npcs"):
             self.sim.cast(self.a,"r",0,0)
-            self.sim.hit(self.a,pack[0],8,"monk_s",0)
+            self.sim.hit(self.a,pack[0],8,"monk_q",0)
             for _ in range(7):
                 self.now+=.05
                 self.sim.tick(.05,self.now)
@@ -540,12 +540,12 @@ class Combat(unittest.TestCase):
     def test_monk_barrage_returns_crew_damage_to_source(self):
         self.play()
         pack=self.ranged_lane("monk",5)
-        self.sim.cast(self.a,"s",0,0)
+        self.sim.cast(self.a,"q",0,0)
         self.assertFalse(self.sim.hit(pack[0],self.a,7,"npc",0))
         self.assertEqual((self.a["hp"],pack[0]["hp"]),(118,113))
         self.assertEqual(self.a.get("damageTaken",0),0)
 
-    def test_monk_kick_and_slam_on_arena_stairs(self):
+    def test_monk_kicks_on_arena_stairs(self):
         self.a["look"]="monk"
         server.begin_match(self.room,"hero",self.now)
         self.port=self.room["portgame"]
@@ -559,15 +559,18 @@ class Combat(unittest.TestCase):
                 ring=chart.nav.planes[index][0]
                 x,y=((a+b)/2 for a,b in zip(ring[0],ring[2]))
                 self.port.move(self.a,(x,y-50))
+                reach=100 if slot=="e" else heroes.spec(self.a,slot)[2]
+                target=heroes.monk.path(self.sim,self.a,math.pi/2,reach)
+                self.assertGreater(target[1],y)
                 self.sim.cast(self.a,slot,math.pi/2,100)
                 self.assertTrue(heroes.public(self.a,self.now)["legendTravel"])
                 for _ in range(12):
                     self.now+=.05
                     self.sim.tick(.05,self.now)
-                self.assertAlmostEqual(self.a["y"],y+50,places=3)
+                self.assertAlmostEqual(self.a["y"],target[1],places=3)
                 self.assertFalse(heroes.public(self.a,self.now)["legendTravel"])
 
-    def test_standard_shift_and_monk_slam_cooldowns(self):
+    def test_standard_shift_and_monk_kick_cooldowns(self):
         self.play()
         for key in combat.PROFILES.keys() | heroes.arcana.KITS.keys():
             with self.subTest(key=key):
