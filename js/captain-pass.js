@@ -77,18 +77,23 @@ void main(){
     pixel.rgb=min(pixel.rgb,vec3(.78))+.22*(1.-exp(-4.54*excess));
   }
 #endif
-  if(bloom!=0&&(fidelity<2||pixel.a>.001)){
+  if(bloom!=0&&(pixel.a>.001||(bloom<4&&fidelity<2))){
     // Sample only the active enchantment hue. Exclude silver and skin.
     vec2 d=vec2(.0105);
     vec3 hot=vec3(0.);
     for(int i=0;i<8;i++){
       float a=float(i)*.785398;
       vec3 tap=texture(albedo,uv+d*vec2(cos(a),sin(a))*(i%2==0?.62:1.55)).rgb;
-      if(bloom==3)hot+=max(0.,tap.g-tap.r-.28)*vec3(.042,1.48,.61);
+      if(bloom>=4){
+        // Keep the low-energy obsidian, skin and antique brass out of bloom.
+        vec3 radiance=max(tap-.71,0.);
+        float threshold=smoothstep(.18,.48,max(tap.r,tap.g)-min(tap.r,tap.b));
+        hot+=radiance*threshold;
+      }else if(bloom==3)hot+=max(0.,tap.g-tap.r-.28)*vec3(.042,1.48,.61);
       else if(bloom==2)hot+=max(0.,tap.g-tap.r-.44)*vec3(.016,1.,.6);
       else hot+=max(0.,tap.b-tap.r-.47)*vec3(.025,.29,1.);
     }
-    pixel.rgb+=hot*(fidelity>=2?.044:.062);
+    pixel.rgb+=hot*(bloom>=4?.039:fidelity>=2?.044:.062);
     pixel.a=min(1.,pixel.a+.012*max(hot.g,hot.b));
     vec3 excess=max(pixel.rgb-.74,0.);
     pixel.rgb=min(pixel.rgb,vec3(.74))+.26*(1.-exp(-3.85*excess));
@@ -225,14 +230,23 @@ export function portraitPass(gl,size,program,bloom=0,fire=false){
     return tex;
   }
   const hdr=(bloom||fire)&&gl.getExtension("EXT_color_buffer_float");
-  const color=attachment(hdr?gl.RGBA16F:gl.RGBA8,gl.COLOR_ATTACHMENT0,gl.LINEAR);
+  let color=attachment(hdr?gl.RGBA16F:gl.RGBA8,gl.COLOR_ATTACHMENT0,gl.LINEAR);
+  let wide=!!hdr;
   const depth=attachment(gl.DEPTH_COMPONENT24,gl.DEPTH_ATTACHMENT,gl.NEAREST);
   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error("Captain framebuffer");
   gl.useProgram(program);
   return {
-    begin(zoom=1){
+    begin(zoom=1,enchanted=false){
       magnification=zoom;
       gl.bindFramebuffer(gl.FRAMEBUFFER,buffer);
+      if(enchanted&&!wide){
+        wide=true;
+        if(gl.getExtension("EXT_color_buffer_float")){
+          const previous=color;
+          color=attachment(gl.RGBA16F,gl.COLOR_ATTACHMENT0,gl.LINEAR);
+          gl.deleteTexture(previous);
+        }
+      }
       const span=side*zoom,edge=(side-span)/2;
       gl.viewport(edge,edge,span,span);gl.enable(gl.DEPTH_TEST);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);

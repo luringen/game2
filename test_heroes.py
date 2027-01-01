@@ -1323,6 +1323,19 @@ class Deathmatch(TestCase):
         self.wick["skin"]="netherwing"
         self.assertEqual(server.public_player(self.room,self.wick),{**original,"skin":"netherwing"})
 
+    def test_legendary_skins_only_change_the_matching_hero_skin(self):
+        for look,skin in (("shadowgem","emerald_sovereign"),("rift","celestial_bronze")):
+            for key in server.LOOKS:
+                choice=server.selected_skin({"look":key,"skin":skin})
+                self.assertEqual(choice,skin if key==look else "")
+            self.wick.update(look=look,skin="")
+            heroes.reset(self.wick)
+            original=server.public_player(self.room,self.wick)
+            self.wick["skin"]=skin
+            self.assertEqual(server.public_player(self.room,self.wick),{**original,"skin":skin})
+            for invalid in [None,[],{},look,""]:
+                self.assertEqual(server.selected_skin({"look":look,"skin":invalid}),"")
+
     def test_playable_roster(self):
         expected={"wick","rook","hex","pearl","brine","dredge","jarl","jet","astra","echo","riptide","tick"}
         self.assertEqual(server.LOOKS, ("jarl","rift","wick","ember","king","rogue","siren","shadowgem","monk"))

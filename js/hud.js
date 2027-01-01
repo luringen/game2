@@ -87,9 +87,12 @@ function icon(c,key,x,y,size,color){
 for(const image of portraitSources)image.addEventListener("load",()=>portraits.clear(),{once:true});
 const tempestPortrait=new Image();
 tempestPortrait.src="img/tempest-face.png";
+const emeraldPortrait=new Image();
+emeraldPortrait.src="img/emerald-face.webp";
 const netherPortrait=new Image();
 netherPortrait.src="img/netherwing-face.webp";
 export function portraitArt(r){
+  if(r.look.key==="shadowgem"&&r.skin==="emerald_sovereign"&&emeraldPortrait.naturalWidth)return emeraldPortrait;
   if(r.look.key==="shadowgem"&&r.skin==="netherwing"&&netherPortrait.naturalWidth)return netherPortrait;
   if(r.look.key==="monk"&&monkFace.naturalWidth)return monkFace;
   if(r.look.key==="rogue"&&r.skin==="suncoil"&&suncoilPortrait.naturalWidth)return suncoilPortrait;

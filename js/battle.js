@@ -240,7 +240,7 @@ function positionShot([id,owner,key,slot,x,y,a,r,speed],g){
       }
     }
   }
-  return {x,y,id,owner,key,slot,a,r,speed,special,color:source?.skin==="suncoil"?"#ffb637":source?.skin==="netherwing"?"#24ff83":color,source,muzzle};
+  return {x,y,id,owner,key,slot,a,r,speed,special,color:source?.skin==="suncoil"?"#ffb637":source?.skin==="emerald_sovereign"?"#00e5c3":source?.skin==="netherwing"?"#24ff83":color,source,muzzle};
 }
 
 export function prepareBattle(g,view){
@@ -253,7 +253,7 @@ export function prepareBattle(g,view){
     const age=g.time-m.start,delay=m.delay??0;
     if(age<0||age>delay+.24||m.actor?.respawn||g.port?.locked||!onDeck(view,m.x,m.y,260))continue;
     const power=age<delay?.13+.32*age/delay:.72*(1-(age-delay)/.24)**2;
-    g.matter.lights.push({x:m.x,y:m.y,color:m.look==="siren"?"#38edd9":"#b464ff",
+    g.matter.lights.push({x:m.x,y:m.y,color:m.look==="siren"?"#38edd9":m.actor?.skin==="emerald_sovereign"?"#00e5c3":"#b464ff",
       power,radius:m.slot==="r"?183:112,weapon:"element",vx:Math.cos(m.a),vy:Math.sin(m.a)});
   }
   prepareVeil(g,view,positionShot);

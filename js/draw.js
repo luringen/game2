@@ -2511,7 +2511,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
   if(f.dodgeT>0&&!(f.look.key==="jarl"&&stormFrame(ctx,"space",(.17-f.dodgeT)*.2/.17,f.x,f.y,.83,dashAngle))){
     ctx.translate(f.x,f.y);
     ctx.rotate(dashAngle);
-    const tint=f.skin==="suncoil"?"#ffab25":f.skin==="netherwing"?"#24ff83":kits[f.look.key]?.color||"#62eaff";
+    const tint=f.skin==="suncoil"?"#ffab25":f.skin==="emerald_sovereign"?"#00e5c3":f.skin==="netherwing"?"#24ff83":kits[f.look.key]?.color||"#62eaff";
     const trail=ctx.createLinearGradient(-94,0,-8,0);
     trail.addColorStop(0,"transparent");trail.addColorStop(.67,tint);trail.addColorStop(1,f.skin==="suncoil"||f.look.key==="rift"?"#ffe4a0":"#e3fffd");
     ctx.globalCompositeOperation="lighter";

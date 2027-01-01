@@ -14,12 +14,17 @@ import {menuLoop,still} from "./portraits.js";
 import {eclipseFang} from "./eclipse-fang.js";
 export {eclipseFang};
 const skinsByHero={
-  shadowgem:{hero:"shadowgem",id:"netherwing",name:"Netherwing",storage:"sea-shadowgem-skin",
-    accent:"#20ff8a",rim:[.13,1,.48],face:"img/netherwing-face.webp"},
-  rift:{...eclipseFang,storage:"sea-bloodfang-skin"},
-  rogue:{hero:"rogue",id:"suncoil",name:"Suncoil",storage:"sea-phantom-skin",accent:"#ffb637",
-    rim:[1,.73,.32],face:suncoilFace}
+  shadowgem:[
+    {id:"netherwing",name:"Netherwing",accent:"#20ff8a",rim:[.13,1,.48],face:"img/netherwing-face.webp"},
+    {id:"emerald_sovereign",name:"Emerald Sovereign",accent:"#00e5c3",rim:[.06,.87,.75],face:"img/emerald-face.webp"}
+  ],
+  rift:[eclipseFang,
+    {id:"celestial_bronze",name:"Celestial Bronze",accent:"#ffbf5d",rim:[1,.69,.32],face:"img/celestial-face.webp"}
+  ],
+  rogue:[{id:"suncoil",name:"Suncoil",accent:"#ffb637",rim:[1,.73,.32],face:suncoilFace}]
 };
+const storage={shadowgem:"sea-shadowgem-skin",rift:"sea-bloodfang-skin",rogue:"sea-phantom-skin"};
+const outfit=(key,id)=>skinsByHero[key]?.find(item=>item.id===id);
 
 // Same rigs, equipment, ability art and idle states as in the match. These
 // offsets register each rig's support plane to the platform, in preview pixels.
@@ -49,7 +54,8 @@ const illustration=key=>"img/entry/citadel/"+artwork[key][0]+".webp";
 
 export function captainFace(key,skin){
   if(key==="monk")return "img/entry/citadel/monk-face.webp";
-  if(skin&&skin===skinsByHero[key]?.id)return skinsByHero[key].face;
+  const option=outfit(key,skin);
+  if(option)return option.face;
   const p=profiles[key]??profiles.jarl;
   return captainAsset(p.face,(p.portrait??p.face)+"-face.png");
 }
@@ -188,10 +194,13 @@ export function createShowcase(picker,lobby,calm,guide){
   const original=skins.querySelector("#fang-original"),legendary=skins.querySelector("#fang-skin");
   // Keep the choice in memory as well, even with site storage disabled.
   const chosen={rift:eclipseFang.id,rogue:"",shadowgem:""};
-  for(const [key,item] of Object.entries(skinsByHero)){
-    try{chosen[key]=localStorage.getItem(item.storage)??chosen[key]}catch{}
+  for(const [key,item] of Object.entries(storage)){
+    try{chosen[key]=localStorage.getItem(item)??chosen[key]}catch{}
   }
-  const accentFor=()=>f.skin?skinsByHero[f.look.key].accent:profiles[f.look.key].accent;
+  const buttons=[legendary,legendary.cloneNode(true)];
+  buttons[1].id="legendary-skin";
+  skins.append(buttons[1]);
+  const accentFor=()=>outfit(f.look.key,f.skin)?.accent??profiles[f.look.key].accent;
   function setPortrait(button,key,skin){
     if(key==="monk")skin={face:captainFace(key),accent:profiles[key].accent};
     const [,x,y,size]=artwork[key];
@@ -203,23 +212,29 @@ export function createShowcase(picker,lobby,calm,guide){
   }
   function dress(id){
     const key=f.look.key,profile=profiles[key];
-    const option=skinsByHero[key];
-    const skin=id===option?.id?option:null;
+    const options=skinsByHero[key];
+    const skin=outfit(key,id);
     f.skin=skin?.id||"";
     picker.dataset.skin=f.skin;
-    skins.hidden=!option;
-    if(option){
+    skins.hidden=!options;
+    if(options){
       skins.setAttribute("aria-label",f.look.name+" skins");
-      for(const [button,label,url] of [[original,f.look.name,captainFace(key)],[legendary,option.name,option.face]]){
-        button.querySelector("span").lastChild.nodeValue=label;
-        button.querySelector("img").src=url;
-      }
+      original.querySelector("span").lastChild.nodeValue=f.look.name;
+      original.querySelector("img").src=captainFace(key);
+      buttons.forEach((button,index)=>{
+        const option=options[index];
+        button.hidden=!option;
+        if(!option)return;
+        button.querySelector("span").lastChild.nodeValue=option.name;
+        button.querySelector("img").src=option.face;
+        button.setAttribute("aria-pressed",String(skin===option));
+        button.onclick=()=>equip(option.id);
+      });
       if(key==="rogue"||key==="shadowgem"){
         f.previewPitch=skin?[.981,.19]:undefined;
         f.angle=skin?1.32:profile.angle;
       }
       original.setAttribute("aria-pressed",String(!skin));
-      legendary.setAttribute("aria-pressed",String(!!skin));
       setPortrait(grid.querySelector('[data-pirate="'+key+'"]'),key,skin);
       f.previewRim=skin?.rim??profile.rim.match(/[a-f0-9]{2}/gi).map(v=>parseInt(v,16)/255);
     }
@@ -229,7 +244,7 @@ export function createShowcase(picker,lobby,calm,guide){
   function equip(id){
     if(!f||!skinsByHero[f.look.key]||f.skin===id||picker.inert||picker.querySelector("#play").disabled)return;
     chosen[f.look.key]=id;
-    try{localStorage.setItem(skinsByHero[f.look.key].storage,id)}catch{}
+    try{localStorage.setItem(storage[f.look.key],id)}catch{}
     dress(id);
     paintSkills(f,details,guide);
     sfx.fighterSelect();
@@ -237,14 +252,13 @@ export function createShowcase(picker,lobby,calm,guide){
     present();
   }
   original.onclick=()=>equip("");
-  legendary.onclick=()=>equip(skinsByHero[f.look.key].id);
   for(const button of choices){
     const key=button.dataset.pirate;
     const label=document.createElement("span"),face=document.createElement("i");
     label.textContent=button.textContent;
     face.className="portrait";
     button.replaceChildren(face,label);
-    setPortrait(button,key,chosen[key]===skinsByHero[key]?.id?skinsByHero[key]:null);
+    setPortrait(button,key,outfit(key,chosen[key]));
     button.onpointerenter=e=>{
       if(e.pointerType==="mouse"&&button.getAttribute("aria-pressed")!=="true")sfx.fighterHover();
     };
@@ -308,7 +322,7 @@ export function createShowcase(picker,lobby,calm,guide){
     sync();
   };
   function present(){
-    toggle.hidden=f.skin==="suncoil"||f.skin==="netherwing";
+    toggle.hidden=!!f.skin&&!outfit(f.look.key,f.skin)?.art;
     if(toggle.hidden)model=true;
     moves.hidden=!model||f.look.key!=="monk";
     if(!moves.hidden)moves.value=f.previewClip||monkMoves[0];
@@ -330,7 +344,7 @@ export function createShowcase(picker,lobby,calm,guide){
     }
     release();
     missingArt=null;
-    hero.src=f.skin?skinsByHero[f.look.key].art:illustration(f.look.key);
+    hero.src=outfit(f.look.key,f.skin)?.art??illustration(f.look.key);
     hero.decode().then(()=>{
       if(id!==selection)return;
       hero.hidden=false;

@@ -1420,13 +1420,17 @@ def hub_spawn(room):
     return HUB_SPAWNS[len(players)%len(HUB_SPAWNS)]
 
 
-HERO_SKINS = {"rift":"eclipse_fang", "rogue":"suncoil", "shadowgem":"netherwing"}
+HERO_SKINS = {
+    "rift": ("eclipse_fang", "celestial_bronze"),
+    "rogue": ("suncoil",),
+    "shadowgem": ("netherwing", "emerald_sovereign"),
+}
 
 
 def selected_skin(msg):
     look = msg.get("look")
-    skin = HERO_SKINS.get(look) if isinstance(look,str) else None
-    return skin if skin and msg.get("skin")==skin else ""
+    skin = msg.get("skin")
+    return skin if isinstance(look,str) and skin in HERO_SKINS.get(look,()) else ""
 
 
 def already_playing(session):

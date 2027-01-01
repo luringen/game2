@@ -6,9 +6,12 @@ import {collectAuras} from "./ghost-aura.js";
 import {clawFinisher,clawOffset} from "./warlord.js";
 export const riftPortrait=new Image();
 riftPortrait.src=captainAsset("moonclaw","moonclaw-face.png");
+const celestialPortrait=new Image();
+celestialPortrait.src="img/celestial-face.webp";
 const eclipsePortrait=new Image();
 eclipsePortrait.src=eclipseFang.face;
 export function bloodfangFace(skin){
+  if(skin==="celestial_bronze"&&celestialPortrait.naturalWidth)return celestialPortrait;
   return skin===eclipseFang.id&&eclipsePortrait.naturalWidth?eclipsePortrait:riftPortrait;
 }
 function elementalModel(key){
@@ -130,7 +133,7 @@ export function drawRift(c,f,t,flash,scale=1){
   if(render){
     const tip=render(c,f,t,null,flash);
     if(f.skin==="eclipse_fang")eclipseClaws(c,f,t,tip.claws,scale);
-    else if(tip.claws)clawTrails(c,f,t,tip.claws,scale);
+    else if(tip.claws&&f.skin!=="celestial_bronze")clawTrails(c,f,t,tip.claws,scale);
     return tip;
   }
   const face=bloodfangFace(f.skin);

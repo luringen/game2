@@ -10,6 +10,8 @@ import {mantleSkin,voidSurface} from "./void-mantle.js";
 import {shadowFlames,sparks} from "./dreadbeard.js";
 import {fireGauntlets,lavaMaterial} from "./fire-gauntlets.js";
 import {createSuncoil,suncoilDye} from "./suncoil.js";
+import {inlayShader,makeInlay} from "./inlay.js";
+import {makeSkinFX} from "./skin-fx.js";
 import {wingPose,wingSurface,plume} from "./netherwing.js";
 import {ascended} from "./ascended.js";
 import {stormCurrent} from "./tempest-current.js?v=tide2";
@@ -112,6 +114,7 @@ ${moonclaw?eclipseMaterial:""}
 ${tempestMaterial}
 ${rogue?suncoilDye:""}
 ${legend?wingSurface:""}
+${legend||moonclaw?inlayShader(moonclaw):""}
 void main(){
   ${legend?"if(wing.x>3.5){result=wisp();return;}":""}
   vec3 N=normalize(n);
@@ -156,6 +159,11 @@ void main(){
   lit*=mix(.53,1.,smoothstep(.0,.32,abs(N.z)));
   if(materials)lit+=vec3(.31,.065,.09)*light.y*max(0.,base.r-base.g);
   else lit+=mix(vec3(.53,.19,1.),vec3(.03,.34,.33),step(base.r,base.g))*light.y*max(0.,base.b-base.r)*1.6;
+  ${legend||moonclaw?`if(enchant.x>.5){
+    if(submerge>0. && .875*world.y+.484*world.z < -1.04)discard;
+    result=vec4(enamel(base,N,rm,key,rim,glint),1.);
+    return;
+  }`:""}
   if(storm.y==10.){
     lit+=vec3(.070,.073,.105)*rim+vec3(.03,.025,.052)*glint;
     float claw=smoothstep(.46,.59,abs(rest.x))*smoothstep(-.05,.17,-rest.z)*smoothstep(-.54,-.41,rest.z);
@@ -598,6 +606,8 @@ export async function makeCaptain(hero,game){
   }
   const debugGrip=profile.dualBlades&&new URLSearchParams(globalThis.location?.search).get("ghoststepSockets")==="1";
   const [joints,view,light]=["joints[0]","view","light"].map(k=>gl.getUniformLocation(program,k));
+  const inlay=profile.legend||profile.moonclaw?makeInlay(gl,program,hero,asset,
+    wolf=>makeSkinFX(gl,program,data.anchors,wolf)):null;
   const ink=gl.getUniformLocation(program,"inkCharge");
   const enchant=profile.warlord?hammerCharge(gl,data.anchors):null;
   const shadowform=gl.getUniformLocation(program,"shadowform");
@@ -654,7 +664,8 @@ export async function makeCaptain(hero,game){
     const nether=wing&&f.skin==="netherwing";
     if(nether&&!wingLoad)render.prepareSkin(f.skin);
     const zoom=f.previewRim?(nether?1.35:solar?1.57:profile.warlord?1.34:1.625):profile.warlord?.94:1;
-    const idle=f.restingDummy&&!flash&&!leap&&!f.gait;
+    const enchanted=inlay?.start(f,motion,t,a,game.calm);
+    const idle=f.restingDummy&&!flash&&!leap&&!f.gait&&!enchanted;
     const form=hero==="tempest"?(f.previewForm||tempestForm(f)):null;
     const phase=idle?(String(f.id).at(-1)?.charCodeAt(0)||0)*.618:0;
     // Reuse the resolved HDR image for stationary Tempest practice targets.
@@ -704,13 +715,14 @@ export async function makeCaptain(hero,game){
       if(dark)gl.uniform1i(phased,black?1:0);
       gl.uniform1f(submerge,drop);
       if(fire)fire.prepare(f,motion,a,t,game.calm);
-      pass.begin(zoom);
+      pass.begin(zoom,enchanted);
       const fold=nether?(f.gait||0)*(.63+.37*(f.runWeight||0)):0;
       const flare=nether?Math.max(power,1-Math.abs(t-(f.legendAt??-5)-.12)/.41):0;
       for(const p of parts){
         if(p.weapon&&(f.unarmed||(profile.water||profile.shadow)&&f.fallen||profile.pistol&&!motion.armed))continue;
         if(p.skirt)p.skirt(f,motion,game.calm?0:t,a);
         if(wing)gl.uniform4f(wing,nether?p.weapon?2:1:0,fold,f.stride||0,flare);
+        if(enchanted)inlay.bind(p.weapon);
         paint(p,t,f);
       }
       if(nether&&wings){
@@ -746,7 +758,10 @@ export async function makeCaptain(hero,game){
       const screen=c.getTransform();
       recordPose(c,f,screen,surface,pose,a,profile.bodyScale??1,zoom);
       const span=Math.hypot(screen.a,screen.b)*1.2*(profile.bodyScale??1)*(156/zoom);
-      pass.finish(f.ambush&&!game.calm?f.blur:0,a,fire?.resolve,quality,span/(f.sceneDpr||1),field,nether?3:undefined);
+      const width=span/(f.sceneDpr||1);
+      if(enchanted)inlay.draw(width);
+      pass.finish(f.ambush&&!game.calm?f.blur:0,a,fire?.resolve,quality,width,field,
+        enchanted?profile.moonclaw?5:4:nether?3:undefined);
       if(idle){
         if(!cached||cached.image.width!==size){
           const image=document.createElement("canvas");
@@ -807,6 +822,7 @@ export async function makeCaptain(hero,game){
     }
     const half=78/zoom;
     if(nether)plume(c,f,t,a,power,game.calm);
+    if(enchanted&&!leap&&!depth&&!f.airborne)inlay.floor(c);
     c.drawImage(model,-half,-8-half,2*half,2*half);
     if(black)shadowPool(c,f,t,depth,true);
     if(profile.fortune&&!f.fallen)charm(c,tip,game.calm?0:t,power);
@@ -820,9 +836,9 @@ export async function makeCaptain(hero,game){
       c.globalCompositeOperation="lighter";
       c.translate(tip.x,tip.y);c.rotate(Math.atan2(dy,dx));
       c.beginPath();c.moveTo(-Math.hypot(dx,dy),0);c.lineTo(11,0);
-      c.strokeStyle=nether?"#00ce55":"#6723ce";c.lineWidth=3.1;c.stroke();
-      c.strokeStyle=nether?"#caffea":"#e1cfff";c.lineWidth=.9;c.stroke();
-      c.fillStyle=nether?"#ceffda":"#efd9ff";c.beginPath();c.moveTo(14,0);c.lineTo(8,-2.7);c.lineTo(8,2.7);c.fill();
+      c.strokeStyle=enchanted?"#00e5c3":nether?"#00ce55":"#6723ce";c.lineWidth=3.1;c.stroke();
+      c.strokeStyle=enchanted?"#72ffe5":nether?"#caffea":"#e1cfff";c.lineWidth=.9;c.stroke();
+      c.fillStyle=enchanted?"#ffe777":nether?"#ceffda":"#efd9ff";c.beginPath();c.moveTo(14,0);c.lineTo(8,-2.7);c.lineTo(8,2.7);c.fill();
       c.restore();
     }
     if(eclipse&&f.previewRim)eclipseClaws(c,f,t,tip.claws,1);
@@ -849,10 +865,11 @@ export async function makeCaptain(hero,game){
     }
     return tip;
   }
-  // Only an equipped archer needs the wing atlas. Single-frame reduced
+  // Only equipped skins need extra maps or effects. Single-frame reduced
   // motion previews must wait for it before transferring their first frame.
-  if(wing)render.prepareSkin=skin=>{
-    if(skin==="netherwing")return wingLoad??=loadPart("netherwing").then(preparePart)
+  if(inlay)render.prepareSkin=skin=>{
+    if(skin===inlay.skin)return inlay.prepare();
+    if(wing&&skin==="netherwing")return wingLoad??=loadPart("netherwing").then(preparePart)
       .then(p=>{wings=p}).catch(error=>console.warn("Netherwing unavailable",error));
   };
   return render;
