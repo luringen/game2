@@ -5,6 +5,18 @@ export function installConsole(game, input, closeChat) {
   const status = panel.querySelector("output");
 
   const local = ["127.0.0.1","localhost","[::1]"].includes(location.hostname);
+  // The Windows panel also opens a loopback URL, but it shares live matches.
+  const shared = local && ["8735", "8736"].includes(location.port);
+  const islandHelp = "Choose Play 4 FFA, then use demon or chest on the ship or island.";
+  if (shared) {
+    form.hidden = true;
+    status.textContent = "You're on the live server. Open the local test server to use commands. " + islandHelp;
+    const openTests = document.createElement("button");
+    openTests.type = "button";
+    openTests.textContent = "Open local test server · 127.0.0.1:8734";
+    openTests.onclick = () => window.open("http://127.0.0.1:8734/", "_blank", "noopener,noreferrer");
+    form.after(openTests);
+  }
   let bots = null, god = false;
   const send = name => game.net.send({t:"console_command",command:name});
   game.flushConsole = () => {
@@ -23,7 +35,8 @@ export function installConsole(game, input, closeChat) {
     closeChat();
     game.consoleOpen = true;
     panel.showModal();
-    status.textContent = local ? "bot0 – bot3   ·   god   ·   end (test win)   ·   Campaign only: demon, chest" : "";
+    if (shared) return;
+    status.textContent = "bot0 – bot3   ·   god   ·   end (test win)   ·   4 FFA island: demon, chest";
     command.focus();
   }
 
@@ -46,13 +59,17 @@ export function installConsole(game, input, closeChat) {
     command.value = "";
     input.clear();
   });
-  panel.querySelector("button").addEventListener("click", () => panel.close());
+  panel.querySelector("header button").addEventListener("click", () => panel.close());
 
   form.addEventListener("submit", event => {
     event.preventDefault();
     const name = command.value.trim().toLowerCase();
     command.value = "";
-    if (!name) return;
+    if (!name || shared) return;
+    if ((name === "demon" || name === "chest") && (!game.port || game.mode === "model" || game.mode === "trial")) {
+      status.textContent = islandHelp;
+      return;
+    }
     if (game.online && game.net) {
       send(name);
     } else if (local && /^bot[0-3]$/.test(name)) {
@@ -62,7 +79,7 @@ export function installConsole(game, input, closeChat) {
       god = !god;
       status.textContent = "God mode on join: " + (god ? "ON" : "OFF");
     } else {
-      status.textContent = name==="end" ? "End requires an active match." : "Join a Campaign match first.";
+      status.textContent = name==="end" ? "End requires an active match." : "Join a game first.";
     }
   });
   game.consoleReply = msg => {

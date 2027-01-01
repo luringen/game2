@@ -18,6 +18,12 @@ Låt datorn vara vaken och ansluten till internet. Undvik stora uppladdningar un
 - **Pausa inloggning** blockerar nya gäst- och kontoinloggningar. Anslutna spelare kan fortsätta spela och återansluta till sin match. Klicka på **Öppna inloggning** för att släppa in nya spelare. Pausen gäller fram till nästa serverstart.
 - **Starta om** är tillgänglig när inga spelare eller matcher är aktiva. Servern kontrollerar detta igen efter bekräftelsen. Vid koduppdateringar ska du fortfarande stänga av först och sedan starta med genvägen.
 
+## Testa demonfasen
+
+Öppna [testservern på port 8734](http://127.0.0.1:8734/) och välj **Play 4 FFA**. När matchen har laddat och du är på skeppet eller ön trycker du på **§**, skriver `demon` och trycker på **Enter**. Stäng konsolen med **Esc**. Kommandot fungerar även under nedräkningen på skeppet. Det gäller inte i Model Map eller Practice Range.
+
+**Spela lokalt** öppnar onlinevärlden på port 8736. Tryck på **§** där och välj **Open local test server** för att öppna testservern i en ny flik. Om port 8734 inte svarar startar du `python -B server.py --local` i projektmappen. Testkommandon som påverkar matchen stänger av SR för den matchen.
+
 ## Redigera Model Map
 
 **Spela lokalt** öppnar den delade världen på port 8736. Välj **F6 → Open local editor** i Model Map eller öppna [redigeringskartan](http://127.0.0.1:8734/#model-editor) direkt. Den öppnas som gäst i den separata utvecklingsservern. Om port 8734 inte svarar startar du `python -B server.py --local` i projektmappen.
