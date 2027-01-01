@@ -55,10 +55,11 @@ for(const key of captains){
     assert.match(list[4].desc,/60% max HP.*80% less/);
     assert.match(list[2].desc,/40 damage.*1\.5s/);
     assert.match(list[3].desc,/3 spirits.*2 damage per punch.*10s/);
-    assert.match(list[1].desc,/8 damage per burst × 12.*3s.*stuns for 1s/);
+    assert.match(list[1].desc,/4 damage per punch × 12.*3s.*Range 160/);
+    assert.doesNotMatch(list[1].desc,/stun/i);
     assert.match(list[1].desc,/deflect.*No target needed/);
     assert.match(list[2].desc,/within 156/);
-    assert.match(list[5].desc,/full 630/);
+    assert.match(list[5].desc,/forward 630/);
     const melee=dockSkills(state(key,{fangReady:true,fangCd:1}));
     assert.equal(melee[0].name,"Jade Flurry");
     assert.equal(melee[1].name,"Jade Barrage");

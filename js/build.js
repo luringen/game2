@@ -21,7 +21,7 @@ export function values(key,slot,rank,level=1,hero){
     if(fixedUlt)parts.push(damage+" damage");
     else if(key==="monk"&&slot==="r")parts.push(combat.monk.spiritCount+" spirits · "+damage+" damage per punch · "+combat.monk.spiritDuration+"s");
     else if(key==="monk"&&slot==="s")parts.push("Heal "+combat.monk.heal*100+"% max HP");
-    else if(key==="monk"&&slot==="q")parts.push(damage+" damage per burst × "+combat.monk.punches);
+    else if(key==="monk"&&slot==="q")parts.push(damage+" damage per punch × "+combat.monk.punches);
     else if(slot==="r"&&key==="rift")parts.push(power[i]+" inner / "+combat.shipbreaker.outerDamage+" outer damage");
     else if(slot==="r"&&key==="king")parts.push(power[i]+" damage per bullet × 3 × 3");
     else if(slot==="r"&&hits)parts.push(power[i]+" damage × "+hits);

@@ -1,5 +1,6 @@
 """Pack rig/Dreadwake-Monk.glb after node rig/build.mjs, preserving its mixed frame rates."""
 import json
+import math
 import sys
 from pathlib import Path
 from pack_sovereign import OUT, Rig, animations, point
@@ -40,5 +41,31 @@ def pack(source):
     (OUT/"monk.json").write_text(json.dumps(data,separators=(",",":"))+"\n",encoding="utf-8",newline="\n")
 
 
+def add_punches(sources):
+    """Append the standalone Meshy takes without re-encoding the existing mesh."""
+    path=OUT/"monk.json"
+    data=json.loads(path.read_bytes())
+    skeleton=data["skeleton"]
+    names={"Boxing_Guard_Prep_Straight_Punch", "Punch_Combo"}
+    for source in sources:
+        rig=Monk(source)
+        rig.times={}
+        extra=animations(rig,offset_tolerance=.009)
+        name,=extra["clips"]
+        if (name not in names or rig.names!=list(data["anchors"])
+                or rig.parents!=skeleton["parents"]
+                or any(math.dist(a,b)>.009 for a,b in zip(extra["offsets"],skeleton["offsets"]))):
+            raise ValueError(f"Incompatible Monk take {source}")
+        names.remove(name)
+        skeleton["clips"][name]=extra["clips"][name]
+        skeleton["times"][name]=rig.times[name]
+    if names:
+        raise ValueError(f"Missing takes {names}")
+    path.write_text(json.dumps(data,separators=(",",":"))+"\n",encoding="utf-8",newline="\n")
+
+
 if __name__=="__main__":
-    pack(Path(sys.argv[1]))
+    if sys.argv[1]=="--punches":
+        add_punches(map(Path,sys.argv[2:]))
+    else:
+        pack(Path(sys.argv[1]))

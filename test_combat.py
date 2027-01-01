@@ -537,6 +537,20 @@ class Combat(unittest.TestCase):
             self.assertEqual(spirits["target"],pack[0]["id"])
             self.assertEqual([v["hp"] for v in pack],[106,120,120,120])
 
+    def test_monk_barrage_at_max_level_hits_crew_without_stunning(self):
+        self.play()
+        pack=self.ranged_lane("monk",15)
+        x,y=harbor.CENTER
+        self.port.move(self.a,(x-150,y))
+        self.a["a"]=0
+        with patch.object(self.sim,"npcs"):
+            self.sim.cast(self.a,"q",0,0)
+            for _ in range(60):
+                self.now+=.05
+                self.sim.tick(.05,self.now)
+                self.assertTrue(all(v.get("stun_end",0)<=self.now for v in pack))
+        self.assertEqual(sorted(120-v["hp"] for v in pack),[0,24,48,48])
+
     def test_monk_barrage_returns_crew_damage_to_source(self):
         self.play()
         pack=self.ranged_lane("monk",5)

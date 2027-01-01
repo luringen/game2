@@ -111,18 +111,8 @@ def priority(p,v):
 def stun(sim,v,act):
     if not v["hp"]:return
     now=sim.now
-    if act["slot"]=="q":
-        # Each landed punch refreshes one second from contact. Never bank
-        # unused time, release someone else's stun or bypass stun immunity.
-        duration=RULES["punchStun"]
-        if not combat.control(v,now,duration,chained=True):return
-        cap=duration+max(0,now-v.get("stun_start",now))
-        end=arcana.stop(v,now,duration,cap=cap)
-        if not v.get("npc"):
-            v["resolve_until"]=max(v.get("resolve_until",0),end+combat.TEMPO["grace"])
-    else:
-        duration=STUN[act["slot"]]
-        if combat.control(v,now,duration):arcana.stop(v,now,duration)
+    duration=STUN[act["slot"]]
+    if combat.control(v,now,duration):arcana.stop(v,now,duration)
 
 
 def path(sim,p,a,length):
@@ -236,7 +226,6 @@ def barrage(sim,p,act,age):
         options=(v for v in nearby(sim,p,act["length"]) if cos(angle(o,xy(v))-a)>=0 or dist(o,xy(v))<1)
         v=min(options,key=lambda t:(-cos(angle(o,xy(t))-a),priority(p,t)),default=None)
         if not v or not sim.hit(p,v,act["power"],"monk_q",a):continue
-        stun(sim,v,act)
         sim.barrage_bounces(p,v,act["power"])
         sim.emit("monkHit",id=p["id"],slot="q",seq=act["seq"],x=v["x"],y=v["y"],a=a,i=i)
 

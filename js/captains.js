@@ -499,7 +499,8 @@ function castShadow(c,canvas,size,lounge,lift,field,deck){
 const revisions={amora:"e67e8b60312d",moonclaw:"4e98128cf2a9",shadowform:"58c6f49eb265",siren:"cefd1e62d58e"};
 export function captainAsset(hero,file){
   const url=new URL("../img/"+file,import.meta.url);
-  if(revisions[hero])url.searchParams.set("v",revisions[hero]);
+  if(file==="monk.json")url.searchParams.set("v","d02b45349ae4");
+  else if(revisions[hero])url.searchParams.set("v",revisions[hero]);
   return url;
 }
 

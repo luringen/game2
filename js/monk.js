@@ -402,8 +402,10 @@ export function monkGround(c,g,view){
       }
     }else if(m.slot==="q"){
       const a=f.isPlayer?f.angle:m.a,hit=punchAt(age),u=clip(age/beat-hit);
-      const side=hit%2?1:-1,d=24+combat.kits.monk.q[2]*u*.69;
-      const off=side*(11-8*u),px=x+cos(a)*d-sin(a)*off,py=y+sin(a)*d+cos(a)*off-36;
+      // Let the jade pressure front cover the full reach of each strike.
+      const upper=hit%4===3,side=hit%2?1:-1,reach=combat.kits.monk.q[2];
+      const d=24+(reach-24)*(1-(1-u)**3),off=side*(11-8*u);
+      const px=x+cos(a)*d-sin(a)*off,py=y+sin(a)*d+cos(a)*off-36-(upper?u*21:0);
       sprite(6,px,py,28+10*u,5,side>0?blue:mint,(1-u)*1.25,a-side*.15);
       if(!g.calm)sprite(5,px,py,5+u*16,9+u*16,pale,(1-u)**2*.69,a);
     }else if(m.swing!=null){

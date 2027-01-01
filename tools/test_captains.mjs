@@ -708,7 +708,8 @@ for(const [hero,profile] of Object.entries(profiles)){
   }
   if(profile.monk){
     const {monkMoves}=await import("../js/monk-motion.js");
-    assert.equal(monkMoves.length,28);
+    assert.equal(monkMoves.length,30);
+    assert.equal(captainAsset(hero,model).searchParams.get("v"),createHash("sha256").update(source).digest("hex").slice(0,12));
     for(const harbor of [true,false]){
       const runner=key=>({look:{key},hero:{harbor},angle:Math.PI,x:0,y:0,isPlayer:true});
       const monk=runner("monk"),tempest=runner("jarl");
@@ -744,15 +745,18 @@ for(const [hero,profile] of Object.entries(profiles)){
         for(const p of tip.monk)assert.ok(Number.isFinite(p.x+p.y));
       }
     }
-    // Three alternating contacts per damage beat, even without a target.
+    // One contact per damage beat. Every fourth is a rising right uppercut.
     const {handCount,handTime}=await import("../js/monk-motion.js");
     const {combat:{monk:rules}}=await import("../js/combat-rules.js");
-    assert.equal(handCount,36);
+    assert.equal(handCount,12);
     assert.equal(handCount*handTime,rules.barrage);
     const sockets=(slot,t)=>move({monkCast:{at:0,slot}},t,0).tip.monk;
     for(let i=0;i<handCount;i++){
       const hands=sockets("q",i*handTime);
-      assert.ok(hands[i%2].x>30&&hands[1-i%2].x<20,"alternate the extended hand at every hit");
+      if(i%4===3){
+        const wind=sockets("q",i*handTime-.10);
+        assert.ok(hands[1].y<wind[1].y-18&&hands[1].x>12,"lift the rear fist from the guard");
+      }else assert.ok(hands[i%2].x>29&&hands[1-i%2].x<20,"alternate the extended hand at every hit");
     }
     const {combat:{fangCombo}}=await import("../js/combat-rules.js");
     for(let i=0;i<3;i++){
@@ -766,7 +770,8 @@ for(const [hero,profile] of Object.entries(profiles)){
       const t=i*handTime;
       const legs=move(running,t,0).tip.monk.slice(2,4);
       const hands=move({...running,monkCast:{at:0,slot:"q"}},t,0).tip.monk;
-      assert.ok(hands[i%2].x>26&&hands[1-i%2].x<20,"alternate while strafing");
+      if(i%4===3)assert.ok(hands[1].y<hands[0].y&&hands[1].x>12,"uppercut while strafing");
+      else assert.ok(hands[i%2].x>26&&hands[1-i%2].x<20,"alternate while strafing");
       for(let j=0;j<2;j++)assert.ok(Math.hypot(legs[j].x-hands[2+j].x,legs[j].y-hands[2+j].y)<.01,"preserve the stride");
     }
     // Every moving M1 contact, including the finisher, and the whole Q

@@ -42,19 +42,31 @@ class Monk(TestCase):
                     self.sim.cast(self.p,slot,0,50)
                     self.assertEqual(heroes.public(self.p,self.now)["cds"]["aqer".index(slot)],delay)
 
-    def test_twelve_hits_refresh_one_second_from_each_contact(self):
+    def test_twelve_punches_in_three_seconds_without_control(self):
+        for rank in range(1,5):
+            self.assertEqual(combat.stats("monk","q",rank)[::2],(4,160))
+        self.v.update(x=1260)
         self.cast("q")
         for i in range(12):
-            self.assertAlmostEqual(self.v["stun_end"]-self.now,1)
-            self.assertEqual(self.v["hp"],100-8*(i+1))
+            self.assertLessEqual(self.v.get("stun_end",0),self.now)
+            self.assertLessEqual(self.v.get("root",0),self.now)
+            self.assertTrue(monk.guarding(self.p,self.now))
+            self.assertEqual(self.v["hp"],100-4*(i+1))
             self.assertFalse(heroes.stationary(self.p,self.now))
             self.advance(5)
         self.assertEqual([m["i"] for m in self.hits()],list(range(12)))
         self.assertFalse(monk.active(self.p,self.now))
-        self.assertAlmostEqual(self.v["stun_end"]-self.now,.75)
-        self.advance(16)
-        self.assertLess(self.v["stun_end"],self.now)
-        self.assertAlmostEqual(combat.stun(self.hex,self.now,9)-self.now,1.5)
+        self.assertEqual(self.v["hp"],52)
+        self.assertFalse(monk.guarding(self.p,self.now))
+
+    def test_barrage_hits_wide_angles_but_not_behind_or_beyond_reach(self):
+        self.v.update(x=1261)
+        self.hex.update(x=1090,hp=100)
+        self.pearl.update(x=1120,y=1375,hp=100)
+        self.cast("q")
+        self.advance(5)
+        self.assertEqual((self.v["hp"],self.hex["hp"],self.pearl["hp"]),(100,100,92))
+        self.assertLessEqual(self.pearl.get("stun_end",0),self.now)
 
     def test_empty_barrage_reflects_from_every_side_until_last_frame(self):
         self.v.update(x=870)
@@ -134,17 +146,17 @@ class Monk(TestCase):
         asyncio.run(server.on_state(self.room,self.p,dict(x=1110,y=1220,a=pi,monkMove=True)))
         self.assertAlmostEqual(self.p["x"],1110)
         self.advance(3)
-        self.assertAlmostEqual(self.v["stun_end"]-self.now,.75)
-        self.assertEqual((self.v["hp"],self.hex["hp"]),(92,92))
+        self.assertLessEqual(self.v.get("stun_end",0),self.now)
+        self.assertEqual((self.v["hp"],self.hex["hp"]),(96,96))
         self.assertEqual(len(self.hits("monkCast")),1)
         self.assertAlmostEqual(self.hits()[-1]["a"],pi)
         combat.stun(self.p,self.now,.5)
         self.advance(15)
         self.assertFalse(monk.active(self.p,self.now))
-        self.assertAlmostEqual(self.hex["stun_end"]-self.now,.25)
+        self.assertLessEqual(self.hex.get("stun_end",0),self.now)
 
     def test_misses_are_spent_and_kill_does_not_cancel(self):
-        self.v.update(x=1180,hp=8)
+        self.v.update(x=1261,hp=4)
         self.cast("q")
         self.advance(9)
         self.assertFalse(self.hits())
@@ -153,7 +165,7 @@ class Monk(TestCase):
         self.assertEqual(self.v["hp"],0)
         self.hex.update(x=1145,hp=80)
         self.advance(5)
-        self.assertEqual(self.hex["hp"],72)
+        self.assertEqual(self.hex["hp"],76)
         self.assertEqual([m["i"] for m in self.hits()],[2,3])
 
     def test_melee_flurry_and_wave_share_bloodfang_cadence(self):
@@ -295,10 +307,10 @@ class Monk(TestCase):
         self.assertEqual(monk.active(self.p,self.now),"q")
         self.advance(5)
         self.assertEqual(monk.public(self.p,self.now)["monkSpirits"]["target"],self.v["id"])
-        self.assertEqual(self.v["hp"],84)
+        self.assertEqual(self.v["hp"],92)
         self.p["alive"]=False
         self.advance(20)
-        self.assertEqual(self.v["hp"],84)
+        self.assertEqual(self.v["hp"],92)
         self.assertNotIn("monkSpirits",monk.public(self.p,self.now))
 
     def test_thunderkick_reaches_as_far_as_bloodfang(self):
@@ -321,8 +333,8 @@ class Monk(TestCase):
         self.assertAlmostEqual(self.v["stun_end"]-self.now,1.5)
         self.advance(30)
         self.cast("q")
-        self.assertAlmostEqual(self.v["stun_end"]-self.now,1)
-        self.assertEqual(self.v["hp"],70)
+        self.assertLessEqual(self.v["stun_end"],self.now+1e-6)
+        self.assertEqual(self.v["hp"],74)
 
     def test_breaker_kick_stops_before_wall_and_stuns_only_in_front(self):
         self.hex.update(x=1130,hp=100)

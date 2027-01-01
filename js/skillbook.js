@@ -18,7 +18,7 @@ export const arsenal = {
     ["Rift Needle","Pierce a line. Each successive target takes 50% more damage.",5,"pierce"],
     ["Gravity Rift","Hold R and drag. After 0.6s the rift pulls to its midpoint, then erupts.",25,"vortex"]],
   "monk":[
-    ["Jade Barrage","Punch rapidly for 3s and deflect incoming attacks back at their source. No target needed. Move and aim freely. Each direct hit stuns for 1s.",14,"barrage"],
+    ["Jade Barrage","Punch in a wide arc for 3s and deflect incoming attacks back at their source. No target needed. Move and aim freely.",14,"barrage"],
     ["Thunderkick","Leap up to 675 into a spinning kick. Stun enemies within 156 of the landing for 1.5s.",11,"kick"],
     ["Spirit Trinity","Summon three orbiting spirits instantly. Hit an enemy to send them into battle for 10s. They leap to another nearby enemy if their target dies.",45,"trinity"],
     ["Sweeping Kick","Slide forward 630 units or until blocked. Sweep enemies in front for 8 damage and stun for 0.7s.",9,"kick"]],

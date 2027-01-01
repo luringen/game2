@@ -4,9 +4,9 @@ import {combat} from "./combat-rules.js";
 import {movement} from "./movement.js";
 
 const rules=combat.monk;
-// Three alternating punches per damage beat. Share the animation clock
-// with the glove trails and sound, even when there is no combat target.
-export const handCount=rules.punches*3,handTime=rules.barrage/handCount;
+// Each contact, glove trail and swing sound follows one server damage beat.
+export const handCount=rules.punches,handTime=rules.barrage/handCount;
+const straight="Boxing_Guard_Prep_Straight_Punch",combo="Punch_Combo";
 export const punchAt=age=>Math.max(0,Math.min(handCount-1,Math.floor((age+1e-7)/handTime)));
 
 const clipNames={q:"Monk_M2_EightfoldBarrage",e:"Monk_E_Thunderkick",s:"Monk_Q_Tranquility",
@@ -17,7 +17,7 @@ previews.Monk_M1_JadePalm_R={slot:"a",left:false};
 export const monkMoves=["Monk_Guard","Monk_M1_JadePalm_L","Monk_M1_JadePalm_R",...Object.values(clipNames),
   "Walking","Running","Run_03","Run_Jump_and_Roll","Basic_Jump","Boxing_Guard_Step_Knee_Strike",
   "Boxing_Practice","Flying_Fist_Kick","Lunge_Roundhouse_Kick","Lunge_Roundhouse_Kick_inplace",
-  "Lunge_Spin_Kick","One_Arm_Handstand","Punch_Combo_1","Right_Uppercut_from_Guard",
+  "Lunge_Spin_Kick","One_Arm_Handstand",straight,combo,"Punch_Combo_1","Right_Uppercut_from_Guard",
   "Roundhouse_Kick","Sweep_Kick","Sweeping_Kick","Wall_Flip"];
 const ease=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
 
@@ -48,13 +48,35 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
   world.scratch=bind.map(()=>[0,0,0]);
   // The Jade Storm Guardian takes are sampled at the exported 30 Hz.
   // Keep the non-uniform seated pose and summoning seal.
-  for(const name of ["Boxing_Practice","Punch_Combo_1","Lunge_Spin_Kick","Sweeping_Kick",
+  for(const name of [straight,combo,"Boxing_Practice","Punch_Combo_1","Lunge_Spin_Kick","Sweeping_Kick",
       "Walking","Run_03","Run_Jump_and_Roll","Wall_Flip",clipNames.s,clipNames.r]){
     const take=decode(clips[name],count);
     bank[name]=name==="Walking"||name==="Run_03"?closeLoop(take):take;
   }
   const key=(name,frame,w=1)=>sample(local,bank[name],frame/(bank[name].length-1),w,false);
   const punch="Punch_Combo_1";
+  // Rest-relative rotations use the same captain axes for every bone.
+  // Reflect the authored cross about X once, swapping the matching limbs.
+  const mirror=names.map(n=>id[n.replace(/^(Left|Right)/,side=>side==="Left"?"Right":"Left")]);
+  bank.jab=bank[straight].slice(48,77).map(({root,rot})=>{
+    const dst=new Float32Array(rot.length);
+    for(let i=0;i<count;i++){
+      const j=mirror[i]*4;
+      dst[4*i]=rot[j];dst[4*i+1]=-rot[j+1];dst[4*i+2]=-rot[j+2];dst[4*i+3]=rot[j+3];
+    }
+    return {root:[-root[0],root[1],root[2]],rot:dst};
+  });
+  // Frame 57 is the extended straight. On every fourth Q contact, bring
+  // the rear fist up through the guard with the combo's rising uppercut.
+  function strikeKey(i,phase,weight){
+    if(i%4===3){
+      key(combo,39.5+phase*(phase<0?6:14),weight);
+    }else{
+      const k=phase*(phase<0?8:18);
+      if(i%2)key(straight,57+k,weight);
+      else key("jab",9+k,weight);
+    }
+  }
   // Overlay the authored punches on the existing walk/run cycle. Convert the
   // shoulder orientations into the moving ribcage's frame before restoring
   // the gait so the fists keep their aim even on a backwards stride.
@@ -109,31 +131,29 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
         // Continue the committed finisher, including a running third punch.
         if(linked&&age<.095){
           const follow=Math.max(0,age+cast.followThrough);
-          if(cast.followPunch)key(punch,33+follow*37,ease((.16-follow)/.12));
+          if(cast.followPunch)strikeKey(2,follow/handTime,ease((.16-follow)/.12));
           else key("Sweeping_Kick",40+follow*62,ease((.2-follow)/.12));
         }
         if(finisher)key("Sweeping_Kick",20+20*ease(age/wind)+Math.max(0,tail)*62,weight);
         else{
           const lead=mobile?Math.min(.10,wind):wind;
-          key(punch,19+7*cast.swing+(tail<0?-5*ease(-tail/lead):tail*37),weight);
+          strikeKey(cast.swing,tail<0?-ease(-tail/lead):tail/handTime,weight);
         }
         return linked&&age<.095?1:weight;
       }
       const weight=ease((age+.016)/.054)*ease((.32-age)/.125);
-      key(punch,(cast.left?19:26)+Math.min(5,(age-.042)*52),weight);
+      strikeKey(cast.left?0:1,Math.min(1,(age-.042)/(age<.042?.06:handTime)),weight);
       return weight;
     }
     if(slot==="q"){
       if(age>=rules.barrage)return 0;
-      // The four maximal fist extensions in Punch_Combo_1 are frames
-      // 19, 26, 33 and 40. Crossfade through the guard between groups.
-      // The first hit is immediate. Ease into its contact key when entering
-      // from another pose, then catch the shared glove clock by hit two.
-      const entry=cast.entry||0;
-      const hit=age<handTime?(Math.max(0,age-entry)/(handTime-entry)):age/handTime;
-      const part=hit%4,weight=(entry?ease(age/entry):1)*ease((rules.barrage-age)/.085);
-      key(punch,19+7*part,weight);
-      if(part>3&&hit<handCount-1)key(punch,12+7*(part-3),ease((part-3.12)/.74));
+      // Strike immediately, then overlap the recovery of each fist with
+      // the windup of the opposite one without resetting the running cycle.
+      const entry=cast.entry||0,i=punchAt(age);
+      const u=i?age/handTime-i:Math.max(0,age-entry)/(handTime-entry);
+      const weight=(entry?ease(age/entry):1)*ease((rules.barrage-age)/.12);
+      strikeKey(i,u,weight);
+      if(i+1<handCount)strikeKey(i+1,u-1,ease((u-.15)/.63));
       return weight;
     }
     if(slot==="move"){
@@ -240,7 +260,10 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
       turn(local.rot[id.Spine],0,-lean*supportWeight,0);
     }
     if(grounded){
-      const lock=Math.max(ease(gait/.28),1-ease(age/.09));
+      // Keep the planted stance as we alternate mirrored punches. Only the
+      // stationary kick borrows the full lower-body motion from the clip.
+      const lock=!mobile&&cast.swing===combat.fangCombo.hits-1?
+        Math.max(ease(gait/.28),1-ease(age/.09)):1;
       power=groundedAttack(cast,age,lock,mobile);
       if(!mobile&&cast.swing===combat.fangCombo.hits-1)supportWeight*=1-power;
     }
