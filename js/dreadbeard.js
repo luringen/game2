@@ -1,10 +1,10 @@
-import {link} from "./captain-pass.js";
+import {linkAsync} from "./captain-pass.js";
 
 // One instanced draw on the live knuckles (and the old gunner’s shoulders).
 // Sample after posing. Test against the skin without ever
 // writing the wisps into the silhouette/depth attachment.
-export function shadowFlames(gl,focused=false){
-  const program=link(gl,`#version 300 es
+export async function shadowFlames(gl,focused=false){
+  const program=await linkAsync(gl,`#version 300 es
 uniform vec3 sockets[${focused?2:4}];
 uniform vec3 clock;
 out vec2 p;

@@ -203,8 +203,9 @@ export function outlineWidth(span){
   return Math.max(.00125,Math.min(.006,1.59/Math.max(1,span)));
 }
 
-export function portraitPass(gl,size,program,bloom=0,fire=false){
-  const resolve=link(gl,screenVertex,screenFragment(fire));
+export const preparePortrait=(gl,fire=false)=>linkAsync(gl,screenVertex,screenFragment(fire));
+
+export function portraitPass(gl,size,program,resolve,bloom=0,fire=false){
   gl.useProgram(resolve);
   gl.uniform1i(gl.getUniformLocation(resolve,"depths"),1);
   const enchantment=gl.getUniformLocation(resolve,"bloom");
@@ -230,7 +231,8 @@ export function portraitPass(gl,size,program,bloom=0,fire=false){
     gl.framebufferTexture2D(gl.FRAMEBUFFER,point,gl.TEXTURE_2D,tex,0);
     return tex;
   }
-  const hdr=(bloom||fire)&&gl.getExtension("EXT_color_buffer_float");
+  const floating=gl.getExtension("EXT_color_buffer_float");
+  const hdr=(bloom||fire)&&floating;
   let color=attachment(hdr?gl.RGBA16F:gl.RGBA8,gl.COLOR_ATTACHMENT0,gl.LINEAR);
   let wide=!!hdr;
   const depth=attachment(gl.DEPTH_COMPONENT24,gl.DEPTH_ATTACHMENT,gl.NEAREST);
@@ -242,7 +244,7 @@ export function portraitPass(gl,size,program,bloom=0,fire=false){
       gl.bindFramebuffer(gl.FRAMEBUFFER,buffer);
       if(enchanted&&!wide){
         wide=true;
-        if(gl.getExtension("EXT_color_buffer_float")){
+        if(floating){
           const previous=color;
           color=attachment(gl.RGBA16F,gl.COLOR_ATTACHMENT0,gl.LINEAR);
           gl.deleteTexture(previous);

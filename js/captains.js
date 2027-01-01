@@ -23,7 +23,8 @@ import {bloodfangMaterial} from "./bloodfang-material.js";
 import {shapeHammer} from "./warhammer.js";
 import {inkGlow} from "./warlord.js";
 import {showSwordSockets} from "./titan.js";
-import {linkAsync,portraitPass} from "./captain-pass.js";
+import {textureSource} from "./pbr-materials.js";
+import {linkAsync,preparePortrait,portraitPass} from "./captain-pass.js";
 import {contact} from "./model-art.js";
 import {legends} from "./legends.js";
 import {rangerRig} from "./relic-motion.js";
@@ -507,24 +508,48 @@ export function captainAsset(hero,file){
 export async function makeCaptain(hero,game){
   const profile=legends[hero]?{legend:legends[hero],locomotion:"ground"}:profiles[hero],ghost=profile.locomotion==="ground";
   const asset=file=>captainAsset(hero,file);
-  const loadPart=async name=>(await fetch(asset(name+".json"))).json();
+  const signal=game.signal;
+  const loadPart=async name=>(await fetch(asset(name+".json"),{signal})).json();
   const [data,blades,crescent]=await Promise.all([
     loadPart(profile.asset??hero),profile.dualBlades?loadPart("emberfang"):null,
     // The supplied axe is integral to the body. Only the projectile needs
     // the original crescent, rendered once from the former weapon pass.
-    profile.colossus?fetch(asset("wick-crescent.png")).then(r=>r.blob()).then(b=>createImageBitmap(b)):null
+    profile.colossus&&!game.previewWorker?fetch(asset("wick-crescent.png")).then(r=>r.blob()).then(b=>createImageBitmap(b)):null
   ]);
+  signal?.throwIfAborted();
   if(blades)data.parts.push(blades);
   if(profile.fortune)data.parts.push({name:"amora-skirt",maps:{color:"amora-skirt.webp"}});
   const canvas=game.previewWorker?new OffscreenCanvas(512,512):document.createElement("canvas");
   canvas.width=canvas.height=512;
   const gl=canvas.getContext("webgl2",{antialias:false,alpha:true});
   if(!gl)throw Error("WebGL2 unavailable");
+  if(signal){
+    const extension=gl.getExtension("WEBGL_lose_context");
+    signal.addEventListener("abort",()=>extension?.loseContext(),{once:true});
+  }
+  // Start the preview downloads while the driver's shader jobs are running.
+  const filesFor=part=>part.maps?[part.maps.color,part.maps.normal,part.maps.metal].filter(Boolean):[part.name+".png"];
+  const bitmaps=new Map();
+  if(game.previewWorker)for(const part of data.parts)for(const name of filesFor(part)){
+    if(!bitmaps.has(name))bitmaps.set(name,textureSource(asset(name),signal));
+  }
   const skin8=!!data.parts[0].skin8;
   const large=skin8||profile.monk||profile.warlord||profile.rogue||profile.mage;
   const dark=profile.pistol||profile.shadow;
-  const program=await linkAsync(gl,vertex(large,profile.casting,profile.colossus,profile.shadow,skin8,profile.fortune,profile.legend),
+  const body=linkAsync(gl,vertex(large,profile.casting,profile.colossus,profile.shadow,skin8,profile.fortune,profile.legend),
     fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow,profile.legend,profile.fortune,profile.moonclaw,profile.rogue));
+  // Compile only the selected rig's effects, concurrently with its main pass.
+  const [resolve,program,current,mist,orb,fire,aura,enchant]=await Promise.all([
+    preparePortrait(gl,profile.casting),body,
+    hero==="tempest"?stormCurrent(gl,body,data.anchors):null,
+    dark?shadowFlames(gl,profile.shadow):null,
+    dark?makeMatterOrb(gl):null,
+    profile.casting?fireGauntlets(gl,body,data.anchors):null,
+    profile.rogue?ascended(gl,data.anchors):null,
+    profile.warlord?hammerCharge(gl,data.anchors):null,
+    ...bitmaps.values()
+  ]);
+  signal?.throwIfAborted();
   // Share the skinning palette with the hammer ribbons. The largest rig
   // fits in one 9.94 KiB block even at WebGL2's minimum limit.
   const palette=large?gl.createBuffer():null;
@@ -533,32 +558,26 @@ export async function makeCaptain(hero,game){
     gl.bindBufferBase(gl.UNIFORM_BUFFER,0,palette);
     gl.bufferData(gl.UNIFORM_BUFFER,(skin8?159:130)*64,gl.DYNAMIC_DRAW);
   }
-  const pass=portraitPass(gl,canvas.width,program,hero==="tempest"?2:profile.rogue?1:0,profile.casting);
-  const current=hero==="tempest"?stormCurrent(gl,program,data.anchors):null;
-  const mist=dark?shadowFlames(gl,profile.shadow):null;
-  const orb=dark?makeMatterOrb(gl):null;
+  const pass=portraitPass(gl,canvas.width,program,resolve,hero==="tempest"?2:profile.rogue?1:0,profile.casting);
   const aniso=gl.getExtension("EXT_texture_filter_anisotropic");
   const taps=aniso?Math.min(4,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):0;
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
   const maps=new Map();
-  let surface;
+  let surface,mapBytes=0;
   async function preparePart(part){
-    const files=part.maps?[part.maps.color,part.maps.normal,part.maps.metal].filter(Boolean):[part.name+".png"];
+    const files=filesFor(part);
     const textures=await Promise.all(files.map(file=>{
       if(!maps.has(file))maps.set(file,upload(file));
       return maps.get(file);
     }));
     async function upload(file){
-      let img;
-      if(game.previewWorker){
-        const response=await fetch(asset(file));
-        img=await createImageBitmap(await response.blob(),{premultiplyAlpha:"none"});
-      }else{
-        img=new Image();img.src=asset(file);await img.decode();
-      }
+      const img=await (bitmaps.get(file)??textureSource(asset(file),signal));
+      mapBytes+=Math.ceil(img.width*img.height*4*4/3);
       const texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
-      if(game.previewWorker)img.close();
+      const levels=1+Math.floor(Math.log2(Math.max(img.width,img.height)));
+      gl.texStorage2D(gl.TEXTURE_2D,levels,gl.RGBA8,img.width,img.height);
+      gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,img);
+      img.close();
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
       if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,taps);
@@ -587,9 +606,8 @@ export async function makeCaptain(hero,game){
     return {vao,textures,count:index.length/(part.index32?4:2),indexType:part.index32?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,instances:part.instances,weapon:part.name.endsWith("-weapon")};
   }
   const parts=await Promise.all(data.parts.map(preparePart));
+  bitmaps.clear();
 
-  const fire=profile.casting?fireGauntlets(gl,program,data.anchors):null;
-  const aura=profile.rogue?ascended(gl,data.anchors):null;
   gl.useProgram(program);
   const move=profile.legend?rangerRig(data.anchors,data.skeleton):rigFor(data.anchors,profile,data.skeleton);
   const cloak=profile.legend&&gl.getUniformLocation(program,"cloak");
@@ -605,7 +623,6 @@ export async function makeCaptain(hero,game){
   const inlay=profile.legend||profile.moonclaw?makeInlay(gl,program,hero,asset,
     wolf=>makeSkinFX(gl,program,data.anchors,wolf)):null;
   const ink=gl.getUniformLocation(program,"inkCharge");
-  const enchant=profile.warlord?hammerCharge(gl,data.anchors):null;
   const shadowform=gl.getUniformLocation(program,"shadowform");
   const mantle=profile.shadow?gl.getUniformLocation(program,"mantle"):null;
   const surge=dark?gl.getUniformLocation(program,"surge"):null;
@@ -638,8 +655,10 @@ export async function makeCaptain(hero,game){
   const trainingFrames=new WeakMap();
   let pack;
   let replacement,suncoil;
-  canvas.addEventListener("webglcontextlost",e=>e.preventDefault());
-  canvas.addEventListener("webglcontextrestored",async()=>{replacement=await makeCaptain(hero,game)});
+  canvas.addEventListener("webglcontextlost",e=>{if(!signal?.aborted)e.preventDefault()});
+  canvas.addEventListener("webglcontextrestored",async()=>{
+    if(!signal?.aborted)replacement=await makeCaptain(hero,game);
+  });
   function render(c,f,t,sky,flash){
     if(replacement)return replacement(c,f,t,sky,flash);
     const heading=hero==="tempest"||hero==="shadowgem"||profile.rogue||profile.casting||profile.colossus||profile.fortune||profile.water||profile.shadow?f.archonFacing:undefined;
@@ -861,5 +880,6 @@ export async function makeCaptain(hero,game){
     if(cloak&&skin==="netherwing")return capeLoad??=loadPart("midnight-cape").then(preparePart)
       .then(p=>{cape=p}).catch(error=>console.warn("Netherwing unavailable",error));
   };
+  render.mapBytes=mapBytes;
   return render;
 }

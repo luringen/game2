@@ -1,4 +1,4 @@
-import {link} from "./captain-pass.js";
+import {linkAsync} from "./captain-pass.js";
 import {headZ,headWidth,headDepth,headHeight,neck} from "./warhammer.js";
 
 // Two histories per fighter, each with sixteen heel/tip pairs in camera
@@ -49,10 +49,10 @@ export function sampleEdges(history,f,m,a,t){
   return path.count>1?path:null;
 }
 
-export function hammerCharge(gl,anchors){
+export async function hammerCharge(gl,anchors){
   const names=Object.keys(anchors),bodyJoints=names.length;
   const bone=name=>"joints["+names.indexOf(name)+"]*vec4("+anchors[name].join(",")+",1.)";
-  const program=link(gl,`#version 300 es
+  const program=await linkAsync(gl,`#version 300 es
 layout(std140) uniform Warrior { mat4 joints[130]; };
 uniform vec2 view;
 uniform vec2 charge;

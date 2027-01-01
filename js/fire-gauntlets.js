@@ -1,4 +1,4 @@
-import {link} from "./captain-pass.js";
+import {linkAsync} from "./captain-pass.js";
 import {noiseTile} from "./ascended.js";
 
 // The Ember Sentinel atlas has narrow ochre seams and a much wider painted
@@ -227,8 +227,9 @@ export function trackHands(track,points,t,actor){
   track.at=t;track.x=x;track.y=y;
 }
 
-export function fireGauntlets(gl,body,anchors){
-  const program=link(gl,vertex,fragment),tile=noiseTile(gl);
+export async function fireGauntlets(gl,bodyReady,anchors){
+  const [program,body]=await Promise.all([linkAsync(gl,vertex,fragment),bodyReady]);
+  const tile=noiseTile(gl);
   const project=handSockets(anchors),trails=new WeakMap();
   const names=Object.keys(anchors);
   const [grips,history,time,gain,wind,layer]=["grips[0]","history[0]","time","gain","wind","layer"].map(k=>gl.getUniformLocation(program,k));

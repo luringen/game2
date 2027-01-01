@@ -9,10 +9,20 @@ export function multiply(out,left,right){
 }
 
 export function turn(q,yaw,pitch,roll){
-  const y=yaw*.5,p=pitch*.5,r=roll*.5;
-  multiply(q,[0,Math.sin(r),0,Math.cos(r)],q);
-  multiply(q,[Math.sin(p),0,0,Math.cos(p)],q);
-  multiply(q,[0,0,Math.sin(y),Math.cos(y)],q);
+  // Pre-multiply in the authored Y, X, Z order, without allocating three
+  // temporary quaternion arrays per joint. Keep each write for float rigs.
+  if(roll){
+    const s=Math.sin(roll*.5),c=Math.cos(roll*.5),x=q[0],y=q[1];
+    q[0]=s*q[2]+c*x;q[1]=s*q[3]+c*y;q[2]=c*q[2]-s*x;q[3]=c*q[3]-s*y;
+  }
+  if(pitch){
+    const s=Math.sin(pitch*.5),c=Math.cos(pitch*.5),x=q[0],y=q[1];
+    q[0]=s*q[3]+c*x;q[1]=c*y-s*q[2];q[2]=c*q[2]+s*y;q[3]=c*q[3]-s*x;
+  }
+  if(yaw){
+    const s=Math.sin(yaw*.5),c=Math.cos(yaw*.5),x=q[0],z=q[2];
+    q[0]=c*x-s*q[1];q[1]=c*q[1]+s*x;q[2]=s*q[3]+c*z;q[3]=c*q[3]-s*z;
+  }
 }
 
 export function rotate(q,v,out=[]){
@@ -79,7 +89,7 @@ export function blend(q,r,w){
   if(w<=0)return;
   const u=q[0]*r[0]+q[1]*r[1]+q[2]*r[2]+q[3]*r[3]<0?-w:w;
   for(let i=0;i<4;i++)q[i]=q[i]*(1-w)+r[i]*u;
-  const inv=1/Math.hypot(...q);
+  const inv=1/Math.hypot(q[0],q[1],q[2],q[3]);
   for(let i=0;i<4;i++)q[i]*=inv;
 }
 
@@ -120,15 +130,27 @@ export function bodyLayers(id,parents){
 // Apply the original bind-relative rotations in parent order. The same
 // FK path is used to check raw Meshy keys against the GLB off-line.
 export function worldPose(local,parents,offsets,out,first=0,end=parents.length){
+  // Opt in only for rigs whose positions never escape. Some others keep
+  // a socket from the preceding strike, or lend pos entries to an IK solver.
+  const positions=out.scratch;
   for(let i=first;i<end;i++){
-    const parent=parents[i],q=out.rot[i];
+    const parent=parents[i],q=out.rot[i],p=out.pos[i]=positions?.[i]??[0,0,0];
     if(parent<0){
-      out.pos[i]=local.root.slice();
+      for(let j=0;j<3;j++)p[j]=local.root[j];
       for(let j=0;j<4;j++)q[j]=local.rot[i][j];
     }else{
-      multiply(q,out.rot[parent],local.rot[i]);
-      out.pos[i]=rotate(out.rot[parent],offsets[i],out.scratch?.[i]);
-      for(let j=0;j<3;j++)out.pos[i][j]+=out.pos[parent][j];
+      // Fuse parent rotation and translation here. The generic helpers
+      // also accept typed clips and temporary IK vectors of varying shapes.
+      const prev=out.rot[parent],r=local.rot[i],v=offsets[i],base=out.pos[parent];
+      const x=prev[0],y=prev[1],z=prev[2],w=prev[3];
+      const a=r[0],b=r[1],c=r[2],d=r[3];
+      q[0]=w*a+x*d+y*c-z*b;q[1]=w*b+y*d+z*a-x*c;
+      q[2]=w*c+z*d+x*b-y*a;q[3]=w*d-x*a-y*b-z*c;
+      const vx=v[0],vy=v[1],vz=v[2];
+      const u=2*(y*vz-z*vy),s=2*(z*vx-x*vz),t=2*(x*vy-y*vx);
+      p[0]=vx+w*u+y*t-z*s+base[0];
+      p[1]=vy+w*s+z*u-x*t+base[1];
+      p[2]=vz+w*t+x*s-y*u+base[2];
     }
   }
 }

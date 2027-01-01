@@ -1,4 +1,4 @@
-import {link} from "./captain-pass.js";
+import {linkAsync} from "./captain-pass.js";
 
 // One batch of depth-tested swept strips. Start, end and quadratic bend are
 // in the same camera basis as the skinned mesh, including depth. Both forks
@@ -88,8 +88,9 @@ const add=(a,x,y,z)=>[a[0]+x,a[1]+y,a[2]+z];
 const none=[0,0,0];
 const capacity=112, stride=16;
 
-export function stormCurrent(gl,body,anchors){
-  const program=link(gl,vertex,fragment),time=gl.getUniformLocation(program,"time");
+export async function stormCurrent(gl,bodyReady,anchors){
+  const [program,body]=await Promise.all([linkAsync(gl,vertex,fragment),bodyReady]);
+  const time=gl.getUniformLocation(program,"time");
   const vao=gl.createVertexArray(),buffer=gl.createBuffer();
   const data=new Float32Array(stride*capacity);
   const keys=Object.keys(anchors);

@@ -2,12 +2,12 @@ import {linkAsync} from "./captain-pass.js";
 import {vertex} from "./quay-shaders.js";
 import {RISE} from "./quay-geometry.js";
 import {shipFragment,teakFragment,seaFragment,displayFragment} from "./ship-shaders.js";
-import {bakeProbe,bakeLocal} from "./pbr-light.js";
+import {bakeProbe,bakeLocal,prepareProbe} from "./pbr-light.js";
 import {bindKit,addProps,shipBatches} from "./ship-materials.js";
 import {matchDeck} from "./lobby-plan.js";
 import {makeBattery} from "./ship-battery.js";
-import {makeBloom} from "./ship-bloom.js";
-import {makeSparks} from "./ship-sparks.js";
+import {makeBloom,prepareBloom} from "./ship-bloom.js";
+import {makeSparks,prepareSparks} from "./ship-sparks.js";
 
 const dark=[0,0,0];
 function pipeline(gl,fragment,exposure,program){
@@ -57,14 +57,17 @@ function pipeline(gl,fragment,exposure,program){
 
 export async function prepareShipPass(gl){
   const sources=[shipFragment,teakFragment,seaFragment,displayFragment];
-  const programs=await Promise.all(sources.map(fs=>linkAsync(gl,vertex,fs)));
+  const [programs,bloom,probe,sparks]=await Promise.all([
+    Promise.all(sources.map(fs=>linkAsync(gl,vertex,fs))),
+    prepareBloom(gl),prepareProbe(gl),prepareSparks(gl)
+  ]);
   return kit=>{
     const passes=sources.map((fs,i)=>pipeline(gl,fs,kit.exposure,programs[i]));
-    return makeShipPass(gl,kit,...passes);
+    return makeShipPass(gl,kit,{bloom,probe,sparks},...passes);
   };
 }
 
-function makeShipPass(gl,kit,solid,deck,sea,display){
+function makeShipPass(gl,kit,programs,solid,deck,sea,display){
   const {setMaps,finishes,prepareTeak}=bindKit(gl,kit);
   const lobbyGuns=kit.gun&&makeBattery(gl,kit.gun,RISE);
   const matchGuns=kit.matchGun&&makeBattery(gl,kit.matchGun,RISE,matchDeck.battery);
@@ -72,8 +75,8 @@ function makeShipPass(gl,kit,solid,deck,sea,display){
   gl.activeTexture(gl.TEXTURE2);
   const harbor=gl.getParameter(gl.TEXTURE_BINDING_2D);
   gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,harbor);
-  const {lut,saved}=bakeProbe(gl);
-  const bloom=makeBloom(gl);
+  const {lut,saved}=bakeProbe(gl,programs.probe);
+  const bloom=makeBloom(gl,programs.bloom);
   // Only the lounge inlay atlas needs this sampler. Leave the shared
   // texture's original sampling state intact for the match deck.
   const cloth=gl.createSampler();
@@ -81,7 +84,7 @@ function makeShipPass(gl,kit,solid,deck,sea,display){
   const aniso=gl.getExtension("EXT_texture_filter_anisotropic");
   if(aniso)gl.samplerParameterf(cloth,aniso.TEXTURE_MAX_ANISOTROPY_EXT,
     Math.min(4,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-  const sparks=makeSparks(gl);
+  const sparks=makeSparks(gl,programs.sparks);
   if(gl.getError()!==gl.NO_ERROR)throw Error("Ship PBR texture or probe upload failed");
   let shadows,batches,battery,duel;
   return {

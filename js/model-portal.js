@@ -1,5 +1,5 @@
 import {surfaceNoise,portalTide} from "./lounge-shaders.js";
-import {link} from "./captain-pass.js";
+import {linkAsync} from "./captain-pass.js";
 import {radianceCodec} from "./pbr-shading.js";
 import {assets,portalAssets} from "./model-materials.js";
 
@@ -157,8 +157,10 @@ void main(){
   color=vec4(encodeLight(paint.rgb),paint.a);
 }`;
 
-export function portalPass(gl,terrain){
-  const program=link(gl,vertex,fragment),vao=gl.createVertexArray();
+export const preparePortal=gl=>linkAsync(gl,vertex,fragment);
+
+export function portalPass(gl,terrain,program){
+  const vao=gl.createVertexArray();
   const view=gl.getUniformLocation(program,"view"),clock=gl.getUniformLocation(program,"time");
   gl.useProgram(program);
   portalAssets.forEach((name,i)=>gl.uniform1i(gl.getUniformLocation(program,name),assets.length+i));

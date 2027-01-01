@@ -674,6 +674,9 @@ async function playSelected(){
   picker.inert=true;
   setStatus("Loading game…",true);
   showcase.warmSelected();
+  // Start the same cached world job while the shutters are closing.
+  // enterDeck still awaits it before sending the join.
+  if(!changing)game.prepareWorld();
   try{
     if(calmInput.checked)await enterDeck();
     else await shutters(document.body,enterDeck);

@@ -8,6 +8,7 @@ import {tempestForm,formCooldown} from "./tempest-forms.js";
 import {stormRenderer} from "./graphics.js";
 import {portHud} from "./harbor.js";
 import {phaseHud} from "./harbor-match.js";
+import {paintTint} from "./skill-tints.js";
 import {sovereigns,sovereign} from "./sovereign-colors.js";
 import {vertical,cooldownSweep} from "./hud-paint.js";
 import {captainHud,muster,plaque,cutCorners} from "./nautical-hud.js";
@@ -291,50 +292,32 @@ for(const key of [...Object.keys(combat.variants),"siren","shadowgem","monk"]){
   image.src=new URL(key==="monk"?"../img/monk-icons.png":"../img/hud/"+key+".png",import.meta.url);
   extraSheets.set(key,image);
 }
-export const skillSheetReady=Promise.allSettled([sheet,...extraSheets.values()].map(image=>image.decode()));
-// Remap only Dreadbeard's original painted tiles once, including the
-// touch controls and the character picker. Leave the shared atlas intact.
-let voidTiles;
-function kingTiles(row,w,h){
-  if(voidTiles)return voidTiles;
-  const tiles=document.createElement("canvas");
-  tiles.width=sheet.naturalWidth;tiles.height=h;
-  const pen=tiles.getContext("2d",{willReadFrequently:true});
-  pen.drawImage(sheet,0,row*h,tiles.width,h,0,0,tiles.width,h);
-  const data=pen.getImageData(0,0,tiles.width,h),pixels=data.data;
-  for(let i=0;i<pixels.length;i+=4){
-    const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
-    const red=Math.max(0,r-Math.max(g,b));
-    const slot=Math.floor((i/4%tiles.width)/w);
-    const violet=slot===0||slot===2;
-    pixels[i]-=red*(violet?.39:.89);
-    pixels[i+1]+=red*(violet?.24:.81);
-    pixels[i+2]+=red;
-  }
-  pen.putImageData(data,0,0);
-  return voidTiles=tiles;
+const tints=new Map();
+async function prepareTints(){
+  if(!globalThis.Worker||!globalThis.OffscreenCanvas||!globalThis.createImageBitmap)return;
+  let worker;
+  try{
+    const bow=extraSheets.get("shadowgem");
+    const inputs=await Promise.all([createImageBitmap(sheet),createImageBitmap(bow)]);
+    const images=await new Promise((resolve,reject)=>{
+      worker=new Worker(new URL("./skill-tints.js",import.meta.url),{type:"module"});
+      worker.onerror=worker.onmessageerror=reject;
+      worker.onmessage=e=>resolve(e.data);
+      worker.postMessage({sheet:inputs[0],bow:inputs[1],row:skillRows.indexOf("king"),
+        tones:sovereigns.map(s=>s.rim)},inputs);
+    });
+    ["king","netherwing",...sovereigns.map(s=>s.id)].forEach((key,i)=>{
+      if(tints.has(key))images[i].close();
+      else tints.set(key,images[i]);
+    });
+  }catch{
+    // Browsers without bitmap transfer use the identical painter on demand.
+  }finally{worker?.terminate()}
 }
-const bowSheets=new Map();
-function bowSkills(image,skin){
-  if(bowSheets.has(skin))return bowSheets.get(skin);
-  const hue=sovereign(skin)?.rim;
-  const jadeAtlas=document.createElement("canvas");
-  jadeAtlas.width=hue?480:image.naturalWidth;jadeAtlas.height=hue?320:image.naturalHeight;
-  const pen=jadeAtlas.getContext("2d",{willReadFrequently:true});
-  pen.drawImage(image,0,0,jadeAtlas.width,jadeAtlas.height);
-  const data=pen.getImageData(0,0,jadeAtlas.width,jadeAtlas.height),pixels=data.data;
-  for(let i=0;i<pixels.length;i+=4){
-    const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
-    if(hue){
-      const base=Math.min(r,g,b),ink=Math.max(r,g,b)-base;
-      for(let j=0;j<3;j++)pixels[i+j]=base+hue[j]*ink;
-    }else{
-      pixels[i]=g;pixels[i+1]=b;pixels[i+2]=.84*r+.16*g;
-    }
-  }
-  pen.putImageData(data,0,0);
-  bowSheets.set(skin,jadeAtlas);
-  return jadeAtlas;
+export const skillSheetReady=Promise.allSettled([sheet,...extraSheets.values()].map(image=>image.decode())).then(prepareTints);
+function tinted(image,key,row=-1){
+  if(!tints.has(key))tints.set(key,paintTint(document.createElement("canvas"),image,row,sovereign(key)?.rim));
+  return tints.get(key);
 }
 // Reuse the painted kick, mirrored and jade-lit, with a circular sweep.
 let cyclone;
@@ -370,14 +353,14 @@ export function paintedSkill(c,hero,i,x,y,size,skin){
   const row=image===sheet?skillRows.indexOf(hero):0;
   if(row<0||i<0||i>=5||!image.naturalWidth||!image.complete)return false;
   if(hero==="shadowgem"||hero==="amora"){
-    const atlas=hero==="shadowgem"&&(skin==="netherwing"||sovereign(skin))?bowSkills(image,skin):image;
+    const atlas=hero==="shadowgem"&&(skin==="netherwing"||sovereign(skin))?tinted(image,skin):image;
     const w=(atlas.naturalWidth||atlas.width)/3,h=(atlas.naturalHeight||atlas.height)/2;
     c.drawImage(atlas,i%3*w+3,Math.floor(i/3)*h+3,w-6,h-6,x,y,size,size);
     return true;
   }
   const w=image.naturalWidth/5,h=image.naturalHeight/(image===sheet?skillRows.length:1);
   // Inset the source by a couple of texels to avoid sampling adjacent spells.
-  if(hero==="king"&&typeof document!=="undefined")c.drawImage(kingTiles(row,w,h),i*w+2,2,w-4,h-4,x,y,size,size);
+  if(hero==="king"&&typeof document!=="undefined")c.drawImage(tinted(sheet,"king",row),i*w+2,2,w-4,h-4,x,y,size,size);
   else c.drawImage(image,i*w+2,row*h+2,w-4,h-4,x,y,size,size);
   return true;
 }

@@ -5,6 +5,7 @@ import {bowLight} from "./sovereign-colors.js";
 import {stunBadge,stunLeft} from "./stun-badge.js";
 import {healthPlate} from "./campaign-feedback.js";
 import {profiles} from "./captain-motion.js";
+import {dashRibbon} from "./tide.js";
 import {shadeWake} from "./dark-matter.js";
 import {dizzyStars} from "./dragon-breath.js";
 import {contact} from "./model-art.js";
@@ -2514,18 +2515,7 @@ export function drawCharacter(ctx, f, time, sky=null, zoom=null, plates=null, ac
     ctx.translate(f.x,f.y);
     ctx.rotate(dashAngle);
     const tint=f.skin==="suncoil"?"#ffab25":bowLight(f.skin)??kits[f.look.key]?.color??"#62eaff";
-    const trail=ctx.createLinearGradient(-94,0,-8,0);
-    trail.addColorStop(0,"transparent");trail.addColorStop(.67,tint);trail.addColorStop(1,f.skin==="suncoil"||f.look.key==="rift"?"#ffe4a0":"#e3fffd");
-    ctx.globalCompositeOperation="lighter";
-    for(const d of [-1,1]){
-      const curl=3*Math.sin(time*29+d);
-      ctx.fillStyle=trail;ctx.globalAlpha*=.55;
-      ctx.beginPath();ctx.moveTo(-92,8*d);
-      ctx.bezierCurveTo(-54,(9+curl)*d,-46,26*d,0,20*d);
-      ctx.quadraticCurveTo(-33,13*d,-92,8*d);ctx.fill();
-      ctx.globalAlpha/=.55;ctx.strokeStyle=trail;ctx.lineWidth=1.35;
-      ctx.beginPath();ctx.moveTo(-80,18*d);ctx.quadraticCurveTo(-30,(33+curl)*d,0,20*d);ctx.stroke();
-    }
+    dashRibbon(ctx,time,tint,f.skin==="suncoil"||f.look.key==="rift");
   }
   ctx.restore();
   glow(ctx,f.x+5,f.y+10,33,"#301c46aa");

@@ -14,6 +14,7 @@ function rig(anchors,sk){
   const id=Object.fromEntries(names.map((name,i)=>[name,i]));
   const frame=()=>({rot:bind.map(identity),root:bind[0].slice(),pos:[]});
   const local=frame(),world=frame();
+  world.scratch=bind.map(()=>[0,0,0]);
   const clip=name=>decode(sk.clips[name],n);
   const marker=(i,p)=>add(world.pos[i],rotate(world.rot[i],sub(p,bind[i])));
   const project=([x,y,z],a)=>({x:37.44*(Math.sin(a)*x-Math.cos(a)*y),

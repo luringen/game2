@@ -1,3 +1,4 @@
+import {textureSource} from "./pbr-materials.js";
 import {bakeCompass} from "./compass-ring.js";
 import {makeVeilEmitter} from "./veil-shaders.js";
 import {effectPass} from "./vfx-pass.js";
@@ -26,15 +27,13 @@ async function emitters(gl){
 
 let render,ready;
 export function loadSpellFX(){
-  return ready??=Promise.all(["plasma","burst"].map(async name=>{
-    const image=new Image();
-    image.src="img/vfx/matter-"+name+".png";
-    await image.decode();
-    return image;
-  })).then(async art=>{
-    const {sheet}=await import("./dragon-breath.js");
-    await sheet.decode();
-    art.push(sheet);
+  return ready??=Promise.all([
+    textureSource("img/vfx/matter-plasma.png"),textureSource("img/vfx/matter-burst.png"),
+    import("./dragon-breath.js").then(async({sheet})=>{
+      await sheet.decode();
+      return createImageBitmap(sheet,{premultiplyAlpha:"none"});
+    })
+  ]).then(async art=>{
     render=await effectPass(art,emitters);
     return true;
   }).catch(error=>{

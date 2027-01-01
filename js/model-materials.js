@@ -1012,7 +1012,8 @@ export async function uploadMaterials(gl,program,signal){
       if(af)gl.texParameterf(target,af.TEXTURE_MAX_ANISOTROPY_EXT,anisotropy);
       if(i<assets.length)gl.uniform1i(gl.getUniformLocation(program,name),i);
       gl.activeTexture(gl.TEXTURE0);
-      if(gl.getError()!==gl.NO_ERROR)throw Error("GPU upload failed for "+name);
     }
+    // A check per texture forces the CPU to wait on each preceding upload.
+    if(!signal.aborted&&gl.getError()!==gl.NO_ERROR)throw Error("Island material upload failed");
   }finally{worker?.terminate();signal.onabort=null}
 }

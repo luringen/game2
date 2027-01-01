@@ -72,6 +72,11 @@ export function loadingFrame(g){
   const job=g.loading;
   if(job.sent)return job;
   const age=performance.now()-job.started;
+  if(job.model&&g.model?.renderer.error){
+    job.stage="Map graphics failed to load. Reload to retry.";
+    job.progress=0;
+    return job;
+  }
   if(job.model)job.scenery=!!g.model?.renderer.ready;
   if(job.preview){
     // The local minimap also works on the very first frame or a failed fetch.

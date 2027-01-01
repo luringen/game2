@@ -1,3 +1,4 @@
+import {textureSource} from "./pbr-materials.js";
 import {blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose,unpackBytes as bytes} from "./skin.js";
 import {tideclawRig} from "./tideclaw.js";
 import {campaign} from "./campaign-rules.js";
@@ -180,16 +181,14 @@ void main(){
 export const loadGillblaster=()=>loadGuard("gillblaster",gillRig,pivot,height);
 export const loadTideclaw=()=>loadGuard("tideclaw",tideclawRig,[0,0,-.95],1.90);
 
+
+// Keep the bitmaps with the rig for context restoration.
 export async function crewAsset(name){
   const watch=["jade","frostguard","lizard","feline"].includes(name);
   const response=await fetch("img/harbor/"+name+".json"+(watch?"?v=rest1":""));
   if(!response.ok)throw Error("Missing rig "+name);
   const asset=await response.json(),{body}=asset;
-  const images=await Promise.all(["color","normal","metal"].map(async key=>{
-    const image=new Image();
-    image.src="img/"+body.maps[key];await image.decode();
-    return image;
-  }));
+  const images=await Promise.all(["color","normal","metal"].map(key=>textureSource("img/"+body.maps[key])));
   return {asset,images};
 }
 

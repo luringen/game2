@@ -1,3 +1,4 @@
+import {textureSource} from "./pbr-materials.js";
 import {cabin} from "./cabin.js";
 import {shipBounds as bounds} from "./ship.js";
 import {bindLounge} from "./lounge-atlas.js";
@@ -47,12 +48,8 @@ function krakenLayer({vertices,indices,bowEnd}){
   };
 }
 
-async function load(path){
-  const img=new Image();
-  img.src="img/"+path;
-  await img.decode();
-  return img;
-}
+
+const load=path=>textureSource("img/"+path);
 
 // A static sun-depth atlas is shared across camera moves. Waves, emissive
 // highlights and ship motion stay live; their small sway uses the rest shadow.
@@ -190,6 +187,8 @@ function initialize(canvas,gl,images,wick,dispose,main,baked,poster){
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.uniform1i(loc("slate"),10);
   bindLounge(gl,main,images[1],images[0],baked);
+  // Only the alternate deck painting is reused on room changes.
+  for(let i=0;i<images.length-1;i++)images[i].close();
   let firstHub=baked?.hub;
   baked=null;
   const bind=(unit,filter)=>{

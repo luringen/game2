@@ -227,7 +227,8 @@ export function createShowcase(picker,lobby,calm,guide){
     if(options){
       skins.setAttribute("aria-label",f.look.name+" skins");
       original.querySelector("span").lastChild.nodeValue=f.look.name;
-      original.querySelector("img").src=captainFace(key);
+      const base=original.querySelector("img"),src=captainFace(key);
+      if(base.getAttribute("src")!==src)base.src=src;
       buttons.forEach((button,index)=>{
         const option=options[index];
         button.hidden=!option;
@@ -238,7 +239,8 @@ export function createShowcase(picker,lobby,calm,guide){
           button.style.setProperty("--tone",option.palette[1]);
         }
         button.querySelector("span").lastChild.nodeValue=option.name;
-        button.querySelector("img").src=option.face;
+        const image=button.querySelector("img");
+        if(image.getAttribute("src")!==option.face)image.src=option.face;
         button.setAttribute("aria-pressed",String(skin===option));
         button.onclick=()=>equip(option.id);
       });
@@ -286,16 +288,12 @@ export function createShowcase(picker,lobby,calm,guide){
   });
 
   let f,render,stop,fade,entrance;
-  let worker,pending=false,selection=0;
-  // Each preview rig owns its own WebGL context. Recycle the whole worker
-  // before the browser starts evicting earlier heroes on smaller GPUs.
-  const cached=new Set();
+  let worker,pending=0,selection=0;
   let threaded=!!(window.Worker&&window.OffscreenCanvas&&window.createImageBitmap);
   function release(){
-    cached.clear();
     worker?.terminate();
     worker=null;
-    pending=false;
+    pending=0;
   }
   async function fallback(){
     release();
@@ -303,6 +301,7 @@ export function createShowcase(picker,lobby,calm,guide){
     const current=f;
     const id=selection;
     const ready=await profiles[current.look.key].ready().catch(()=>null);
+    if(id!==selection||!model)return;
     if(current.skin)await ready?.prepareSkin?.(current.skin);
     if(id!==selection||!model)return;
     if(!ready){
@@ -388,29 +387,28 @@ export function createShowcase(picker,lobby,calm,guide){
     }
   }
   function preview(t,quiet){
-    if(pending)return;
+    if(pending===selection)return;
     fit();
     const {face,ground}=profiles[f.look.key],scale=previewScale();
     try{
-      if(!cached.has(face)&&cached.size>=3)release();
-      cached.add(face);
       if(!worker){
         worker=new Worker(new URL("./crew-worker.js?v=tide2",import.meta.url),{type:"module"});
-        worker.onerror=fallback;
+        const owner=worker;
+        worker.onerror=()=>{if(worker===owner)fallback()};
         worker.onmessage=({data})=>{
-          pending=false;
+          if(worker!==owner||data.id!==selection){data.frame?.close();return}
+          pending=0;
           if(data.error){console.warn(data.error);fallback();return}
-          if(data.id===selection&&visible()){
+          if(visible()){
             ctx.clearRect(0,0,canvas.width,canvas.height);
             stage(ctx,f.look.key,accentFor(),data.t,data.quiet);
             ctx.drawImage(data.frame,150,0,700,800);
             reveal();
           }
           data.frame.close();
-          if(data.id!==selection)sync();
         };
       }
-      pending=true;
+      pending=selection;
       worker.postMessage({id:selection,hero:face,f:{...f,look:{key:f.look.key}},t,quiet,scale,ground,density});
     }catch{fallback()}
   }
@@ -456,7 +454,9 @@ export function createShowcase(picker,lobby,calm,guide){
 
   // Prepare the selected rig first, including heroes normally loaded on demand.
   return {get skin(){return f?.skin||""},refresh(){if(f)paintSkills(f,details,guide)},warmSelected(){
-    // Rapid keyboard navigation should not compile every intermediate rig.
+    // Once confirmed, keep the last painted frame but stop outstanding
+    // preview jobs before the real rig starts competing for the GPU.
+    if(picker.inert){stop?.();release()}
     const current=f;
     requestAnimationFrame(()=>{if(f===current)profiles[current.look.key].ready()});
   },async prepareRoster(keys){

@@ -1,5 +1,5 @@
 import {shadeLifetime} from "./captain-motion.js";
-import {link} from "./captain-pass.js";
+import {linkAsync} from "./captain-pass.js";
 
 // Dreadbeard's off-hand magic. Silhouettes and cold edges stay legible on
 // the dark deck without additive bloom turning the black smoke into light.
@@ -79,8 +79,8 @@ void main(){
   result=vec4(color,min(1.,alpha));
 }`;
 
-export function makeMatterOrb(gl){
-  const program=link(gl,orbVertex,orbFragment);
+export async function makeMatterOrb(gl){
+  const program=await linkAsync(gl,orbVertex,orbFragment);
   const center=gl.getUniformLocation(program,"center");
   const radius=gl.getUniformLocation(program,"radius");
   const clockCast=gl.getUniformLocation(program,"clockCast");

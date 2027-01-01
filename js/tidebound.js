@@ -258,13 +258,22 @@ export function loadTidebound(fallback){
             const held=f.holdUntil>g.time;
             const t=f.fell??(held?f.hurt:g.time);
             const sway=g.calm?0:t*(i===4?2.45:3.72)*(.89+.22*f.seed)+6.28*f.seed;
-            const pose=held&&f.freezePose?f.freezePose:[f.step*6.283,f.run,f.swing];
-            if(!held)f.freezePose=pose;
-            instances.set([x,y,f.meshAngle??f.angle,sway,...pose,fall*fall*(3-2*fall),...f.skin.tint,hurt,
-              (l?.red||0)/255,(l?.green||0)/255,(l?.blue||0)/255,f.bank||0,
-              l?.x||0,-(l?.y||0),l?.power||0],offset);
+            // Write the existing 19 floats directly into the instanced VBO staging
+            // array. Hit-stop freezes only the three pose parameters.
+            const pose=f.freezePose??=[f.step*6.283,f.run,f.swing];
+            if(!held){pose[0]=f.step*6.283;pose[1]=f.run;pose[2]=f.swing}
+            const tint=f.skin.tint,j=offset;
+            instances[j]=x;instances[j+1]=y;instances[j+2]=f.meshAngle??f.angle;instances[j+3]=sway;
+            instances[j+4]=pose[0];instances[j+5]=pose[1];instances[j+6]=pose[2];
+            instances[j+7]=fall*fall*(3-2*fall);
+            instances[j+8]=tint[0];instances[j+9]=tint[1];instances[j+10]=tint[2];instances[j+11]=hurt;
+            instances[j+12]=(l?.red||0)/255;instances[j+13]=(l?.green||0)/255;
+            instances[j+14]=(l?.blue||0)/255;instances[j+15]=f.bank||0;
+            instances[j+16]=l?.x||0;instances[j+17]=-(l?.y||0);instances[j+18]=l?.power||0;
             offset+=stride;cursor++;
-            f.tile={x:x*cell,y:canvas.height-(y+1)*cell,cell,zoom,canvas,mask,model:i};
+            const tile=f.tile??={};
+            tile.x=x*cell;tile.y=canvas.height-(y+1)*cell;tile.cell=cell;tile.zoom=zoom;
+            tile.canvas=canvas;tile.mask=mask;tile.model=i;
           }
           gl.useProgram(m.shader);
           if(m.animate)m.animate(m.group,g);

@@ -1,4 +1,4 @@
-import {link} from "./captain-pass.js";
+import {linkAsync} from "./captain-pass.js";
 import {atmosphere} from "./mystic-electric.js";
 import {radianceCodec,outputTransform} from "./pbr-shading.js";
 
@@ -126,14 +126,15 @@ export function bloomGrid(x,y,w,h){
 
 // Pool HDR highlights on the same world-aligned grid.
 // Each renderer owns its sampler bindings and final colour transform.
-export function bloomPyramid(gl,resolveShader,sceneUnit,glowUnit){
-  function program(code){
-    const p=link(gl,triangle,code);
+export function prepareBloom(gl,resolveShader=resolve){
+  return Promise.all([linkAsync(gl,triangle,extract),linkAsync(gl,triangle,resolveShader)]);
+}
+
+export function bloomPyramid(gl,sceneUnit,glowUnit,[down,up]){
+  for(const p of [down,up]){
     gl.useProgram(p);
     gl.uniform1i(gl.getUniformLocation(p,"scene"),sceneUnit);
-    return p;
   }
-  const down=program(extract),up=program(resolveShader);
   const downOffset=gl.getUniformLocation(down,"offset"),upOffset=gl.getUniformLocation(up,"offset");
   gl.uniform1i(gl.getUniformLocation(up,"glow"),glowUnit);
   const target=gl.createFramebuffer(),scene=gl.createTexture(),glow=gl.createTexture();
@@ -186,8 +187,8 @@ export function bloomPyramid(gl,resolveShader,sceneUnit,glowUnit){
 }
 
 // The lobby renders before characters, projectiles and UI.
-export function makeBloom(gl){
-  const {up,capture,finish}=bloomPyramid(gl,resolve,15,4);
+export function makeBloom(gl,programs){
+  const {up,capture,finish}=bloomPyramid(gl,15,4,programs);
   const island=gl.getUniformLocation(up,"island"),cabin=gl.getUniformLocation(up,"cabin");
   const mooring=gl.getUniformLocation(up,"moored"),quality=gl.getUniformLocation(up,"loungeQuality");
   const lenses=gl.getUniformLocation(up,"lenses[0]"),count=gl.getUniformLocation(up,"lensCount");

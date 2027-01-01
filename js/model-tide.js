@@ -1,4 +1,4 @@
-import {bloomHeader,bloomPyramid} from "./ship-bloom.js";
+import {bloomHeader,bloomPyramid,prepareBloom} from "./ship-bloom.js";
 import {outputTransform} from "./pbr-shading.js";
 
 // Keep the waterline spray and its drifting mist at the same rock feet.
@@ -83,8 +83,10 @@ void main(){
   result=vec4(display(mix(tone(light),min(vec3(1.),light),.73)),1.);
 }`;
 
-export function tidePass(gl,unit){
-  const {up,capture,finish,dispose}=bloomPyramid(gl,resolve,unit,unit+1);
+export const prepareTide=gl=>prepareBloom(gl,resolve);
+
+export function tidePass(gl,unit,programs){
+  const {up,capture,finish,dispose}=bloomPyramid(gl,unit,unit+1,programs);
   const rect=gl.getUniformLocation(up,"rect"),time=gl.getUniformLocation(up,"time");
   const calm=gl.getUniformLocation(up,"calm");
   const coast=gl.createTexture(),target=gl.createFramebuffer();

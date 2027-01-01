@@ -1,4 +1,4 @@
-import {link} from "./captain-pass.js";
+import {linkAsync} from "./captain-pass.js";
 import {atmosphere} from "./mystic-electric.js";
 import {radianceCodec} from "./pbr-shading.js";
 import {RISE} from "./quay-geometry.js";
@@ -203,9 +203,10 @@ void main(){
   }
 }`;
 
-export function makeSparks(gl){
-  function batch(vs,fs){
-    const p=link(gl,vs,fs);
+export const prepareSparks=gl=>Promise.all([linkAsync(gl,ribbon,spark),linkAsync(gl,particles,ember)]);
+
+export function makeSparks(gl,programs){
+  function batch(p){
     const [view,pixel,time,lights,path,lid,opening]=["view","pixel","time","lights[0]","path[0]","lid","opening"]
       .map(k=>gl.getUniformLocation(p,k));
     const refit=gl.getUniformLocation(p,"refit");
@@ -231,7 +232,7 @@ export function makeSparks(gl){
       }
     };
   }
-  const bolts=batch(ribbon,spark),dust=batch(particles,ember);
+  const [bolts,dust]=programs.map(batch);
   let lamps=0;
   return {
     setup(values,duel){lamps=values.length/4;dust.setup(values,duel);bolts.setup(values,duel)},

@@ -13,6 +13,16 @@ export async function readAsset(root,path){
   if(!res.ok)throw Error("Material asset "+path.slice(0,100)+" HTTP "+res.status);
   return res;
 }
+// Decode before entering the GL submission path. Keep the browser's normal
+// colour conversion for assets formerly uploaded from HTMLImageElement.
+export async function textureSource(url,signal){
+  const res=await fetch(url,{signal});
+  if(!res.ok)throw Error("Texture "+url+" HTTP "+res.status);
+  const image=await createImageBitmap(await res.blob(),{premultiplyAlpha:"none"});
+  if(signal?.aborted){image.close();signal.throwIfAborted()}
+  return image;
+}
+
 export async function bitmap(root,path){
   const opts={colorSpaceConversion:"none",premultiplyAlpha:"none"};
   if(path.startsWith("data:image/")&&Uint8Array.fromBase64){

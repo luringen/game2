@@ -1,4 +1,4 @@
-import {link} from "./captain-pass.js";
+import {link,linkAsync} from "./captain-pass.js";
 import {shadowFragment,mountVertex} from "./quay-shaders.js";
 import {atmosphere} from "./mystic-electric.js";
 
@@ -77,8 +77,9 @@ void main(){
 function check(gl){
   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error("PBR lighting framebuffer");
 }
-export function bakeProbe(gl){
-  const program=link(gl,fullScreen,convolution);
+export const prepareProbe=gl=>linkAsync(gl,fullScreen,convolution);
+
+export function bakeProbe(gl,program){
   const target=gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER,target);
   gl.useProgram(program);

@@ -1,4 +1,4 @@
-import {link} from "./captain-pass.js";
+import {linkAsync} from "./captain-pass.js";
 
 // A small seamless noise tile shared by all instances on the actor canvas.
 // Interpolate multiple octaves on the GPU, advecting the UVs continuously.
@@ -148,8 +148,8 @@ void main(){
 
 // Two bounded draws for the entire effect. Share the actor depth attachment
 // and skin palette, and leave the transparent layers out of depth writes.
-export function ascended(gl,anchors){
-  const program=link(gl,vertex,fragment),tile=noiseTile(gl);
+export async function ascended(gl,anchors){
+  const program=await linkAsync(gl,vertex,fragment),tile=noiseTile(gl);
   const keys=Object.keys(anchors);
   const [facing,drift,clock,particles]=["facing","drift","clock","particles"].map(k=>gl.getUniformLocation(program,k));
   gl.uniformBlockBinding(program,gl.getUniformBlockIndex(program,"Warrior"),0);

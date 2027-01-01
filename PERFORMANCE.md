@@ -160,3 +160,73 @@ Local Chrome 159, NVIDIA RTX 5070 Ti, 1600 × 900 viewport. Each scene starts in
 |Model Map Medium, 1600 × 900|Updated|30.24|438|4.1|24.6|0|
 
 The baseline used the same local game with the previous JS files served to the test page from Git. The updated Model Map run earned 424 gold and had one callback gap over 16.7 ms. The two builds saw different encounters in the shared instance. An earlier intermediate lobby run still had an isolated 108.6 ms pause. These are sample maxima and headless browser callback rates. They do not establish physical display latency, a sustained FPS gain or a guarantee of zero stalls on every machine. Model Map uses the FFA renderer. No four-player match was measured.
+
+## Hero selection and first-use stalls after 2137bcf
+
+Use a disposable local instance. Run the same script against the previous checkout and the candidate. Keep the two servers and the Chrome jobs separate. This uses installed Chrome and requires playwright-core on NODE_PATH. Output JSON stays in the working directory.
+
+```powershell
+$env:TRACE='1'
+$env:DIAG='1'
+$env:SECONDS_PER_SCENE=30
+node tools/bench_stability.cjs http://127.0.0.1:8734 baseline picker hub model
+$env:TRACE=''
+$env:DIAG=''
+$env:SECONDS_PER_SCENE=45
+node tools/bench_stability.cjs http://127.0.0.1:8734 plain hub model
+```
+
+Chrome 159 headless, ANGLE D3D11, RTX 5070 Ti, 1600 × 900 viewport, default High Practice Range and Medium Model Map. The harness injects timing hooks into the test page only. Each scene uses a fresh browser context with request interception. The initial ten choices include the first roster lap and some revisits. Preview latency ends when the UI has drawn a frame and cleared aria-busy, polled every 6 ms. The rapid lap instead counts previews ready by the next selection, spaced about 85 ms apart. The worker cache uses a device-dependent estimate, up to 9 rigs and 960 MiB on the test PC and 4 rigs and 320 MiB on the conservative path. These figures are approximate and exclude untracked GPU allocations. Exiting selection releases the worker.
+
+|Profiled load or interaction|Before|After|
+|---|---:|---:|
+|Initial roster, mean ms|529.12|471.29|
+|20 revisits, mean ms|175.16|7.59|
+|Preview worker restarts during revisits|7|0|
+|Rapid previews ready by next click|2/60|60/60|
+|28 skin changes, mean ms|11.62|11.46|
+|10 guide cycles, max interval ms|33.8|32.3|
+|Practice entry, tasks ≥50 ms|3|1|
+|Map entry, tasks ≥50 ms|10|1|
+|Map entry, max frame interval ms|2167.8|68.1|
+
+On entry the old terrain link immediately queried the driver. The renderer now starts its programs together and defers layout upload. The longest interval is the worst individual gap during loading. The full map still takes seconds to prepare. During play the first dodge triggered an extra 46–58 ms GPU raster task. Moving Space to the first input moved the task with it. Preparing the actual ribbon and crystal painters before play removed that task from the next trace. The first draw of a cold hero or skin can still stall the GPU process.
+
+|Profiled play|Mean ms|p95|p99|p99.9|Max ms|1% low|0.1% low|>16.67 ms|CPU mean ms|GPU sample mean ms|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|Practice before|2.033|2.1|2.2|6.7|222.4|159.2|39.2|3|0.609|0.755|
+|Practice after|2.017|2.1|2.2|6.8|31.9|217.2|111.5|1|0.650|0.772|
+|Map before|2.248|3.3|4.0|8.5|13.3|165.5|107.1|0|0.891|0.957|
+|Map after|2.313|3.6|4.1|8.1|25.0|155.2|91.5|1|0.943|1.002|
+
+Lows use the reciprocal of the mean of the slowest intervals. CPU measures the game callback. GPU samples are asynchronous per WebGL context and exclude compositor time. Input measures event timestamp to callback end. Headless frames do not measure display scanout. No play segment above recorded a main-thread long task. The untraced control had **more** gaps over 16.67 ms in the candidate (Practice 1 → 19, map 1 → 22). Many appeared about one second apart outside the game callback. A separate blank-page control also recorded the same pair of long gaps as a subsequent soak run, including a 154.2 ms interval. This does not establish a cause for the periodic gaps. Scene contents vary between runs. There is no demonstrated steady-state FPS gain.
+
+For the CPU allocation check run `node tools/bench_rig.mjs <previous-checkout>` before profiling. All 4,000 guard palettes and arrow sockets matched exactly. A separate paired V8 allocation sample (including collected objects) estimated 1,399 MB over 5,098 map frames before and 602 MB over 5,176 frames after. This is roughly 274 → 116 MB per thousand frames. Most of the old cost came from temporary pose, wrist and weapon transforms. Only callers that consume the result immediately reuse world-pose storage. The allocation result does not imply a corresponding reduction in live memory or GC pauses.
+
+|Profiled play|Input p95 ms|Snapshot jitter p95 ms|GC events ≥0.5 ms|GC p95 ms|JS heap MB start/end/peak|GL draw calls p95|
+|---|---:|---:|---:|---:|---|---:|
+|Practice before|2.5|1.8|33|4.51|30/31/50|47|
+|Practice after|2.7|2.2|28|5.03|22/32/50|47|
+|Map before|3.9|5.4|41|7.36|52/60/64|17|
+|Map after|3.6|4.7|56|7.43|44/56/61|17|
+
+Jitter here is the absolute change between consecutive local snapshot intervals. The GC sample covers the renderer main thread. The heap figures exclude VRAM. A separate four-cycle map and Practice test measured 24.84 / 25.47 / 25.66 / 25.77 MB after forced GC, with 389 / 390 / 390 / 390 event listeners. This does not exclude long-session leaks.
+
+Two roughly 100-second runs recorded 49,658 Practice frames (8 gaps over 16.67 ms, maximum 154.2 ms, heap 35 → 34 MB) and 44,753 map frames (23 gaps, maximum 137.4 ms, heap 58 → 70 MB). The map run used one browser and three network peers with synthetic delay and dropped position updates. It saw up to 112 mobs and six shots. No main-thread long tasks were observed during these play blocks.
+
+Five simulated FFA games reached results, with one tick of 51.61 ms in a scripted four-slot run. A separate server volley test with four players and up to 85 shots had a p99 of 11.49 ms over 1,500 ticks. Four WebSocket peers with synthetic delay and 0–4% dropped replaceable outgoing updates measured median RTTs of 29, 80, 129 and 200 ms. This simulates missing state updates at application level. Physical packet loss and a full four-human online match remain untested. No server tick, prediction, input, interpolation, gameplay or graphics quality settings changed.
+
+### Untraced controls and remaining risks
+
+A second control reversed the order and intercepted the changed modules for both builds on the same local server. It used the same 45 input steps per scene as the first control. Values below run from the old to the new code regardless of test order.
+
+|Run|Mean ms|p99 ms|p99.9 ms|Max ms|Gaps >16.67 ms|
+|---|---|---|---|---|---|
+|Practice, original first|2.013 → 2.042|2.2 → 2.2|6.5 → 15.2|47.9 → 35.3|1 → 19|
+|Practice, new first|2.028 → 2.038|2.2 → 2.2|7.0 → 8.1|54.1 → 87.2|10 → 17|
+|Map, original first|2.103 → 2.139|3.6 → 3.9|7.4 → 17.5|18.9 → 33.3|1 → 22|
+|Map, new first|2.197 → 2.232|4.0 → 4.0|12.4 → 7.2|34.4 → 29.1|16 → 2|
+
+The reverse run reproduced the map entry improvement (2,190.5 → 72.5 ms worst gap). It also recorded a 679.7 ms Practice entry gap on the new build versus 126.7 ms on the old one. That outlier was absent in the other default Practice runs. The recurring second-spaced gaps also occurred in the old build. Both untraced comparisons recorded more gaps during Practice on the new build. This remains a regression risk. A visible Chrome run with GPU and compositor presentation timestamps on the affected display would help distinguish dropped presentations from delayed callbacks.
+
+A subsequent 48-step Chrome GPU and compositor trace recorded 11 Practice play gaps over 16.67 ms (maximum 31.7 ms) with a 3.2 ms maximum game callback. Only four stall marks survived the trace buffer. None overlapped a recorded task longer than 9.5 ms in that window. This limited sample cannot rule out driver or compositor delays.

@@ -3,35 +3,46 @@ import {campaign} from "./campaign-rules.js";
 
 const ease=x=>{const t=Math.max(0,Math.min(1,x));return t*t*(3-2*t)};
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
-const add=(a,b,s=1)=>a.map((v,i)=>v+b[i]*s);
-
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
-const cross=([x,y,z],[u,v,w])=>[y*w-z*v,z*u-x*w,x*v-y*u];
-const unit=a=>{const n=Math.hypot(...a)||1;return a.map(v=>v/n)};
-function align(from,to){
-  const a=unit(from),b=unit(to);
-  return unit([...cross(a,b),1+dot(a,b)]);
+function set(v,x,y,z){v[0]=x;v[1]=y;v[2]=z;return v}
+function unit(out,x,y,z){
+  const n=Math.hypot(x,y,z)||1;
+  return set(out,x/n,y/n,z/n);
+}
+function align(q,a,b){
+  set(q,a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]);
+  q[3]=1+dot(a,b);
+  const n=Math.hypot(q[0],q[1],q[2],q[3])||1;
+  for(let i=0;i<4;i++)q[i]/=n;
+}
+function apply(from,goal,weight){
+  const sign=dot(from,goal)+from[3]*goal[3]<0?-1:1;
+  for(let j=0;j<4;j++)from[j]+=(goal[j]*sign-from[j])*weight;
+  const length=Math.hypot(from[0],from[1],from[2],from[3])||1;
+  for(let j=0;j<4;j++)from[j]/=length;
 }
 
 // Solve for the archer's grip and string contact at the palm.
 function grip(world,arm,target,weight){
   const {joint,side,fingers,upper,lower,a,b}=arm,elbow=joint+1,hand=joint+2;
   const {pos,rot}=world,shoulder=pos[joint];
-  const reach=sub(target,shoulder),axis=unit(reach);
-  const distance=Math.min(a+b-.002,Math.max(Math.abs(a-b)+.01,Math.hypot(...reach)-.092));
-  const pole=[side,.42,-.8];
-  const bend=unit(add(pole,axis,-dot(axis,pole)));
-  const along=(a*a+distance*distance-b*b)/(2*distance);
-  const hinge=add(add(shoulder,axis,along),bend,Math.sqrt(Math.max(0,a*a-along*along)));
-  const wrist=add(shoulder,axis,distance);
-  const q=align(upper,sub(hinge,shoulder)),r=align(lower,sub(wrist,hinge));
-  function apply(i,goal){
-    const from=rot[i],sign=dot(from,goal)+from[3]*goal[3]<0?-1:1;
-    for(let j=0;j<4;j++)from[j]+=(goal[j]*sign-from[j])*weight;
-    const length=Math.hypot(from[0],from[1],from[2],from[3])||1;
-    for(let j=0;j<4;j++)from[j]/=length;
+  const {axis,bend,hinge,wrist,q,pole}=arm;
+  const x=target[0]-shoulder[0],y=target[1]-shoulder[1],z=target[2]-shoulder[2];
+  unit(axis,x,y,z);
+  const distance=Math.min(a+b-.002,Math.max(Math.abs(a-b)+.01,Math.hypot(x,y,z)-.092));
+  const projection=dot(axis,pole);
+  unit(bend,side-axis[0]*projection,.42-axis[1]*projection,-.8-axis[2]*projection);
+  const along=(a*a+distance*distance-b*b)/(2*distance),depth=Math.sqrt(Math.max(0,a*a-along*along));
+  for(let i=0;i<3;i++){
+    hinge[i]=shoulder[i]+axis[i]*along+bend[i]*depth;
+    wrist[i]=shoulder[i]+axis[i]*distance;
   }
-  apply(joint,q);apply(elbow,r);apply(hand,r);
+  unit(axis,hinge[0]-shoulder[0],hinge[1]-shoulder[1],hinge[2]-shoulder[2]);
+  align(q,arm.upperDir,axis);
+  apply(rot[joint],q,weight);
+  unit(axis,wrist[0]-hinge[0],wrist[1]-hinge[1],wrist[2]-hinge[2]);
+  align(q,arm.lowerDir,axis);
+  apply(rot[elbow],q,weight);apply(rot[hand],q,weight);
   rotate(rot[joint],upper,pos[elbow]);
   rotate(rot[elbow],lower,pos[hand]);
   for(let j=0;j<3;j++){
@@ -45,9 +56,15 @@ function grip(world,arm,target,weight){
   }
 }
 
-function prop(out,index,x,z,p){
-  const y=unit(cross(z,x));
-  out.set([...cross(y,z),0,...y,0,...z,0,...p,1],16*index);
+// Bow and string use the same orthonormal basis. Local X always points
+// along +Y and the bow's up vector lies in the XZ plane.
+function prop(out,index,z,p,pull){
+  const i=16*index;
+  // Match the previous cross product exactly, including its signed zero.
+  out[i]=0;out[i+1]=1;out[i+2]=-0;
+  out[i+4]=-z[2];out[i+5]=0;out[i+6]=z[0];
+  out[i+8]=z[0];out[i+9]=0;out[i+10]=z[2];
+  out[i+12]=p[0];out[i+13]=p[1]+pull;out[i+14]=p[2];out[i+15]=1;
 }
 
 // Bind space is +Z up and -Y forward. The crew pass supplies the final
@@ -65,12 +82,16 @@ export function watchRig({anchors,skeleton:{parents,offsets,clips,fps}}){
     const upper=sub(bind[joint+1],bind[joint]),lower=sub(bind[hand],bind[joint+1]);
     const fingers=names.flatMap((s,i)=>s.startsWith(name+"Hand")&&s!==name+"Hand"?
       [{i,offset:sub(bind[i],bind[hand])}]:[]);
-    return {joint,side:index?-1:1,upper,lower,a:Math.hypot(...upper),b:Math.hypot(...lower),fingers};
+    const side=index?-1:1;
+    return {joint,side,upper,lower,a:Math.hypot(...upper),b:Math.hypot(...lower),fingers,
+      upperDir:unit([], ...upper),lowerDir:unit([], ...lower),pole:[side,.42,-.8],
+      axis:[0,0,0],bend:[0,0,0],hinge:[0,0,0],wrist:[0,0,0],q:[0,0,0,1]};
   });
   const spine=names.indexOf("Spine");
   const local={rot:bind.map(()=>[0,0,0,1]),root:bind[0].slice()};
   // Only the finished matrix palette escapes this rig.
   const world={rot:bind.map(()=>[0,0,0,1]),pos:[],scratch:bind.map(()=>[0,0,0])};
+  const target=[0,0,0],handle=[0,0,0],up=[0,0,0];
   return (f,time,calm)=>{
     if(f.watchPose&&(f.holdUntil>time||f.fell!=null))return f.watchPose;
     const out=f.watchPose??=new Float32Array(16*(count+(shoot?2:0)));
@@ -104,16 +125,18 @@ export function watchRig({anchors,skeleton:{parents,offsets,clips,fps}}){
       turn(local.rot[0],-.9*aim,0,0);
       worldPose(local,parents,offsets,world);
       const carry=1-aim;
-      grip(world,arms[0],[.37,-.34-.11*gait,-.14+.012*breath+gait*(.165+.055*Math.sin(6.283*f.step))],carry);
-      const hand=arms[0].joint+2;
-      const handle=add(world.pos[hand],unit(sub(world.pos[hand],world.pos[hand-1])),.09);
-      const back=[0,1,0],up=unit([.54*carry+.09,0,1]);
+      set(target,.37,-.34-.11*gait,-.14+.012*breath+gait*(.165+.055*Math.sin(6.283*f.step)));
+      grip(world,arms[0],target,carry);
+      const hand=arms[0].joint+2,h=world.pos[hand],e=world.pos[hand-1];
+      unit(handle,h[0]-e[0],h[1]-e[1],h[2]-e[2]);
+      for(let j=0;j<3;j++)handle[j]=h[j]+handle[j]*.09;
+      unit(up,.54*carry+.09,0,1);
       const draw=ease((t+.46)/.405)*(1-ease(t/.05));
-      const nock=add(handle,back,.202+.55*draw);
-      grip(world,arms[1],nock,aim*(1-ease(t/.065)));
-      prop(out,count,back,up,handle);
-      prop(out,count+1,back,up,add(handle,back,.55*draw));
-      f.muzzle=handle.map((v,i)=>(v+(i===2?.95:0))/1.9);
+      set(target,handle[0],handle[1]+(.202+.55*draw),handle[2]);
+      grip(world,arms[1],target,aim*(1-ease(t/.065)));
+      prop(out,count,up,handle,0);
+      prop(out,count+1,up,handle,.55*draw);
+      set(f.muzzle??=[0,0,0],handle[0]/1.9,handle[1]/1.9,(handle[2]+.95)/1.9);
       f.draw=draw;
     }else{
       worldPose(local,parents,offsets,world);

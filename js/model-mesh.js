@@ -1,9 +1,9 @@
 import {makeBloodPass} from "./blood-pass.js";
-import {portalPass} from "./model-portal.js";
-import {link} from "./captain-pass.js";
+import {portalPass,preparePortal} from "./model-portal.js";
+import {linkAsync} from "./captain-pass.js";
 
 import {surface as mat,fragment as fs,maxLights,assets,portalAssets,uploadMaterials,wreck,campCorner} from "./model-materials.js";
-import {tidePass,fountain,grotto} from "./model-tide.js";
+import {tidePass,prepareTide,fountain,grotto} from "./model-tide.js";
 
 const impactUnit=assets.length+portalAssets.length;
 const gatePierOffset=6.4;
@@ -1160,16 +1160,42 @@ export class ModelRenderer {
   constructor(){
     const canvas=this.canvas=document.createElement("canvas");
     this.gl=canvas.getContext("webgl2",{alpha:true,antialias:true,preserveDrawingBuffer:true});
-    canvas.addEventListener("webglcontextlost",e=>e.preventDefault());
-    canvas.addEventListener("webglcontextrestored",()=>{this.init();this.upload(this.layout)});
+    this.obstacles=[];
+    canvas.addEventListener("webglcontextlost",e=>{
+      if(this.disposed)return;
+      e.preventDefault();
+      this.controller.abort();
+      this.program=this.impacts=null;
+      this.loaded=this.ready=false;
+    });
+    canvas.addEventListener("webglcontextrestored",()=>{if(!this.disposed)this.init()});
     this.textured=true;
+    this.lightData=new Float32Array(4*maxLights);
     this.init();
   }
   init(){
-    const gl=this.gl,program=link(gl,vs,fs);
+    this.controller?.abort();
+    const ctrl=this.controller=new AbortController();
+    this.ready=this.loaded=false;
+    this.error=null;
+    this.setup(ctrl.signal).catch(error=>{
+      if(ctrl.signal.aborted)return;
+      console.error("Could not prepare island renderer",error);
+      this.error=error;
+      this.onLoad?.();
+    });
+  }
+  async setup(signal){
+    const gl=this.gl;
+    // Submit all four programs before asking the driver for any locations.
+    // The loading screen, preview chart and socket keep running meanwhile.
+    const [program,portal,tide]=await Promise.all([
+      linkAsync(gl,vs,fs),preparePortal(gl),prepareTide(gl)
+    ]);
+    if(signal.aborted)return;
     gl.useProgram(program);
-    this.portals=portalPass(gl,program);
-    this.tide=tidePass(gl,impactUnit+1);
+    this.portals=portalPass(gl,program,portal);
+    this.tide=tidePass(gl,impactUnit+1,tide);
     gl.useProgram(program);
     this.program=program;this.view=gl.getUniformLocation(program,"view");
     gl.bindBuffer(gl.ARRAY_BUFFER,this.vbo=gl.createBuffer());
@@ -1180,26 +1206,25 @@ export class ModelRenderer {
     gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,3,gl.FLOAT,false,12,0);
     this.uniform={};
     for(const id of ["coastMask","claim","painted","unit","chart","portalRows","clock","pierOffset","ringCenters[0]","lamps[0]","lightCount"])this.uniform[id]=gl.getUniformLocation(program,id);
-    this.controller?.abort();
-    const ctrl=this.controller=new AbortController();
-    this.ready=this.loaded=false;
-    uploadMaterials(gl,program,ctrl.signal).then(()=>{
-      if(!ctrl.signal.aborted)this.loaded=true;
+    if(this.layout)this.upload(this.layout);
+    uploadMaterials(gl,program,signal).then(()=>{
+      if(!signal.aborted)this.loaded=true;
     }).catch(error=>{
-      if(!ctrl.signal.aborted)console.warn("Model Map 2K materials unavailable",error);
+      if(!signal.aborted)console.warn("Model Map 2K materials unavailable",error);
     }).finally(()=>{
-      if(!ctrl.signal.aborted){this.ready=true;this.last=null;this.onLoad?.()}
+      if(!signal.aborted){this.ready=true;this.last=null;this.onLoad?.()}
     });
     gl.enable(gl.DEPTH_TEST);
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
     gl.clearColor(.115,.115,.115,1);
     this.impacts=null;
     makeBloodPass(gl,program,impactUnit).then(pass=>{
-      if(this.program===program)this.impacts=pass;
+      if(!signal.aborted)this.impacts=pass;
     }).catch(err=>console.warn("Model Map impacts unavailable",err));
   }
   upload(layout){
     this.layout=layout;
+    if(!this.program)return;
     const {buffer,count,attributes,lamps,mistStart,obstacles}=terrainMesh(layout),gl=this.gl;
     this.obstacles=obstacles;
     this.lamps=lamps;this.portals.upload(layout);
@@ -1220,6 +1245,7 @@ export class ModelRenderer {
   }
   render(width,height,x,y,w,h,marks=0){
     const c=this.canvas,gl=this.gl;
+    if(!this.program)return c;
     if(c.width!==width||c.height!==height){
       c.width=width;c.height=height;gl.viewport(0,0,width,height);this.last=null;
     }
@@ -1236,15 +1262,16 @@ export class ModelRenderer {
         this.tide.bake(this.layout,this.view,this.uniform.coastMask,this.mistStart);
         this.bakeCoast=false;
       }
-      const lights=[];
+      const lights=this.lightData;
+      let count=0;
       for(const [a,b,z,f] of this.lamps){
         const r=1/(Math.abs(f)>1?Math.abs(f)-1:Math.abs(f));
         if(a<x-r||a>x+w+r||b-z<y-2*r||b-z>y+h+2*r)continue;
-        lights.push(a,b,z,f);
-        if(lights.length===4*maxLights)break;
+        lights[count++]=a;lights[count++]=b;lights[count++]=z;lights[count++]=f;
+        if(count===lights.length)break;
       }
-      if(lights.length)gl.uniform4fv(this.uniform["lamps[0]"],lights);
-      gl.uniform1i(this.uniform.lightCount,lights.length/4);
+      if(count)gl.uniform4fv(this.uniform["lamps[0]"],lights,0,count);
+      gl.uniform1i(this.uniform.lightCount,count/4);
       gl.clearColor(.023,.037,.054,1);
     }else gl.clearColor(.115,.115,.115,1);
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
@@ -1268,8 +1295,12 @@ export class ModelRenderer {
   }
   dispose(){
     const gl=this.gl;
-    this.controller.abort();this.portals.dispose();this.tide.dispose();
-    gl.deleteBuffer(this.appearance);gl.deleteBuffer(this.vbo);gl.deleteProgram(this.program);
+    this.disposed=true;
+    this.controller.abort();
+    if(this.program){
+      this.portals.dispose();this.tide.dispose();
+      gl.deleteBuffer(this.appearance);gl.deleteBuffer(this.vbo);gl.deleteProgram(this.program);
+    }
     gl.getExtension("WEBGL_lose_context")?.loseContext();
     this.canvas.width=this.canvas.height=1;
   }

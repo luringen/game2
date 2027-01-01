@@ -122,6 +122,21 @@ export function drawDoubloon(c,[x,y,left],t){
   c.restore();
 }
 
+export function dashRibbon(ctx,time,tint,warm){
+  const trail=ctx.createLinearGradient(-94,0,-8,0);
+  trail.addColorStop(0,"transparent");trail.addColorStop(.67,tint);trail.addColorStop(1,warm?"#ffe4a0":"#e3fffd");
+  ctx.globalCompositeOperation="lighter";
+  for(const d of [-1,1]){
+    const curl=3*Math.sin(time*29+d);
+    ctx.fillStyle=trail;ctx.globalAlpha*=.55;
+    ctx.beginPath();ctx.moveTo(-92,8*d);
+    ctx.bezierCurveTo(-54,(9+curl)*d,-46,26*d,0,20*d);
+    ctx.quadraticCurveTo(-33,13*d,-92,8*d);ctx.fill();
+    ctx.globalAlpha/=.55;ctx.strokeStyle=trail;ctx.lineWidth=1.35;
+    ctx.beginPath();ctx.moveTo(-80,18*d);ctx.quadraticCurveTo(-30,(33+curl)*d,0,20*d);ctx.stroke();
+  }
+}
+
 export function motion(c,f,t){
   c.save();c.translate(f.x,f.y);
   c.fillStyle="#130c2444";c.beginPath();c.ellipse(6,16,24,10,.12,0,tau);c.fill();

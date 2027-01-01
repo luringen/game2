@@ -1,4 +1,5 @@
-import {motion} from "./tide.js";
+import {dashRibbon,motion} from "./tide.js";
+import {abyssDodge} from "./abyss.js";
 import {stormFrame,stormReady} from "./storm-assets.js";
 import {gale,shotWake,stormImpact,windTrail} from "./storm-weather.js";
 import {lastHit} from "./harbor-light.js";
@@ -31,6 +32,12 @@ export async function prepareCombatPaint(){
   c.filter="brightness(1.28)";
   drawEffects(c,[{...shot,a:0}],{detail:1,calm:false});
   c.restore();
+  // Warm the rotated additive fill, hairline stroke and crystal path that
+  // otherwise trigger a first-use raster pipeline on the first dodge.
+  c.save();c.rotate(actor.angle);
+  dashRibbon(c,.2,actor.look.body,false);
+  c.restore();
+  abyssDodge(c,{...actor,look:{key:"shadowgem"}},.2);
   motion(c,actor,.2);
   motion(c,{...actor,frameY:0},.2);
   windTrail(c,actor,.2,actor.angle,true);
