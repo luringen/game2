@@ -1,4 +1,4 @@
-import {closeLoop,sample,turn,worldPose} from "./skin.js";
+import {closeLoop,plantIdle,sample,turn,worldPose} from "./skin.js";
 import {bootContacts} from "./ground-contact.js";
 
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
@@ -6,7 +6,7 @@ const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
 // Amethyst Desert Princess. Align the support frames of all three takes
 // before crossfading, keeping a single distance clock through Heart Rush.
 export function amoraStride(sk,id,clip,local,world,bind,marker){
-  const idle=closeLoop(clip("Idle_12")),walk=closeLoop(clip("Walking"));
+  const idle=plantIdle(closeLoop(clip("Idle_12")),id,sk.parents),walk=closeLoop(clip("Walking"));
   const run=closeLoop(clip("Running")),rush=closeLoop(clip("RunFast"));
   const roll=clip("Roll_Dodge_1");
   const groundFeet=bootContacts(id,bind,sk.parents,sk.offsets,{walk:.59,run:.50,width:.097});
@@ -47,7 +47,7 @@ export function amoraStride(sk,id,clip,local,world,bind,marker){
     // moves the player, so only keep the vertical part of root motion.
     local.root[0]=local.root[1]=0;
     worldPose(local,sk.parents,sk.offsets,world);
-    groundFeet(f,t,a,phase,f.airborne||f.fallen||tuck||f.dodgeT>0?0:gait,running,world);
+    const planted=groundFeet(f,t,a,phase,f.airborne||f.fallen||tuck||f.dodgeT>0?0:gait,running,world);
     let floor=Infinity;
     for(const [joint,p] of soles)floor=Math.min(floor,marker(joint,p)[2]+.95);
     if(tuck){
@@ -59,7 +59,7 @@ export function amoraStride(sk,id,clip,local,world,bind,marker){
     // Let the boots leave the ground between support frames only.
     const air=ease(2*Math.abs(Math.sin(2*Math.PI*(phase-.55+.05*running)))-1);
     const flight=.004+.075*gait*running*air+.035*tuck;
-    const correction=floor-flight*Math.tanh(Math.max(floor,0)/flight);
+    const correction=(floor-flight*Math.tanh(Math.max(floor,0)/flight))*(1-planted);
     // The expanding Campaign satchel supports her weight across the back
     // of the roll. Ease onto it before the shoulder touches the floor.
     const packLift=tuck&&f.pack?(.18+.28*f.pack.fill)*ease((u-.4)/.15)*(1-ease((u-.64)/.15)):0;

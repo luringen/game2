@@ -36,7 +36,7 @@ function checkRun(key,move,anchors){
         animateCrew(f,1/fps,t);
         const delta=f.stride-previous;
         cycles+=Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))/(2*Math.PI);
-        const {pose}=move(f,t,f.visualAim);
+        const {pose}=move(f,t,f.archonFacing??f.visualAim);
         const l=Math.min(height(pose,"LeftToeBase"),height(pose,"LeftToe_End"));
         const r=Math.min(height(pose,"RightToeBase"),height(pose,"RightToe_End"));
         assert.ok(height(pose,"Neck")>.25&&height(pose,"Hips")<.16,key+" stays upright");
@@ -54,7 +54,7 @@ function checkRun(key,move,anchors){
       assert.ok(left&&right,"Both feet take a step");
       if(ranger){
         assert.ok(plants>=fps/4,"Boots touch down each stride");
-        assert.ok(cycles>1&&cycles<=1.601,"Run_03 cadence "+cycles);
+        assert.ok(cycles>1.65&&cycles<=1.85,"Run_03 cadence "+cycles);
       }
       if(!i&&!ranger)phases.push(f.stride);
       if(i===1&&ranger)phases.push(cycles);

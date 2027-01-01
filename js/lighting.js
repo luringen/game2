@@ -303,7 +303,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   const mage=colossus||!!combat.variants[f.look?.key]||dread;
   const tempest=f.look?.key==="jarl",rogue=f.look?.key==="rogue",ember=f.look?.key==="ember";
   const monk=f.look?.key==="monk";
-  const stormStride=tempest||ranger||colossus||fortune||siren||reaper||monk;
+  const stormStride=tempest||ranger||colossus||fortune||siren||reaper||monk||rogue||ember;
   // A short world-space history lets the vapour keep curving through turns.
   // Never connect a previous position to a respawn or Shadowstep destination.
   if(f.look?.key==="king"&&!f.hero?.diveLeft&&d<=160&&!f.respawn){
@@ -410,7 +410,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   f.gait=approach(f.gait,gait);
   f.runWeight=approach(f.runWeight,Math.max(0,Math.min(1,(f.stepSpeed-155)/165)));
   const scale=37.44*1.22*1.32*(zoom<1?1.15:1);
-  if(stormStride||rogue||ember||lord){
+  if(stormStride||lord){
     // Keep the travel axis and contact history alive across every attack,
     // both in practice and in matches. Never seed the feet from a cast.
     const step=f.stormStep??={axis:d>dt*4?Math.atan2(dy/.484,dx):a,plants:[],lastMove:-10,lead:0};
@@ -433,7 +433,8 @@ export function animateCrew(f,dt,time,zoom=.8){
       f.rangerRoll&&time-f.rangerRoll.at<f.rangerRoll.duration);
     const hook=colossus&&(tether||volley&&time<volley.until||time-f.prisonAt<1.08||
       time-f.hookAt<.59||time-f.scatterAt<.64||time-f.caughtAt<.43);
-    const casting=aimed||palm||stormCast||f.hero?.wrath||archery||hook||strike;
+    const casting=aimed||palm||stormCast||f.hero?.wrath||archery||hook||strike||focused||exhale||
+      ember&&time-f.cinderAt<.52;
     const surfing=siren&&f.surfAim!=null&&time-f.surfAt<combat.surf.duration&&f.surfStop==null;
     const target=(strike?action.a:surfing?f.surfAim:aim)??a;
     let heading=casting||time-step.lastMove>.1?Math.atan2(Math.sin(target)/.484,Math.cos(target)):step.axis;
@@ -459,23 +460,17 @@ export function animateCrew(f,dt,time,zoom=.8){
   }
   const facing=stormStride?f.archonFacing:f.visualAim;
   const c=Math.cos(facing),s=Math.sin(facing);
-  // Meshy in-place cycles travel a different distance under each boot.
-  // Use the same model-to-world scale as drawCharacter, including zoom.
-  // Voidstorm's left toe travels .58 units over running frames 6..9
-  // and .79 over walking frames 10..22.
-  // Sentinel's Run_02 toes travel .72 and .75 units over the four
-  // planted intervals on each side of the 21-interval loop.
-  // The retargeted runners share Tempest's distance clock in all directions.
-  const baseLength=fortune?scale*(1.72+2.25*f.runWeight):
-    ember?scale*profiles.ember.bodyScale*(1.72+2.14*f.runWeight):
-    rogue?scale*(1.8+2*f.runWeight):(stormStride||lord)?scale*(2.04+1.63*f.runWeight):
+  // Match Monk's cadence in world space. Keep the angular speed of the
+  // authored 14-frame wolf sprint below its capture rate. Its longer paws
+  // and bent hocks can cover a little more distance per cycle.
+  const cycle=scale*(2.04+1.63*f.runWeight)/(1+(lord ? .27 : .44)*f.runWeight);
+  // Lengthen Amora's stride on Heart Rush instead of spinning her legs twice as fast.
+  const length=fortune?Math.max(cycle,speed/2.45):stormStride||lord?cycle:
     dread?scale*(1.9+1.28*f.runWeight):
     mage?scale*(1.72+1.93*f.runWeight):pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
-  // Shorten the Monk's running stride for both the cycle and foot planting.
-  const length=monk?baseLength/(1+.44*f.runWeight):baseLength;
   if(f.stormStep)f.stormStep.length=length;
   // Projection affects facing only. Every stride uses actual map travel.
-  const stepping=tempest||lord||rogue||ember||mage||monk;
+  const stepping=stormStride||lord||mage;
   const limit=f.dodgeT>0?(stepping?525:0):700;
   let strideTravel=air||f.grapple||lord&&f.leap?0:Math.min(speed,limit)*dt;
   if(stepping){
@@ -497,7 +492,7 @@ export function animateCrew(f,dt,time,zoom=.8){
       const step=f.stormStep,angle=facing-step.axis;
       f.legYaw=approach(f.legYaw,Math.asin(.78*Math.sin(angle)));
       f.reverseStep=0;
-    }else if(rogue||ember||mage){
+    }else if(mage){
       if(d>dt*4&&Math.abs(Math.cos(relative))>.16)f.reverseStep=Math.cos(relative)<0;
       const sign=f.reverseStep?-1:1;
       const yaw=Math.atan2(sign*Math.sin(relative),sign*Math.cos(relative));
@@ -506,12 +501,7 @@ export function animateCrew(f,dt,time,zoom=.8){
       f.legYaw=approach(f.legYaw,d>dt*4?Math.asin(.9*Math.sin(relative)):0);
       f.reverseStep=approach(f.reverseStep,d>dt*4?Math.max(0,Math.min(1,-2*Math.cos(relative))):0);
     }
-    if(fortune){
-      // Blend Running into RunFast on the same foot phase. Limit
-      // Heart Rush cadence without reducing movement speed.
-      strideTravel=Math.min(strideTravel,length*dt*1.56);
-    }
-    if((rogue||ember||mage)&&f.reverseStep)strideTravel*=-1;
+    if(mage&&f.reverseStep)strideTravel*=-1;
   }
   if(tempest){
     const busy=stormCast||palm||f.hero?.wrath||f.hero?.flight||f.dodgeT>0||d>dt*4||f.grapple||air;
@@ -525,9 +515,9 @@ export function animateCrew(f,dt,time,zoom=.8){
   f.stride=((f.stride||0)+strideTravel*2*Math.PI/length)%(2*Math.PI);
   if(f.leap?.travel!=null)f.stride=(f.leap.stride+f.leap.travel*2*Math.PI/length)%(2*Math.PI);
   const direction=-Math.expm1(-dt*(harbor?pose.bodyRate:14));
-  if(harbor||lord||monk){
+  if(harbor||lord||stormStride){
     // Let the planted foot lead the heavier torso into a change of heading.
-    const foot=-Math.expm1(-dt*(lord||monk?34:pose.footRate)),drive=Math.min(1,speed/150);
+    const foot=-Math.expm1(-dt*(lord||stormStride?34:pose.footRate)),drive=Math.min(1,speed/150);
     f.footX=(f.footX||0)+(drive*x-(f.footX||0))*foot;
     f.footY=(f.footY||0)+(drive*y-(f.footY||0))*foot;
   }
@@ -545,7 +535,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   f.lunge=approach(f.lunge,f.dodgeT>0?1:f.grapple ? .65 : 0);
   // Use actual travel relative to the rendered facing, including remote players.
   // A grapple shares the lunge animation but does not trigger a dash pose.
-  const ahead=Math.max(0,tempest||reaper||monk?x*Math.cos(a)+y*Math.sin(a):x*c+y*s)*Math.min(1,speed/150);
+  const ahead=Math.max(0,tempest||reaper||monk||rogue||ember?x*Math.cos(a)+y*Math.sin(a):x*c+y*s)*Math.min(1,speed/150);
   f.dashLean=approach(f.dashLean,f.dodgeT>0?ahead:0);
   if(f.look?.key==="ember")f.blazeLean=approach(f.blazeLean,f.hero?.storm>0?ahead:0);
   f.kick=approach(f.kick,Math.min(1,(f.recoil||0)/6));

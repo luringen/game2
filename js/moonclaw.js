@@ -1,4 +1,4 @@
-import {bodyLayers,blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
+import {bodyLayers,blend,closeLoop,plantIdle,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
 import {combat} from "./combat-rules.js";
 import {footAnchor} from "./ground-contact.js";
 import {swing} from "./void-stride.js";
@@ -27,7 +27,7 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
   const rest=identity();
   const local=frame(),low=frame(),world=frame(),pose=new Float32Array(count*16);
   const takes=Object.fromEntries(Object.entries(clips).map(([name,data])=>[name,decode(data,count)]));
-  const idle=closeLoop(takes.Combat_Stance),sprint=closeLoop(takes.RunFast);
+  const idle=plantIdle(closeLoop(takes.Combat_Stance),id,parents),sprint=closeLoop(takes.RunFast);
   // Keep the cadence and elbow bend of RunFast, but pull each arm joint
   // toward its average running pose. Bake once, leaving Hellrush untouched.
   const stride=sprint.map(({root,rot})=>({root,rot:rot.slice()}));
@@ -132,6 +132,29 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
     setWorld(toe-1,ankle);
     setWorld(toe,foot);
   }
+  // Limit only the visual paw's recovery speed on abrupt input reversals.
+  // Cache in map coordinates, per actor. Replaying a shadow or trail pass
+  // at the same timestamp must use exactly the same previous sample.
+  function recoverPaw(step,f,i,pad,time,a,u){
+    const paw=(step.paws??=[{},{}])[i];
+    if(paw.time!==time){
+      paw.x=paw.nextX;paw.y=paw.nextY;paw.prev=paw.time;
+    }
+    const s=Math.sin(a),c=Math.cos(a),dt=time-paw.prev;
+    let x=f.x+step.scale*(s*pad[0]-c*pad[1]);
+    let y=f.y-.484*step.scale*(c*pad[0]+s*pad[1]);
+    if(dt>0&&dt<.09){
+      const dx=x-paw.x,dy=y-paw.y;
+      const limit=dt*step.scale*(8+4*ease((u-.09)/.18));
+      const release=1-clamp(limit/Math.hypot(dx,dy));
+      if(release>0){
+        x-=dx*release;y-=dy*release;
+        pad[0]-=release*(s*dx-c*dy/.484)/step.scale;
+        pad[1]+=release*(c*dx+s*dy/.484)/step.scale;
+      }
+    }
+    paw.time=time;paw.nextX=x;paw.nextY=y;
+  }
   // Meshy's Sprint 3 is exported as RunFast. Play its 14 intervals once
   // per world stride, so even full-speed running is slower than 30 fps.
   // The left pad supports at key 1.65 and the right half a cycle later.
@@ -143,18 +166,25 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
     // Keep the deep chest lean, looking ahead instead of into the deck.
     turn(low.rot[id.Neck],0,-.28,0);
     turn(low.rot[id.Head],0,-.7,0);
+    const step=f?.stormStep;
+    if(step){
+      // A paw contacts the deck below the hock. Give this shorter chain
+      // room to flex when the foot is out on the deep axis of the map.
+      const beat=Math.cos(phase*tau);
+      low.root[0]=.028*beat;
+      low.root[2]-=.046+(.067+.028*Math.abs(step.travelY||0))*beat*beat;
+    }
     worldPose(low,parents,offsets,world,0,1);
     for(const sign of [-1,1]){
       const hip=sign>0?id.LeftUpLeg:id.RightUpLeg;
       const half=phase+(sign<0?.5:0),u=half-Math.round(half);
-      const plant=Math.min(.143,.304/span),t=Math.abs(u);
+      const plant=step?Math.min(.178,(.39-.051*f.runWeight)/span):Math.min(.143,.304/span),t=Math.abs(u);
       const swingWeight=ease((t-plant)/(.312-plant));
-      const step=f?.stormStep;
-      // Digitigrade rig. Anchor the pad, not the raised ankle joint.
-      const base=sign*(.195+.105*Math.abs(lateral));
+      // Set the support below the hip even during a broadside approach.
+      const base=sign*.214;
       const anchor=step&&footAnchor(step,f,time,sign>0?0:1,u,plant,.056,
         f.dodgeT||f.leap||f.airborne||f.grapple?0:gait,a,base,.044);
-      if(t>=.375)continue;
+      if(t>=.375&&!step)continue;
       // Preserve the GLB's knee lift and trailing kick. Lock the pad to
       // deck speed through support, blending back into the authored swing.
       const toe=hip+3;
@@ -164,9 +194,21 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
       const width=.195+.105*Math.abs(lateral)-Math.min(.185,sign*travel*lateral);
       const foot=angles(.06*sign,0,.02*sign);
       const ankle=angles(.05*sign,-.235+.42*along,.025*sign);
-      blend(foot,world.rot[toe],swingWeight);
-      blend(ankle,world.rot[toe-1],swingWeight);
+      // The sprint folds the toes by over 120 degrees in three keys.
+      // Ease into that curl over the whole recovery with room to pivot.
+      const curl=step?ease((t-plant)/(.375-plant))*(.62+.2*f.runWeight):swingWeight;
+      blend(foot,world.rot[toe],curl);
+      blend(ankle,world.rot[toe-1],curl);
       const pad=world.pos[toe],heel=height(toe,foot);
+      if(step){
+        // The large rear extension in RunFast belongs to the direction
+        // of travel even when a claw attack keeps the muzzle on target.
+        const sweep=pad[1]-low.root[1];
+        const support=.37+.29*Math.max(0,forward);
+        pad[0]=sign*Math.max(.065,sign*(pad[0]-.31*lateral*sweep));
+        pad[1]=low.root[1]+sweep*forward*support;
+        pad[2]-=(1-f.runWeight)*.23;
+      }
       const clearance=.124*ease((t-plant)/(.222-plant));
       pad[0]=sign*width*(1-swingWeight)+pad[0]*swingWeight;
       pad[1]=(.044+along)*(1-swingWeight)+pad[1]*swingWeight;
@@ -174,11 +216,13 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
         const c=Math.cos(a),s=Math.sin(a);
         const X=(anchor.x-f.x)/step.scale,Y=(f.y-anchor.y)/(step.scale*.484);
         const dx=s*X+c*Y-pad[0],dy=-c*X+s*Y-pad[1];
-        const w=ease((plant+.056-t)/.056)*ease((.42-Math.hypot(dx,dy))/.29);
+        const w=ease((plant+.056-t)/.056)*ease((.59-Math.hypot(dx,dy))/.32);
         pad[0]+=w*dx;pad[1]+=w*dy;
       }
+      if(step&&!f.dodgeT&&!f.leap&&!f.airborne&&!f.grapple)
+        recoverPaw(step,f,sign>0?0:1,pad,time,a,t);
       pad[2]=-.947-heel+Math.max(clearance,(pad[2]+heel+.947)*swingWeight);
-      solve(hip,sub(pad,rotate(ankle,offsets[toe])),[sign*.16,-1,-.15],ease((t-.257)/.118));
+      solve(hip,sub(pad,rotate(ankle,offsets[toe])),[sign*.16,-1,-.15],step?0:ease((t-.257)/.118));
       setWorld(toe-1,ankle);
       setWorld(toe,foot);
     }
@@ -233,15 +277,20 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
     const u=clamp(age/wind);
     const recovery=clamp((age-wind)/leapRecovery);
     const weight=short?0:ease(u/.136)*(1-ease((recovery-.1)/.9));
-    const gait=ease(f.gait||0)*(1-ease(fall*5));
+    const gait=ease((f.gait||0)/(f.stormStep ? .86 : 1))*(1-ease(fall*5));
     sample(local,idle,t*fps/(idle.length-1),1);
     local.root[0]=0;local.root[1]=.16;
     for(const q of local.rot)blend(q,rest,.59);
     turn(local.rot[id.Head],-.14,-.54,0);
     if(gait>0){
+      const step=f.stormStep;
       const x=f.footX??Math.cos(a),y=f.footY??.484*Math.sin(a);
-      const axis=Math.atan2(y/.484,x),drive=clamp(Math.hypot(x,y)*3);
-      const span=(2.04+1.63*(f.runWeight||0))/bodyScale/Math.hypot(Math.cos(axis),.484*Math.sin(axis));
+      const axis=step?.axis??Math.atan2(y/.484,x);
+      const length=step?step.length/step.scale:(2.04+1.63*(f.runWeight||0))/bodyScale;
+      const span=length/Math.hypot(Math.cos(axis),.484*Math.sin(axis));
+      // When the input reverses, the filtered velocity passes through
+      // zero. Never normalize that tiny vector into a half-turn.
+      const drive=step?Math.min(1,Math.hypot(x,y)):clamp(Math.hypot(x,y)*3);
       run(stride,phase,span,f.turnLean||0,Math.cos(a-axis)*drive,Math.sin(a-axis)*drive,f,t,a,gait);
       if(f.stormStep)f.stormStep.plantAt=t;
       // Let the legs finish the stride without swinging the running arms

@@ -1,5 +1,5 @@
 import {bootContacts} from "./ground-contact.js";
-import {bodyLayers,blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
+import {bodyLayers,blend,closeLoop,plantIdle,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
 
 const clamp=x=>Math.max(0,Math.min(x,1));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
@@ -33,6 +33,7 @@ export function sentinelRig(anchors,{parents,clips,offsets}){
   const layer=frame(),relative=[0,0,0,1],reflected=[0,0,0,1];
   const mirror=names.map(n=>id[n.replace(/^(Left|Right)/,side=>side==="Right"?"Left":"Right")]);
   const {upper}=bodyLayers(id,parents);
+  plantIdle(takes.Idle_8,id,parents);
   function upperCast(clip,key,weight,left=false){
     if(weight<=0)return;
     sample(layer,clip,key/(clip.length-1),1,false);
@@ -135,7 +136,7 @@ export function sentinelRig(anchors,{parents,clips,offsets}){
       local.root[0]=bind[0][0];local.root[1]=bind[0][1];
     }
     worldPose(local,parents,offsets,world);
-    groundFeet(f,t,a,phase,f.airborne||fall||f.grapple||f.dodgeT>0?0:g*(1-rush),r,world);
+    const planted=groundFeet(f,t,a,phase,f.airborne||fall||f.grapple||f.dodgeT>0?0:g*(1-rush),r,world);
     for(const arm of arms)gesture(arm,"throw",channel);
     gesture(arms[0],"spread",breath);
     gesture(arms[1],"spread",breath);
@@ -144,7 +145,7 @@ export function sentinelRig(anchors,{parents,clips,offsets}){
     if(heavy)gesture(arms[0],"throw",fire);
     let floor=Infinity;
     for(const i of feet)floor=Math.min(floor,world.pos[i][2]-bind[i][2]);
-    const lift=Math.max(-.045,Math.min(.075,-floor))*(1-fall);
+    const lift=Math.max(-.045,Math.min(.075,-floor))*(1-fall)*(1-planted);
     for(let i=0;i<count;i++){
       world.pos[i][2]+=lift;
       matrix(pose,16*i,world.rot[i],bind[i],world.pos[i]);

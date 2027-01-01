@@ -1,4 +1,4 @@
-import {bodyLayers,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
+import {bodyLayers,closeLoop,plantIdle,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
 import {bootContacts} from "./ground-contact.js";
 import {combat} from "./combat-rules.js";
 
@@ -24,6 +24,7 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGli
   const local=frame(),cast=frame(),world={...frame(),pos:[]};
   const pose=new Float32Array(16*(count+Number(!!grip)));
   const layers=bodyLayers(id,parents);
+  plantIdle(water?takes.Idle_11:takes.vila_pose,id,parents);
   const feet=[id.LeftFoot,id.RightFoot,id.LeftToeBase,id.RightToeBase];
   // Retain the authored spine rotation in world space while the pelvis
   // continues to walk independently underneath a spell.
@@ -188,15 +189,16 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGli
     const hover=glide*(.34+.035*Math.sin(t*3))+(.12+.08*Math.sin(Math.PI*surfAge/duration))*surf;
     if(glide)turn(local.rot[0],0,-.21*glide*((f.walkX||0)*c+(f.walkY||0)*s),0);
     worldPose(local,parents,offsets,world);
-    if(groundFeet)groundFeet(f,t,a,phase,
-      f.airborne||f.fallen||f.grapple||f.dodgeT>0?0:gait*(1-surf),running,world);
+    const planted=groundFeet?groundFeet(f,t,a,phase,
+      f.airborne||f.fallen||f.grapple||f.dodgeT>0?0:gait*(1-surf),running,world):0;
     let floor=Infinity;
-    if(water||shadow)floor=soleHeight();
+    if(planted===1)floor=0;
+    else if(water||shadow)floor=soleHeight();
     else for(const i of feet)floor=Math.min(floor,world.pos[i][2]-bind[i][2]);
     // During the airborne part of a stride both soles should be free.
     // Pulling the higher foot to ground early causes a skid on landing.
     if((water||shadow)&&floor>0)floor*=1-gait*running*ease((floor-.035)/.09);
-    const lift=hover+Math.max(-.13,Math.min(.15,-floor))*(1-ease(fall*3));
+    const lift=hover+Math.max(-.13,Math.min(.15,-floor))*(1-ease(fall*3))*(1-planted);
     for(const p of world.pos)p[2]+=lift;
     const blade=shadow?holdBlade(gait,gait*Math.sin(phase*Math.PI*2),breath,shot,fire,slam,wave,glide):null;
     const orb=water&&!f.fallen?holdStaff(gait,gait*Math.sin(phase*Math.PI*2),breath,fire,wave,slam,beam,surf):null;

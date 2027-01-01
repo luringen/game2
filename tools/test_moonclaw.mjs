@@ -133,7 +133,7 @@ for(const fps of [30,60,144]){
       if(t>.75&&t<2){
         const delta=(f.stride-stride+tau)%tau;
         const rate=delta*fps/tau*(sprint.length-1)/skeleton.fps;
-        assert.ok(rate>.55&&rate<.70,"slower than the exported sprint");
+        assert.ok(rate>.72&&rate<.79,"grounded cadence below the exported sprint rate");
       }
       const {pose}=move(f,t,f.visualAim);
       assert.ok(pose.every(Number.isFinite));

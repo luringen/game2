@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {animateCrew} from "../js/lighting.js";
 import {profiles,rigFor} from "../js/captain-motion.js";
+import {beginReaverCast} from "../js/warlord.js";
+import {rangerRig} from "../js/relic-motion.js";
 import {monkRig} from "../js/monk-motion.js";
 import {combat} from "../js/combat-rules.js";
 
@@ -94,30 +96,77 @@ f.frameX=f.x;f.frameY=f.y;f.x+=500;
 animateCrew(f,1/60,3);
 assert.equal(f.stormStep,null);
 
-// A steady broadside strafe can have an 85-degree hip/chest offset.
-// That angle alone is not a turn and must not release a planted foot.
-for(const [key,mid] of [["rogue",.51],["ember",.47]]){
-  const rig=JSON.parse(readFileSync(new URL("../img/"+key+".json",import.meta.url)));
-  const moveRig=rigFor(rig.anchors,profiles[key],rig.skeleton);
-  const samples=[];
-  for(const direction of [-1,1])for(const side of ["Left","Right"]){
-    const name=side+"ToeBase",index=Object.keys(rig.anchors).indexOf(name)*16;
-    const [x,y]=rig.anchors[name];
-    const f={...actor(),look:{key}};
-    let last=null;
-    for(let i=0;i<180;i++){
-      const t=i/60;
-      f.frameX=f.x;f.frameY=f.y;f.y+=direction*5.4;
-      animateCrew(f,1/60,t);
-      const {pose}=moveRig(f,t,f.visualAim);
-      const phase=f.stride/tau-mid-(side==="Right"?.5:0);
-      if(i<45||Math.abs(phase-Math.round(phase))>.043){last=null;continue}
-      const p=[0,1].map(j=>pose[index+j]*x+pose[index+4+j]*(y-.045)-pose[index+8+j]*.95+pose[index+12+j]);
-      const toe=[f.x-f.stormStep.scale*p[1],f.y-.484*f.stormStep.scale*p[0]];
-      if(last)samples.push(Math.hypot(toe[0]-last[0],toe[1]-last[1]));
-      last=toe;
+// Sample an actual point of the final skin palette, not the IK target.
+// The wolf has a raised hock, so use a vertex on the underside of his paw.
+const runners={
+  rift:["moonclaw",0,0],jarl:["tempest",.50,.37],wick:["wick",.51,.39],
+  siren:["siren",.49,.397],king:["shadowform",.49,.397],shadowgem:["shadowgem",.49,.39],
+  rogue:["rogue",.53,.51],ember:["ember",.51,.47],amora:["amora",.59,.50]
+};
+for(const [key,[name,walk,run]] of Object.entries(runners)){
+  const profile=profiles[name],file=profile?.asset??name;
+  const rig=JSON.parse(readFileSync(new URL("../img/"+file+".json",import.meta.url)));
+  const moveRig=key==="shadowgem"?rangerRig(rig.anchors,rig.skeleton):rigFor(rig.anchors,profile,rig.skeleton);
+  const feet=["LeftToeBase","RightToeBase"].map(joint=>{
+    const i=Object.keys(rig.anchors).indexOf(joint)*16;
+    const [x,y]=rig.anchors[joint];
+    const pad=key==="rift"?rig.skeleton.supports[joint].reduce((a,b)=>a[2]<b[2]?a:b):[x,y-.045,-.95];
+    return {i,pad};
+  });
+  // A resting caster should breathe above the belt without shuffling.
+  const still={...actor(),look:{key},hero:{harbor:true},frameX:0,frameY:0};
+  let reference;
+  for(let n=0;n<100;n++){
+    const t=n/30;
+    animateCrew(still,1/30,t);
+    const {pose}=moveRig(still,t,still.archonFacing??still.visualAim);
+    reference??=pose.slice();
+    for(const {i} of feet)for(let j=i;j<i+15;j++)
+      assert.ok(Math.abs(pose[j]-reference[j])<.0001,key+" wandered in idle");
+  }
+  let peak=0,pivot=0,sum=0,count=0;
+  for(const fps of [30,60,144])for(const speed of [135,322.575]){
+    for(let d=0;d<=8;d++){
+      const cut=d===8;
+      const f={...actor(),look:{key},hero:{harbor:fps!==144}},first=[],last=[];
+      for(let frame=0;frame<fps*1.6;frame++){
+        const t=frame/fps,heading=cut?Math.floor(t*6)*Math.PI:d*tau/8;
+        f.frameX=f.x;f.frameY=f.y;
+        f.x+=Math.cos(heading)*speed/fps;f.y+=Math.sin(heading)*speed/fps;
+        if(frame%Math.round(.18*fps)===0){
+          f.fireAngle=0;f.firedAt=t;f.gunSlot="a";f.launches=[{at:t,slot:"a",a:0,hand:0}];
+          if(key==="rogue")f.veilCast={at:t,slot:"a",a:0,wind:.1,travel:0};
+          if(key==="rift")beginReaverCast(f,{time:t,slot:"a",a:0,swing:0,claw:true,hammer:true,trail:[],duration:.15});
+        }
+        const {x,y}=f;
+        animateCrew(f,1/fps,t);
+        const a=f.archonFacing??f.visualAim,scale=f.stormStep.scale,s=Math.sin(a),c=Math.cos(a);
+        const {pose}=moveRig(f,t,a);
+        assert.equal(x,f.x);assert.equal(y,f.y);
+        if(t<.5)continue;
+        if(frame===fps&&d===2){
+          const saved=pose.slice();
+          assert.deepEqual(moveRig(f,t,a).pose,saved,key+" advanced on second draw");
+        }
+        for(const [k,{i,pad:[u,v,w]}] of feet.entries()){
+          const [X,Y,Z]=[0,1,2].map(j=>pose[i+j]*u+pose[i+4+j]*v+pose[i+8+j]*w+pose[i+12+j]);
+          const p=[x+scale*(s*X-c*Y),y-scale*.484*(c*X+s*Y),scale*(Z+.95)];
+          if(cut){
+            if(last[k]&&fps===60)pivot=Math.max(pivot,norm(p,last[k]));
+            last[k]=p;
+            continue;
+          }
+          const offset=f.stride/tau-(speed<200?walk:run)-k*.5;
+          const support=(speed<200?.136:.09)/(1+.48*Math.abs(Math.sin(heading)));
+          if(Math.abs(offset-Math.round(offset))>support){first[k]=null;continue}
+          if(!first[k]){first[k]=p;continue}
+          const drift=norm(first[k],p);
+          peak=Math.max(peak,drift);sum+=drift;count++;
+        }
+      }
     }
   }
-  console.log(key,"strafe",samples.length,Math.max(...samples));
-  assert.ok(samples.length>=24&&Math.max(...samples)<.1,key+" lost broadside support");
+  console.log(key,"foot contacts",count,"mean",sum/count,"peak",peak,"pivot",pivot);
+  assert.ok(count>300&&peak<.25&&sum/count<.02,key+" support drift");
+  assert.ok(pivot<28,key+" jumped during reversal");
 }

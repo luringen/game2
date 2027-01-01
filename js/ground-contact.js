@@ -93,7 +93,7 @@ export function bootContacts(ids,bind,parents,offsets,{walk,run:fast,width,settl
   });
   const q=[],ball=[],heel=[],tip=[],toeOffset=[];
   return function groundFeet(f,t,a,phase,weight,run,{pos,rot},grounded=1){
-    if(!f.stormStep||f.previewRim)return;
+    if(!f.stormStep||f.previewRim)return 0;
     const step=f.stormStep,{scale,length,plants,travelX=0,travelY=0}=step;
     const commit=step.plantAt!==t;
     const c=Math.cos(a),s=Math.sin(a);
@@ -110,13 +110,21 @@ export function bootContacts(ids,bind,parents,offsets,{walk,run:fast,width,settl
     let floor=Infinity;
     if(weight<.003&&!settleGuard){
       if(commit){plants[0]=plants[1]=null;step.plantAt=t;step.soles=null}
-      return;
+      return 0;
     }
     if(!settleGuard){
-      // Leave room for knee compression at full reach. Monk applies
-      // this in the pelvis layer, before the punch mask and hand sockets.
-      const compression=weight*(.095-.044*run+.02*Math.abs(travelY));
-      for(const p of pos)p[2]-=compression;
+      // In several exports the full vertical translation of a long sprint
+      // is baked into the hips. Load the support knee at mid-stance, then
+      // rise through toe-off. Keep some of the character's own heave.
+      const beat=Math.cos(2*Math.PI*(phase-center));
+      const height=bind[ids.Hips][2]-.106-.023*Math.abs(travelY)+
+        (.031+.052*run)*(1-beat*beat);
+      const captured=pos[ids.Hips][2]-(.095-.044*run+.02*Math.abs(travelY));
+      const dz=weight*(captured+.78*(height-captured)-pos[ids.Hips][2]);
+      const shift=.024*beat*weight;
+      for(const p of pos){
+        p[0]+=cy*shift;p[1]+=sy*shift;p[2]+=dz;
+      }
     }
     for(let i=0;i<2;i++){
       const {hip,ankle,toe,sign,pad,heel:back,front,reach,advance}=feet[i];
@@ -217,7 +225,9 @@ export function bootContacts(ids,bind,parents,offsets,{walk,run:fast,width,settl
     // Guard is a wide asymmetric stance. Settle it on the lower sole,
     // allowing real flight between strides and all intentional air skills.
     step.plantAt=t;
-    if(!settleGuard)return;
+    // The sole solver now owns support. Applying a second floor snap at
+    // this point would jerk the pelvis every time the lifted toe dips.
+    if(!settleGuard)return load;
     const settle=Math.max(-.075,Math.min(.075,ground-floor));
     const lift=settle*grounded*(settle>0?1:1-weight);
     if(lift)for(const p of pos)p[2]+=lift;

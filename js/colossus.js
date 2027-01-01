@@ -1,4 +1,4 @@
-import {bodyLayers,blend,closeLoop,decode,matrix,sample,turn,worldPose} from "./skin.js";
+import {bodyLayers,blend,closeLoop,plantIdle,decode,matrix,sample,turn,worldPose} from "./skin.js";
 import {bootContacts} from "./ground-contact.js";
 import {tempestRun} from "./tempest-run.js";
 
@@ -15,7 +15,7 @@ export function colossusRig(anchors,{parents,offsets,clips,soles,blade}){
   const local=frame(),spell=frame(),world={...frame(),pos:[]};
   const pose=new Float32Array(16*count);
   const take=name=>decode(clips[name],count);
-  const idle=closeLoop(take("Idle_02")),walk=closeLoop(take("Walking"));
+  const idle=plantIdle(closeLoop(take("Idle_02")),id,parents),walk=closeLoop(take("Walking"));
   const run=tempestRun(closeLoop(take("Run_03")),id,parents,offsets);
   const groundFeet=bootContacts(id,bind,parents,offsets,{walk:.51,run:.39,width:.22});
   const invoke=take("mage_soell_cast_5"),sweep=take("mage_soell_cast_6");
@@ -74,11 +74,11 @@ export function colossusRig(anchors,{parents,offsets,clips,soles,blade}){
       q[0]=q[1]=q[2]=0;q[3]=1;
     }
     worldPose(local,parents,offsets,world);
-    groundFeet(f,t,a,phase,f.grapple||f.airborne||f.fallen||f.dodgeT>0?0:gait,f.runWeight||0,world);
+    const planted=groundFeet(f,t,a,phase,f.grapple||f.airborne||f.fallen||f.dodgeT>0?0:gait,f.runWeight||0,world);
     for(let i=0;i<count;i++)matrix(pose,16*i,world.rot[i],bind[i],world.pos[i]);
     let floor=Infinity;
     for(const sole of soles)floor=Math.min(floor,coordinate(sole,2));
-    for(let i=14;i<pose.length;i+=16)pose[i]-=floor+.95;
+    for(let i=14;i<pose.length;i+=16)pose[i]-=(floor+.95)*(1-planted);
     // The axe is part of the skinned mesh. The old crescent is only a
     // spectral projectile. Emit it from the real edge of the raised blade.
     const power=Math.max(thrust,wave,hook,pull,summon);

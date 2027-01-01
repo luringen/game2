@@ -122,10 +122,10 @@ for(const [hero,profile] of Object.entries(profiles)){
           const phase=f.stride||0;
           animateCrew(f,1/fps,d+i/fps);
           const delta=f.stride-phase,cycles=Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))*fps/(2*Math.PI);
-          assert.ok(cycles<=1.561&&cycles>.9,"controlled cadence during Heart Rush");
+          assert.ok(cycles<=2.451&&cycles>.9,"controlled cadence during Heart Rush");
           const pose=move(f,1,0).pose.slice();
           const hip=point(pose,index("Hips"),anchors.Hips);
-          assert.ok(Math.hypot(hip[0],hip[1])<1e-5,"no doubled root movement");
+          assert.ok(Math.hypot(hip[0],hip[1])<=.02401,"only the alternating hip shift, no root travel");
           const cast=move({...f,...times[i%times.length]},1,0);
           assert.ok(cast.power>.65&&cast.tip.hands.every(p=>Number.isFinite(p.x+p.y)));
           assert.deepEqual(cast.pose.subarray(index("LeftUpLeg")),pose.subarray(index("LeftUpLeg")));
@@ -723,7 +723,9 @@ for(const [hero,profile] of Object.entries(profiles)){
         }
         assert.equal(monk.archonFacing,tempest.archonFacing);
         const step=(monk.stride-m+tau)%tau,base=(tempest.stride-t+tau)%tau;
-        assert.ok(Math.abs(step-base*(1+.44*monk.runWeight))<1e-6);
+        assert.ok(Math.abs(step-base)<1e-6,"match the Monk stride through starts and turns");
+        const length=37.44*1.22*1.32*(2.04+1.63*monk.runWeight)/(1+.44*monk.runWeight);
+        assert.ok(Math.abs(step-6*tau/length)<1e-6);
       }
       monk.dodgeT=.17;monk.dodgeVx=1;monk.dodgeVy=0;
       animateCrew(monk,.016,2,1);

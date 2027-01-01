@@ -81,6 +81,8 @@ export function sovereignRig(anchors,{parents,clips}){
   const buffer=()=>({root:[0,0,0],rot:bind.map(identity)});
   const base=buffer(),layer=buffer(),pose=new Float32Array(16*count);
   const takes=Object.fromEntries(Object.entries(clips).map(([k,v])=>[k,decode(v,count)]));
+  takes.Walking=closeLoop(takes.Walking);
+  takes.Running=closeLoop(takes.Running);
   const sprint=closeLoop(takes.RunFast);
   const rests=[takes.Idle_02,takes.Idle,takes.Idle_03];
   const limbs=["Right","Left"].map((side,i)=>{

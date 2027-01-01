@@ -133,6 +133,24 @@ export function worldPose(local,parents,offsets,out,first=0,end=parents.length){
   }
 }
 
+// Bake the relaxed stance into this rig's decoded idle once. Some Meshy
+// idles shift the feet as the chest breathes. Rebase the spine so the
+// authored shoulders, hands and weapon retain their world rotations.
+export function plantIdle(clip,id,parents){
+  const {lower}=bodyLayers(id,parents);
+  const a=id.Hips*4,b=id.Spine*4;
+  const [x,y,z,w]=clip[0].rot.subarray(a,a+4);
+  const inverse=[-x,-y,-z,w],chest=[];
+  for(const key of clip){
+    const spine=key.rot.subarray(b,b+4);
+    multiply(chest,key.rot.subarray(a,a+4),spine);
+    multiply(spine,inverse,chest);
+    for(const i of lower)for(let k=i*4;k<i*4+4;k++)key.rot[k]=clip[0].rot[k];
+    key.root.set(clip[0].root);
+  }
+  return clip;
+}
+
 export function closeLoop(clip){
   const loop=clip.slice(),end=clip.length-1;
   // Distribute the residual seam transform while preserving velocity.

@@ -647,7 +647,7 @@ export async function makeCaptain(hero,game){
   canvas.addEventListener("webglcontextrestored",async()=>{replacement=await makeCaptain(hero,game)});
   function render(c,f,t,sky,flash){
     if(replacement)return replacement(c,f,t,sky,flash);
-    const heading=hero==="tempest"||hero==="shadowgem"||profile.colossus||profile.fortune||profile.water||profile.shadow?f.archonFacing:undefined;
+    const heading=hero==="tempest"||hero==="shadowgem"||profile.rogue||profile.casting||profile.colossus||profile.fortune||profile.water||profile.shadow?f.archonFacing:undefined;
     const a=profile.monk?(f.monkSpirit?f.monkCast.a:f.archonFacing??f.visualAim??f.angle):heading??f.visualAim??f.angle;
     const motion=move(f,t,a);
     const {pose,power,tip,leap,glide=0}=motion;

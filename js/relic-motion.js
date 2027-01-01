@@ -131,7 +131,7 @@ export function rangerRig(anchors,sk){
     // Never double the distance by applying the FBX/GLB root translation.
     local.root[0]=local.root[1]=0;
     worldPose(local,sk.parents,sk.offsets,world);
-    groundFeet(f,t,a,phase,f.airborne||f.fallen?0:gait*(1-ease(action*3)),f.runWeight||0,world);
+    const planted=groundFeet(f,t,a,phase,f.airborne||f.fallen?0:gait*(1-ease(action*3)),f.runWeight||0,world);
     blend(world.rot[id.Head],yaw(-.03),.86*(1-action));
     turn(world.rot[id.Head],0,(-.16+.025*breath)*(1-action),0);
     let floor=Infinity;
@@ -144,8 +144,11 @@ export function rangerRig(anchors,sk){
     // Stick to the ground during support but allow a short flight between steps.
     const flight=.018+.034*running*(1-Math.cos(4*pi*phase));
     const lift=flight+(.13-flight)*tuck;
+    // The tips on this rig extend past the generic boot pad. Keep the
+    // penetration guard and limit flight without pinning a raised heel.
     const correction=floor-lift*Math.tanh(Math.max(floor,0)/lift);
-    for(const p of world.pos)p[2]-=correction;
+    const support=planted*Math.max(0,correction-Math.max(0,floor-.083));
+    for(const p of world.pos)p[2]-=correction-support;
     skin(pose);
     const hand=world.pos[id.LeftHand],finger=world.pos[id.LeftHandMiddle4];
     const grip=hand.map((v,i)=>v+.36*(finger[i]-v));

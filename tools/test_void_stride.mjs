@@ -17,7 +17,7 @@ for(const fps of [30,60,144]){
     const dir=heading*Math.PI/4;
     const f={look:{key:"king"},hero:{harbor:true},x:0,y:0,angle:dir};
     const last=[];
-    for(let i=0;i<fps*1.5;i++){
+    for(let i=0;i<fps*2.5;i++){
       const t=i/fps;
       f.frameX=f.x;f.frameY=f.y;
       f.x+=Math.cos(dir)*320/fps;f.y+=Math.sin(dir)*320/fps;

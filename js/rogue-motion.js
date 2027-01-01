@@ -1,5 +1,5 @@
 import {bootContacts} from "./ground-contact.js";
-import {bodyLayers,blend,decode,matrix,multiply,rotate,sample,turn} from "./skin.js";
+import {bodyLayers,blend,closeLoop,decode,matrix,multiply,rotate,sample,turn} from "./skin.js";
 
 const tau=2*Math.PI;
 const saturate=x=>Math.max(0,Math.min(1,x));
@@ -17,6 +17,7 @@ export function rogueRig(anchors,{parents,clips}){
   const {root,rot}=base;
   const layers=bodyLayers(id,parents);
   const takes=Object.fromEntries(Object.entries(clips).map(([k,v])=>[k,decode(v,count)]));
+  for(const name of ["Running","Walking"])takes[name]=closeLoop(takes[name]);
   const groundFeet=bootContacts(id,bind,parents,offsets,{walk:.53,run:.51,width:.135});
   const pos=bind.map(()=>[0,0,0]);
   // Use local rotations, keeping the complete chains for hands and accessories.
@@ -27,7 +28,7 @@ export function rogueRig(anchors,{parents,clips}){
   }
   return (f,t,a)=>{
     for(const q of rot){q[0]=q[1]=q[2]=0;q[3]=1}
-    const breath=Math.sin(t*2.7),g=f.gait||0,run=f.runWeight||0;
+    const breath=Math.sin(t*2.7),g=ease(f.gait||0),run=f.runWeight||0;
     const phase=(f.stride||0)/tau;
     root[2]=.95+bind[0][2];
     turn(rot[id.Spine],-.12,.06+.019*breath,.015*breath);
@@ -36,14 +37,13 @@ export function rogueRig(anchors,{parents,clips}){
       turn(rot[id[side+"Arm"]],0,.09+.024*breath,sign*.15);
       turn(rot[id[side+"ForeArm"]],0,-.37-.04*breath,0);
     }
-    // Match the stance phases of the two cycles before blending, including
-    // reverse strides. Horizontal travel is exclusively owned by simulation.
+    // The stride advances through backpedals. Redirect the returning foot in pelvis space.
     if(g>0){
       sample(layer,takes.Walking,phase,1);
       sample(layer,takes.Running,phase-.12,run);
       root[2]+=(layer.root[2]-root[2])*g;
       for(let i=0;i<count;i++)blend(rot[i],layer.rot[i],g);
-      const yaw=f.legYaw||0,lean=f.turnLean||0;
+      const yaw=(f.legYaw||0)*g,lean=f.turnLean||0;
       overlay(lean>0?takes.Run_Turn_Right:takes.Run_Turn_Left,10+6*Math.abs(lean),.22*g*Math.abs(lean),0);
       turn(rot[0],yaw,0,0);
       turn(rot[id.Spine],-yaw*.64,0,.074*lean);
@@ -114,14 +114,14 @@ export function rogueRig(anchors,{parents,clips}){
       }
     }
     const fullBody=slot==="q"||slot==="r";
-    groundFeet(f,t,a,phase,f.fallPhase||f.airborne||f.grapple||f.dodgeT>0?0:
+    const planted=groundFeet(f,t,a,phase,f.fallPhase||f.airborne||f.grapple||f.dodgeT>0?0:
       g*(1-dash)*(fullBody?1-ease(power*4):1),run,{pos,rot});
     for(let i=0;i<count;i++)matrix(pose,16*i,rot[i],bind[i],pos[i]);
     let lift=0;
     if(flight<.16&&!f.fallPhase){
       for(const i of [id.LeftFoot,id.RightFoot,id.LeftToeBase,id.RightToeBase])
         lift=Math.max(lift,bind[i][2]-pos[i][2]);
-      lift*=1-ease(flight/.16);
+      lift*=(1-ease(flight/.16))*(1-planted);
       if(lift)for(let i=0;i<count;i++)pose[i*16+14]+=lift;
     }
     const hand=slot==="e"?id.LeftHand:id.RightHand;
