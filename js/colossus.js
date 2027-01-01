@@ -1,5 +1,5 @@
 import {bodyLayers,blend,closeLoop,decode,matrix,sample,turn,worldPose} from "./skin.js";
-import {plantFeet} from "./sovereign.js";
+import {bootContacts} from "./ground-contact.js";
 import {tempestRun} from "./tempest-run.js";
 
 const clamp=x=>Math.max(0,Math.min(x,1));
@@ -17,7 +17,7 @@ export function colossusRig(anchors,{parents,offsets,clips,soles,blade}){
   const take=name=>decode(clips[name],count);
   const idle=closeLoop(take("Idle_02")),walk=closeLoop(take("Walking"));
   const run=tempestRun(closeLoop(take("Run_03")),id,parents,offsets);
-  const boots={walk:.29,run:.22,support:-.107};
+  const groundFeet=bootContacts(id,bind,parents,offsets,{walk:.51,run:.39,width:.22});
   const invoke=take("mage_soell_cast_5"),sweep=take("mage_soell_cast_6");
   function coordinate([[x,y,z],weights],axis){
     let value=0;
@@ -74,8 +74,7 @@ export function colossusRig(anchors,{parents,offsets,clips,soles,blade}){
       q[0]=q[1]=q[2]=0;q[3]=1;
     }
     worldPose(local,parents,offsets,world);
-    if(f.stormStep)plantFeet(f.stormStep,f,t,a,phase,f.grapple||f.airborne||f.fallen||f.dodgeT>0?0:gait,
-      f.runWeight||0,0,id,world.pos,world.rot,bind,parents,offsets,boots);
+    groundFeet(f,t,a,phase,f.grapple||f.airborne||f.fallen||f.dodgeT>0?0:gait,f.runWeight||0,world);
     for(let i=0;i<count;i++)matrix(pose,16*i,world.rot[i],bind[i],world.pos[i]);
     let floor=Infinity;
     for(const sole of soles)floor=Math.min(floor,coordinate(sole,2));

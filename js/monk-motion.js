@@ -1,5 +1,5 @@
 import {bodyLayers,decode,sample,worldPose,matrix,closeLoop,multiply,blend,turn} from "./skin.js";
-import {plantFeet} from "./sovereign.js";
+import {bootContacts} from "./ground-contact.js";
 import {combat} from "./combat-rules.js";
 import {movement} from "./movement.js";
 
@@ -36,14 +36,7 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
   const frame=()=>({rot:bind.map(()=>[0,0,0,1]),root:[0,0,0],pos:[]});
   const local=frame(),world=frame(),pose=new Float32Array(count*16),bank={};
   const id=Object.fromEntries(names.map((name,i)=>[name,i]));
-  // Mid-stance in the Guardian's Walking and Run_03 takes. Keep both
-  // feet on this same clock even at broadside and during a reversal.
-  const boots={walk:.22,run:.09,walkSupport:-.08,support:-.06,midStep:.55,
-    legEnds:[id.LeftUpLeg,id.RightUpLeg].map(hip=>{
-      let end=hip+1;
-      while(parents[end]>=hip)end++;
-      return end;
-    })};
+  const groundFeet=bootContacts(id,bind,parents,offsets,{walk:.49,run:.51,width:.106,settleGuard:true});
   const spine=[],inverse=[];
   world.scratch=bind.map(()=>[0,0,0]);
   // The Jade Storm Guardian takes are sampled at the exported 30 Hz.
@@ -82,7 +75,12 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
   // the gait so the fists keep their aim even on a backwards stride.
   const torso=["Hips","Spine","Spine1","Spine2"].map(n=>id[n]);
   const shoulders=[id.LeftShoulder,id.RightShoulder];
-  const {body}=bodyLayers(id,parents);
+  const {body,lower}=bodyLayers(id,parents);
+  // Keep the guard's authored stance while the upper body breathes.
+  // Sampling both boxing drills on the legs made resting toes wander.
+  key(punch,2);
+  key("Boxing_Practice",147,.38);
+  const guard={height:local.root[2],rot:local.rot.map(q=>q.slice())};
   const support=body.filter(i=>{
     for(let j=i;j>=0;j=parents[j])if(j===id.RightUpLeg)return false;
     return true;
@@ -231,10 +229,14 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
     const breath=.5-.5*Math.cos(t*1.94);
     key(punch,2+9*breath);
     key("Boxing_Practice",147+27*breath,.38);
+    if(f.stormStep&&!f.previewRim&&gait<1){
+      local.root[2]=guard.height;
+      for(const i of lower)for(let k=0;k<4;k++)local.rot[i][k]=guard.rot[i][k];
+    }
     if(gait){
       sample(local,bank.Walking,stride,gait);
       // Left toe crosses the hip at key 15.5 of the 24-frame run loop.
-      sample(local,bank.Run_03,stride+(15.5/24-boots.midStep),gait*(f.runWeight??1));
+      sample(local,bank.Run_03,stride+(15.5/24-.55),gait*(f.runWeight??1));
     }
     const cast=f.monkCast;
     const grounded=cast?.slot==="q"||cast?.slot==="a";
@@ -244,11 +246,14 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
     // Keep the captured knee/toe trajectory in every direction. Turn
     // the pelvis below the ribcage before layering the shoulders.
     const step=f.stormStep;
-    let supportWeight=gait*(1-power);
+    let footWeight=1-power;
+    const supportWeight=gait*footWeight;
     if(step&&supportWeight){
       const hip=local.rot[id.Hips],back=local.rot[id.Spine];
       multiply(spine,hip,back);
-      turn(hip,(f.legYaw||0)*supportWeight,0,0);
+      // Counter-rotate below the connected chest, before the punch mask.
+      const transfer=Math.cos(2*Math.PI*(stride-.51));
+      turn(hip,((f.legYaw||0)+.044*Math.sin(2*Math.PI*stride))*supportWeight,0,.03*transfer*supportWeight);
       for(let j=0;j<4;j++)inverse[j]=j===3?hip[j]:-hip[j];
       multiply(back,inverse,spine);
     }
@@ -257,7 +262,8 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
       // Run_03 leans farther than the guard. Bring the chest back over the
       // planted knee at full sprint and keep the extra strafe correction.
       const lean=.16*(f.runWeight||0)+.19*(1-Math.max(0,forward));
-      turn(local.rot[id.Spine],0,-lean*supportWeight,0);
+      turn(local.rot[id.Spine],0,-(lean-.046*(f.drive||0))*supportWeight,
+        (.065*(f.bank||0)+.042*(f.turnLean||0))*supportWeight);
     }
     if(grounded){
       // Keep the planted stance as we alternate mirrored punches. Only the
@@ -265,14 +271,14 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
       const lock=!mobile&&cast.swing===combat.fangCombo.hits-1?
         Math.max(ease(gait/.28),1-ease(age/.09)):1;
       power=groundedAttack(cast,age,lock,mobile);
-      if(!mobile&&cast.swing===combat.fangCombo.hits-1)supportWeight*=1-power;
+      if(!mobile&&cast.swing===combat.fangCombo.hits-1)footWeight*=1-power;
     }
     if(f.monkRoll){
       // Frames 54–92 contain the forward ground roll after the aerial flip.
       const u=(t-f.monkRoll.at)/rules.rollTime;
       const weight=ease(u/.11)*ease((1-u)/.16);
       key("Run_Jump_and_Roll",54+38*u,weight);
-      supportWeight*=1-weight;
+      footWeight*=1-weight;
     }
     if(f.previewRim&&f.previewClip){
       const name=f.previewClip;
@@ -286,9 +292,18 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
     }
     // Keep vertical action from the clips. The server owns horizontal travel.
     local.root[0]=local.root[1]=0;
+    const run=f.runWeight||0;
+    if(!step||f.previewRim||f.fallen||f.airborne||f.grapple||f.monkSpirit)footWeight=0;
+    if(footWeight){
+      const cycle=2*Math.PI*(stride-.49-.02*run);
+      const weight=gait*footWeight;
+      // Small lateral load shift and knee compression on the loaded side.
+      // Keep the hip inside the reachable arc on depth and diagonal steps.
+      local.root[0]=.024*Math.cos(cycle)*weight;
+      local.root[2]-=weight*(.11-.064*run+.032*Math.abs(step.travelY||0));
+    }
     worldPose(local,parents,offsets,world);
-    if(step&&!f.previewRim)plantFeet(step,f,t,a,stride,supportWeight,f.runWeight||0,0,
-      id,world.pos,world.rot,bind,parents,offsets,boots);
+    if(step&&!f.previewRim&&!f.monkSpirit)groundFeet(f,t,a,stride,gait*footWeight,run,world,footWeight);
     for(let i=0;i<count;i++)matrix(pose,16*i,world.rot[i],bind[i],world.pos[i]);
     if(echo){
       echo.age=ageKey;echo.pose.set(pose);echo.power=power;

@@ -1,5 +1,6 @@
 import {bodyLayers,blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
 import {combat} from "./combat-rules.js";
+import {footAnchor} from "./ground-contact.js";
 import {swing} from "./void-stride.js";
 import {clawOffset,leapRecovery,reaverMotion,windTime,shortLeap} from "./warlord.js";
 
@@ -134,7 +135,7 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
   // Meshy's Sprint 3 is exported as RunFast. Play its 14 intervals once
   // per world stride, so even full-speed running is slower than 30 fps.
   // The left pad supports at key 1.65 and the right half a cycle later.
-  function run(clip,phase,span,bank,forward,lateral){
+  function run(clip,phase,span,bank,forward,lateral,f,time,a,gait){
     sample(low,clip,phase+1.65/(clip.length-1),1);
     low.root[1]-=.085;
     low.root[2]-=.092;
@@ -148,6 +149,11 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
       const half=phase+(sign<0?.5:0),u=half-Math.round(half);
       const plant=Math.min(.143,.304/span),t=Math.abs(u);
       const swingWeight=ease((t-plant)/(.312-plant));
+      const step=f?.stormStep;
+      // Digitigrade rig. Anchor the pad, not the raised ankle joint.
+      const base=sign*(.195+.105*Math.abs(lateral));
+      const anchor=step&&footAnchor(step,f,time,sign>0?0:1,u,plant,.056,
+        f.dodgeT||f.leap||f.airborne||f.grapple?0:gait,a,base,.044);
       if(t>=.375)continue;
       // Preserve the GLB's knee lift and trailing kick. Lock the pad to
       // deck speed through support, blending back into the authored swing.
@@ -164,6 +170,13 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
       const clearance=.124*ease((t-plant)/(.222-plant));
       pad[0]=sign*width*(1-swingWeight)+pad[0]*swingWeight;
       pad[1]=(.044+along)*(1-swingWeight)+pad[1]*swingWeight;
+      if(anchor){
+        const c=Math.cos(a),s=Math.sin(a);
+        const X=(anchor.x-f.x)/step.scale,Y=(f.y-anchor.y)/(step.scale*.484);
+        const dx=s*X+c*Y-pad[0],dy=-c*X+s*Y-pad[1];
+        const w=ease((plant+.056-t)/.056)*ease((.42-Math.hypot(dx,dy))/.29);
+        pad[0]+=w*dx;pad[1]+=w*dy;
+      }
       pad[2]=-.947-heel+Math.max(clearance,(pad[2]+heel+.947)*swingWeight);
       solve(hip,sub(pad,rotate(ankle,offsets[toe])),[sign*.16,-1,-.15],ease((t-.257)/.118));
       setWorld(toe-1,ankle);
@@ -229,7 +242,8 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
       const x=f.footX??Math.cos(a),y=f.footY??.484*Math.sin(a);
       const axis=Math.atan2(y/.484,x),drive=clamp(Math.hypot(x,y)*3);
       const span=(2.04+1.63*(f.runWeight||0))/bodyScale/Math.hypot(Math.cos(axis),.484*Math.sin(axis));
-      run(stride,phase,span,f.turnLean||0,Math.cos(a-axis)*drive,Math.sin(a-axis)*drive);
+      run(stride,phase,span,f.turnLean||0,Math.cos(a-axis)*drive,Math.sin(a-axis)*drive,f,t,a,gait);
+      if(f.stormStep)f.stormStep.plantAt=t;
       // Let the legs finish the stride without swinging the running arms
       // through the next attack's contact pose.
       const claw=cast?.claw&&motion.layers.find(layer=>layer.claw);

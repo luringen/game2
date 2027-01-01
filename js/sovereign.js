@@ -1,3 +1,4 @@
+import {bootContacts} from "./ground-contact.js";
 import {bodyLayers,closeLoop,decode,matrix,multiply,rotate,sample,turn} from "./skin.js";
 
 // Client-side release cues. The server still owns shot creation and damage.
@@ -72,104 +73,11 @@ function layerArm(rot,limb,track,age,weight){
   }
 }
 
-// Redirect the imported leg swing, then hold the supporting boot against the
-// chart. All offsets are in the original bind space. Never move the actor root
-// in world space, stretch a bone, or advance phase on a second render pass.
-export function plantFeet(step,f,t,a,phase,weight,run,sprint,ids,pos,rot,bind,parents,offsets,boots){
-  const c=Math.cos(a),s=Math.sin(a),scale=step.scale;
-  const relative=a-step.axis,side=Math.sin(relative),forward=Math.cos(relative);
-  // Shadow, trail and preview passes can sample a second phase at the
-  // same timestamp. Only the first evaluation can advance foot contacts.
-  const commit=step.plantAt!==t;
-  step.plantAt=t;
-  const thighYaw=f.legYaw*weight;
-  for(let i=0;i<2;i++){
-    const sign=i?-1:1,hip=i?ids.RightUpLeg:ids.LeftUpLeg,knee=hip+1,ankle=hip+2,toe=hip+3;
-    const support=mix(.55,boots?.midStep??.397,run)+i*.5;
-    const u=phase-support-Math.round(phase-support);
-    const reach=mix(.251,.148,run)-.015*sprint;
-    const contact=weight*ease((reach-Math.abs(u))/.09);
-    let plant=step.plants[i];
-    if(contact<.001||!plant||t-plant.t>.09||t<plant.t||plant.u>u+.1){
-      plant=null;
-      if(commit)step.plants[i]=null;
-    }
-    if(weight<.003)continue;
-
-    const H=pos[hip],K=pos[knee],A=pos[ankle];
-    const dist=(A[1]-H[1])*Math.cos(thighYaw)-(A[0]-H[0])*Math.sin(thighYaw);
-    // Keep knee flexion and toe roll from the clip. Shorten the stride across
-    // the body during strafes, so the recovering boot clears the other shin.
-    const delta=dist*weight*(.81-.29*Math.abs(side));
-    let dx=delta*(Math.sin(thighYaw)-side),dy=delta*(forward-Math.cos(thighYaw));
-    dx=sign*Math.max(.052,sign*(A[0]+dx))-A[0];
-    const marker=boots?[0,-.045,-.94-bind[toe][2]]:sub([sign*.32,-.206,-.94],bind[toe]);
-    const ball=add(pos[toe],rotate(rot[toe],marker));
-    if(contact>0){
-      const x=ball[0]+dx,y=ball[1]+dy;
-      if(!plant){
-        // Predict mid-stance, not heel strike. In the shortened depth axis
-        // the forward reach is needed on both sides of the contact frame.
-        const heading=Math.atan2(.484*Math.sin(step.axis),Math.cos(step.axis));
-        const span=u*step.length;
-        const midX=sign*(mix(boots?.walk??.27,boots?.run??.174,run)+.106*Math.abs(side));
-        const midY=mix(boots?.walkSupport??-.22,boots?.support??-.044,run);
-        plant={
-          x:f.x-span*Math.cos(heading)+scale*(s*midX-c*midY),
-          y:f.y-span*Math.sin(heading)-scale*.484*(c*midX+s*midY)
-        };
-      }
-      if(commit){plant.t=t;plant.u=u;step.plants[i]=plant}
-      const X=(plant.x-f.x)/scale,Y=(f.y-plant.y)/(scale*.484);
-      const ex=s*X+c*Y-x,ey=-c*X+s*Y-y;
-      const k=contact*Math.min(1,.48/(Math.hypot(ex,ey)||1));
-      dx+=ex*k;dy+=ey*k;
-      // On a cross-step the supporting ankle can pass the centreline
-      // briefly while the other boot is airborne. Preserve a wider base
-      // at walking pace where both feet can be supporting weight.
-      const clearance=.046-.17*run*Math.abs(side);
-      dx=sign*Math.max(clearance,sign*(A[0]+dx))-A[0];
-    }
-    // The retargeted rigs resolve the floor from their own soles after IK.
-    // On the foreshortened axis a plant can be beyond a short leg's reach.
-    // Release horizontally there instead of yanking the hips downwards.
-    const dz=boots?0:Math.max(-.065,Math.min(.04,-.941-ball[2]))*contact;
-    if(Math.hypot(dx,dy,dz)<.0001)continue;
-    const upper=sub(K,H),lower=sub(A,K),l=Math.hypot(...upper),r=Math.hypot(...lower);
-    const axis=sub([A[0]+dx,A[1]+dy,A[2]+dz],H);
-    if(boots){
-      const span=Math.sqrt(Math.max(0,(l+r)**2-Math.max(0,Math.abs(axis[2])-.012)**2));
-      const k=Math.min(1,span/(Math.hypot(axis[0],axis[1])||1));
-      axis[0]*=k;axis[1]*=k;
-    }
-    const d=Math.min(l+r-.0001,Math.max(Math.abs(l-r)+.001,Math.hypot(...axis)));
-    const n=unit(axis),along=(l*l-r*r+d*d)/(2*d);
-    const bend=Math.sqrt(Math.max(0,l*l-along*along));
-    // Swing the original bend plane with the ankle. This avoids pole flips
-    // when the lower leg approaches full extension.
-    const pole=rotate(swing(sub(A,H),n),upper);
-    const proj=pole[0]*n[0]+pole[1]*n[1]+pole[2]*n[2];
-    const across=unit(pole.map((v,j)=>v-n[j]*proj));
-    const thigh=n.map((v,j)=>v*along+across[j]*bend);
-    const shin=n.map((v,j)=>v*d-thigh[j]);
-    const hipQ=swing(upper,thigh),kneeQ=swing(lower,shin);
-    multiply(rot[hip],hipQ,rot[hip]);multiply(rot[knee],kneeQ,rot[knee]);
-    pos[knee]=add(H,thigh);pos[ankle]=add(pos[knee],shin);
-    // Preserve the animated foot orientation and repair the calf/cloth helpers.
-    // Some exports stop at ToeBase, others include a terminal toe joint.
-    const end=boots?.legEnds?.[i]??(boots?(ids[i?"RightToe_End":"LeftToe_End"]??toe)+1:hip+6);
-    for(let b=toe;b<end;b++){
-      const parent=parents[b];
-      pos[b]=add(pos[parent],rotate(rot[parent],offsets[b]));
-      if(parent===knee||parent===hip)multiply(rot[b],parent===knee?kneeQ:hipQ,rot[b]);
-    }
-  }
-}
-
 export function sovereignRig(anchors,{parents,clips}){
   const bind=Object.values(anchors),count=bind.length;
   const ids=Object.fromEntries(Object.keys(anchors).map((name,i)=>[name,i]));
   const offsets=bind.map((v,i)=>i?sub(v,bind[parents[i]]):v);
+  const groundFeet=bootContacts(ids,bind,parents,offsets,{walk:.50,run:.37,width:.18});
   const buffer=()=>({root:[0,0,0],rot:bind.map(identity)});
   const base=buffer(),layer=buffer(),pose=new Float32Array(16*count);
   const takes=Object.fromEntries(Object.entries(clips).map(([k,v])=>[k,decode(v,count)]));
@@ -328,8 +236,7 @@ export function sovereignRig(anchors,{parents,clips}){
         if(contact&&i===ids.RightHand)turn(rot[i],0,-.4*contact,0);
       }
     }
-    if(step)plantFeet(step,f,t,a,phase,f.fallen||f.airborne||f.grapple?0:gait*(1-dash),
-      run,sprintWeight,ids,positions,rot,bind,parents,offsets);
+    groundFeet(f,t,a,phase,f.fallen||f.airborne||f.grapple?0:gait*(1-dash),run,{pos:positions,rot});
     for(let i=0;i<count;i++)matrix(pose,16*i,rot[i],bind[i],positions[i]);
     // Sole support under a blended stance. Only correct penetration, never
     // pull the character down during the airborne part of a stride.

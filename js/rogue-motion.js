@@ -1,3 +1,4 @@
+import {bootContacts} from "./ground-contact.js";
 import {bodyLayers,blend,decode,matrix,multiply,rotate,sample,turn} from "./skin.js";
 
 const tau=2*Math.PI;
@@ -16,6 +17,7 @@ export function rogueRig(anchors,{parents,clips}){
   const {root,rot}=base;
   const layers=bodyLayers(id,parents);
   const takes=Object.fromEntries(Object.entries(clips).map(([k,v])=>[k,decode(v,count)]));
+  const groundFeet=bootContacts(id,bind,parents,offsets,{walk:.53,run:.51,width:.135});
   const pos=bind.map(()=>[0,0,0]);
   // Use local rotations, keeping the complete chains for hands and accessories.
   function overlay(clip,frame,upper,lower,align=false){
@@ -110,8 +112,11 @@ export function rogueRig(anchors,{parents,clips}){
         for(let j=0;j<3;j++)pos[i][j]=pos[p][j]+d[j];
         multiply(rot[i],rot[p],rot[i]);
       }
-      matrix(pose,16*i,rot[i],bind[i],pos[i]);
     }
+    const fullBody=slot==="q"||slot==="r";
+    groundFeet(f,t,a,phase,f.fallPhase||f.airborne||f.grapple||f.dodgeT>0?0:
+      g*(1-dash)*(fullBody?1-ease(power*4):1),run,{pos,rot});
+    for(let i=0;i<count;i++)matrix(pose,16*i,rot[i],bind[i],pos[i]);
     let lift=0;
     if(flight<.16&&!f.fallPhase){
       for(const i of [id.LeftFoot,id.RightFoot,id.LeftToeBase,id.RightToeBase])

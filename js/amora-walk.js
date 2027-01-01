@@ -1,5 +1,5 @@
 import {closeLoop,sample,turn,worldPose} from "./skin.js";
-import {plantFeet} from "./sovereign.js";
+import {bootContacts} from "./ground-contact.js";
 
 const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
 
@@ -9,7 +9,7 @@ export function amoraStride(sk,id,clip,local,world,bind,marker){
   const idle=closeLoop(clip("Idle_12")),walk=closeLoop(clip("Walking"));
   const run=closeLoop(clip("Running")),rush=closeLoop(clip("RunFast"));
   const roll=clip("Roll_Dodge_1");
-  const boots={walk:.105,run:.097,support:-.055,walkSupport:-.08,midStep:.5};
+  const groundFeet=bootContacts(id,bind,sk.parents,sk.offsets,{walk:.59,run:.50,width:.097});
   const soles=[],rollContacts=[[id.Spine1,[-.02,.216,.33]],[id.Spine,[.08,.191,.26]],
     [id.LeftUpLeg,[.28,.04,-.13]],[id.LeftHandMiddle3,[.53,-.03,0]],
     [id.LeftForeArm,[.26,.03,0]]];
@@ -47,9 +47,7 @@ export function amoraStride(sk,id,clip,local,world,bind,marker){
     // moves the player, so only keep the vertical part of root motion.
     local.root[0]=local.root[1]=0;
     worldPose(local,sk.parents,sk.offsets,world);
-    if(f.stormStep)plantFeet(f.stormStep,f,t,a,phase,
-      f.airborne||f.fallen||tuck||f.dodgeT>0?0:gait,
-      running,fast,id,world.pos,world.rot,bind,sk.parents,sk.offsets,boots);
+    groundFeet(f,t,a,phase,f.airborne||f.fallen||tuck||f.dodgeT>0?0:gait,running,world);
     let floor=Infinity;
     for(const [joint,p] of soles)floor=Math.min(floor,marker(joint,p)[2]+.95);
     if(tuck){

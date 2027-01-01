@@ -1,3 +1,4 @@
+import {bootContacts} from "./ground-contact.js";
 import {bodyLayers,blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
 
 const clamp=x=>Math.max(0,Math.min(x,1));
@@ -17,6 +18,7 @@ function aim(from,to){
 export function sentinelRig(anchors,{parents,clips,offsets}){
   const names=Object.keys(anchors),bind=Object.values(anchors),count=names.length;
   const id=Object.fromEntries(names.map((name,i)=>[name,i]));
+  const groundFeet=bootContacts(id,bind,parents,offsets,{walk:.51,run:.47,width:.145});
   const takes={};
   for(const [name,data] of Object.entries(clips)){
     if(name==="Running")continue;
@@ -133,6 +135,7 @@ export function sentinelRig(anchors,{parents,clips,offsets}){
       local.root[0]=bind[0][0];local.root[1]=bind[0][1];
     }
     worldPose(local,parents,offsets,world);
+    groundFeet(f,t,a,phase,f.airborne||fall||f.grapple||f.dodgeT>0?0:g*(1-rush),r,world);
     for(const arm of arms)gesture(arm,"throw",channel);
     gesture(arms[0],"spread",breath);
     gesture(arms[1],"spread",breath);

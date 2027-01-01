@@ -1,5 +1,5 @@
 import {bodyLayers,blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
-import {plantFeet} from "./sovereign.js";
+import {bootContacts} from "./ground-contact.js";
 import {tempestRun} from "./tempest-run.js";
 import {amoraStride} from "./amora-walk.js";
 
@@ -80,7 +80,7 @@ export function rangerRig(anchors,sk){
   const walk=closeLoop(clip("Walking")),aim=frame();
   const sprint=clip("Run_03"),run=tempestRun(closeLoop(sprint),id,sk.parents,sk.offsets);
   const {upper}=bodyLayers(id,sk.parents);
-  const boots={walk:.21,run:.15,support:-.096};
+  const groundFeet=bootContacts(id,bind,sk.parents,sk.offsets,{walk:.49,run:.39,width:.15});
   const roll=clip("Roll_Dodge"),dodge=clip("Roll_Dodge_3");
   const feet=[id.LeftFoot,id.RightFoot,id.LeftToeBase,id.RightToeBase,id.LeftToe_End,id.RightToe_End];
   const gripOrigin=[0,0,0];
@@ -131,8 +131,7 @@ export function rangerRig(anchors,sk){
     // Never double the distance by applying the FBX/GLB root translation.
     local.root[0]=local.root[1]=0;
     worldPose(local,sk.parents,sk.offsets,world);
-    if(f.stormStep)plantFeet(f.stormStep,f,t,a,phase,f.airborne||f.fallen?0:gait*(1-ease(action*3)),
-      f.runWeight||0,0,id,world.pos,world.rot,bind,sk.parents,sk.offsets,boots);
+    groundFeet(f,t,a,phase,f.airborne||f.fallen?0:gait*(1-ease(action*3)),f.runWeight||0,world);
     blend(world.rot[id.Head],yaw(-.03),.86*(1-action));
     turn(world.rot[id.Head],0,(-.16+.025*breath)*(1-action),0);
     let floor=Infinity;

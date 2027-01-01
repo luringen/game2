@@ -410,19 +410,25 @@ export function animateCrew(f,dt,time,zoom=.8){
   f.gait=approach(f.gait,gait);
   f.runWeight=approach(f.runWeight,Math.max(0,Math.min(1,(f.stepSpeed-155)/165)));
   const scale=37.44*1.22*1.32*(zoom<1?1.15:1);
-  if(stormStride){
-    // Keep visualAim (reticle and effects) separate from the travelling rig.
-    const action=monk&&f.monkCast;
-    const tail=action?.slot==="e"?.21:action?.slot==="move"?.24:action?.slot==="flip"?.15:action?.swing!=null?.20:0;
-    const strike=action&&time-action.at<(action.duration??.32)+tail;
+  if(stormStride||rogue||ember||lord){
     // Keep the travel axis and contact history alive across every attack,
     // both in practice and in matches. Never seed the feet from a cast.
     const step=f.stormStep??={axis:d>dt*4?Math.atan2(dy/.484,dx):a,plants:[],lastMove:-10,lead:0};
     if(d>dt*12){
       step.lastMove=time;
+      // Use unfiltered travel to predict the next plant. The visual yaw
+      // can trail it on a pivot, but the floor never follows the torso.
+      step.travelX=x;step.travelY=y;
       step.axis=followAim(step.axis,Math.atan2(dy/.484,dx),dt,gaitConfig);
     }
-    step.scale=scale;
+    step.scale=scale*(ember?profiles.ember.bodyScale:lord?profiles.moonclaw.bodyScale:1);
+  }
+  if(stormStride){
+    // Keep visualAim (reticle and effects) separate from the travelling rig.
+    const action=monk&&f.monkCast;
+    const tail=action?.slot==="e"?.21:action?.slot==="move"?.24:action?.slot==="flip"?.15:action?.swing!=null?.20:0;
+    const strike=action&&time-action.at<(action.duration??.32)+tail;
+    const step=f.stormStep;
     const archery=ranger&&(f.legendSlot!=="move"&&time-f.legendAt<.56||
       f.rangerRoll&&time-f.rangerRoll.at<f.rangerRoll.duration);
     const hook=colossus&&(tether||volley&&time<volley.until||time-f.prisonAt<1.08||
@@ -467,6 +473,7 @@ export function animateCrew(f,dt,time,zoom=.8){
     mage?scale*(1.72+1.93*f.runWeight):pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
   // Shorten the Monk's running stride for both the cycle and foot planting.
   const length=monk?baseLength/(1+.44*f.runWeight):baseLength;
+  if(f.stormStep)f.stormStep.length=length;
   // Projection affects facing only. Every stride uses actual map travel.
   const stepping=tempest||lord||rogue||ember||mage||monk;
   const limit=f.dodgeT>0?(stepping?525:0):700;
@@ -488,7 +495,6 @@ export function animateCrew(f,dt,time,zoom=.8){
       // A single, forward-running phase drives both legs. Retarget the
       // foot paths in pelvis space instead of crossfading opposite knees.
       const step=f.stormStep,angle=facing-step.axis;
-      step.length=length;
       f.legYaw=approach(f.legYaw,Math.asin(.78*Math.sin(angle)));
       f.reverseStep=0;
     }else if(rogue||ember||mage){

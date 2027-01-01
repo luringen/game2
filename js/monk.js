@@ -173,14 +173,25 @@ function ribbon(c,f,t,p,index,color,width,strength,scale){
   c.restore();
 }
 
+// Cache the shield's radial falloff once. A live two-radius canvas
+// gradient stalls the first barrage on ANGLE. Animate size and arcs as before.
+function makeGuardRim(){
+  const size=256,r=size/2;
+  const image=document.createElement("canvas");
+  image.width=image.height=size;
+  const c=image.getContext("2d",{willReadFrequently:true});
+  const rim=c.createRadialGradient(r,r,r*.64,r,r,r);
+  rim.addColorStop(0,"#0ba88d00");rim.addColorStop(.7,"#07987d18");
+  rim.addColorStop(.93,"#20eaa14b");rim.addColorStop(1,"#63fff400");
+  c.fillStyle=rim;c.fillRect(0,0,size,size);
+  return image;
+}
+let guardRim;
 function jadeGuard(c,age,flash){
   const fade=clip(age*13+.18)*clip((rules.barrage-age)*13+.16);
   const r=37+flash*6+sin(age*PI/beat)*.6;
   c.save();c.translate(0,-10);
-  const rim=c.createRadialGradient(0,0,r*.64,0,0,r);
-  rim.addColorStop(0,"#0ba88d00");rim.addColorStop(.7,"#07987d18");
-  rim.addColorStop(.93,"#20eaa14b");rim.addColorStop(1,"#63fff400");
-  c.globalAlpha*=fade;c.fillStyle=rim;c.fillRect(-r,-r,r*2,r*2);
+  c.globalAlpha*=fade;c.drawImage(guardRim??=makeGuardRim(),-r,-r,r*2,r*2);
   for(let i=0;i<3;i++){
     const a=age*3.1+i*tau/3;
     c.beginPath();c.arc(0,0,r-.9,a,a+1.66);c.strokeStyle="#39eeaa8a";

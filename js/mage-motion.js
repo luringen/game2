@@ -1,13 +1,11 @@
 import {bodyLayers,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
-import {plantFeet} from "./sovereign.js";
+import {bootContacts} from "./ground-contact.js";
 import {combat} from "./combat-rules.js";
 
 const clamp=x=>Math.min(1,Math.max(0,x));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
 const pulse=(age,start,hold,end)=>ease(age/start)*(1-ease((age-hold)/(end-hold)));
 const identity=[0,0,0,1];
-const reaperBoots={walk:.16,run:.15,support:-.09};
-const sirenBoots={walk:.14,run:.135,support:-.09};
 const sum=(a,b)=>a.map((x,i)=>x+b[i]);
 const sub=(a,b)=>a.map((x,i)=>x-b[i]);
 
@@ -16,6 +14,7 @@ const sub=(a,b)=>a.map((x,i)=>x-b[i]);
 export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGlide,{water,shadow}){
   const bind=Object.values(anchors),names=Object.keys(anchors),count=bind.length;
   const id=Object.fromEntries(names.map((k,i)=>[k,i]));
+  const groundFeet=(water||shadow)&&bootContacts(id,bind,parents,offsets,{walk:.49,run:.397,width:shadow?.15:.135});
   const takes={};
   for(const [name,bytes] of Object.entries(clips)){
     const take=decode(bytes,count);
@@ -189,8 +188,8 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGli
     const hover=glide*(.34+.035*Math.sin(t*3))+(.12+.08*Math.sin(Math.PI*surfAge/duration))*surf;
     if(glide)turn(local.rot[0],0,-.21*glide*((f.walkX||0)*c+(f.walkY||0)*s),0);
     worldPose(local,parents,offsets,world);
-    if((water||shadow)&&f.stormStep)plantFeet(f.stormStep,f,t,a,phase,
-      f.airborne||f.fallen||f.grapple||f.dodgeT>0?0:gait*(1-surf),running,0,id,world.pos,world.rot,bind,parents,offsets,shadow?reaperBoots:sirenBoots);
+    if(groundFeet)groundFeet(f,t,a,phase,
+      f.airborne||f.fallen||f.grapple||f.dodgeT>0?0:gait*(1-surf),running,world);
     let floor=Infinity;
     if(water||shadow)floor=soleHeight();
     else for(const i of feet)floor=Math.min(floor,world.pos[i][2]-bind[i][2]);
