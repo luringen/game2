@@ -68,19 +68,25 @@ for(const gait of [0,.5,1])for(let phase=0;phase<8;phase++){
 }
 const sprint=closeLoop(decode(skeleton.clips.RunFast,names.length));
 assert.equal(sprint.length,15);
-// Verify that the authored arm swing survives the contact corrections.
+// Measure running wrists relative to the hips, independent of foot locking.
 const frame=()=>({rot:names.map(()=>[0,0,0,1]),pos:[],root:[0,0,0]});
 const local=frame(),world=frame();
+const wrists=["LeftHand","RightHand"].map(name=>({name,original:[],running:[]}));
 for(let i=0;i<14;i++){
   const phase=(i-1.65)/14;
   sample(local,sprint,i/14,1);
   worldPose(local,skeleton.parents,skeleton.offsets,world);
   const {pose}=move({gait:1,runWeight:1,stride:phase*tau},0,0);
-  for(const name of ["LeftHand","RightHand"]){
-    const hand=point(pose,name),hip=point(pose,"Hips");
-    const wrist=world.pos[names.indexOf(name)];
-    for(let k=0;k<3;k++)assert.ok(Math.abs((hand[k]-hip[k])-(wrist[k]-world.pos[0][k]))<.001);
+  const hip=point(pose,"Hips");
+  for(const {name,original,running} of wrists){
+    original.push(world.pos[names.indexOf(name)][1]-world.pos[0][1]);
+    running.push(point(pose,name)[1]-hip[1]);
   }
+}
+const spanOf=values=>Math.max(...values)-Math.min(...values);
+for(const {name,original,running} of wrists){
+  const ratio=spanOf(running)/spanOf(original);
+  assert.ok(ratio>.55&&ratio<.72,name+" should keep a smaller, visible swing");
 }
 for(let j=0;j<8;j++){
   const dir=j*tau/8,a=Math.atan2(Math.sin(dir)/.484,Math.cos(dir));

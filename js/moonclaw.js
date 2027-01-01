@@ -26,6 +26,16 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
   const local=frame(),low=frame(),world=frame(),pose=new Float32Array(count*16);
   const takes=Object.fromEntries(Object.entries(clips).map(([name,data])=>[name,decode(data,count)]));
   const idle=closeLoop(takes.Combat_Stance),sprint=closeLoop(takes.RunFast);
+  // Keep the cadence and elbow bend of RunFast, but pull each arm joint
+  // toward its average running pose. Bake once, leaving Hellrush untouched.
+  const stride=sprint.map(({root,rot})=>({root,rot:rot.slice()}));
+  for(const side of ["Left","Right"])for(const joint of ["Shoulder","Arm","ForeArm","Hand"]){
+    const k=4*id[side+joint];
+    const mean=sprint[0].rot.slice(k,k+4);
+    // The last key repeats the first to close the loop.
+    for(let i=1;i<sprint.length-1;i++)blend(mean,sprint[i].rot.subarray(k,k+4),1/(i+1));
+    for(const key of stride)blend(key.rot.subarray(k,k+4),mean,.65);
+  }
   const contacts=[];
   const pads=new Map(Object.entries(supports).map(([name,points])=>{
     const i=id[name];
@@ -122,8 +132,8 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
   // Meshy's Sprint 3 is exported as RunFast. Play its 14 intervals once
   // per world stride, so even full-speed running is slower than 30 fps.
   // The left pad supports at key 1.65 and the right half a cycle later.
-  function run(phase,span,bank,forward,lateral){
-    sample(low,sprint,phase+1.65/(sprint.length-1),1);
+  function run(clip,phase,span,bank,forward,lateral){
+    sample(low,clip,phase+1.65/(clip.length-1),1);
     low.root[1]-=.085;
     low.root[2]-=.092;
     turn(low.rot[id.Spine2],-.04*bank,0,.07*bank);
@@ -217,7 +227,7 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
       const x=f.footX??Math.cos(a),y=f.footY??.484*Math.sin(a);
       const axis=Math.atan2(y/.484,x),drive=clamp(Math.hypot(x,y)*3);
       const span=(2.04+1.63*(f.runWeight||0))/bodyScale/Math.hypot(Math.cos(axis),.484*Math.sin(axis));
-      run(phase,span,f.turnLean||0,Math.cos(a-axis)*drive,Math.sin(a-axis)*drive);
+      run(stride,phase,span,f.turnLean||0,Math.cos(a-axis)*drive,Math.sin(a-axis)*drive);
       // Let the legs finish the stride without swinging the running arms
       // through the next attack's contact pose.
       const claw=cast?.claw&&motion.layers.find(layer=>layer.claw);
@@ -228,7 +238,7 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
       if(layer.slot==="move"){
         // Hellrush can start from rest, with no keyboard stride at all.
         // Lock the exported RunFast cycle to the validated travel clock.
-        run(layer.phase,3.67/bodyScale,0,1,0);
+        run(sprint,layer.phase,3.67/bodyScale,0,1,0);
         turn(low.rot[id.Spine2],0,.16,0);
         apply(layer.weight);
         continue;
