@@ -1,4 +1,4 @@
-import {blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
+import {bodyLayers,blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
 
 const clamp=x=>Math.max(0,Math.min(x,1));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
@@ -30,10 +30,7 @@ export function sentinelRig(anchors,{parents,clips,offsets}){
   // the clip's forward travel or changing the planted leg transforms.
   const layer=frame(),relative=[0,0,0,1],reflected=[0,0,0,1];
   const mirror=names.map(n=>id[n.replace(/^(Left|Right)/,side=>side==="Right"?"Left":"Right")]);
-  const upper=names.map((_,i)=>i).filter(i=>{
-    while(i>0&&i!==id.Spine)i=parents[i];
-    return i===id.Spine;
-  });
+  const {upper}=bodyLayers(id,parents);
   function upperCast(clip,key,weight,left=false){
     if(weight<=0)return;
     sample(layer,clip,key/(clip.length-1),1,false);

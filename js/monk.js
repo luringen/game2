@@ -48,10 +48,13 @@ export function syncMonk(g,f,p){
     m.x=pack.x;m.y=pack.y;
     m.end=pack.left==null?Infinity:g.time+pack.left;
   }
+  // Retire completed actions here, including when the actor was off screen.
+  const cast=f.monkCast;
+  if(cast&&!h.monkAction&&g.time-cast.at>(cast.duration??.32)+.24)f.monkCast=f.monkTrail=null;
   if(h.monkAction&&h.monkSeq!==f.monkCast?.seq){
     const [x,y,tx,ty,travel]=h.monkTravel||[p.x,p.y];
     const duration=travel??(h.monkAction==="s"?rules.meditation:h.monkAction==="q"?rules.barrage:rules.summon);
-    f.monkCast={at:g.time-h.monkAge,slot:h.monkAction,seq:h.monkSeq,a:h.monkAim,x,y,tx,ty,duration};
+    f.monkCast={at:g.time-h.monkAge,slot:h.monkAction,seq:h.monkSeq,a:h.monkAim,x,y,tx,ty,duration,entry:.036};
     f.monkTrail=null;
   }
   if(f.isPlayer&&h.monkTravel&&!p.stun&&!h.disoriented){
@@ -102,11 +105,16 @@ export function monkEvent(g,f,m,sfx){
     if(m.slot==="a"&&m.swing==null)f.jadeWave={at,a:m.a};
     if(!m.overlay){
       const last=f.monkCast;
-      f.monkCast={...m,at:m.seq!=null&&last?.seq===m.seq?last.at:at,
-                  sounded:last?.seq===m.seq?last?.sounded:undefined};
-      if(m.swing===0&&last?.swing===combat.fangCombo.hits-1&&at-last.at<last.duration+.16)
+      // A snapshot and its event describe the same action. Do not restart
+      // its clock, its audio, or its trail when the other one arrives.
+      const same=m.seq!=null&&last?.seq===m.seq;
+      const mobile=same?last.mobile:(f.gait??0)>.06||f.stepSpeed>12;
+      f.monkCast={...m,at:same?last.at:at,mobile,entry:.036,sounded:same?last.sounded:undefined};
+      if(m.swing===0&&last?.swing===combat.fangCombo.hits-1&&at-last.at<last.duration+.16){
         f.monkCast.followThrough=at-last.at-last.duration;
-      f.monkTrail=null;
+        f.monkCast.followPunch=last.mobile;
+      }
+      if(!same)f.monkTrail=null;
     }
     if(m.slot==="r"&&f.spirits?.seq!==m.seq)f.spirits={at,seq:m.seq,end:Infinity};
     if(f.isPlayer){
@@ -115,6 +123,13 @@ export function monkEvent(g,f,m,sfx){
     }
   }else if(m.kind==="monkHit"){
     if(m.contacts){
+      // The hit can arrive a fraction of a tick late. Align the last key
+      // and the trail without restarting the action or rewinding a new jab.
+      const cast=f.monkCast;
+      if(cast?.swing===m.swing&&m.swing!=null&&Math.abs(at-cast.at-cast.duration)<.05){
+        cast.at=at-cast.duration;
+        cast.a=m.a;
+      }
       if(!m.contacts.length)return;
       for(const [x,y] of m.contacts)(g.jadeHits??=[]).push({...m,x,y,at});
     }else (g.jadeHits??=[]).push({...m,at});
@@ -175,7 +190,8 @@ export function drawMonk(c,f,t,flash,scale=1){
   if(!render){
     monkReady();
     if(monkFace.naturalWidth)c.drawImage(monkFace,-32,-46,64,64);
-    return;
+    // The portrait handles this frame. Monk has no fallback sprite in the crew atlas.
+    return {x:0,y:0};
   }
   const tip=render(c,f,t,null,flash);
   if(!tip?.monk||f.fallen||f.trialDepth)return tip;
@@ -223,7 +239,6 @@ export function drawMonk(c,f,t,flash,scale=1){
     }
   }
   c.restore();
-  if(age>.72&&age>(cast?.duration||0))f.monkCast=f.monkTrail=null;
   return tip;
 }
 
@@ -374,7 +389,7 @@ export function monkGround(c,g,view){
       sprite(6,px,py,28+10*u,5,side>0?blue:mint,(1-u)*1.25,a-side*.15);
       if(!g.calm)sprite(5,px,py,5+u*16,9+u*16,pale,(1-u)**2*.69,a);
     }else if(m.swing!=null){
-      const u=clip(age/(m.duration+.10)),spin=m.swing===combat.fangCombo.hits-1&&!(f.gait>.06);
+      const u=clip(age/(m.duration+.10)),spin=m.swing===combat.fangCombo.hits-1&&!m.mobile;
       const a=m.a+(m.swing===1?-1:1)*(u-.55)*(spin?tau:1.75);
       const r=combat.fangCombo.reach*(spin?.85:.63);
       for(let i=0;i<(g.calm?1:7);i++){

@@ -405,9 +405,21 @@ function combatCue(g,f,m){
 }
 
 import {syncMonk,monkEvent} from "./monk.js";
+// Directed, non-channelled actions retain the release direction even
+// while the player strafes or the next pointer sample changes. Tracking
+// channels and mobility use their own authoritative headings.
+const poseWindows={
+  shadowgem:{q:.56,e:.56,r:.56},siren:{q:.64,e:.54,r:1.38},
+  wick:{q:.64,e:.59,prison:1.08},jarl:{q:.52},amora:{q:.56}
+};
 export function heroEvent(g,m){
   const f=g.fighters.find(f=>f.id===m.id),k=kits[m.look]||kits[f?.look.key];
   if(f&&!f.isPlayer)nearbyCast(g,f,m);
+  if(f&&Number.isFinite(m.a)&&(m.kind==="cast"||m.kind==="legend"||m.kind==="prison")){
+    const key=f.look.key;
+    const duration=poseWindows[key]?.[m.kind==="prison"?"prison":m.slot];
+    if(duration)f.poseAim={key,a:m.a,at:g.time,until:g.time+duration};
+  }
   if(m.kind?.startsWith("monk"))return monkEvent(g,f,m,sfx);
   if(m.kind==="legend")return beginLegend(g,f,m);
   if(["prime","finish","interrupt","evade"].includes(m.kind))return combatCue(g,f,m);

@@ -1,19 +1,10 @@
-import {decode,matrix,multiply,rotate,sample,turn} from "./skin.js";
+import {bodyLayers,blend,decode,matrix,multiply,rotate,sample,turn} from "./skin.js";
 
 const tau=2*Math.PI;
 const saturate=x=>Math.max(0,Math.min(1,x));
 function ease(x){
   const u=saturate(x);
   return u*u*(3-2*u);
-}
-
-function blend(q,r,w){
-  if(w<=0)return;
-  const dot=q[0]*r[0]+q[1]*r[1]+q[2]*r[2]+q[3]*r[3];
-  const k=dot<0?-w:w;
-  for(let i=0;i<4;i++)q[i]=q[i]*(1-w)+r[i]*k;
-  const inv=1/Math.hypot(...q);
-  for(let i=0;i<4;i++)q[i]*=inv;
 }
 
 export function rogueRig(anchors,{parents,clips}){
@@ -23,14 +14,14 @@ export function rogueRig(anchors,{parents,clips}){
   const buffer=()=>({root:[0,0,0],rot:bind.map(()=>[0,0,0,1])});
   const base=buffer(),layer=buffer(),pose=new Float32Array(count*16);
   const {root,rot}=base;
+  const layers=bodyLayers(id,parents);
   const takes=Object.fromEntries(Object.entries(clips).map(([k,v])=>[k,decode(v,count)]));
   const pos=bind.map(()=>[0,0,0]);
   // Use local rotations, keeping the complete chains for hands and accessories.
-  function overlay(clip,frame,upper,lower){
+  function overlay(clip,frame,upper,lower,align=false){
     if(upper<=0&&lower<=0)return;
     sample(layer,clip,frame/(clip.length-1),1,false);
-    root[2]+=(layer.root[2]-root[2])*lower;
-    for(let i=0;i<count;i++)blend(rot[i],layer.rot[i],i>0&&i<id.LeftUpLeg?upper:lower);
+    layers.overlay(base,layer,upper,lower,align);
   }
   return (f,t,a)=>{
     for(const q of rot){q[0]=q[1]=q[2]=0;q[3]=1}
@@ -71,7 +62,7 @@ export function rogueRig(anchors,{parents,clips}){
         // live under a cast, including lateral movement and direction changes.
         const frame=slot==="e"?progress*6+Math.max(0,rel)*24:
           18-(heavy?18:6)*(1-progress)+Math.max(0,rel)*32;
-        overlay(takes.mage_soell_cast_4,frame,weight,weight*.4*(1-g));
+        overlay(takes.mage_soell_cast_4,frame,weight,weight*.4*(1-g),true);
         const kick=weight*Math.sin(Math.PI*saturate(rel/.16));
         turn(rot[id.Spine2],.065*kick,-kick*(heavy?.33:.1),0);
       }else if(slot==="q"){

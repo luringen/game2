@@ -37,6 +37,14 @@ const casts={
   r:[...jump,.19,.63]
 };
 const clawBeat=combat.fangCombo.interval;
+// Facing and pose share the contact clock, including short network corrections.
+export function reaverFacing(cast,t){
+  const age=t-cast.time;
+  if(cast.slot==="move")return age<windTime(cast)+.125;
+  if(cast.claw&&!clawFinisher(cast))return age<clawBeat*1.26;
+  const take=clawFinisher(cast)?casts.q:casts[cast.slot]??finisher;
+  return clawOffset(cast,t)<take[5];
+}
 // Signed time from the strike, shared by the pose and its ground sweep.
 export const clawOffset=(cast,t)=>t-(cast.contact??(cast.time+windTime(cast)));
 function clawSwing(cast,t,wind){

@@ -1,4 +1,4 @@
-import {blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
+import {bodyLayers,blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
 import {combat} from "./combat-rules.js";
 import {swing} from "./void-stride.js";
 import {clawOffset,leapRecovery,reaverMotion,windTime,shortLeap} from "./warlord.js";
@@ -22,6 +22,7 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
   const names=Object.keys(anchors),bind=Object.values(anchors),count=bind.length;
   const id=Object.fromEntries(names.map((name,i)=>[name,i]));
   const frame=()=>({rot:bind.map(identity),root:[0,0,0],pos:[]});
+  const layers=bodyLayers(id,parents);
   const rest=identity();
   const local=frame(),low=frame(),world=frame(),pose=new Float32Array(count*16);
   const takes=Object.fromEntries(Object.entries(clips).map(([name,data])=>[name,decode(data,count)]));
@@ -92,7 +93,8 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
     setWorld(id.Head,head);
   }
   function apply(weight,arms=weight){
-    for(let i=0;i<count;i++)blend(local.rot[i],low.rot[i],i>=id.LeftShoulder&&i<=id.RightHandThumb1?arms:weight);
+    for(const i of layers.body)blend(local.rot[i],low.rot[i],weight);
+    for(const i of layers.arms)blend(local.rot[i],low.rot[i],arms);
     for(let i=0;i<3;i++)local.root[i]+=weight*(low.root[i]-local.root[i]);
   }
   function clawPose(layer,gait){
@@ -113,8 +115,8 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
     setWorld(id.Neck,world.rot[id.Neck]);
     blend(world.rot[id.Head],angles(0,-.26,0),.88);
     setWorld(id.Head,world.rot[id.Head]);
-    for(let i=id.Spine;i<count;i++)
-      blend(local.rot[i],low.rot[i],i>=id.LeftUpLeg?w*.35*(1-gait):w);
+    for(const i of layers.upper)blend(local.rot[i],low.rot[i],w);
+    for(const i of layers.legs)blend(local.rot[i],low.rot[i],w*.35*(1-gait));
   }
   // The foot joint is the hock, not the sole. Place the toe pad first
   // and solve back to the knee using the original lengths on both sides.
@@ -259,9 +261,19 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
         const lift=layer.slot==="e"?Math.max(0,low.root[2]-.03)*clamp((1-u)*7):Math.max(0,low.root[2]-.03);
         jump+=layer.weight*lift;
       }
-      for(let i=0;i<count;i++){
-        const legs=i>=id.LeftUpLeg;
-        blend(local.rot[i],low.rot[i],layer.weight*(landing?.94:spin?(legs?.68*(1-gait):.99):legs?.35*(1-gait):i===0?.52*(1-gait):.94));
+      if(landing){
+        for(let i=0;i<count;i++)blend(local.rot[i],low.rot[i],layer.weight*.94);
+      }else if(spin){
+        // The finisher turns through a full revolution. Carry the turn on
+        // the hips, never through a planted spine or a half-weight yaw flip.
+        const hip=local.rot[id.Hips],keyHip=low.rot[id.Hips],w=layer.weight;
+        const yaw=2*Math.atan2(keyHip[2],keyHip[3]);
+        turn(hip,Math.atan2(Math.sin(yaw),Math.cos(yaw))*w,0,0);
+        blend(hip,keyHip,w*(1-gait));
+        for(const i of layers.legs)blend(local.rot[i],low.rot[i],w*.68*(1-gait));
+        for(const i of layers.upper)blend(local.rot[i],low.rot[i],w);
+      }else{
+        layers.overlay(local,low,layer.weight*.94,layer.weight*.4*(1-gait));
       }
     }
     if(weight>0){

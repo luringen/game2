@@ -1,4 +1,4 @@
-import {closeLoop,decode,matrix,multiply,rotate,sample,turn} from "./skin.js";
+import {bodyLayers,closeLoop,decode,matrix,multiply,rotate,sample,turn} from "./skin.js";
 
 // Client-side release cues. The server still owns shot creation and damage.
 // "r" in a shot event is Thunderpiercer (M2). Wrath is a timed beam.
@@ -78,6 +78,10 @@ function layerArm(rot,limb,track,age,weight){
 export function plantFeet(step,f,t,a,phase,weight,run,sprint,ids,pos,rot,bind,parents,offsets,boots){
   const c=Math.cos(a),s=Math.sin(a),scale=step.scale;
   const relative=a-step.axis,side=Math.sin(relative),forward=Math.cos(relative);
+  // Shadow, trail and preview passes can sample a second phase at the
+  // same timestamp. Only the first evaluation can advance foot contacts.
+  const commit=step.plantAt!==t;
+  step.plantAt=t;
   const thighYaw=f.legYaw*weight;
   for(let i=0;i<2;i++){
     const sign=i?-1:1,hip=i?ids.RightUpLeg:ids.LeftUpLeg,knee=hip+1,ankle=hip+2,toe=hip+3;
@@ -86,7 +90,10 @@ export function plantFeet(step,f,t,a,phase,weight,run,sprint,ids,pos,rot,bind,pa
     const reach=mix(.251,.148,run)-.015*sprint;
     const contact=weight*ease((reach-Math.abs(u))/.09);
     let plant=step.plants[i];
-    if(contact<.001||!plant||t-plant.t>.09||t<plant.t||plant.u>u+.1)plant=step.plants[i]=null;
+    if(contact<.001||!plant||t-plant.t>.09||t<plant.t||plant.u>u+.1){
+      plant=null;
+      if(commit)step.plants[i]=null;
+    }
     if(weight<.003)continue;
 
     const H=pos[hip],K=pos[knee],A=pos[ankle];
@@ -107,12 +114,12 @@ export function plantFeet(step,f,t,a,phase,weight,run,sprint,ids,pos,rot,bind,pa
         const span=u*step.length;
         const midX=sign*(mix(boots?.walk??.27,boots?.run??.174,run)+.106*Math.abs(side));
         const midY=mix(boots?.walkSupport??-.22,boots?.support??-.044,run);
-        plant=step.plants[i]={
+        plant={
           x:f.x-span*Math.cos(heading)+scale*(s*midX-c*midY),
           y:f.y-span*Math.sin(heading)-scale*.484*(c*midX+s*midY)
         };
       }
-      plant.t=t;plant.u=u;
+      if(commit){plant.t=t;plant.u=u;step.plants[i]=plant}
       const X=(plant.x-f.x)/scale,Y=(f.y-plant.y)/(scale*.484);
       const ex=s*X+c*Y-x,ey=-c*X+s*Y-y;
       const k=contact*Math.min(1,.48/(Math.hypot(ex,ey)||1));
@@ -150,7 +157,7 @@ export function plantFeet(step,f,t,a,phase,weight,run,sprint,ids,pos,rot,bind,pa
     pos[knee]=add(H,thigh);pos[ankle]=add(pos[knee],shin);
     // Preserve the animated foot orientation and repair the calf/cloth helpers.
     // Some exports stop at ToeBase, others include a terminal toe joint.
-    const end=boots?(ids[i?"RightToe_End":"LeftToe_End"]??toe)+1:hip+6;
+    const end=boots?.legEnds?.[i]??(boots?(ids[i?"RightToe_End":"LeftToe_End"]??toe)+1:hip+6);
     for(let b=toe;b<end;b++){
       const parent=parents[b];
       pos[b]=add(pos[parent],rotate(rot[parent],offsets[b]));
@@ -176,15 +183,13 @@ export function sovereignRig(anchors,{parents,clips}){
     limb.pierce=armTrack(pierce,limb,offsets);
     return limb;
   });
-  const upper=bind.map((_,i)=>i>=ids.Spine&&i<ids.LeftUpLeg);
+  const layers=bodyLayers(ids,parents);
   function cast(clip,frame,weight,moving){
     if(weight<=0)return;
     sample(layer,clip,frame/(clip.length-1),1,false);
     // No horizontal root travel. Retain the slam's vertical compression
     // at rest and give control of the legs to the gait while travelling.
-    const lower=weight*(1-moving);
-    base.root[2]=mix(base.root[2],layer.root[2],lower);
-    for(let i=0;i<count;i++)blend(base.rot[i],layer.rot[i],upper[i]?weight:lower);
+    layers.overlay(base,layer,weight,weight*(1-moving),moving>0);
   }
   return (f,t,a)=>{
     const clock=t+((String(f.id??"").at(-1)?.charCodeAt(0)||0)%13)*.39;
@@ -198,7 +203,7 @@ export function sovereignRig(anchors,{parents,clips}){
     const live=!!f.hero?.wrath,brace=live?ease(beam/.14):1-ease(out/.26);
     const gait=Math.max(clamp(f.gait||0),dash)*(1-brace);
     const run=Math.max(clamp(f.runWeight||0),dash);
-    const {rot,root}=base,step=f.hero?.harbor&&f.stormStep;
+    const {rot,root}=base,step=f.stormStep;
     // The supplied bind pose is the square, relaxed stance. Let the chest
     // breathe over planted feet without starting a Meshy idle on every stop.
     for(const q of rot){q[0]=q[1]=q[2]=0;q[3]=1}

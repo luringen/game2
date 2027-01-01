@@ -83,6 +83,40 @@ export function blend(q,r,w){
   for(let i=0;i<4;i++)q[i]*=inv;
 }
 
+// Build masks once from the actual rig. Finger, cloth and weapon helpers
+// inherit the branch of their parent regardless of GLB export order.
+export function bodyLayers(id,parents){
+  const upper=[],lower=[],arms=[],body=[],legs=[];
+  for(let i=0;i<parents.length;i++){
+    let torso=false,arm=false;
+    for(let j=i;j>=0;j=parents[j]){
+      if(j===id.LeftShoulder||j===id.RightShoulder)arm=true;
+      if(j===id.Spine){torso=true;break}
+    }
+    (torso?upper:lower).push(i);
+    (arm?arms:body).push(i);
+    if(!torso&&i!==id.Hips)legs.push(i);
+  }
+  const inverse=[0,0,0,1],spine=[0,0,0,1];
+  // Mix the pelvis first, then express the authored chest orientation in
+  // its new frame. Never blend horizontal root travel into simulation XY.
+  function overlay(base,action,weight,lowerWeight=0,align=true){
+    if(lowerWeight>0){
+      base.root[2]=mix(base.root[2],action.root[2],lowerWeight);
+      for(const i of lower)blend(base.rot[i],action.rot[i],lowerWeight);
+    }
+    if(weight<=0)return;
+    if(align){
+      const hip=base.rot[id.Hips];
+      for(let j=0;j<4;j++)inverse[j]=j===3?hip[j]:-hip[j];
+      multiply(spine,action.rot[id.Hips],action.rot[id.Spine]);
+      multiply(spine,inverse,spine);
+    }
+    for(const i of upper)blend(base.rot[i],align&&i===id.Spine?spine:action.rot[i],weight);
+  }
+  return {upper,lower,legs,arms,body,overlay};
+}
+
 // Apply the original bind-relative rotations in parent order. The same
 // FK path is used to check raw Meshy keys against the GLB off-line.
 export function worldPose(local,parents,offsets,out,first=0,end=parents.length){

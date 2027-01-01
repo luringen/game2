@@ -1,5 +1,5 @@
-import {decode,sample,worldPose,matrix,closeLoop,multiply,blend,turn} from "./skin.js";
-import {voidStride} from "./void-stride.js";
+import {bodyLayers,decode,sample,worldPose,matrix,closeLoop,multiply,blend,turn} from "./skin.js";
+import {plantFeet} from "./sovereign.js";
 import {combat} from "./combat-rules.js";
 
 const rules=combat.monk;
@@ -35,7 +35,14 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
   const frame=()=>({rot:bind.map(()=>[0,0,0,1]),root:[0,0,0],pos:[]});
   const local=frame(),world=frame(),pose=new Float32Array(count*16),bank={};
   const id=Object.fromEntries(names.map((name,i)=>[name,i]));
-  const legs=voidStride(bind,id,offsets,true),step={voidStep:{}};
+  // Mid-stance in the Guardian's Walking and Running takes. Keep both
+  // feet on this same clock even at broadside and during a reversal.
+  const boots={walk:.22,run:.17,walkSupport:-.08,support:-.08,midStep:.40,
+    legEnds:[id.LeftUpLeg,id.RightUpLeg].map(hip=>{
+      let end=hip+1;
+      while(parents[end]>=hip)end++;
+      return end;
+    })};
   const spine=[],inverse=[];
   world.scratch=bind.map(()=>[0,0,0]);
   // The Jade Storm Guardian takes are sampled at the exported 30 Hz.
@@ -52,12 +59,9 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
   // the gait so the fists keep their aim even on a backwards stride.
   const torso=["Hips","Spine","Spine1","Spine2"].map(n=>id[n]);
   const shoulders=[id.LeftShoulder,id.RightShoulder];
-  const body=Object.values(id).filter(i=>{
-    let joint=i;
-    while(joint>=0){
-      if(shoulders.includes(joint))return false;
-      joint=parents[joint];
-    }
+  const {body}=bodyLayers(id,parents);
+  const support=body.filter(i=>{
+    for(let j=i;j>=0;j=parents[j])if(j===id.RightUpLeg)return false;
     return true;
   });
   const saved=frame(),chest=[],strike=[],relative=[];
@@ -66,17 +70,31 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
     multiply(q,q,local.rot[torso[2]]);
     multiply(q,q,local.rot[torso[3]]);
   }
-  function movingPunch(cast,age){
-    for(const i of body)for(let j=0;j<4;j++)saved.rot[i][j]=local.rot[i][j];
+  function groundedAttack(cast,age,lock,mobile){
+    if(!lock)return perform(cast,age,mobile);
+    // A kick already in flight keeps its striking leg if input starts mid-kick.
+    const kick=!mobile&&cast.swing===combat.fangCombo.hits-1;
+    const mask=kick?support:body;
+    for(const i of mask)for(let j=0;j<4;j++)saved.rot[i][j]=local.rot[i][j];
     const height=local.root[2];
-    chestRotation(chest);
-    const weight=perform(cast,age,true);
+    const weight=perform(cast,age,mobile);
+    if(!weight)return 0;
     chestRotation(strike);
+    if(kick)multiply(spine,local.rot[id.Hips],local.rot[id.RightUpLeg]);
+    for(const i of mask){
+      if(lock===1)for(let j=0;j<4;j++)local.rot[i][j]=saved.rot[i][j];
+      else blend(local.rot[i],saved.rot[i],lock);
+    }
+    local.root[2]=lock===1?height:local.root[2]+(height-local.root[2])*lock;
+    if(kick){
+      const hip=local.rot[id.Hips];
+      for(let j=0;j<4;j++)inverse[j]=j===3?hip[j]:-hip[j];
+      multiply(local.rot[id.RightUpLeg],inverse,spine);
+    }
+    chestRotation(chest);
     for(let j=0;j<3;j++)chest[j]*=-1;
     multiply(relative,chest,strike);
     for(const i of shoulders)multiply(local.rot[i],relative,local.rot[i]);
-    for(const i of body)for(let j=0;j<4;j++)local.rot[i][j]=saved.rot[i][j];
-    local.root[2]=height;
     return weight;
   }
   function perform(cast,age,mobile=false){
@@ -85,12 +103,13 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
       if(cast.swing!=null){
         const finisher=!mobile&&cast.swing===combat.fangCombo.hits-1;
         const wind=cast.duration,tail=age-wind;
-        const linked=!mobile&&cast.followThrough!=null;
+        const linked=cast.followThrough!=null;
         const weight=ease(age/(linked?.095:.055))*ease(((finisher?.2:.16)-tail)/.12);
-        // Carry the last kick into the next jab instead of snapping to guard.
+        // Continue the committed finisher, including a running third punch.
         if(linked&&age<.095){
           const follow=Math.max(0,age+cast.followThrough);
-          key("Sweeping_Kick",40+follow*62,ease((.2-follow)/.12));
+          if(cast.followPunch)key(punch,33+follow*37,ease((.16-follow)/.12));
+          else key("Sweeping_Kick",40+follow*62,ease((.2-follow)/.12));
         }
         if(finisher)key("Sweeping_Kick",20+20*ease(age/wind)+Math.max(0,tail)*62,weight);
         else{
@@ -107,7 +126,11 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
       if(age>=rules.barrage)return 0;
       // The four maximal fist extensions in Punch_Combo_1 are frames
       // 19, 26, 33 and 40. Crossfade through the guard between groups.
-      const hit=age/handTime,part=hit%4,weight=ease((rules.barrage-age)/.085);
+      // The first hit is immediate. Ease into its contact key when entering
+      // from another pose, then catch the shared glove clock by hit two.
+      const entry=cast.entry||0;
+      const hit=age<handTime?(Math.max(0,age-entry)/(handTime-entry)):age/handTime;
+      const part=hit%4,weight=(entry?ease(age/entry):1)*ease((rules.barrage-age)/.085);
       key(punch,19+7*part,weight);
       if(part>3&&hit<handCount-1)key(punch,12+7*(part-3),ease((part-3.12)/.74));
       return weight;
@@ -118,7 +141,10 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
       // the server shortens the approach at a wall.
       const duration=cast.duration||rules.slamTime,tail=age-duration;
       const weight=ease(age/.055)*ease((.16-tail)/.13);
-      key("Flying_Fist_Kick",tail<0?74+13.5*age/duration:87.5+tail*56,weight);
+      // Ease out before the next rotation crosses 180 degrees during
+      // the blend back to guard (otherwise the hip takes the other arc).
+      const release=87.5-3.5*Math.expm1(-16*tail);
+      key("Flying_Fist_Kick",tail<0?74+13.5*age/duration:release,weight);
       return weight;
     }
     if(slot==="e"){
@@ -180,33 +206,36 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
       sample(local,bank.Running,stride,gait*(f.runWeight??1));
     }
     const cast=f.monkCast;
-    const mobile=gait>.01&&(cast?.slot==="q"||cast?.slot==="a");
+    const grounded=cast?.slot==="q"||cast?.slot==="a";
+    const mobile=cast?.mobile??(gait>.01);
     const age=cast?Math.max(0,t-cast.at):0;
-    let power=cast&&!mobile?perform(cast,age):0;
-    // Forward travel always uses Running. Strafe with the same planted
-    // feet before, during and after a punch.
-    const dx=f.footX??f.walkX??0,dy=f.footY??f.walkY??0;
-    const forward=dx*Math.cos(a)+dy*Math.sin(a);
-    const strafe=ease((Math.hypot(dx,dy)-forward-.25)/.65);
-    const drive=gait*strafe*(1-power);
-    if(drive>0&&!f.previewRim){
-      step.voidStep.x=dx;
-      step.voidStep.y=dy;
-      step.voidStep.length=2.04+1.63*(f.runWeight||0);
-      step.turnLean=f.turnLean;
+    let power=cast&&!grounded?perform(cast,age):0;
+    // Keep the captured knee/toe trajectory in every direction. Turn
+    // the pelvis below the ribcage before layering the shoulders.
+    const step=f.stormStep;
+    let supportWeight=gait*(1-power);
+    if(step&&supportWeight){
       const hip=local.rot[id.Hips],back=local.rot[id.Spine];
       multiply(spine,hip,back);
-      legs(local,step,stride,drive,f.runWeight||0,Math.cos(a),Math.sin(a));
+      turn(hip,(f.legYaw||0)*supportWeight,0,0);
       for(let j=0;j<4;j++)inverse[j]=j===3?hip[j]:-hip[j];
-      multiply(spine,inverse,spine);
-      blend(back,spine,drive);
-      turn(back,0,-.19*drive*(1-power)*(1-Math.max(0,forward)),0);
+      multiply(back,inverse,spine);
     }
-    if(mobile)power=movingPunch(cast,age);
+    if(supportWeight&&!f.previewRim){
+      const forward=(f.footX??f.walkX??0)*Math.cos(a)+(f.footY??f.walkY??0)*Math.sin(a);
+      turn(local.rot[id.Spine],0,-.19*supportWeight*(1-Math.max(0,forward)),0);
+    }
+    if(grounded){
+      const lock=Math.max(ease(gait/.28),1-ease(age/.09));
+      power=groundedAttack(cast,age,lock,mobile);
+      if(!mobile&&cast.swing===combat.fangCombo.hits-1)supportWeight*=1-power;
+    }
     if(f.monkRoll){
       // Frames 54–92 contain the forward ground roll after the aerial flip.
       const u=(t-f.monkRoll.at)/rules.rollTime;
-      key("Run_Jump_and_Roll",54+38*u,ease(u/.11)*ease((1-u)/.16));
+      const weight=ease(u/.11)*ease((1-u)/.16);
+      key("Run_Jump_and_Roll",54+38*u,weight);
+      supportWeight*=1-weight;
     }
     if(f.previewRim&&f.previewClip){
       const name=f.previewClip;
@@ -221,6 +250,8 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
     // Keep vertical action from the clips. The server owns horizontal travel.
     local.root[0]=local.root[1]=0;
     worldPose(local,parents,offsets,world);
+    if(step&&!f.previewRim)plantFeet(step,f,t,a,stride,supportWeight,f.runWeight||0,0,
+      id,world.pos,world.rot,bind,parents,offsets,boots);
     for(let i=0;i<count;i++)matrix(pose,16*i,world.rot[i],bind[i],world.pos[i]);
     if(echo){
       echo.age=ageKey;echo.pose.set(pose);echo.power=power;

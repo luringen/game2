@@ -1,4 +1,4 @@
-import {blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
+import {bodyLayers,blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
 import {plantFeet} from "./sovereign.js";
 import {tempestRun} from "./tempest-run.js";
 import {amoraStride} from "./amora-walk.js";
@@ -28,17 +28,14 @@ function rig(anchors,sk){
 export function fortuneRig(anchors,sk){
   const {bind,id,n,frame,local,world,clip,skin,marker,project}=rig(anchors,sk);
   const pose=new Float32Array(16*n),cast=frame();
+  const layers=bodyLayers(id,sk.parents);
   const {stride,ground}=amoraStride(sk,id,clip,local,world,bind,marker);
   const raise=clip("mage_soell_cast_5"),sweep=clip("mage_soell_cast_4");
   const pulse=(age,start,hold,end)=>ease(age/start)*(1-ease((age-hold)/(end-hold)));
   function upper(take,key,weight){
     if(weight<=0)return;
     sample(cast,take,key/(take.length-1),1,false);
-    // Preserve the recorded shoulder direction as the legs turn under it.
-    const [x,y,z,w]=local.rot[0],spine=cast.rot[id.Spine];
-    multiply(spine,cast.rot[0],spine);
-    multiply(spine,[-x,-y,-z,w],spine);
-    for(let i=id.Spine;i<id.LeftUpLeg;i++)blend(local.rot[i],cast.rot[i],weight);
+    layers.overlay(local,cast,weight);
   }
   return (f,t,a)=>{
     const phase=(f.stride||0)/(2*pi),gait=ease(f.gait||0),running=ease(f.runWeight||0);
@@ -82,6 +79,7 @@ export function rangerRig(anchors,sk){
   const pose=new Float32Array(16*(n+2)),archery=clip("Draw_and_Shoot_from_Back");
   const walk=closeLoop(clip("Walking")),aim=frame();
   const sprint=clip("Run_03"),run=tempestRun(closeLoop(sprint),id,sk.parents,sk.offsets);
+  const {upper}=bodyLayers(id,sk.parents);
   const boots={walk:.21,run:.15,support:-.096};
   const roll=clip("Roll_Dodge"),dodge=clip("Roll_Dodge_3");
   const feet=[id.LeftFoot,id.RightFoot,id.LeftToeBase,id.RightToeBase,id.LeftToe_End,id.RightToe_End];
@@ -113,7 +111,7 @@ export function rangerRig(anchors,sk){
     sample(local,walk,phase,gait);
     const running=gait*ease(f.runWeight||0);
     sample(local,run,phase,running);
-    for(let i=id.Spine;i<id.LeftUpLeg;i++){
+    for(const i of upper){
       const rearArm=i>=id.RightShoulder&&i<=id.RightHand;
       blend(local.rot[i],aim.rot[i],1-(rearArm?.46:.25)*gait*(1-cast));
     }

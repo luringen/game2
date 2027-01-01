@@ -1,4 +1,4 @@
-import {blend,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
+import {bodyLayers,closeLoop,decode,matrix,multiply,rotate,sample,turn,worldPose} from "./skin.js";
 import {plantFeet} from "./sovereign.js";
 import {combat} from "./combat-rules.js";
 
@@ -24,21 +24,14 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGli
   const frame=()=>({rot:bind.map(()=>identity.slice()),root:[0,0,0]});
   const local=frame(),cast=frame(),world={...frame(),pos:[]};
   const pose=new Float32Array(16*(count+Number(!!grip)));
-  const upper=names.map((_,i)=>i).filter(i=>{
-    while(i>0&&i!==id.Spine)i=parents[i];
-    return i===id.Spine;
-  });
+  const layers=bodyLayers(id,parents);
   const feet=[id.LeftFoot,id.RightFoot,id.LeftToeBase,id.RightToeBase];
   // Retain the authored spine rotation in world space while the pelvis
   // continues to walk independently underneath a spell.
   function layer(clip,key,amount){
     if(!(amount>0))return;
     sample(cast,clip,key/(clip.length-1),1,false);
-    const [x,y,z,w]=local.rot[0];
-    const spine=cast.rot[id.Spine];
-    multiply(spine,cast.rot[0],spine);
-    multiply(spine,[-x,-y,-z,w],spine);
-    for(const i of upper)blend(local.rot[i],cast.rot[i],amount);
+    layers.overlay(local,cast,amount);
   }
   function socket(index,anchor){
     return sum(world.pos[index],rotate(world.rot[index],sub(anchor,bind[index])));

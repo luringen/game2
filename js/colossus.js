@@ -1,4 +1,4 @@
-import {blend,closeLoop,decode,matrix,multiply,sample,turn,worldPose} from "./skin.js";
+import {bodyLayers,blend,closeLoop,decode,matrix,sample,turn,worldPose} from "./skin.js";
 import {plantFeet} from "./sovereign.js";
 import {tempestRun} from "./tempest-run.js";
 
@@ -27,21 +27,12 @@ export function colossusRig(anchors,{parents,offsets,clips,soles,blade}){
     }
     return value;
   }
-  const upper=[];
+  const layers=bodyLayers(id,parents);
   const fingers=Object.keys(anchors).flatMap((name,i)=>/Hand.+\d$/.test(name)?[i]:[]);
-  for(let i=1;i<count;i++){
-    let j=i;
-    while(j>0&&j!==id.Spine)j=parents[j];
-    if(j===id.Spine)upper.push(i);
-  }
   function layer(clip,key,amount){
     if(!amount)return;
     sample(spell,clip,key/(clip.length-1),1,false);
-    // Keep the cast facing the target independently of the legs.
-    const [x,y,z,w]=local.rot[0],spine=spell.rot[id.Spine];
-    multiply(spine,spell.rot[0],spine);
-    multiply(spine,[-x,-y,-z,w],spine);
-    for(const i of upper)blend(local.rot[i],spell.rot[i],amount);
+    layers.overlay(local,spell,amount);
   }
   return (f,t,a)=>{
     const gait=ease(f.gait||0),phase=(f.stride||0)/(2*Math.PI);

@@ -1,7 +1,7 @@
 import {legends} from "./legends.js";
-import {combat,stormMage} from "./combat-rules.js";
+import {combat} from "./combat-rules.js";
 import {shadeLifetime,shadowGlide,profiles} from "./captain-motion.js";
-import {windTime} from "./warlord.js";
+import {reaverFacing} from "./warlord.js";
 import {movement} from "./movement.js";
 import {lastHit} from "./harbor-light.js";
 const gaitConfig=movement.player;
@@ -292,7 +292,6 @@ export function followAim(current,target,dt,tuning=gaitConfig){
   const left=(Math.abs(gap)-linear*limit)*Math.exp(-rate*(dt-linear));
   return target-Math.sign(gap)*left;
 }
-const impactHold={s:.2,q:.43,r:.7};
 export function animateCrew(f,dt,time,zoom=.8){
   const a=f.angle||0,dx=f.x-f.frameX,dy=f.y-f.frameY,d=Math.hypot(dx,dy);
   const lord=f.look?.key==="rift";
@@ -315,36 +314,34 @@ export function animateCrew(f,dt,time,zoom=.8){
       trail.push({x:f.x,y:f.y,at:time,strength});
   }else if(f.shadeTrail)f.shadeTrail=null;
   if(!Number.isFinite(d)||d>160||f.respawn>0){
+    // Teleports and corrections invalidate foot contacts, not attacks.
+    f.stormStep=f.voidStep=null;
+    f.footX=f.footY=f.walkX=f.walkY=f.trailX=f.trailY=0;
+    if(!f.respawn&&f.visualAim!=null)return;
     f.visualAim=a;
     f.viewIndex=a*4/Math.PI;
-    f.land=f.brace=f.airborne=0;f.firedAt=undefined;
-    if(f.look?.key==="king"&&f.respawn>0){
-      f.launches=f.drawAt=f.lastPistol=f.matterAt=f.vortexAt=f.undertowAt=f.shadeAt=undefined;
+    f.land=f.brace=f.airborne=0;
+    if(f.respawn){
+      f.firedAt=f.castAge=f.galeAt=f.fallAt=f.beamAt=f.beamRelease=undefined;
+      f.launches=f.castHand=f.palmsAt=f.surfAt=f.legendAt=undefined;
+      f.monkCast=f.riftCast=f.veilCast=f.monkRoll=f.rangerRoll=f.poseAim=null;
+      if(reaper)f.drawAt=f.lastPistol=f.matterAt=f.vortexAt=f.undertowAt=f.shadeAt=undefined;
+      if(colossus){
+        f.wickAim=f.glaive=null;
+        f.hookAt=f.chainSeen=f.scatterAt=f.caughtAt=f.prisonAt=undefined;
+      }
+      if(ember)f.emberStart=f.cinderAt=f.breath=undefined;
     }
-    if(stormMage(f.look?.key)||siren||reaper){
-      f.launches=f.castHand=f.fallAt=f.galeAt=f.palmsAt=undefined;
-      f.beamAt=f.beamRelease=undefined;
+    if(stormStride){
       f.archonFacing=a;
-      f.stormStep=null;
       f.restFade=null;
-      f.archonRest=f.legYaw=f.reverseStep=0;
+      f.archonRest=0;
     }
-    if(ranger||colossus||monk){f.stormStep=null;f.archonFacing=a}
-    if(monk)f.monkRoll=null;
-    if(f.look?.key==="wick"){
-      f.wickAim=f.glaive=null;
-      f.launches=f.hookAt=f.chainSeen=f.scatterAt=f.caughtAt=f.prisonAt=undefined;
-    }
-    if(rogue||ember||mage){f.legYaw=0;f.reverseStep=false}
-    if(dread)f.voidStep=null;
-    if(f.surfAt!=null)f.surfAt=undefined;
-    if(ember)f.emberStart=f.cinderAt=f.breath=undefined;
-    f.stepSpeed=0;f.hipTrail=0;
-    if(lord)f.legYaw=f.reverseStep=0;
+    f.legYaw=f.stepSpeed=f.hipTrail=0;
+    f.reverseStep=false;
     f.drive=f.bank=f.trailX=f.trailY=0;
     f.dashLean=f.blazeLean=0;
     f.gait=f.walkX=f.walkY=f.footX=f.footY=f.turnLean=f.lunge=f.runWeight=f.kick=0;
-    f.castAge=null;
     return;
   }
   if(!(dt>0))return;
@@ -355,26 +352,29 @@ export function animateCrew(f,dt,time,zoom=.8){
   // Hold the committed attack direction through impact.
   // Never mix two wrapped angles in the model renderer.
   const cast=lord&&f.riftCast;
-  const hold=cast&&time-cast.time<(cast.slot==="a"?windTime(cast)+(cast.swing===2?.18:.16):
-    cast.slot==="e"?windTime(cast)+.05:cast.slot==="move"?cast.duration:impactHold[cast.slot]||0);
+  const hold=cast&&reaverFacing(cast,time);
   const volley=f.look?.key==="wick"&&f.wickAim;
   const tether=f.look?.key==="wick"&&f.grapple;
   const rifle=f.look?.key==="corsair"&&time-f.firedAt<.115&&f.volleyAim!=null;
-  const palm=f.fireAngle!=null&&((tempest||ember||mage)&&time-f.firedAt<(tempest?.245:.115));
-  const stormCast=(tempest||fortune)&&(time-f.galeAt<.43||time-f.fallAt<1.38)||
+  const shotWindow=ranger?.56:colossus?.46:reaper?.48:ember?.47:siren||fortune?.41:
+    tempest&&f.gunSlot==="r"?.40:.245;
+  const palm=f.fireAngle!=null&&(tempest||ember||mage)&&time-f.firedAt<shotWindow;
+  const stormCast=(tempest||fortune)&&(time-f.galeAt<.56||time-f.fallAt<(tempest?1.54:1.34))||
     reaper&&(time-f.undertowAt<.57||time-f.vortexAt<.96||f.hero?.shade>0)||
     siren&&(time-f.galeAt<.54||time-f.fallAt<.64||time-f.beamAt<1.38||time-f.surfAt<combat.surf.duration);
-  const exhale=f.look?.key==="ember"&&time-f.breath?.start<.32;
+  const exhale=ember&&time-f.breath?.start<.69;
+  const spell=f.poseAim;
+  const aimed=spell&&time<spell.until&&spell.key===f.look?.key&&spell.at>=(f.firedAt??-Infinity);
   // Convert rendered deck travel into the actor's foreshortened plane.
   // Follow the feet while running, then face the server-selected strike.
   const travel=lord&&d>dt*4?Math.atan2(dy/.484,dx):a;
-  const focused=rogue&&f.veilCast&&time-f.veilCast.at<f.veilCast.wind+f.veilCast.travel+.09;
+  const focused=rogue&&f.veilCast&&time-f.veilCast.at<f.veilCast.wind+(f.veilCast.travel||0)+(f.veilCast.slot==="a"?.155:.255);
   const aim=focused?f.veilCast.a:
-    f.hero?.shade?(f.hero.shadeAim??a):exhale?f.breath.a:f.hero?.wrath?f.hero.beamAim:palm?f.fireAngle:rifle?f.volleyAim:
-    hold&&cast.slot==="e"?Math.atan2(Math.sin(cast.a)/.484,Math.cos(cast.a)):
-    hold?cast.a:volley&&time<volley.until?volley.a:
+    f.hero?.shade?(f.hero.shadeAim??a):exhale?f.breath.a:f.hero?.wrath?(f.hero.beamAim??a):
+    aimed?spell.a:palm?f.fireAngle:rifle?f.volleyAim:
+    hold?Math.atan2(Math.sin(cast.a??a)/.484,Math.cos(cast.a??a)):volley&&time<volley.until?volley.a:
     tether?Math.atan2(tether.y-f.y,tether.x-f.x):travel;
-  const turning=lord&&(!hold||cast.slot==="e")?warlordTurn:harbor&&!hold&&!palm&&!volley&&!exhale?pose:gaitConfig;
+  const turning=lord&&hold&&cast.slot!=="e"?stormCastTurn:lord?warlordTurn:harbor&&!hold&&!palm&&!volley&&!exhale?pose:gaitConfig;
   f.visualAim=followAim(previous,aim,dt,turning);
   const turn=f.visualAim-previous;
   const deltaAngle=Math.atan2(Math.sin(turn),Math.cos(turn));
@@ -412,28 +412,26 @@ export function animateCrew(f,dt,time,zoom=.8){
   const scale=37.44*1.22*1.32*(zoom<1?1.15:1);
   if(stormStride){
     // Keep visualAim (reticle and effects) separate from the travelling rig.
-    const moving=d>dt*4&&!palm&&!stormCast&&!f.hero?.wrath&&!(f.dodgeT>0);
-    let heading=moving?Math.atan2(dy/.484,dx):aim;
-    let response=turning;
-    const strike=monk&&f.monkCast&&time-f.monkCast.at<(f.monkCast.duration??.32);
-    if(harbor||!(tempest||monk)||strike){
-      // The torso can track a cast independently of the feet. Ignore tiny
-      // residual braking velocities and keep a burst on a single heading.
-      const step=f.stormStep??={axis:heading,plants:[],lastMove:-10};
-      if(d>dt*12){
-        step.lastMove=time;
-        step.axis=followAim(step.axis,Math.atan2(dy/.484,dx),dt,gaitConfig);
-      }
-      const archery=ranger&&(f.legendSlot!=="move"&&time-f.legendAt<.52||
-        f.rangerRoll&&time-f.rangerRoll.at<f.rangerRoll.duration);
-      const hook=colossus&&(tether||volley&&time<volley.until||time-f.prisonAt<1.08||time-f.hookAt<.59);
-      const casting=palm||stormCast||f.hero?.wrath||time-f.firedAt<.32||archery||hook||strike;
-      const surfing=siren&&f.surfAim!=null&&time-f.surfAt<combat.surf.duration&&f.surfStop==null;
-      const target=strike?(f.monkCast.slot==="q"?a:f.monkCast.a):surfing?f.surfAim:aim??a;
-      heading=casting||time-step.lastMove>.1?Math.atan2(Math.sin(target)/.484,Math.cos(target)):step.axis;
-      if(casting)response=stormCastTurn;
-      step.scale=scale;
-    }else f.stormStep=null;
+    const action=monk&&f.monkCast;
+    const tail=action?.slot==="e"?.21:action?.slot==="move"?.16:action?.swing!=null?.20:0;
+    const strike=action&&time-action.at<(action.duration??.32)+tail;
+    // Keep the travel axis and contact history alive across every attack,
+    // both in practice and in matches. Never seed the feet from a cast.
+    const step=f.stormStep??={axis:d>dt*4?Math.atan2(dy/.484,dx):a,plants:[],lastMove:-10,lead:0};
+    if(d>dt*12){
+      step.lastMove=time;
+      step.axis=followAim(step.axis,Math.atan2(dy/.484,dx),dt,gaitConfig);
+    }
+    step.scale=scale;
+    const archery=ranger&&(f.legendSlot!=="move"&&time-f.legendAt<.56||
+      f.rangerRoll&&time-f.rangerRoll.at<f.rangerRoll.duration);
+    const hook=colossus&&(tether||volley&&time<volley.until||time-f.prisonAt<1.08||
+      time-f.hookAt<.59||time-f.scatterAt<.64||time-f.caughtAt<.43);
+    const casting=aimed||palm||stormCast||f.hero?.wrath||archery||hook||strike;
+    const surfing=siren&&f.surfAim!=null&&time-f.surfAt<combat.surf.duration&&f.surfStop==null;
+    const target=(strike?(action.slot==="q"?a:action.a):surfing?f.surfAim:aim)??a;
+    let heading=casting||time-step.lastMove>.1?Math.atan2(Math.sin(target)/.484,Math.cos(target)):step.axis;
+    const response=casting?stormCastTurn:turning;
     if(monk){
       if(f.monkRoll&&(time-f.monkRoll.at>=combat.monk.rollTime||strike||f.stun))f.monkRoll=null;
       if(f.dodgeT>0&&!f.monkRoll&&!strike){
@@ -443,8 +441,7 @@ export function animateCrew(f,dt,time,zoom=.8){
       if(f.monkRoll)heading=f.monkRoll.axis;
     }
     f.archonFacing=f.monkRoll&&monk?heading:followAim(f.archonFacing??heading,heading,dt,response);
-    if(harbor&&tempest){
-      const step=f.stormStep;
+    if(tempest){
       const gap=f.archonFacing-heading;
       // Let the shoulders lead a snap cast, then give the turn back to the
       // pelvis. The reticle and the server never use this visual correction.
