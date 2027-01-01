@@ -549,7 +549,7 @@ class Combat(unittest.TestCase):
                 self.now+=.05
                 self.sim.tick(.05,self.now)
                 self.assertTrue(all(v.get("stun_end",0)<=self.now for v in pack))
-        self.assertEqual(sorted(120-v["hp"] for v in pack),[0,24,48,48])
+        self.assertEqual(sorted(120-v["hp"] for v in pack),[0,48,96,96])
 
     def test_monk_barrage_returns_crew_damage_to_source(self):
         self.play()

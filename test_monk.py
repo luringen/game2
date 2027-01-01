@@ -42,21 +42,22 @@ class Monk(TestCase):
                     self.sim.cast(self.p,slot,0,50)
                     self.assertEqual(heroes.public(self.p,self.now)["cds"]["aqer".index(slot)],delay)
 
-    def test_twelve_punches_in_three_seconds_without_control(self):
+    def test_24_punches_in_three_seconds_without_control(self):
         for rank in range(1,5):
             self.assertEqual(combat.stats("monk","q",rank)[::2],(4,160))
         self.v.update(x=1260)
         self.cast("q")
-        for i in range(12):
+        for i in range(24):
             self.assertLessEqual(self.v.get("stun_end",0),self.now)
             self.assertLessEqual(self.v.get("root",0),self.now)
             self.assertTrue(monk.guarding(self.p,self.now))
             self.assertEqual(self.v["hp"],100-4*(i+1))
             self.assertFalse(heroes.stationary(self.p,self.now))
-            self.advance(5)
-        self.assertEqual([m["i"] for m in self.hits()],list(range(12)))
+            # The 125 ms punch interval alternates between 3 and 2 server ticks.
+            self.advance(3 if i%2==0 else 2)
+        self.assertEqual([m["i"] for m in self.hits()],list(range(24)))
         self.assertFalse(monk.active(self.p,self.now))
-        self.assertEqual(self.v["hp"],52)
+        self.assertEqual(self.v["hp"],4)
         self.assertFalse(monk.guarding(self.p,self.now))
 
     def test_barrage_hits_wide_angles_but_not_behind_or_beyond_reach(self):
@@ -65,7 +66,7 @@ class Monk(TestCase):
         self.pearl.update(x=1120,y=1375,hp=100)
         self.cast("q")
         self.advance(5)
-        self.assertEqual((self.v["hp"],self.hex["hp"],self.pearl["hp"]),(100,100,92))
+        self.assertEqual((self.v["hp"],self.hex["hp"],self.pearl["hp"]),(100,100,88))
         self.assertLessEqual(self.pearl.get("stun_end",0),self.now)
 
     def test_empty_barrage_reflects_from_every_side_until_last_frame(self):
@@ -120,7 +121,7 @@ class Monk(TestCase):
         self.sim.cast(self.v,"q",0)
         self.advance(8)
         self.assertEqual((self.p["hp"],self.v["hp"]),(118,118))
-        self.assertEqual(len(self.hits("monkDeflect")),2)
+        self.assertEqual(len(self.hits("monkDeflect")),4)
         monk.interrupt(self.sim,self.v)
         self.assertFalse(self.sim.hit(self.v,self.p,8,"monk_q",0))
         self.assertEqual(self.v["hp"],110)
@@ -147,7 +148,7 @@ class Monk(TestCase):
         self.assertAlmostEqual(self.p["x"],1110)
         self.advance(3)
         self.assertLessEqual(self.v.get("stun_end",0),self.now)
-        self.assertEqual((self.v["hp"],self.hex["hp"]),(96,96))
+        self.assertEqual((self.v["hp"],self.hex["hp"]),(96,92))
         self.assertEqual(len(self.hits("monkCast")),1)
         self.assertAlmostEqual(self.hits()[-1]["a"],pi)
         combat.stun(self.p,self.now,.5)
@@ -165,8 +166,8 @@ class Monk(TestCase):
         self.assertEqual(self.v["hp"],0)
         self.hex.update(x=1145,hp=80)
         self.advance(5)
-        self.assertEqual(self.hex["hp"],76)
-        self.assertEqual([m["i"] for m in self.hits()],[2,3])
+        self.assertEqual(self.hex["hp"],72)
+        self.assertEqual([m["i"] for m in self.hits()],[4,5,6])
 
     def test_melee_flurry_and_wave_share_bloodfang_cadence(self):
         self.v.update(hp=118)
@@ -307,10 +308,10 @@ class Monk(TestCase):
         self.assertEqual(monk.active(self.p,self.now),"q")
         self.advance(5)
         self.assertEqual(monk.public(self.p,self.now)["monkSpirits"]["target"],self.v["id"])
-        self.assertEqual(self.v["hp"],92)
+        self.assertEqual(self.v["hp"],88)
         self.p["alive"]=False
         self.advance(20)
-        self.assertEqual(self.v["hp"],92)
+        self.assertEqual(self.v["hp"],88)
         self.assertNotIn("monkSpirits",monk.public(self.p,self.now))
 
     def test_thunderkick_reaches_as_far_as_bloodfang(self):

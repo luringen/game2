@@ -713,14 +713,17 @@ for(const [hero,profile] of Object.entries(profiles)){
     for(const harbor of [true,false]){
       const runner=key=>({look:{key},hero:{harbor},angle:Math.PI,x:0,y:0,isPlayer:true});
       const monk=runner("monk"),tempest=runner("jarl");
+      const tau=2*Math.PI;
       for(let i=0;i<90;i++){
+        const m=monk.stride||0,t=tempest.stride||0;
         for(const f of [monk,tempest]){
           f.frameX=f.x;f.frameY=f.y;
-          if(i<45)f.x+=4;else f.y+=4;
+          if(i<45)f.x+=6;else f.y+=6;
           animateCrew(f,1/60,i/60,1);
         }
         assert.equal(monk.archonFacing,tempest.archonFacing);
-        assert.equal(monk.stride,tempest.stride);
+        const step=(monk.stride-m+tau)%tau,base=(tempest.stride-t+tau)%tau;
+        assert.ok(Math.abs(step-base*(1+.2*monk.runWeight))<1e-6);
       }
       monk.dodgeT=.17;monk.dodgeVx=1;monk.dodgeVy=0;
       animateCrew(monk,.016,2,1);
@@ -748,13 +751,13 @@ for(const [hero,profile] of Object.entries(profiles)){
     // One contact per damage beat. Every fourth is a rising right uppercut.
     const {handCount,handTime}=await import("../js/monk-motion.js");
     const {combat:{monk:rules}}=await import("../js/combat-rules.js");
-    assert.equal(handCount,12);
+    assert.equal(handCount,24);
     assert.equal(handCount*handTime,rules.barrage);
     const sockets=(slot,t)=>move({monkCast:{at:0,slot}},t,0).tip.monk;
     for(let i=0;i<handCount;i++){
       const hands=sockets("q",i*handTime);
       if(i%4===3){
-        const wind=sockets("q",i*handTime-.10);
+        const wind=sockets("q",(i-.4)*handTime);
         assert.ok(hands[1].y<wind[1].y-18&&hands[1].x>12,"lift the rear fist from the guard");
       }else assert.ok(hands[i%2].x>29&&hands[1-i%2].x<20,"alternate the extended hand at every hit");
     }

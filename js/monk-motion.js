@@ -3,7 +3,7 @@ import {plantFeet} from "./sovereign.js";
 import {combat} from "./combat-rules.js";
 import {movement} from "./movement.js";
 
-const rules=combat.monk;
+const rules=combat.monk,palmRecovery=.25;
 // Each contact, glove trail and swing sound follows one server damage beat.
 export const handCount=rules.punches,handTime=rules.barrage/handCount;
 const straight="Boxing_Guard_Prep_Straight_Punch",combo="Punch_Combo";
@@ -131,18 +131,18 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
         // Continue the committed finisher, including a running third punch.
         if(linked&&age<.095){
           const follow=Math.max(0,age+cast.followThrough);
-          if(cast.followPunch)strikeKey(2,follow/handTime,ease((.16-follow)/.12));
+          if(cast.followPunch)strikeKey(2,follow/palmRecovery,ease((.16-follow)/.12));
           else key("Sweeping_Kick",40+follow*62,ease((.2-follow)/.12));
         }
         if(finisher)key("Sweeping_Kick",20+20*ease(age/wind)+Math.max(0,tail)*62,weight);
         else{
           const lead=mobile?Math.min(.10,wind):wind;
-          strikeKey(cast.swing,tail<0?-ease(-tail/lead):tail/handTime,weight);
+          strikeKey(cast.swing,tail<0?-ease(-tail/lead):tail/palmRecovery,weight);
         }
         return linked&&age<.095?1:weight;
       }
       const weight=ease((age+.016)/.054)*ease((.32-age)/.125);
-      strikeKey(cast.left?0:1,Math.min(1,(age-.042)/(age<.042?.06:handTime)),weight);
+      strikeKey(cast.left?0:1,Math.min(1,(age-.042)/(age<.042?.06:palmRecovery)),weight);
       return weight;
     }
     if(slot==="q"){

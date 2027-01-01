@@ -460,11 +460,13 @@ export function animateCrew(f,dt,time,zoom=.8){
   // Sentinel's Run_02 toes travel .72 and .75 units over the four
   // planted intervals on each side of the 21-interval loop.
   // The retargeted runners share Tempest's distance clock in all directions.
-  const length=fortune?scale*(1.72+2.25*f.runWeight):
+  const baseLength=fortune?scale*(1.72+2.25*f.runWeight):
     ember?scale*profiles.ember.bodyScale*(1.72+2.14*f.runWeight):
     rogue?scale*(1.8+2*f.runWeight):(stormStride||lord)?scale*(2.04+1.63*f.runWeight):
     dread?scale*(1.9+1.28*f.runWeight):
     mage?scale*(1.72+1.93*f.runWeight):pose.walkStride+(pose.runStride-pose.walkStride)*f.runWeight;
+  // Shorten the Monk's running stride for both the cycle and foot planting.
+  const length=monk?baseLength/(1+.2*f.runWeight):baseLength;
   // Projection affects facing only. Every stride uses actual map travel.
   const stepping=tempest||lord||rogue||ember||mage||monk;
   const limit=f.dodgeT>0?(stepping?525:0):700;
