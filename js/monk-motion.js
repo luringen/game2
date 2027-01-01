@@ -1,6 +1,7 @@
 import {bodyLayers,decode,sample,worldPose,matrix,closeLoop,multiply,blend,turn} from "./skin.js";
 import {plantFeet} from "./sovereign.js";
 import {combat} from "./combat-rules.js";
+import {movement} from "./movement.js";
 
 const rules=combat.monk;
 // Three alternating punches per damage beat. Share the animation clock
@@ -35,9 +36,9 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
   const frame=()=>({rot:bind.map(()=>[0,0,0,1]),root:[0,0,0],pos:[]});
   const local=frame(),world=frame(),pose=new Float32Array(count*16),bank={};
   const id=Object.fromEntries(names.map((name,i)=>[name,i]));
-  // Mid-stance in the Guardian's Walking and Running takes. Keep both
+  // Mid-stance in the Guardian's Walking and Run_03 takes. Keep both
   // feet on this same clock even at broadside and during a reversal.
-  const boots={walk:.22,run:.17,walkSupport:-.08,support:-.08,midStep:.40,
+  const boots={walk:.22,run:.09,walkSupport:-.08,support:-.06,midStep:.55,
     legEnds:[id.LeftUpLeg,id.RightUpLeg].map(hip=>{
       let end=hip+1;
       while(parents[end]>=hip)end++;
@@ -48,9 +49,9 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
   // The Jade Storm Guardian takes are sampled at the exported 30 Hz.
   // Keep the non-uniform seated pose and summoning seal.
   for(const name of ["Boxing_Practice","Punch_Combo_1","Lunge_Spin_Kick","Sweeping_Kick",
-      "Walking","Running","Run_Jump_and_Roll","Flying_Fist_Kick",clipNames.s,clipNames.r]){
+      "Walking","Run_03","Run_Jump_and_Roll","Wall_Flip",clipNames.s,clipNames.r]){
     const take=decode(clips[name],count);
-    bank[name]=name==="Walking"||name==="Running"?closeLoop(take):take;
+    bank[name]=name==="Walking"||name==="Run_03"?closeLoop(take):take;
   }
   const key=(name,frame,w=1)=>sample(local,bank[name],frame/(bank[name].length-1),w,false);
   const punch="Punch_Combo_1";
@@ -136,15 +137,24 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
       return weight;
     }
     if(slot==="move"){
-      // The airborne second rotation of Flying_Fist_Kick. The right foot
-      // crosses the aim axis at frame 87.5. Recover in real time even when
-      // the server shortens the approach at a wall.
+      // Cut the long guard from Sweeping_Kick. Key 40.3 puts the
+      // right foot on the aim axis, even on a shortened dash into cover.
       const duration=cast.duration||rules.slamTime,tail=age-duration;
-      const weight=ease(age/.055)*ease((.16-tail)/.13);
-      // Ease out before the next rotation crosses 180 degrees during
-      // the blend back to guard (otherwise the hip takes the other arc).
-      const release=87.5-3.5*Math.expm1(-16*tail);
-      key("Flying_Fist_Kick",tail<0?74+13.5*age/duration:release,weight);
+      const weight=ease(age/.055)*ease((.24-tail)/.13);
+      const u=Math.min(1,age/duration);
+      const frame=tail<0?21+19.3*u*(1.34-.34*u):40.3+tail*62;
+      key("Sweeping_Kick",frame,weight);
+      return weight;
+    }
+    if(slot==="flip"){
+      // The foot reaches the wall at key 16. The knees tuck at 32
+      // and both feet land at 45. Keep the GLB's vertical root arc.
+      const launch=movement.player.dodgeTime;
+      const duration=launch+rules.flipAir;
+      const weight=ease(age/.07)*ease((duration+.15-age)/.12);
+      const frame=age<launch?6+10*age/launch:
+        age<duration?16+29*(age-launch)/rules.flipAir:45+Math.min(5,(age-duration)*46);
+      key("Wall_Flip",frame,weight);
       return weight;
     }
     if(slot==="e"){
@@ -203,7 +213,8 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
     key("Boxing_Practice",147+27*breath,.38);
     if(gait){
       sample(local,bank.Walking,stride,gait);
-      sample(local,bank.Running,stride,gait*(f.runWeight??1));
+      // Left toe crosses the hip at key 15.5 of the 24-frame run loop.
+      sample(local,bank.Run_03,stride+(15.5/24-boots.midStep),gait*(f.runWeight??1));
     }
     const cast=f.monkCast;
     const grounded=cast?.slot==="q"||cast?.slot==="a";
@@ -223,7 +234,10 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
     }
     if(supportWeight&&!f.previewRim){
       const forward=(f.footX??f.walkX??0)*Math.cos(a)+(f.footY??f.walkY??0)*Math.sin(a);
-      turn(local.rot[id.Spine],0,-.19*supportWeight*(1-Math.max(0,forward)),0);
+      // Run_03 leans farther than the guard. Bring the chest back over the
+      // planted knee at full sprint and keep the extra strafe correction.
+      const lean=.16*(f.runWeight||0)+.19*(1-Math.max(0,forward));
+      turn(local.rot[id.Spine],0,-lean*supportWeight,0);
     }
     if(grounded){
       const lock=Math.max(ease(gait/.28),1-ease(age/.09));
@@ -239,7 +253,7 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
     }
     if(f.previewRim&&f.previewClip){
       const name=f.previewClip;
-      const keys=times[name],end=name===clipNames.q?rules.barrage:name===clipNames.move?rules.slamTime+.16:keys[keys.length-1];
+      const keys=times[name],end=name===clipNames.q?rules.barrage:name===clipNames.move?rules.slamTime+.24:keys[keys.length-1];
       const u=t?(Math.max(0,t-f.previewStart)%(end+.5)):end*.5;
       if(previews[name])power=perform(previews[name],u);
       else if(u<end){
@@ -262,7 +276,7 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
       const [x,y,z]=world.pos[i];
       return {x:37.44*(s*x-c*y),y:-37.44*(depth*(c*x+s*y)+up*z)-9.6};
     });
-    const floating=power>0&&(cast?.slot==="s"||cast?.slot==="e"||cast?.slot==="move");
+    const floating=power>0&&(cast?.slot==="s"||cast?.slot==="e"||cast?.slot==="move"||cast?.slot==="flip");
     return {pose,power,leap:0,raise:0,contacts:floating?[]:undefined,tip:{...hands[1],monk:hands,mobilePunch:mobile}};
   };
 }

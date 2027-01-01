@@ -39,6 +39,23 @@ export function updateLeap(f,time,now){
 // the whole path, so render it continuously and brake over the last 28%.
 export function advanceMonkFlight(f,time){
   const m=f.monkFlight;
+  if(m.landX!=null){
+    // Reconcile the predicted roll with the server contact, then use
+    // the same delayed push-off and landing curve as monk.travel.
+    const age=time-m.at,launch=player.dodgeTime;
+    if(age<launch){
+      const k=Math.max(0,(age-m.joined)/(launch-m.joined));
+      f.x=m.x+(m.tx-m.x)*k;
+      f.y=m.y+(m.ty-m.y)*k;
+    }else{
+      const u=Math.min(1,Math.max(0,1.5*(age-launch)/(m.duration-launch)-.5));
+      const k=u*u*(3-2*u);
+      f.x=m.tx+(m.landX-m.tx)*k;
+      f.y=m.ty+(m.landY-m.ty)*k;
+    }
+    f.moving=age<m.duration;
+    return;
+  }
   const u=Math.max(0,Math.min(1,(time-m.at)/m.duration));
   const brake=.28,span=1-brake/2;
   const k=u<1-brake?u/span:1-(1-u)**2/(2*brake*span);

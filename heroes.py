@@ -210,7 +210,7 @@ def draining(p,now):
     return now<p.get("drain_end",0)
 
 def stationary(p,now):
-    if monk.active(p,now) in ("s","e","move"):return True
+    if monk.active(p,now) in ("s","e","move","flip"):return True
     jump=p.get("veil_action")
     return bool(p.get("dive") or (jump and jump["cue"]["travel"]) or scoped(p,now)
                 or channeling(p,now) or in_shadowform(p,now))
@@ -411,6 +411,7 @@ class Arena:
         if self.port:
             if self.port.locked or (self.port.boarded and (p.get("npc") or v.get("npc"))):return False
         if v["hp"]<=0 or shadowstep(v,now):return False
+        if p is not v and v.get("look")=="monk" and monk.active(v,now)=="flip":return False
         if self.api.allies(p,v):return False
         if not v.get("npc") and v.get("safe",0)>now:return False
         if p is not v and monk.guarding(v,now):
@@ -848,6 +849,7 @@ class Arena:
             if p["dashes"] or now<p["dash_end"]:return
             if not self.practice:p["dashes"].append(now+dash_cd(p["level"],p["look"]))
             p.update(dash_end=now+PLAYER["dodgeTime"],dodge=True)
+            if key=="monk":monk.wall_flip(self,p,a)
             return
         if slot=="move" and now<p["shadow"]:
             if self.magic.wall(p["origin"],20):return

@@ -413,7 +413,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   if(stormStride){
     // Keep visualAim (reticle and effects) separate from the travelling rig.
     const action=monk&&f.monkCast;
-    const tail=action?.slot==="e"?.21:action?.slot==="move"?.16:action?.swing!=null?.20:0;
+    const tail=action?.slot==="e"?.21:action?.slot==="move"?.24:action?.slot==="flip"?.15:action?.swing!=null?.20:0;
     const strike=action&&time-action.at<(action.duration??.32)+tail;
     // Keep the travel axis and contact history alive across every attack,
     // both in practice and in matches. Never seed the feet from a cast.

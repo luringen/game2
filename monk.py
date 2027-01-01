@@ -1,5 +1,6 @@
 """Monk's jade wave, mobile barrage, meditation, leaps and spirit copies."""
-from math import ceil, cos, dist, radians
+from math import ceil, cos, dist, pi, radians
+from locomotion import BOT, PLAYER
 import arcana
 import combat
 import hitboxes
@@ -22,6 +23,7 @@ def interrupt(sim,p):
     if not state:return
     act=state.pop("cast",None)
     if act:
+        if act["slot"]=="flip":p.update(dash_end=0,dodge=False)
         if "to" in act:p["monk_step"]=p.get("monk_step",0)+1
         sim.emit("monkStop",id=p["id"],seq=act["seq"])
 
@@ -84,6 +86,7 @@ def public(p,now):
                     monkSeq=action["seq"],monkAim=round(action["a"],4))
         if "to" in action:
             info["monkTravel"]=[*action["origin"],*action["to"],action["duration"]]
+            if action["slot"]=="flip":info["monkTravel"].extend(action["land"])
     return info
 
 
@@ -132,6 +135,34 @@ def path(sim,p,a,length):
         if sim.magic.crossed(last,t,19):break
         last=t
     return last
+
+
+def wall_flip(sim,p,a):
+    # Only a validated Space can start a flip. Preserve a channelled barrage
+    # and keep the ordinary roll if this dash is clear or ends at water.
+    if active(p,sim.now):return
+    start=last=xy(p)
+    reach=BOT["dodge"]*PLAYER["dodgeTime"]
+    steps=ceil(reach/4)
+    for i in range(1,steps+1):
+        t=point(start,a,reach*i/steps)
+        if sim.blocked(*t,20):break
+        if not sim.practice and sim.water(*t,20):return
+        if sim.port and not sim.port.nav.clear(last,t):return
+        if sim.magic.crossed(last,t,19):break
+        last=t
+    else:return
+    # Independently sweep the push-off, including when already flush with
+    # the wall. Neither the approach nor the rebound can cross a corner.
+    land=path(sim,{"x":last[0],"y":last[1]},a+pi,RULES["flipRebound"])
+    duration=PLAYER["dodgeTime"]+RULES["flipAir"]
+    sim.seq+=1
+    end=sim.now+duration
+    p["monk"]["cast"]=dict(slot="flip",seq=sim.seq,a=a,start=sim.now,end=end,
+                           origin=start,to=last,land=land,duration=duration)
+    p.update(dash_end=end,a=a)
+    sim.emit("monkCast",id=p["id"],slot="flip",seq=sim.seq,x=start[0],y=start[1],
+             a=a,tx=last[0],ty=last[1],duration=duration)
 
 
 def cast(sim,p,slot,a,d):
@@ -256,9 +287,18 @@ def spirits(sim,p,state):
 def travel(sim,p,act,age):
     o,to=act["origin"],act["to"]
     prev=xy(p)
-    u=min(1,(age+EPS)/act["duration"])
-    t=point(o,act["a"],u*dist(o,to))
+    flip=act["slot"]=="flip"
+    if flip and age>=PLAYER["dodgeTime"]:
+        # Plant on the wall for the first third of the aerial clip.
+        u=min(1,max(0,1.5*(age-PLAYER["dodgeTime"])/RULES["flipAir"]-.5))
+        t=point(to,act["a"]+pi,u*u*(3-2*u)*dist(to,act["land"]))
+    else:
+        u=min(1,(age+EPS)/(PLAYER["dodgeTime"] if flip else act["duration"]))
+        t=point(o,act["a"],u*dist(o,to))
     if sim.blocked(*t,20) or sim.magic.crossed(prev,t,19) or (sim.port and not sim.port.nav.clear(prev,t)):
+        if flip:
+            interrupt(sim,p)
+            return
         t=prev
         act["end"]=sim.now
     p["x"],p["y"]=t
@@ -267,6 +307,9 @@ def travel(sim,p,act,age):
         return
     if sim.now+EPS<act["end"]:return
     p["monk_step"]=p.get("monk_step",0)+1
+    if flip:
+        p.update(dash_end=0,dodge=False)
+        return
     e=act["slot"]=="e"
     sim.emit("monkHit",slot=act["slot"],id=p["id"],seq=act["seq"],x=t[0],y=t[1],a=act["a"])
     for v in list(nearby(sim,p,RADIUS[act["slot"]],include_radius=e)):
@@ -300,6 +343,6 @@ def tick(sim,p):
             n=act["n"]
             p["hp"]=min(cap,p["hp"]+round(total*(n+1)/6)-round(total*n/6))
             act["n"]+=1
-    elif slot in ("e","move"):travel(sim,p,act,age)
+    elif slot in ("e","move","flip"):travel(sim,p,act,age)
     if sim.now+EPS>=act["end"]:
         state.pop("cast",None)

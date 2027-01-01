@@ -1009,7 +1009,8 @@ export class Game {
     }
     f.dodgeT = DODGE_TIME;
     if(f.look?.key==="shadowgem"||f.look?.key==="amora")f.rangerRoll={at:this.time,a:Math.atan2(f.dodgeVy,f.dodgeVx),dash:true,duration:DODGE_TIME+.055};
-    if(f.isPlayer)this.net?.send({t:"cast",slot:"dash",a:f.angle});
+    if(f.isPlayer)this.net?.send({t:"cast",slot:"dash",
+      a:f.look?.key==="monk"?Math.atan2(f.dodgeVy,f.dodgeVx):f.angle});
     if (f.hero || this.place !== "hub") {
       f.dodgeCharges = Math.max(0, (f.dodgeCharges ?? 2) - 1);
       if ((f.dodgeCd || 0) <= 0) {

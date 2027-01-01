@@ -1,6 +1,7 @@
 import {makeCaptain} from "./captains.js";
 import {makeJadeBatch} from "./monk-jade.js";
 import {combat} from "./combat-rules.js";
+import {movement} from "./movement.js";
 import {handTime as beat,punchAt} from "./monk-motion.js";
 import {releaseWave,fangImpact} from "./rift.js";
 
@@ -59,11 +60,16 @@ export function syncMonk(g,f,p){
   }
   if(f.isPlayer&&h.monkTravel&&!p.stun&&!h.disoriented){
     if(f.monkFlight?.seq!==h.monkSeq){
-      const [,,tx,ty,duration]=h.monkTravel;
+      const [,,tx,ty,duration,landX,landY]=h.monkTravel;
       // Use the server's swept endpoint. Start at the current rendered
       // position, then stay on one clock through subsequent snapshots.
       f.monkFlight={seq:h.monkSeq,x:f.x,y:f.y,tx,ty,at:g.time,duration:Math.max(.001,duration-h.monkAge)};
       f.monkCast.at=g.time-h.monkAge;
+      if(h.monkAction==="flip"){
+        f.monkRoll=null;
+        f.dodgeT=0;
+        Object.assign(f.monkFlight,{landX,landY,duration,at:f.monkCast.at,joined:h.monkAge});
+      }
       f.legendBrake=null;
     }
   }else f.monkFlight=null;
@@ -206,7 +212,19 @@ export function drawMonk(c,f,t,flash,scale=1){
       glow(c,chest.x+dir*7,chest.y,5+2*cos(u*18),"#39e9a1");
     }
   }
-  if(slot==="s"&&age<rules.meditation){
+  if(slot==="flip"&&age>=0&&age<cast.duration){
+    const u=clip((age-movement.player.dodgeTime)/rules.flipAir);
+    // Clear the inverted boots without making the nameplate follow
+    // individual joints as they cross over the head.
+    tip.headroom=48*sin(PI*u)**2;
+    const strength=sin(PI*u);
+    for(let i=2;i<=3;i++){
+      const p=tip.monk[i],color=i===2?"#68ffca":"#21dca1";
+      ribbon(c,f,t,p,i,color,4,strength*.85,scale);
+      c.globalAlpha=strength*.78;
+      glow(c,p.x,p.y,5,color);
+    }
+  }else if(slot==="s"&&age<rules.meditation){
     glow(c,(l.x+r.x)/2,(l.y+r.y)/2,8+2*cos(age*tau*2),"#23eba7");
     const pulse=age*2%1;
     for(let i=0;i<5;i++){
@@ -230,7 +248,7 @@ export function drawMonk(c,f,t,flash,scale=1){
       const strength=kick?(i===(finisher||slam?0:1)?1:.52):barrage&&i!==lead?.38:1;
       ribbon(c,f,t,p,socket,tint,kick?7:4.7,strength,scale);
       c.globalAlpha=strength;
-      const burst=barrage?1-clip(Math.abs(age-hit*beat)/(beat*.58)):cast.swing!=null?1-clip(Math.abs(age-cast.duration)/.12):.5;
+      const burst=barrage?1-clip(Math.abs(age-hit*beat)/(beat*.58)):slam||cast.swing!=null?1-clip(Math.abs(age-cast.duration)/.12):.5;
       glow(c,p.x,p.y,6+burst*5,tint);
       if(barrage&&burst>.01&&i===lead){
         c.globalAlpha=burst*.9;c.lineWidth=1.4*burst;c.strokeStyle=tint;
@@ -396,12 +414,18 @@ export function monkGround(c,g,view){
         const b=a-(m.swing===1?-1:1)*i*.12;
         sprite(6,x+cos(b)*r,y+sin(b)*r-(spin?19:35),16,4-i*.38,i?mint:pale,Math.sin(PI*u)*(1-i/7),b+PI/2);
       }
+    }else if(m.slot==="flip"){
+      const u=clip((age-movement.player.dodgeTime)/rules.flipAir);
+      const flash=clip(1-Math.abs(age-movement.player.dodgeTime)*9);
+      if(flash)sprite(4,m.tx,m.ty-24,42,42,pale,flash*.86);
+      if(u>.78)sprite(5,x,y,32+u*26,32+u*26,jade,(u-.78)*3);
     }else if(m.slot==="move"){
-      const u=clip(age/m.duration);
+      // Trace the rising right boot across the last third of the sweep.
+      const u=clip(age/m.duration),sweep=clip((u-.61)/.39);
       for(let i=0;i<(g.calm?2:9);i++){
-        const angle=m.a+(u-1)*tau-i*.16,r=26+40*u;
-        sprite(6,x+cos(angle)*r,y+sin(angle)*r-22-22*u,18,4-i*.38,
-          i?mint:warm,(1-i*.11)*clip(u*6),angle+PI/2);
+        const angle=m.a+(sweep-1)*2.65-i*.16,r=24+42*sweep;
+        sprite(6,x+cos(angle)*r,y+sin(angle)*r-8-27*sweep,18,4-i*.38,
+          i?mint:warm,(1-i*.11)*clip(sweep*4),angle+PI/2);
       }
     }else sprite(4,x,y,60,54,mint,.6);
   }

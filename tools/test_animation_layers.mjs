@@ -4,6 +4,8 @@ import {profiles,rigFor} from "../js/captain-motion.js";
 import {rangerRig} from "../js/relic-motion.js";
 import {animateCrew} from "../js/lighting.js";
 import {beginReaverCast} from "../js/warlord.js";
+import {movement} from "../js/movement.js";
+import {advanceMonkFlight} from "../js/helm.js";
 import {combat} from "../js/combat-rules.js";
 import {bodyLayers} from "../js/skin.js";
 
@@ -130,6 +132,19 @@ export async function replay(load){
     // A real movement input must not switch a committed kick to the
     // other finisher, nor switch a committed punch to a kick at a stop.
     if(key==="monk"){
+      const launch=movement.player.dodgeTime,air=combat.monk.flipAir,duration=launch+air;
+      const flip=actor(key,true);
+      flip.monkCast={at:0,slot:"flip",duration,a:0};
+      flip.monkFlight={at:0,joined:.04,x:20,y:10,tx:120,ty:10,landX:72,landY:10,duration};
+      advanceMonkFlight(flip,launch);
+      check(flip.x===120&&flip.moving,"missed wall contact");
+      const apex=launch+air*.55;
+      advanceMonkFlight(flip,apex);
+      const limbs=rig(flip,apex,0).tip.monk;
+      check(limbs[2].y<limbs[5].y&&limbs[3].y<limbs[5].y,"wall flip did not invert");
+      check(flip.x<120&&flip.x>72&&flip.y===10,"lost wall push-off");
+      advanceMonkFlight(flip,duration);
+      check(flip.x===72&&!flip.moving,"missed flip landing");
       for(const mobile of [false,true]){
         const f=actor(key,true);
         f.monkCast={at:0,slot:"a",swing:2,duration:.30,mobile};

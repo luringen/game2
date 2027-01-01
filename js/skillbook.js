@@ -21,7 +21,7 @@ export const arsenal = {
     ["Jade Barrage","Punch rapidly for 3s and deflect incoming attacks back at their source. No target needed. Move and aim freely. Each direct hit stuns for 1s.",14,"barrage"],
     ["Thunderkick","Leap up to 675 into a spinning kick. Stun enemies within 156 of the landing for 1.5s.",11,"kick"],
     ["Spirit Trinity","Summon three orbiting spirits instantly. Hit an enemy to send them into battle for 10s. They leap to another nearby enemy if their target dies.",45,"trinity"],
-    ["Breaker Kick","Spin forward the full 630 units or until blocked. Kick enemies in front for 8 damage and stun for 0.7s.",9,"kick"]],
+    ["Sweeping Kick","Slide forward 630 units or until blocked. Sweep enemies in front for 8 damage and stun for 0.7s.",9,"kick"]],
   "rift":[
     ["Upheaval","Immune to stuns until impact. Cleave and launch nearby enemies.",7.5,"vortex"],
     ["Groundbreaker","Immune to stuns in flight. Stun enemies within 130 on landing.",8,"anchor"],

@@ -350,6 +350,65 @@ class Monk(TestCase):
             self.advance(6)
         self.assertAlmostEqual(self.p["x"],1100+heroes.RIFT["move"][2])
 
+    def test_wall_flip_follows_space_direction_and_evades_only_until_landing(self):
+        self.p.update(a=pi,bot=False)
+        with patch.object(self.sim,"blocked",side_effect=lambda x,y,r:x>=1250),patch.object(self.sim,"water",return_value=False):
+            self.cast("dash")
+            h=monk.public(self.p,self.now)
+            self.assertEqual(h["monkAction"],"flip")
+            self.assertTrue(h["legendTravel"])
+            x,y,tx,ty,duration,lx,ly=h["monkTravel"]
+            self.assertTrue(1246<=tx<1250)
+            self.assertEqual(ty,y)
+            self.assertAlmostEqual(tx-lx,monk.RULES["flipRebound"])
+            self.assertAlmostEqual(duration,monk.PLAYER["dodgeTime"]+monk.RULES["flipAir"])
+            self.assertEqual(len(self.p["dashes"]),1)
+            self.advance(4)
+            self.assertAlmostEqual(self.p["x"],tx)
+            self.assertTrue(self.p["dodge"])
+            self.assertFalse(self.sim.hit(self.v,self.p,17,"beam",pi))
+            server.hurt_player(self.room,self.p,self.v,8,source="grenade")
+            self.assertEqual(self.p["hp"],118)
+            self.advance(5)
+            self.assertTrue(lx<self.p["x"]<tx)
+            self.assertNotIn(self.p,self.sim.targets(self.v))
+            self.cast("dash")
+            self.assertEqual(len(self.hits("monkCast")),1)
+            self.advance(4)
+            self.assertFalse(self.p["dodge"])
+            self.assertAlmostEqual(self.p["x"],lx)
+            self.assertAlmostEqual(self.p["y"],ly)
+            self.assertFalse(monk.active(self.p,self.now))
+            self.assertEqual(self.p["monk_step"],1)
+            self.assertTrue(self.sim.hit(self.v,self.p,17,"beam",pi))
+            self.assertEqual(self.p["hp"],101)
+            self.cast("dash")
+            self.assertFalse(monk.active(self.p,self.now))
+
+    def test_flip_respects_both_walls_and_interruption(self):
+        with patch.object(self.sim,"blocked",side_effect=lambda x,y,r:not 1080<x<1102),patch.object(self.sim,"water",return_value=False):
+            self.cast("dash")
+            self.advance(10)
+            self.assertTrue(1080<self.p["x"]<=1100)
+            self.p["stun_end"]=self.now+.2
+            self.advance()
+            self.assertFalse(monk.active(self.p,self.now))
+            self.assertFalse(self.p["dodge"])
+            self.assertEqual(len(self.hits("monkStop")),1)
+
+    def test_open_floor_water_and_barrage_keep_normal_dodge(self):
+        for water,barrage in [(False,False),(True,False),(False,True)]:
+            heroes.reset(self.p)
+            self.p.update(bot=False,dodge=False)
+            with patch.object(self.sim,"blocked",return_value=barrage),patch.object(self.sim,"water",return_value=water):
+                if barrage:self.cast("q")
+                self.cast("dash")
+                self.assertEqual(monk.active(self.p,self.now),"q" if barrage else "")
+                self.assertAlmostEqual(self.p["dash_end"]-self.now,monk.PLAYER["dodgeTime"])
+                self.assertTrue(self.p["dodge"])
+                self.advance(4)
+                self.assertFalse(self.p["dodge"])
+
     def test_wall_blocks_punches(self):
         with patch.object(server,"clear_shot",return_value=False):
             self.cast("r")

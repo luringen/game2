@@ -237,6 +237,9 @@ export function abilities(h){
   }
   add("dash","SPACE","Space",n?0:d,f.dodgeCdMax||combat.tempo.dodge,f.dodgeT>0);
   Object.assign(list.at(-1),{name:"Dash",desc:"Evade in your movement direction. Recharge in "+combat.tempo.dodge+"s.",rank:1,max:state?.dashMax??combat.tempo.dodge});
+  if(f.look.key==="monk")Object.assign(list.at(-1),{name:"Roll / Wall Flip",
+    desc:"Roll in your movement direction. Dash into a wall to flip back and evade attacks until you land.",
+    on:f.dodgeT>0||state?.monkAction==="flip"});
   if(combat.kits[f.look.key]&&!scope){
     for(const [i,slot] of slots.entries()){
       // Keep slot indices stable for the atlas, hotbar and touch controls.
