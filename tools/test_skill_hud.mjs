@@ -24,9 +24,12 @@ globalThis.Image=class {
 };
 globalThis.Path2D=class {moveTo(){} lineTo(){} closePath(){} addPath(){}};
 const {abilities,paintedSkill,dockSkills}=await import("../js/hud.js");
+const canvasFactory={createElement:()=>({getContext:()=>({
+  translate(){},scale(){},rotate(){},drawImage(){},beginPath(){},arc(){},stroke(){}
+})})};
 const cells=new Set();
 const pen={drawImage(img,x,y,w,h){
-  assert.ok(x>=0&&y>=0&&x+w<=img.naturalWidth&&y+h<=img.naturalHeight);
+  assert.ok(x>=0&&y>=0&&x+w<=(img.naturalWidth??img.width)&&y+h<=(img.naturalHeight??img.height));
   assert.ok(w>=200&&Math.abs(w-h)<2);
   cells.add(img.url+":"+x+","+y);
 }};
@@ -55,19 +58,20 @@ for(const key of captains){
     assert.match(list[4].desc,/60% max HP.*80% less/);
     assert.match(list[2].desc,/40 damage.*1\.5s/);
     assert.match(list[3].desc,/3 spirits.*2 damage per punch.*10s/);
-    assert.match(list[1].desc,/4 damage per punch × 16.*2s.*Range 160/);
-    assert.doesNotMatch(list[1].desc,/stun/i);
-    assert.match(list[1].desc,/deflect.*No target needed/);
+    assert.match(list[1].desc,/25 damage.*full circle.*Range 160/i);
+    assert.doesNotMatch(list[1].desc,/stun|deflect|punch|PvE targets/i);
     assert.match(list[2].desc,/within 156/);
     assert.match(list[5].desc,/forward 630/);
     const melee=dockSkills(state(key,{fangReady:true,fangCd:1}));
     assert.equal(melee[0].name,"Jade Flurry");
-    assert.equal(melee[1].name,"Jade Barrage");
+    assert.equal(melee[1].name,"Jade Cyclone");
     assert.equal(melee[4].name,"Tranquility");
     assert.match(list[5].desc,/stun for 0\.7s/);
-    assert.equal(dockSkills(state(key,{monkAction:"q",monkAge:1}))[1].timer,"1.0");
+    assert.notEqual(dockSkills(state(key,{monkAction:"q",monkAge:1}))[1].timer,"1.0");
     assert.equal(dockSkills(state(key,{monkAction:"s",monkAge:.5}))[4].timer,"2.5");
+    globalThis.document=canvasFactory;
     list.forEach((a,i)=>assert.equal(paintedSkill(pen,key,i-1,0,0,96),i<=5));
+    delete globalThis.document;
     continue;
   }
   assert.deepEqual(dock.map(a=>a.binding),["M1","Q","E","R","M2","SHIFT","SPACE"]);

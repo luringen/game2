@@ -2,7 +2,6 @@ import {makeCaptain} from "./captains.js";
 import {makeJadeBatch} from "./monk-jade.js";
 import {combat} from "./combat-rules.js";
 import {movement} from "./movement.js";
-import {handTime as beat,punchAt} from "./monk-motion.js";
 import {releaseWave,fangImpact} from "./rift.js";
 
 export const monkFace=new Image();
@@ -54,8 +53,8 @@ export function syncMonk(g,f,p){
   if(cast&&!h.monkAction&&g.time-cast.at>(cast.duration??.32)+.24)f.monkCast=f.monkTrail=null;
   if(h.monkAction&&h.monkSeq!==f.monkCast?.seq){
     const [x,y,tx,ty,travel]=h.monkTravel||[p.x,p.y];
-    const duration=travel??(h.monkAction==="s"?rules.meditation:h.monkAction==="q"?rules.barrage:rules.summon);
-    f.monkCast={at:g.time-h.monkAge,slot:h.monkAction,seq:h.monkSeq,a:h.monkAim,x,y,tx,ty,duration,entry:.036};
+    const duration=travel??(h.monkAction==="s"?rules.meditation:h.monkAction==="q"?rules.sweepTime:rules.summon);
+    f.monkCast={at:g.time-h.monkAge,slot:h.monkAction,seq:h.monkSeq,a:h.monkAim,x,y,tx,ty,duration};
     f.monkTrail=null;
   }
   if(f.isPlayer&&h.monkTravel&&!p.stun&&!h.disoriented){
@@ -75,7 +74,7 @@ export function syncMonk(g,f,p){
   }else f.monkFlight=null;
   if(h.monkAction==="q")f.monkCast.a=h.monkAim;
   if(p.stun||h.disoriented)f.monkCast=f.jadeWave=null;
-  if(!h.monkAction&&["s","q"].includes(f.monkCast?.slot)&&g.time-f.monkCast.at>.13)f.monkCast=null;
+  if(!h.monkAction&&f.monkCast?.slot==="s"&&g.time-f.monkCast.at>.13)f.monkCast=null;
 }
 
 function proximity(g,f){
@@ -83,28 +82,10 @@ function proximity(g,f){
   return g.player?.hp?clip(1-Math.hypot(f.x-g.player.x,f.y-g.player.y)/630)*.44:0;
 }
 
-export function barrageAudio(g,f,sfx){
-  const cast=f.monkCast,age=g.time-cast.at;
-  if(age<0||age>=rules.barrage||f.down||f.respawn)return;
-  const i=punchAt(age);
-  if(cast.sounded===i)return;
-  cast.sounded=i;
-  const volume=proximity(g,f);
-  if(volume>.01)sfx.jadeSwing(i,volume);
-}
-
 export function monkEvent(g,f,m,sfx){
   if(!f)return;
   const at=g.time;
-  if(m.kind==="monkDeflect"){
-    (g.jadeReturns??=[]).push({...m,at});
-    f.jadeGuardHit=at;
-    const volume=proximity(g,f);
-    if(volume>.01&&at-(f.guardSound??-1)>.075){
-      sfx.jadeParry(volume);
-      f.guardSound=at;
-    }
-  }else if(m.kind==="monkStop"){
+  if(m.kind==="monkStop"){
     if(f.monkCast?.seq===m.seq)f.monkCast=null;
     if(f.spirits?.seq===m.seq)f.spirits=null;
   }else if(m.kind==="monkCast"){
@@ -114,20 +95,32 @@ export function monkEvent(g,f,m,sfx){
       // A snapshot and its event describe the same action. Do not restart
       // its clock, its audio, or its trail when the other one arrives.
       const same=m.seq!=null&&last?.seq===m.seq;
-      const mobile=same?last.mobile:(f.gait??0)>.06||f.stepSpeed>12;
-      f.monkCast={...m,at:same?last.at:at,mobile,entry:.036,sounded:same?last.sounded:undefined};
-      if(m.swing===0&&last?.swing===combat.fangCombo.hits-1&&at-last.at<last.duration+.16){
-        f.monkCast.followThrough=at-last.at-last.duration;
-        f.monkCast.followPunch=last.mobile;
+      if(same)Object.assign(last,m);
+      else{
+        const cast=f.monkCast={...m,at};
+        if(m.swing===0&&last?.swing===combat.fangCombo.hits-1&&at-last.at<last.duration+.20)
+          cast.followThrough=Math.max(0,at-last.at-last.duration);
+        f.monkTrail=null;
       }
-      if(!same)f.monkTrail=null;
     }
     if(m.slot==="r"&&f.spirits?.seq!==m.seq)f.spirits={at,seq:m.seq,end:Infinity};
-    if(f.isPlayer){
-      if(m.slot!=="q")sfx.brush(m.slot==="s"?.64:.23,230,m.slot==="e"?3400:1380,.085);
+    const volume=proximity(g,f);
+    if(m.slot==="q"||m.swing===combat.fangCombo.hits-1){
+      if(volume>.01)sfx.jadeSweep(volume);
+    }else if(m.swing!=null){
+      if(volume>.01)sfx.jadeSwing(m.swing,volume);
+    }else if(f.isPlayer){
+      sfx.brush(m.slot==="s"?.64:.23,230,m.slot==="e"?3400:1380,.085);
       if(m.slot==="r"||m.slot==="s")sfx.pulse(m.slot==="s"?523:330,.49,.068);
     }
   }else if(m.kind==="monkHit"){
+    if(m.slot==="q"){
+      // A single pulse at the authoritative centre, even on a whiff.
+      (g.jadeHits??=[]).push({...m,at});
+      const volume=proximity(g,f);
+      if(volume>.01&&m.contacts?.length)sfx.impact(1.12*volume);
+      return;
+    }
     if(m.contacts){
       // The hit can arrive a fraction of a tick late. Align the last key
       // and the trail without restarting the action or rewinding a new jab.
@@ -140,8 +133,7 @@ export function monkEvent(g,f,m,sfx){
       for(const [x,y] of m.contacts)(g.jadeHits??=[]).push({...m,x,y,at});
     }else (g.jadeHits??=[]).push({...m,at});
     if(f.isPlayer){
-      if(m.slot==="q")sfx.impact(m.i===rules.punches-1?1.12:.72);
-      else {sfx.brush(.12,2100,140,.074);sfx.pulse(78,.145,.096)}
+      sfx.brush(.12,2100,140,.074);sfx.pulse(78,.145,.096);
     }
   }
 }
@@ -169,36 +161,6 @@ function ribbon(c,f,t,p,index,color,width,strength,scale){
     c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);
     c.globalAlpha=strength*u*.52;c.lineWidth=width*u;c.strokeStyle=color;c.stroke();
     c.globalAlpha=strength*u;c.lineWidth=width*u*.27;c.strokeStyle="#ddfff9";c.stroke();
-  }
-  c.restore();
-}
-
-// Cache the shield's radial falloff once. A live two-radius canvas
-// gradient stalls the first barrage on ANGLE. Animate size and arcs as before.
-function makeGuardRim(){
-  const size=256,r=size/2;
-  const image=document.createElement("canvas");
-  image.width=image.height=size;
-  const c=image.getContext("2d",{willReadFrequently:true});
-  const rim=c.createRadialGradient(r,r,r*.64,r,r,r);
-  rim.addColorStop(0,"#0ba88d00");rim.addColorStop(.7,"#07987d18");
-  rim.addColorStop(.93,"#20eaa14b");rim.addColorStop(1,"#63fff400");
-  c.fillStyle=rim;c.fillRect(0,0,size,size);
-  return image;
-}
-let guardRim;
-function jadeGuard(c,age,flash){
-  const fade=clip(age*13+.18)*clip((rules.barrage-age)*13+.16);
-  const r=37+flash*6+sin(age*PI/beat)*.6;
-  c.save();c.translate(0,-10);
-  c.globalAlpha*=fade;c.drawImage(guardRim??=makeGuardRim(),-r,-r,r*2,r*2);
-  for(let i=0;i<3;i++){
-    const a=age*3.1+i*tau/3;
-    c.beginPath();c.arc(0,0,r-.9,a,a+1.66);c.strokeStyle="#39eeaa8a";
-    c.lineWidth=.72+flash;c.stroke();
-    c.beginPath();c.arc(0,0,r-.9,a+1.23,a+1.66);c.strokeStyle="#cdfff6da";c.lineWidth=1.1;c.stroke();
-    const b=-age*2.7+i*tau/3;
-    c.beginPath();c.arc(0,0,r+2,b,b+1.12);c.strokeStyle="#32cde489";c.lineWidth=.56;c.stroke();
   }
   c.restore();
 }
@@ -247,24 +209,21 @@ export function drawMonk(c,f,t,flash,scale=1){
       glow(c,chest.x+cos(a)*24,chest.y+10+sin(a)*10,3.8,i<age*2?"#66ffbf":"#ffba47");
     }
   }else if(age<(cast?.duration??.32)+(slot==="e"||slot==="move"||cast?.swing!=null?.10:0)&&["q","a","move","e"].includes(slot)){
-    const finisher=!tip.mobilePunch&&cast.swing===combat.fangCombo.hits-1;
-    const slam=slot==="move",kick=slot==="e"||slam||finisher,barrage=slot==="q";
-    if(barrage)jadeGuard(c,age,clip(1-(t-(f.jadeGuardHit??-2))/.15));
-    const hit=punchAt(age+beat*.4);
-    const lead=barrage?hit%2:cast.swing!=null?cast.swing%2:cast.left?0:1;
-    for(let i=0;i<2;i++){
-      if(!kick&&!barrage&&i!==lead)continue;
-      const socket=kick?2+i:i,p=tip.monk[socket];
-      const tint=slot==="a"?"#27ff96":slam?i?"#37ff9a":"#ffcf6a":kick?"#5fcaff":i?"#12ebff":"#37ff9a";
-      const strength=kick?(i===(finisher||slam?0:1)?1:.52):barrage&&i!==lead?.38:1;
-      ribbon(c,f,t,p,socket,tint,kick?7:4.7,strength,scale);
-      c.globalAlpha=strength;
-      const burst=barrage?1-clip(Math.abs(age-hit*beat)/(beat*.58)):slam||cast.swing!=null?1-clip(Math.abs(age-cast.duration)/.12):.5;
-      glow(c,p.x,p.y,6+burst*5,tint);
-      if(barrage&&burst>.01&&i===lead){
-        c.globalAlpha=burst*.9;c.lineWidth=1.4*burst;c.strokeStyle=tint;
-        c.beginPath();c.arc(p.x,p.y,4+10*(1-burst),0,tau);c.stroke();
-      }
+    const spin=slot==="q"||cast.swing===combat.fangCombo.hits-1;
+    const kick=spin||slot==="move"||slot==="e";
+    const socket=kick?(slot==="e"?3:2):cast.swing??(cast.left?0:1);
+    const p=tip.monk[socket];
+    const contact=slot==="q"?rules.sweepHit:cast.duration??.064;
+    const burst=1-clip(Math.abs(age-contact)/.12);
+    const tint=slot==="e"?"#5fcaff":slot==="move"?"#ffcf6a":"#27ff96";
+    const strength=clip((age+.012)*19)*clip((contact+.13-age)*9);
+    ribbon(c,f,t,p,socket,tint,spin?9:kick?7:4.7,strength,scale);
+    c.globalAlpha=strength;
+    glow(c,p.x,p.y,5+burst*(spin?9:5),tint);
+    if(spin&&burst>.01){
+      c.globalAlpha=burst*.73;
+      c.beginPath();c.arc(p.x,p.y,4+10*(1-burst),0,tau);
+      c.strokeStyle="#caff9d";c.lineWidth=1.6*burst;c.stroke();
     }
   }
   c.restore();
@@ -337,8 +296,23 @@ function spirits(c,g,f,m){
 function impact(m,t,detail){
   const u=(t-m.at)/.4,k=1-u,slam=m.slot==="move",kick=m.slot==="e";
   const x=m.x,y=m.y-(slam||kick?0:35);
-  const color=slam?warm:kick?ice:m.i%2?blue:mint;
-  const width=slam?rules.slamRadius:kick?rules.kickRadius:m.i===rules.punches-1?56:33;
+  if(m.slot==="q"){
+    const r=m.r,alpha=k*k;
+    sprite(8,x,m.y,r*1.075,r*1.075,mint,1.3*alpha,m.a+u*2.9);
+    sprite(5,x,m.y,r*(1.15+.18*u),r*(1.15+.18*u),pale,alpha);
+    sprite(4,x,m.y,r,r,jade,.48*alpha);
+    for(const [px,py] of m.contacts){
+      sprite(1,px,py-33,31+24*u,31+24*u,mint,alpha*1.55,m.a+u*3);
+      sprite(4,px,py-33,28,28,warm,alpha);
+    }
+    if(detail)for(let i=0;i<16;i++){
+      const a=i*2.4+m.a+.55*u,d=r*(.69+.25*(i%3)*.5+.24*u);
+      sprite(6,x+cos(a)*d,m.y+sin(a)*d-26*sin(PI*u),12*k,2,i%4?mint:warm,alpha,a+.9);
+    }
+    return;
+  }
+  const color=slam?warm:kick?ice:mint;
+  const width=slam?rules.slamRadius:kick?rules.kickRadius:m.swing===2?50:33;
   sprite(slam?7:kick?5:m.slot==="a"?0:1,x,y,width,width,color,k*1.4,m.a);
   sprite(4,x,y,width*.86,width*.78,pale,k*k*1.35);
   if(slam){
@@ -359,22 +333,6 @@ function impact(m,t,detail){
     sprite(6,x+r*cos(a),y+r*sin(a)-13*sin(u*PI),9*k,1.65,i%3?color:warm,k,a);
   }
 }
-function returnedStrike(m,age,calm){
-  const dx=m.tx-m.x,dy=m.ty-m.y,d=Math.hypot(dx,dy);
-  const a=d>1?Math.atan2(dy,dx):m.a+PI;
-  const u=clip(age/Math.min(.18,.065+d/5000)),fade=clip(1-age/.31);
-  const sx=m.x+cos(a)*Math.min(d*.35,48),sy=m.y+sin(a)*Math.min(d*.35,48)-34;
-  sprite(5,sx,sy,19+30*u,19+30*u,mint,fade*1.35);
-  sprite(4,sx,sy,38,38,pale,fade**3);
-  const count=calm?2:7;
-  for(let i=0;i<count;i++){
-    const f=i/count,k=clip(u*(1+.5*f)-f*.5);
-    const x=sx+(m.tx-sx)*k,y=sy+(m.ty-34-sy)*k-18*sin(k*PI);
-    sprite(6,x,y,18+16*(1-f),4-f*3,i===0?pale:i%2?mint:ice,fade*(1-f)*1.5,a);
-  }
-  if(u>=1)sprite(1,m.tx,m.ty-34,42,42,mint,fade*1.7,a);
-}
-
 export function monkGround(c,g,view){
   let active=false;
   for(const f of g.fighters){
@@ -412,15 +370,22 @@ export function monkGround(c,g,view){
         sprite(6,x+r*cos(a),y+r*sin(a)-37,r*.14,2.2,i?ice:pale,(1-i*.1)*clip(age*10),a+PI*.5);
       }
     }else if(m.slot==="q"){
-      const a=f.isPlayer?f.angle:m.a,hit=punchAt(age),u=clip(age/beat-hit);
-      // Let the jade pressure front cover the full reach of each strike.
-      const upper=hit%4===3,side=hit%2?1:-1,reach=combat.kits.monk.q[2];
-      const d=24+(reach-24)*(1-(1-u)**3),off=side*(11-8*u);
-      const px=x+cos(a)*d-sin(a)*off,py=y+sin(a)*d+cos(a)*off-36-(upper?u*21:0);
-      sprite(6,px,py,28+10*u,5,side>0?blue:mint,(1-u)*1.25,a-side*.15);
-      if(!g.calm)sprite(5,px,py,5+u*16,9+u*16,pale,(1-u)**2*.69,a);
+      const reach=combat.kits.monk.q[2],u=clip(age/rules.sweepHit);
+      const alpha=clip(age*16)*clip((rules.sweepHit+.065-age)/.065);
+      if(alpha){
+        const a=m.a+(u-1)*tau,r=reach*(.46+.54*u);
+        c.save();c.globalAlpha*=alpha;
+        marker(c,x,y,reach,u,enemy,"#49f5ac");
+        c.restore();
+        sprite(8,x,y-9,r,r,mint,alpha,a);
+        sprite(2,x,y,reach*.88,reach*.88,jade,.32*alpha,-u*1.5);
+        for(let i=0;i<(g.calm?2:11);i++){
+          const b=a-i*.16;
+          sprite(6,x+r*cos(b),y+r*sin(b)-14,20,4-i*.28,i?mint:pale,alpha*(1-i/11),b+PI/2);
+        }
+      }
     }else if(m.swing!=null){
-      const u=clip(age/(m.duration+.10)),spin=m.swing===combat.fangCombo.hits-1&&!m.mobile;
+      const u=clip(age/(m.duration+.10)),spin=m.swing===combat.fangCombo.hits-1;
       const a=m.a+(m.swing===1?-1:1)*(u-.55)*(spin?tau:1.75);
       const r=combat.fangCombo.reach*(spin?.85:.63);
       for(let i=0;i<(g.calm?1:7);i++){
@@ -441,15 +406,6 @@ export function monkGround(c,g,view){
           i?mint:warm,(1-i*.11)*clip(sweep*4),angle+PI/2);
       }
     }else sprite(4,x,y,60,54,mint,.6);
-  }
-  if(g.jadeReturns?.length){
-    let n=0;
-    for(const m of g.jadeReturns)if(g.time-m.at<.31){
-      g.jadeReturns[n++]=m;
-      returnedStrike(m,g.time-m.at,g.calm);
-      active=true;
-    }
-    g.jadeReturns.length=n;
   }
   if(g.jadeHits?.length){
     let n=0;

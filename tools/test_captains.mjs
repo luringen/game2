@@ -734,7 +734,10 @@ for(const [hero,profile] of Object.entries(profiles)){
       animateCrew(monk,.016,2.45,1);
       assert.equal(monk.monkRoll,null);
     }
-    assert.deepEqual(new Set(Object.keys(skeleton.clips)),new Set(monkMoves));
+    // The Q preview samples Sweeping_Kick rather than the old packed barrage.
+    assert.ok(monkMoves.includes("Monk_JadeCyclone")&&!monkMoves.includes("Monk_M2_EightfoldBarrage"));
+    assert.deepEqual(new Set(Object.keys(skeleton.clips).filter(n=>n!=="Monk_M2_EightfoldBarrage")),
+      new Set(monkMoves.filter(n=>n!=="Monk_JadeCyclone")));
     for(const [name,clip] of Object.entries(skeleton.clips)){
       const times=skeleton.times[name];
       assert.equal(decode(clip,joints).length,times.length);
@@ -748,48 +751,27 @@ for(const [hero,profile] of Object.entries(profiles)){
         for(const p of tip.monk)assert.ok(Number.isFinite(p.x+p.y));
       }
     }
-    // One contact per damage beat. Every fourth is a rising right uppercut.
-    const {handCount,handTime}=await import("../js/monk-motion.js");
-    const {combat:{monk:rules}}=await import("../js/combat-rules.js");
-    assert.equal(handCount,16);
-    assert.equal(handTime,.125);
-    assert.equal(handCount*handTime,rules.barrage);
+    const {combat:{monk:rules,fangCombo}}=await import("../js/combat-rules.js");
     const sockets=(slot,t)=>move({monkCast:{at:0,slot}},t,0).tip.monk;
-    for(let i=0;i<handCount;i++){
-      const hands=sockets("q",i*handTime);
-      if(i%4===3){
-        const wind=sockets("q",(i-.4)*handTime);
-        assert.ok(hands[1].y<wind[1].y-18&&hands[1].x>12,"lift the rear fist from the guard");
-      }else assert.ok(hands[i%2].x>29&&hands[1-i%2].x<20,"alternate the extended hand at every hit");
-    }
-    const {combat:{fangCombo}}=await import("../js/combat-rules.js");
-    for(let i=0;i<3;i++){
-      const duration=i===2?fangCombo.finishWind:fangCombo.wind;
-      const cast={at:0,slot:"a",swing:i,duration};
-      const hands=move({monkCast:cast,gait:0},duration,0).tip.monk;
-      assert.ok(hands[i].x>29,"jab, cross, then right kick at melee contact");
-    }
-    for(let i=0;i<handCount;i++){
-      const running={gait:1,runWeight:1,footX:0,footY:1,stride:i*.7};
-      const t=i*handTime;
-      const legs=move(running,t,0).tip.monk.slice(2,4);
-      const hands=move({...running,monkCast:{at:0,slot:"q"}},t,0).tip.monk;
-      if(i%4===3)assert.ok(hands[1].y<hands[0].y&&hands[1].x>12,"uppercut while strafing");
-      else assert.ok(hands[i%2].x>26&&hands[1-i%2].x<20,"alternate while strafing");
-      for(let j=0;j<2;j++)assert.ok(Math.hypot(legs[j].x-hands[2+j].x,legs[j].y-hands[2+j].y)<.01,"preserve the stride");
-    }
-    // Every moving M1 contact, including the finisher, and the whole Q
-    // must retain exactly the same pelvis, legs and feet as normal travel.
     for(const [footX,footY] of [[1,0],[0,1],[-1,0],[.6,-.8]]){
-      for(const gait of [.35,1])for(let i=0;i<36;i++){
+      for(const gait of [0,.35,1])for(let i=0;i<36;i++){
         const f={gait,runWeight:gait,footX,footY,stride:i*.31};
+        for(let swing=0;swing<3;swing++){
+          const duration=swing===2?fangCombo.finishWind:fangCombo.wind;
+          const monkCast={at:0,slot:"a",swing,duration};
+          const contact=move({...f,monkCast},duration,0).tip.monk;
+          assert.ok(contact[swing].x>[25,24,29][swing],"jab, cross, then right kick at melee contact");
+        }
+        assert.ok(move({...f,monkCast:{slot:"q",at:0}},rules.sweepHit,0).tip.monk[2].x>29);
+        if(!gait)continue;
+        // Only the two punches should leave the entire stride untouched.
         const t=i/120,base=move(f,t,0).pose.slice();
-        for(const cast of [{slot:"a"},{slot:"q"},{slot:"a",swing:0,duration:.15},
-            {slot:"a",swing:1,duration:.15},{slot:"a",swing:2,duration:.30}]){
-          const pose=move({...f,monkCast:{...cast,at:0}},t,0).pose;
-          for(const name of ["Hips","Spine2","LeftUpLeg","LeftFoot","RightLeg","RightFoot"]){
+        for(const swing of [undefined,0,1]){
+          const monkCast={at:0,slot:"a",swing,duration:fangCombo.wind};
+          const pose=move({...f,monkCast},t,0).pose;
+          for(const name of ["Hips","LeftUpLeg","LeftFoot","RightLeg","RightFoot"]){
             const start=index(name);
-            assert.deepEqual(pose.subarray(start,start+16),base.subarray(start,start+16),name+" during "+cast.slot);
+            assert.deepEqual(pose.subarray(start,start+16),base.subarray(start,start+16),name+" during M1");
           }
         }
       }

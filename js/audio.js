@@ -949,11 +949,10 @@ export class Sfx {
     this.thump(290*pitch,102,.067,.053*volume);
   }
 
-  jadeParry(volume){
-    this.brush(.145,360,5400,.22*volume);
-    this.thump(1590,2120,.096,.067*volume);
-    this.thump(2520,2130,.157,.034*volume);
-    this.thump(230,68,.124,.15*volume);
+  jadeSweep(volume){
+    this.brush(.24,320,3700,.12*volume);
+    this.brush(.18,4400,390,.18*volume,.17);
+    this.thump(235,78,.14,.10*volume);
   }
 
   impact(volume=1){

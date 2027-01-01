@@ -28,9 +28,12 @@ for(const speed of [135,322.575])for(const punching of [false,true]){
   for(const fps of [30,60,144])for(let dir=0;dir<8;dir++){
     const heading=dir*tau/8,f=actor(),contact=[];
     f.angle=punching?.83*Math.PI:heading;
-    if(punching)f.monkCast={at:0,slot:"q",duration:combat.monk.barrage,mobile:true};
     for(let i=0;i<fps*2;i++){
       const t=i/fps;
+      if(punching){
+        const n=Math.floor(t/combat.fangCombo.interval);
+        f.monkCast={at:n*combat.fangCombo.interval,slot:"a",swing:n%2,duration:combat.fangCombo.wind};
+      }
       f.frameX=f.x;f.frameY=f.y;
       f.x+=Math.cos(heading)*speed/fps;f.y+=Math.sin(heading)*speed/fps;
       animateCrew(f,1/fps,t);

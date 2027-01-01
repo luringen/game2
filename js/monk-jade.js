@@ -30,6 +30,15 @@ void main(){
     float m=texture(atlas,(vec2(i&1,i>>1)+uv)*.5).r;
     a=max(0.,m-.018)*1.018*(1.-smoothstep(.93,1.,max(abs(v.x),abs(v.y))));
     if(shape==7) a*=smoothstep(.61,.67,v.x/max(.001,d)); // forward sector
+  }else if(shape==8){
+    // Curl three tapered blades around the sweep, with a bright edge and a
+    // separate translucent inner wake. The instance rotates with the kick.
+    float p=fract(atan(v.y,v.x)*.47746483+d*.39);
+    float edge=d-.68-.25*p;
+    float tail=smoothstep(.02,.94,p)*(1.-smoothstep(.955,1.,p));
+    float width=.014+.052*tail;
+    a=tail*(.96*exp(-abs(edge)*104.)+.63*exp(-edge*edge/(width*width))
+      +.22*exp(-abs(edge+.095)*13.));
   }else if(shape==4){
     a=exp(-5.4*d*d)*(1.-smoothstep(.8,1.,d));
   }else if(shape==5){

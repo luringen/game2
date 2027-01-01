@@ -250,10 +250,10 @@ export function abilities(h){
       detail(list[i],f.look.key,slot,f);
     }
   }
-  if(f.look.key==="monk"&&(state?.monkAction==="q"||state?.monkAction==="s")){
-    const heal=state.monkAction==="s",duration=heal?combat.monk.meditation:combat.monk.barrage;
+  if(f.look.key==="monk"&&state?.monkAction==="s"){
+    const duration=combat.monk.meditation;
     const left=Math.max(0,duration-state.monkAge-elapsed);
-    if(left>0)Object.assign(list[heal?4:1],{on:true,timer:left.toFixed(1),fill:left/duration,cd:0});
+    if(left>0)Object.assign(list[4],{on:true,timer:left.toFixed(1),fill:left/duration,cd:0});
   }
   if(state?.disoriented)for(const item of list){
     item.locked=true;item.on=false;item.desc="Disoriented · Damage restores control";
@@ -322,9 +322,33 @@ function jadeSkills(image){
   pen.putImageData(data,0,0);
   return jadeAtlas;
 }
+// Reuse the painted kick, mirrored and jade-lit, with a circular sweep.
+let cyclone;
+function cycloneIcon(image){
+  if(cyclone)return cyclone;
+  cyclone=document.createElement("canvas");
+  cyclone.width=cyclone.height=384;
+  const pen=cyclone.getContext("2d");
+  pen.translate(192,192);
+  pen.scale(-1,1);
+  pen.rotate(.48);
+  pen.filter="hue-rotate(-48deg)";
+  pen.drawImage(image,1029,5,502,502,-260,-260,520,520);
+  pen.filter="none";
+  pen.globalCompositeOperation="lighter";
+  for(const [w,color] of [[31,"#07f69042"],[14,"#17ffaa83"],[5,"#dcffe8"]]){
+    pen.lineWidth=w;pen.strokeStyle=color;
+    pen.beginPath();pen.arc(0,0,162,.15,4.35);pen.stroke();
+  }
+  return cyclone;
+}
 export function paintedSkill(c,hero,i,x,y,size,skin){
   const image=extraSheets.get(hero)??sheet;
   if(hero==="monk"&&i>=-1&&i<=4&&image.naturalWidth&&image.complete){
+    if(i===0){
+      c.drawImage(cycloneIcon(image),0,0,384,384,x,y,size,size);
+      return true;
+    }
     const tile=[0,1,2,4,3,5][i+1];
     c.drawImage(image,tile%3*512+5,Math.floor(tile/3)*512+5,502,502,x,y,size,size);
     return true;

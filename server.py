@@ -40,7 +40,7 @@ TUNNEL = HOSTED or (__name__ == "__main__" and "--tunnel" in sys.argv)
 if (LOCAL_ONLY and TUNNEL) or (HOSTED and "--tunnel" in sys.argv):
     raise SystemExit("Choose one of --local, --tunnel or --hosted.")
 PORT = home_host.PORT if HOSTED else 8735 if TUNNEL else 8734
-HERO_PROTOCOL = 73
+HERO_PROTOCOL = 74
 ROOT = Path(__file__).resolve().parent
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -1866,13 +1866,6 @@ def hurt_player(room, victim, attacker, amount, knife=False, source=None, origin
     now=combat_time(room)
     if victim.get("look")=="monk" and amount>0:
         if attacker and attacker is not victim and heroes.monk.active(victim,now)=="flip":return
-        # Direct weapon and splash damage can bypass Arena.hit. World
-        # hazards and self-damage have no hostile sender to return them to.
-        if (attacker and attacker is not victim and room.get("battle")
-                and heroes.monk.guarding(victim,now)):
-            heroes.monk.deflect(room["battle"],victim,attacker,amount,source,
-                                math.atan2(victim["y"]-attacker["y"],victim["x"]-attacker["x"]))
-            return
         amount=heroes.monk.mitigate(victim,amount,now)
     before=victim["hp"]
     soaked = absorb(victim, amount)

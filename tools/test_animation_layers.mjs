@@ -35,8 +35,8 @@ function cast(f,key,button,at,swing){
   }else if(key==="monk"){
     const slot=melee||button==="m1"?"a":button==="m2"?"s":button;
     if(slot==="r")f.spirits={at,seq:1};
-    else f.monkCast={at,a,slot,swing,mobile:f.gait>.06,left:true,entry:.036,
-      duration:wind??({e:monk.kickTime,move:monk.slamTime,q:monk.barrage,s:monk.meditation})[slot]};
+    else f.monkCast={at,a,slot,swing,left:true,
+      duration:wind??({e:monk.kickTime,move:monk.slamTime,q:monk.sweepTime,s:monk.meditation})[slot]};
   }else if(key==="rift"){
     const slot=melee?"a":button==="m1"||button==="m2"?"s":button;
     beginReaverCast(f,{time:at,slot,a,swing,claw:melee,hammer:melee,trail:[],distance:442,
@@ -129,8 +129,7 @@ export async function replay(load){
         }
       }
     }
-    // A real movement input must not switch a committed kick to the
-    // other finisher, nor switch a committed punch to a kick at a stop.
+    // Starting or stopping mid-finisher must keep the same kicking foot.
     if(key==="monk"){
       const launch=movement.player.dodgeTime,air=combat.monk.flipAir,duration=launch+air;
       const flip=actor(key,true);
@@ -151,8 +150,7 @@ export async function replay(load){
         for(let i=0;i<25;i++){
           travel(f,i*dt,0,mobile===(i<5)?300:0);
           const {tip}=rig(f,i*dt,f.archonFacing);
-          check(tip.mobilePunch===mobile,"finisher changed limb");
-          if(i===18)check(tip.monk[mobile?0:2].x>25,"lost finisher contact");
+          if(i===18)check(tip.monk[2].x>29,"lost spinning kick while moving");
         }
       }
     }

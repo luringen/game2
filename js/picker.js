@@ -311,7 +311,7 @@ export function createShowcase(picker,lobby,calm,guide){
   // canvas animates light, motes and ground contact independently of it.
   const moves=picker.querySelector("#monk-moves");
   for(const [i,name] of monkMoves.entries()){
-    const label=({Monk_M2_EightfoldBarrage:"Q Jade Barrage",Monk_Q_Tranquility:"M2 Tranquility",
+    const label=({Monk_JadeCyclone:"Q Jade Cyclone",Monk_Q_Tranquility:"M2 Tranquility",
       Monk_BreakerSlam:"Shift Breaker Kick"})[name]??name.replace(/^Monk_/,"").replaceAll("_"," ").replace(/([a-z])([A-Z])/g,"$1 $2");
     moves.add(new Option(String(i+1).padStart(2,"0")+"  ·  "+label,name));
   }

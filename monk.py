@@ -1,4 +1,4 @@
-"""Monk's jade wave, mobile barrage, meditation, leaps and spirit copies."""
+"""Monk's jade wave, circular kick, meditation, leaps and spirit copies."""
 from math import ceil, cos, dist, pi, radians
 from locomotion import BOT, PLAYER
 import arcana
@@ -8,7 +8,7 @@ from arcana import xy, point, angle
 
 EPS=1e-7
 RULES=combat.RULES["monk"]
-CHANNELS={"q":RULES["barrage"],"s":RULES["meditation"],
+CHANNELS={"q":RULES["sweepTime"],"s":RULES["meditation"],
           "e":RULES["kickTime"],"move":RULES["slamTime"]}
 RADIUS={"e":RULES["kickRadius"],"move":RULES["slamRadius"]}
 STUN={"e":RULES["kickStun"],"move":RULES["slamStun"]}
@@ -31,33 +31,6 @@ def interrupt(sim,p):
 def active(p,now):
     action=p.get("monk",{}).get("cast")
     return action["slot"] if action and now+EPS<action["end"] else ""
-
-
-def guarding(p,now):
-    return (p.get("look")=="monk" and active(p,now)=="q" and p.get("alive",True)
-            and p["hp"]>0 and now>=p.get("stun_end",0) and not p.get("caught"))
-
-
-def deflect(sim,p,attacker,damage,slot,a):
-    # Test at impact, independently of the fists' short forward attack cone.
-    # Return through the normal hit pipeline so shields, credit and deaths work.
-    # A second guard absorbs the return instead of reflecting it indefinitely.
-    if slot=="monk_deflect":return
-    origin=xy(p)
-    target=xy(attacker)
-    back=angle(origin,target)
-    sim.emit("monkDeflect",id=p["id"],target=attacker["id"],x=origin[0],y=origin[1],
-             tx=target[0],ty=target[1],a=a,damage=damage)
-    if (attacker["hp"]<=0 or guarding(attacker,sim.now) or attacker.get("god")
-            or attacker.get("safe",0)>sim.now or attacker.get("dodge")):return
-    if damage:
-        sim.hit(p,attacker,damage,"monk_deflect",back)
-    elif slot=="e" and attacker.get("look")=="wick":
-        duration=combat.CC["reel"]+combat.CC["hook"]
-        if combat.control(attacker,sim.now,duration):
-            attacker["caught"]=(p,sim.now,0)
-            arcana.stop(attacker,sim.now,duration)
-            sim.emit("catch",look="wick",id=p["id"],x=target[0],y=target[1],r=54)
 
 
 def mitigate(p,amount,now):
@@ -128,7 +101,7 @@ def path(sim,p,a,length):
 
 
 def wall_flip(sim,p,a):
-    # Only a validated Space can start a flip. Preserve a channelled barrage
+    # Only a validated Space can start a flip. Preserve an active sweep
     # and keep the ordinary roll if this dash is clear or ends at water.
     if active(p,sim.now):return
     start=last=xy(p)
@@ -213,21 +186,19 @@ def cast(sim,p,slot,a,d):
     if not sim.practice:p["safe"]=0
     sim.start_cooldown(p,slot,cd)
     sim.emit("monkCast",id=p["id"],slot=slot,seq=sim.seq,x=o[0],y=o[1],a=a,**extra)
-    if slot=="q":barrage(sim,p,act,0)
 
 
-def barrage(sim,p,act,age):
-    # Aim and position can change between punches. A miss still spends its beat.
-    a=act["a"]=p["a"]
-    while act["n"]<RULES["punches"] and age+EPS>=act["n"]*act["duration"]/RULES["punches"]:
-        i=act["n"]
-        act["n"]+=1
-        o=xy(p)
-        options=(v for v in nearby(sim,p,act["length"]) if cos(angle(o,xy(v))-a)>=0 or dist(o,xy(v))<1)
-        v=min(options,key=lambda t:(-cos(angle(o,xy(t))-a),priority(p,t)),default=None)
-        if not v or not sim.hit(p,v,act["power"],"monk_q",a):continue
-        sim.barrage_bounces(p,v,act["power"])
-        sim.emit("monkHit",id=p["id"],slot="q",seq=act["seq"],x=v["x"],y=v["y"],a=a,i=i)
+def sweep(sim,p,act):
+    # Resolve the full circle once at foot extension. The player can run
+    # during the wind-up, so take the centre and line of sight at contact.
+    act["n"]=1
+    o=xy(p)
+    contacts=[]
+    for v in list(nearby(sim,p,act["length"],o,include_radius=True)):
+        if sim.hit(p,v,act["power"],"monk_q",angle(o,xy(v))):
+            contacts.append(xy(v))
+    sim.emit("monkHit",id=p["id"],slot="q",seq=act["seq"],x=o[0],y=o[1],
+             a=act["a"],r=act["length"],contacts=contacts)
 
 
 def mark(sim,p,v):
@@ -322,7 +293,8 @@ def tick(sim,p):
     if not act:return
     age=sim.now-act["start"]
     slot=act["slot"]
-    if slot=="q":barrage(sim,p,act,age)
+    if slot=="q":
+        if not act["n"] and age+EPS>=RULES["sweepHit"]:sweep(sim,p,act)
     elif slot=="s":
         cap=sim.api.max_hp(sim.room,p)
         # Round the cumulative amount so the six pulses add up to 60% even

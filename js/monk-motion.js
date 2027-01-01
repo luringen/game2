@@ -1,15 +1,11 @@
 import {bodyLayers,decode,sample,worldPose,matrix,closeLoop,multiply,blend,turn} from "./skin.js";
+import {swing} from "./void-stride.js";
 import {bootContacts} from "./ground-contact.js";
 import {combat} from "./combat-rules.js";
 import {movement} from "./movement.js";
 
-const rules=combat.monk,palmRecovery=.25;
-// Each contact, glove trail and swing sound follows one server damage beat.
-export const handCount=rules.punches,handTime=rules.barrage/handCount;
-const straight="Boxing_Guard_Prep_Straight_Punch",combo="Punch_Combo";
-export const punchAt=age=>Math.max(0,Math.min(handCount-1,Math.floor((age+1e-7)/handTime)));
-
-const clipNames={q:"Monk_M2_EightfoldBarrage",e:"Monk_E_Thunderkick",s:"Monk_Q_Tranquility",
+const rules=combat.monk,combo="Punch_Combo",sweep="Sweeping_Kick";
+const clipNames={q:"Monk_JadeCyclone",e:"Monk_E_Thunderkick",s:"Monk_Q_Tranquility",
   move:"Monk_BreakerSlam",r:"Monk_R_Seal",kick:"Monk_R_SpiritKick",punch:"Monk_R_SpiritPunch"};
 const previews=Object.fromEntries(Object.entries(clipNames).map(([slot,name])=>[name,{slot}]));
 previews.Monk_M1_JadePalm_L={slot:"a",left:true};
@@ -17,7 +13,7 @@ previews.Monk_M1_JadePalm_R={slot:"a",left:false};
 export const monkMoves=["Monk_Guard","Monk_M1_JadePalm_L","Monk_M1_JadePalm_R",...Object.values(clipNames),
   "Walking","Running","Run_03","Run_Jump_and_Roll","Basic_Jump","Boxing_Guard_Step_Knee_Strike",
   "Boxing_Practice","Flying_Fist_Kick","Lunge_Roundhouse_Kick","Lunge_Roundhouse_Kick_inplace",
-  "Lunge_Spin_Kick","One_Arm_Handstand",straight,combo,"Punch_Combo_1","Right_Uppercut_from_Guard",
+  "Lunge_Spin_Kick","One_Arm_Handstand","Boxing_Guard_Prep_Straight_Punch",combo,"Punch_Combo_1","Right_Uppercut_from_Guard",
   "Roundhouse_Kick","Sweep_Kick","Sweeping_Kick","Wall_Flip"];
 const ease=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
 
@@ -41,118 +37,87 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
   world.scratch=bind.map(()=>[0,0,0]);
   // The Jade Storm Guardian takes are sampled at the exported 30 Hz.
   // Keep the non-uniform seated pose and summoning seal.
-  for(const name of [straight,combo,"Boxing_Practice","Punch_Combo_1","Lunge_Spin_Kick","Sweeping_Kick",
+  for(const name of [combo,"Boxing_Practice","Punch_Combo_1","Lunge_Spin_Kick","Sweeping_Kick",
       "Walking","Run_03","Run_Jump_and_Roll","Wall_Flip",clipNames.s,clipNames.r]){
     const take=decode(clips[name],count);
     bank[name]=name==="Walking"||name==="Run_03"?closeLoop(take):take;
   }
   const key=(name,frame,w=1)=>sample(local,bank[name],frame/(bank[name].length-1),w,false);
   const punch="Punch_Combo_1";
-  // Rest-relative rotations use the same captain axes for every bone.
-  // Reflect the authored cross about X once, swapping the matching limbs.
-  const mirror=names.map(n=>id[n.replace(/^(Left|Right)/,side=>side==="Left"?"Right":"Left")]);
-  bank.jab=bank[straight].slice(48,77).map(({root,rot})=>{
-    const dst=new Float32Array(rot.length);
-    for(let i=0;i<count;i++){
-      const j=mirror[i]*4;
-      dst[4*i]=rot[j];dst[4*i+1]=-rot[j+1];dst[4*i+2]=-rot[j+2];dst[4*i+3]=rot[j+3];
-    }
-    return {root:[-root[0],root[1],root[2]],rot:dst};
-  });
-  // Frame 57 is the extended straight. On every fourth Q contact, bring
-  // the rear fist up through the guard with the combo's rising uppercut.
-  function strikeKey(i,phase,weight){
-    if(i%4===3){
-      key(combo,39.5+phase*(phase<0?6:14),weight);
-    }else{
-      const k=phase*(phase<0?8:18);
-      if(i%2)key(straight,57+k,weight);
-      else key("jab",9+k,weight);
-    }
-  }
-  // Overlay the authored punches on the existing walk/run cycle. Convert the
-  // shoulder orientations into the moving ribcage's frame before restoring
-  // the gait so the fists keep their aim even on a backwards stride.
-  const torso=["Hips","Spine","Spine1","Spine2"].map(n=>id[n]);
-  const shoulders=[id.LeftShoulder,id.RightShoulder];
-  const {body,lower}=bodyLayers(id,parents);
+  const {lower,overlay}=bodyLayers(id,parents);
+  const strike=frame();
   // Keep the guard's authored stance while the upper body breathes.
   // Sampling both boxing drills on the legs made resting toes wander.
   key(punch,2);
   key("Boxing_Practice",147,.38);
   const guard={height:local.root[2],rot:local.rot.map(q=>q.slice())};
-  const support=body.filter(i=>{
-    for(let j=i;j>=0;j=parents[j])if(j===id.RightUpLeg)return false;
-    return true;
-  });
-  const saved=frame(),chest=[],strike=[],relative=[];
-  function chestRotation(q){
-    multiply(q,local.rot[torso[0]],local.rot[torso[1]]);
-    multiply(q,q,local.rot[torso[2]]);
-    multiply(q,q,local.rot[torso[3]]);
+  // Retarget the contact keys once, before sampling. The source is an
+  // elbow hook and a vertical uppercut. Open the elbow toward the target
+  // without changing the skeleton, finger curl or the loading of the torso.
+  function pointBone(joint,child,axis,weight){
+    const from=world.pos[child].map((x,i)=>x-world.pos[joint][i]);
+    const q=swing(from,axis),parent=world.rot[parents[joint]];
+    multiply(q,q,world.rot[joint]);
+    multiply(q,[-parent[0],-parent[1],-parent[2],parent[3]],q);
+    blend(strike.rot[joint],q,weight);
+    worldPose(strike,parents,offsets,world);
   }
-  function groundedAttack(cast,age,lock,mobile){
-    if(!lock)return perform(cast,age,mobile);
-    // A kick already in flight keeps its striking leg if input starts mid-kick.
-    const kick=!mobile&&cast.swing===combat.fangCombo.hits-1;
-    const mask=kick?support:body;
-    for(const i of mask)for(let j=0;j<4;j++)saved.rot[i][j]=local.rot[i][j];
-    const height=local.root[2];
-    const weight=perform(cast,age,mobile);
+  for(const [side,hit,sign] of [["Left",19,1],["Right",38,-1]]){
+    const arm=id[side+"Arm"],elbow=id[side+"ForeArm"],hand=id[side+"Hand"];
+    const other=sign>0?"Right":"Left";
+    const end=hit+(sign>0?5:12);
+    for(let i=hit-8;i<=end;i++){
+      const a=bank[combo][i],w=ease(1-Math.abs(i-hit)/(i<hit?5:6));
+      sample(strike,bank[combo],i/(bank[combo].length-1),1,false);
+      turn(strike.rot[id.Hips],sign>0?.89:.12,0,0);
+      for(const joint of ["Arm","ForeArm","Hand"]){
+        const j=id[other+joint];
+        blend(strike.rot[j],guard.rot[j],.52);
+      }
+      worldPose(strike,parents,offsets,world);
+      if(w>0){
+        pointBone(arm,elbow,[.05*sign,-1,sign>0?-.1:-.39],w);
+        pointBone(elbow,hand,[-.48*sign,-1,sign>0?.20:.50],w);
+        pointBone(hand,id[side+"HandMiddle1"],[-.38*sign,-1,.18],w);
+      }
+      for(let j=0;j<count;j++)a.rot.set(strike.rot[j],4*j);
+    }
+  }
+  // In the supplied Punch_Combo the left hook travels across the actor's
+  // side. Reorient that take into the aim plane, then layer it above the
+  // running pelvis. Keep the two rising contacts at keys 19 and 38.
+  function fist(left,age,wind,linked){
+    const tail=age-wind,entry=linked?.125:.073;
+    const weight=ease((age+(wind<.1?.025:0))/entry)*ease((.15-tail)/.122);
     if(!weight)return 0;
-    chestRotation(strike);
-    if(kick)multiply(spine,local.rot[id.Hips],local.rot[id.RightUpLeg]);
-    for(const i of mask){
-      if(lock===1)for(let j=0;j<4;j++)local.rot[i][j]=saved.rot[i][j];
-      else blend(local.rot[i],saved.rot[i],lock);
-    }
-    local.root[2]=lock===1?height:local.root[2]+(height-local.root[2])*lock;
-    if(kick){
-      const hip=local.rot[id.Hips];
-      for(let j=0;j<4;j++)inverse[j]=j===3?hip[j]:-hip[j];
-      multiply(local.rot[id.RightUpLeg],inverse,spine);
-    }
-    chestRotation(chest);
-    for(let j=0;j<3;j++)chest[j]*=-1;
-    multiply(relative,chest,strike);
-    for(const i of shoulders)multiply(local.rot[i],relative,local.rot[i]);
+    const u=Math.min(1,age/wind);
+    const frame=left?(tail<0?11+8*u:19+Math.min(5,tail*46)):
+      (tail<0?31+7*u:38+Math.min(12,tail*68));
+    sample(strike,bank[combo],frame/(bank[combo].length-1),1,false);
+    overlay(local,strike,weight);
     return weight;
   }
-  function perform(cast,age,mobile=false){
+  // The right boot passes through the aim axis at key 40.1. Play the
+  // whole inverted sweep, including the supporting hand. Leave the gait
+  // clock running underneath so a turn never swaps the striking limb.
+  function sweepPose(age,wind,gait,linked=false){
+    const tail=age-wind;
+    const weight=ease(age/.103)*(linked?ease(1-tail/.15):ease((.20-tail)/.142));
+    if(!weight)return 0;
+    const frame=tail<0?21+19.1*(age/wind):40.1+tail*65;
+    key(sweep,frame,weight);
+    // Let the moving pivot clear the floor during the short airborne arc.
+    local.root[2]+=.14*gait*weight*Math.sin(Math.PI*ease((age-.05)/(wind+.10)));
+    return weight;
+  }
+  function perform(cast,age,gait=0){
     const slot=cast.slot;
+    if(slot==="q")return sweepPose(age,rules.sweepHit,gait);
     if(slot==="a"){
-      if(cast.swing!=null){
-        const finisher=!mobile&&cast.swing===combat.fangCombo.hits-1;
-        const wind=cast.duration,tail=age-wind;
-        const linked=cast.followThrough!=null;
-        const weight=ease(age/(linked?.095:.055))*ease(((finisher?.2:.16)-tail)/.12);
-        // Continue the committed finisher, including a running third punch.
-        if(linked&&age<.095){
-          const follow=Math.max(0,age+cast.followThrough);
-          if(cast.followPunch)strikeKey(2,follow/palmRecovery,ease((.16-follow)/.12));
-          else key("Sweeping_Kick",40+follow*62,ease((.2-follow)/.12));
-        }
-        if(finisher)key("Sweeping_Kick",20+20*ease(age/wind)+Math.max(0,tail)*62,weight);
-        else{
-          const lead=mobile?Math.min(.10,wind):wind;
-          strikeKey(cast.swing,tail<0?-ease(-tail/lead):tail/palmRecovery,weight);
-        }
-        return linked&&age<.095?1:weight;
-      }
-      const weight=ease((age+.016)/.054)*ease((.32-age)/.125);
-      strikeKey(cast.left?0:1,Math.min(1,(age-.042)/(age<.042?.06:palmRecovery)),weight);
-      return weight;
-    }
-    if(slot==="q"){
-      if(age>=rules.barrage)return 0;
-      // Strike immediately, then overlap the recovery of each fist with
-      // the windup of the opposite one without resetting the running cycle.
-      const entry=cast.entry||0,i=punchAt(age);
-      const u=i?age/handTime-i:Math.max(0,age-entry)/(handTime-entry);
-      const weight=(entry?ease(age/entry):1)*ease((rules.barrage-age)/.12);
-      strikeKey(i,u,weight);
-      if(i+1<handCount)strikeKey(i+1,u-1,ease((u-.15)/.63));
-      return weight;
+      if(cast.swing===combat.fangCombo.hits-1)
+        return sweepPose(age,cast.duration??combat.fangCombo.finishWind,gait);
+      const left=cast.swing==null?cast.left:cast.swing===0;
+      return fist(left,age,cast.swing==null?.064:cast.duration??combat.fangCombo.wind,cast.followThrough!=null);
     }
     if(slot==="move"){
       // Cut the long guard from Sweeping_Kick. Key 40.3 puts the
@@ -240,7 +205,7 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
     }
     const cast=f.monkCast;
     const grounded=cast?.slot==="q"||cast?.slot==="a";
-    const mobile=cast?.mobile??(gait>.01);
+    const kicking=cast?.slot==="q"||cast?.swing===combat.fangCombo.hits-1;
     const age=cast?Math.max(0,t-cast.at):0;
     let power=cast&&!grounded?perform(cast,age):0;
     // Keep the captured knee/toe trajectory in every direction. Turn
@@ -266,12 +231,14 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
         (.065*(f.bank||0)+.042*(f.turnLean||0))*supportWeight);
     }
     if(grounded){
-      // Keep the planted stance as we alternate mirrored punches. Only the
-      // stationary kick borrows the full lower-body motion from the clip.
-      const lock=!mobile&&cast.swing===combat.fangCombo.hits-1?
-        Math.max(ease(gait/.28),1-ease(age/.09)):1;
-      power=groundedAttack(cast,age,lock,mobile);
-      if(!mobile&&cast.swing===combat.fangCombo.hits-1)footWeight*=1-power;
+      // Held attacks can start on the same tick as kick impact. Keep
+      // the outgoing leg and fade the upper body into the next hook.
+      power=perform(cast,age,gait);
+      if(cast.followThrough!=null){
+        const tail=Math.max(0,age+cast.followThrough);
+        footWeight*=1-sweepPose(combat.fangCombo.finishWind+tail,combat.fangCombo.finishWind,gait,true);
+      }
+      if(kicking)footWeight*=1-power;
     }
     if(f.monkRoll){
       // Frames 54–92 contain the forward ground roll after the aerial flip.
@@ -282,7 +249,7 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
     }
     if(f.previewRim&&f.previewClip){
       const name=f.previewClip;
-      const keys=times[name],end=name===clipNames.q?rules.barrage:name===clipNames.move?rules.slamTime+.24:keys[keys.length-1];
+      const keys=times[name],end=name===clipNames.q?rules.sweepTime:name===clipNames.move?rules.slamTime+.24:keys[keys.length-1];
       const u=t?(Math.max(0,t-f.previewStart)%(end+.5)):end*.5;
       if(previews[name])power=perform(previews[name],u);
       else if(u<end){
@@ -315,6 +282,6 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
       return {x:37.44*(s*x-c*y),y:-37.44*(depth*(c*x+s*y)+up*z)-9.6};
     });
     const floating=power>0&&(cast?.slot==="s"||cast?.slot==="e"||cast?.slot==="move"||cast?.slot==="flip");
-    return {pose,power,leap:0,raise:0,contacts:floating?[]:undefined,tip:{...hands[1],monk:hands,mobilePunch:mobile}};
+    return {pose,power,leap:0,raise:0,contacts:floating?[]:undefined,tip:{...hands[1],monk:hands}};
   };
 }

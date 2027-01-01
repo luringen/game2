@@ -435,7 +435,7 @@ export function animateCrew(f,dt,time,zoom=.8){
       time-f.hookAt<.59||time-f.scatterAt<.64||time-f.caughtAt<.43);
     const casting=aimed||palm||stormCast||f.hero?.wrath||archery||hook||strike;
     const surfing=siren&&f.surfAim!=null&&time-f.surfAt<combat.surf.duration&&f.surfStop==null;
-    const target=(strike?(action.slot==="q"?a:action.a):surfing?f.surfAim:aim)??a;
+    const target=(strike?action.a:surfing?f.surfAim:aim)??a;
     let heading=casting||time-step.lastMove>.1?Math.atan2(Math.sin(target)/.484,Math.cos(target)):step.axis;
     const response=casting?stormCastTurn:turning;
     if(monk){

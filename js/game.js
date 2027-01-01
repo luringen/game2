@@ -18,7 +18,6 @@ import {wakeGates} from "./harbor-shrines.js";
 import {portSync,harborView,portObjects,liftPirate,championAura,backpack,watchMark} from "./harbor-match.js";
 import {travelOffset} from "./veil-state.js";
 import {kits,controls,heroEvent,syncHero} from "./heroes.js";
-import {barrageAudio} from "./monk.js";
 import {prepareActorLight} from "./captain-light.js";
 import {carryTreasure} from "./satchel.js";
 import {CaptainHUD} from "./captain-hud.js";
@@ -656,7 +655,6 @@ export class Game {
     for(const f of this.fighters){
       const previous=f.gait;
       animateCrew(f,dt,this.time,this.combatZoom);
-      if(f.monkCast?.slot==="q"&&f.look.key==="monk")barrageAudio(this,f,sfx);
       if(f.isPlayer&&f.skin==="netherwing"&&previous<.7&&f.gait>=.7&&
           !f.dodgeT&&!f.down&&!f.respawn&&this.time>=(f.wingBeatAt??0)){
         sfx.playEffect("slipstream",.2,{rate:.93,fadeAt:.26});

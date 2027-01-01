@@ -537,7 +537,7 @@ class Combat(unittest.TestCase):
             self.assertEqual(spirits["target"],pack[0]["id"])
             self.assertEqual([v["hp"] for v in pack],[106,120,120,120])
 
-    def test_monk_barrage_at_max_level_hits_crew_without_stunning(self):
+    def test_monk_cyclone_at_max_level_hits_nearby_crew_once(self):
         self.play()
         pack=self.ranged_lane("monk",15)
         x,y=harbor.CENTER
@@ -549,15 +549,15 @@ class Combat(unittest.TestCase):
                 self.now+=.05
                 self.sim.tick(.05,self.now)
                 self.assertTrue(all(v.get("stun_end",0)<=self.now for v in pack))
-        self.assertEqual(sorted(120-v["hp"] for v in pack),[0,32,64,64])
+        self.assertEqual([120-v["hp"] for v in pack],[25,0,0,0])
 
-    def test_monk_barrage_returns_crew_damage_to_source(self):
+    def test_monk_cyclone_no_longer_returns_crew_damage(self):
         self.play()
         pack=self.ranged_lane("monk",5)
         self.sim.cast(self.a,"q",0,0)
-        self.assertFalse(self.sim.hit(pack[0],self.a,7,"npc",0))
-        self.assertEqual((self.a["hp"],pack[0]["hp"]),(118,113))
-        self.assertEqual(self.a.get("damageTaken",0),0)
+        self.assertTrue(self.sim.hit(pack[0],self.a,7,"npc",0))
+        self.assertEqual((self.a["hp"],pack[0]["hp"]),(111,120))
+        self.assertEqual(self.a.get("damageTaken",0),7)
 
     def test_monk_kicks_on_arena_stairs(self):
         self.a["look"]="monk"
