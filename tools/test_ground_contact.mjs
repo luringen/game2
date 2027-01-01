@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {animateCrew} from "../js/lighting.js";
+import {profiles,rigFor} from "../js/captain-motion.js";
 import {monkRig} from "../js/monk-motion.js";
 import {combat} from "../js/combat-rules.js";
 
@@ -89,3 +90,31 @@ assert.ok(!f.stormStep.plants.some(Boolean));
 f.frameX=f.x;f.frameY=f.y;f.x+=500;
 animateCrew(f,1/60,3);
 assert.equal(f.stormStep,null);
+
+// A steady broadside strafe can have an 85-degree hip/chest offset.
+// That angle alone is not a turn and must not release a planted foot.
+for(const [key,mid] of [["rogue",.51],["ember",.47]]){
+  const rig=JSON.parse(readFileSync(new URL("../img/"+key+".json",import.meta.url)));
+  const moveRig=rigFor(rig.anchors,profiles[key],rig.skeleton);
+  const samples=[];
+  for(const direction of [-1,1])for(const side of ["Left","Right"]){
+    const name=side+"ToeBase",index=Object.keys(rig.anchors).indexOf(name)*16;
+    const [x,y]=rig.anchors[name];
+    const f={...actor(),look:{key}};
+    let last=null;
+    for(let i=0;i<180;i++){
+      const t=i/60;
+      f.frameX=f.x;f.frameY=f.y;f.y+=direction*5.4;
+      animateCrew(f,1/60,t);
+      const {pose}=moveRig(f,t,f.visualAim);
+      const phase=f.stride/tau-mid-(side==="Right"?.5:0);
+      if(i<45||Math.abs(phase-Math.round(phase))>.043){last=null;continue}
+      const p=[0,1].map(j=>pose[index+j]*x+pose[index+4+j]*(y-.045)-pose[index+8+j]*.95+pose[index+12+j]);
+      const toe=[f.x-f.stormStep.scale*p[1],f.y-.484*f.stormStep.scale*p[0]];
+      if(last)samples.push(Math.hypot(toe[0]-last[0],toe[1]-last[1]));
+      last=toe;
+    }
+  }
+  console.log(key,"strafe",samples.length,Math.max(...samples));
+  assert.ok(samples.length>=24&&Math.max(...samples)<.1,key+" lost broadside support");
+}

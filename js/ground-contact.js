@@ -99,7 +99,7 @@ export function bootContacts(ids,bind,parents,offsets,{walk,run:fast,width,settl
     const c=Math.cos(a),s=Math.sin(a);
     const reverse=f.reverseStep?-1:1;
     const lateral=reverse*Math.sin(a-step.axis),forward=reverse*Math.cos(a-step.axis);
-    const yaw=(f.legYaw||0)*weight,sy=Math.sin(yaw),cy=Math.cos(yaw);
+    const legYaw=(f.legYaw||0)*weight,sy=Math.sin(legYaw),cy=Math.cos(legYaw);
     // The projected stride is longer in depth. Shorten double support
     // there, not the stride clock or gameplay displacement.
     const center=walk+(fast-walk)*run;
@@ -123,7 +123,7 @@ export function bootContacts(ids,bind,parents,offsets,{walk,run:fast,width,settl
       const H=pos[hip],A=pos[ankle];
       const phaseOffset=phase-center-i*.5;
       const u=reverse*(phaseOffset-Math.round(phaseOffset));
-      const plant=footAnchor(step,f,t,i,u,half,feather,weight,a-yaw,sign*(width+.028*(1-run)),advance);
+      const plant=footAnchor(step,f,t,i,u,half,feather,weight,a-legYaw,sign*(width+.028*(1-run)),advance);
 
       // Reorient the recovering boot along the current step, including
       // backpedals. Preserve the captured knee lift and toe flexion.
@@ -137,11 +137,13 @@ export function bootContacts(ids,bind,parents,offsets,{walk,run:fast,width,settl
         tx=s*X+c*Y;ty=-c*X+s*Y;
         // A reversal can put the previous support far beyond reach.
         // Transfer load rather than stretching the knee or dragging the hip.
-        const residual=Math.hypot(tx-H[0],ty-H[1]-advance);
-        const yaw=a-plant.heading;
-        // A pivot should roll the support off the floor before it can
-        // force an ankle through the opposite quaternion hemisphere.
-        const pivot=smooth((Math.cos(yaw)+.12)/.80);
+        // Test reach at the ankle. The ball of a turned boot no longer
+        // points along the torso's forward axis.
+        const yaw=a-plant.heading,cosYaw=Math.cos(yaw),sinYaw=Math.sin(yaw);
+        const residual=Math.hypot(tx-H[0]+sinYaw*advance,ty-H[1]-cosYaw*advance);
+        // Compare both headings in the pelvis frame. Independent aiming
+        // can turn the chest 85 degrees during a perfectly straight strafe.
+        const pivot=smooth((cosYaw*cy+sinYaw*sy+.12)/.80)*smooth((cosYaw+.64)/.48);
         const duration=Math.min(plant.half,.185-.077*run);
         lock=load*smooth((duration+feather-Math.abs(u))/feather)*smooth((.98-residual)/.42)*pivot;
         q[0]=q[1]=0;q[2]=Math.sin(yaw*.5);q[3]=Math.cos(yaw*.5);
