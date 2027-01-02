@@ -2,7 +2,7 @@
 // skinned mesh, spell passes and lights. Four stops run from shadow to foam.
 function outfit(id,name,ink,shade,accent,highlight){
   const rim=[1,3,5].map(i=>parseInt(accent.slice(i,i+2),16)/255);
-  return {id,name,accent,rim,face:"img/"+id+"-face.webp",palette:[ink,shade,accent,highlight]};
+  return {id,name,accent,rim,face:"img/"+id+"-face.webp?v=2",palette:[ink,shade,accent,highlight]};
 }
 export const collections={
   monk:[outfit("eclipse_monk","Eclipse Monk","#17151F","#39234F","#925BFF","#E4D8FF")],

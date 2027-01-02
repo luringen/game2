@@ -49,24 +49,28 @@ void main(){
       float bend=-.048+.267*smoothstep(.31,.68,reach);
       float arc=seed*46.+age*(4.+4.7*violet);
       p=bowView*vec3(bend,.039+side*reach,1.);
-      p+=vec3(cos(arc),sin(arc),.56)*(.058+age*.089);
-      p.y+=ember*age*age*.23;
-      p.xy+=drift*age*.19;
+      p+=vec3(cos(arc),sin(arc),.63)*(.033+age*.055);
+      p.y+=ember*age*age*.105;
+      p.xy+=drift*age*.085;
       float pulse=sin(age*3.14159);
-      extent=vec2(.078-.036*ice,.106+.073*ice)*(.64+.55*seed+.49*hit);
+      extent=vec2(.061-.022*ice,.082+.043*ice)*(.73+.43*seed+.43*hit);
       angle=.39*sin(arc)+violet*arc;
       stamp=vec4(-1.,pulse*clock.w,ember,hit);
     }else{
-      float age=fract(t*(.34+.11*seed)+seed*4.);
-      float a=seed*31.+4.8*age+t*.32+hit*.33;
-      float spread=.26+.29*age+.055*sin(2.*a);
-      p=vec3(sin(a)*spread,-.78+1.68*age,-.57+cos(a)*.70);
-      p.xy+=drift*(.10+.84*age);
-      float opacity=sin(age*3.14159)*(.65+.25*seed);
-      // Faint foreground only below the belt. The rest curls behind the mesh.
-      opacity*=1.-.74*smoothstep(-.40,-.05,p.z);
-      extent=vec2(.41+.18*seed,.56+.16*age);
-      angle=.63*sin(a)+drift.x*.3;
+      // Stagger the two banks of smoke so there is always a curl at
+      // the boots, waist and shoulders, even with just six instances.
+      float side=i%3==0?-1.:1.;
+      float age=fract(t*(.41+.034*side)+float(i/3)*.382+.21*side+.055*sin(t*1.25+seed*tau));
+      float a=seed*tau+age*5.4+t*.66;
+      float lift=sin(3.14159*age);
+      float spread=.20+.105*age+.062*sin(a)+.041*hit*lift;
+      // Some curls wrap the calves before passing behind the torso.
+      float low=1.-smoothstep(.16,.47,age);
+      p=vec3(side*spread,-.86+1.61*age,-.24+.32*cos(a)+low*.44);
+      p.xy+=drift*(.026+.19*age);
+      float opacity=lift*(.76+.24*seed)*(1.+.21*hit);
+      extent=vec2(.17+.064*seed,.26+.16*seed+.046*run);
+      angle=side*(.44*cos(a)-.11+.54*low)+drift.x*.24;
       stamp=vec4(age,opacity*clock.w,seed,p.z);
     }
   `}
@@ -110,20 +114,25 @@ void main(){
     return;
   }
   float t=clock.x;
-  vec2 q=uv*vec2(.31,.43)+vec2(stamp.z,stamp.x*.38-t*.07);
+  vec2 q=uv*vec2(.24,.32)+vec2(stamp.z,stamp.x*.13-t*.09);
   vec2 curl=texture(turbulence,q*.71+vec2(.026*t,0.)).rg-.5;
-  float filaments=texture(turbulence,q+curl*.31).r;
+  vec2 folds=texture(turbulence,q+curl*.34).rg;
   float fine=texture(turbulence,2.24*q+curl*.23-vec2(.022*t,.04*t)).g;
-  float density=smoothstep(.22,.80,.69*filaments+.31*fine);
-  float veil=(1.-d)*(1.-d)*density*stamp.y*1.37;
-  float line=uv.x+.33*sin(uv.y*4.+stamp.z*24.+t)+curl.x*.44;
-  float wisp=exp(-89.*line*line)*smoothstep(.17,.61,fine);
-  float thread=exp(-42.*abs(line-.124*curl.y))*filaments;
-  wisp+=thread*(.66+.48*clock.z);
-  float alpha=min(.72,veil*(.85+.33*wisp)+.24*wisp*(1.-d)*stamp.y);
-  vec3 soot=mix(vec3(.009,.010,.014),vec3(.086,.098,.105),fine*.62);
-  soot+=tint*(.16*density+wisp*(.79+.18*sin(t*1.8)+.22*clock.z));
-  result=vec4(soot*alpha,alpha);
+  // Two wisps share the underlying billow but shear apart as it rises.
+  float arc=uv.y*(3.75+1.8*stamp.z)+stamp.z*24.-t*1.28;
+  float line=uv.x+.32*sin(arc)+curl.x*.87+(folds.y-.5)*.49;
+  float split=line-.27*cos(arc*.79)+curl.y*.52;
+  float density=smoothstep(.19,.81,dot(folds,vec2(.44,.33))+.23*fine);
+  float wisps=exp(-48.*line*line)*(.20+.89*fine)+.71*exp(-148.*split*split)*folds.r;
+  float veil=(1.-d)*(1.-d)*stamp.y;
+  float alpha=veil*(.58*density+.33*wisps);
+  vec3 soot=mix(vec3(.018,.014,.025),tint*.34,density);
+  vec3 light=mix(tint,vec3(1.),.17*wisps)*wisps*(.62+.16*clock.y+.33*clock.z);
+  // Embedded sparks drift in the same quads, without a second emitter.
+  vec2 mote=uv-vec2(.35*sin(stamp.z*37.),stamp.x-.5);
+  float spark=exp(-610.*dot(mote,mote))*smoothstep(.40,.74,folds.g);
+  light+=mix(tint,vec3(1.),.38)*spark;
+  result=vec4(soot*alpha+light*veil,alpha);
   `}
 }`;
 

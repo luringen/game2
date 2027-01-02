@@ -112,7 +112,8 @@ function paintSkills(f,details,guide){
 
 // Localized pools, contact and slow airborne particles. Weapon effects and
 // spectral flames are drawn by the hero pass at its animated hand sockets.
-function stage(c,key,accent,t,quiet){
+function stage(c,key,accent,t,quiet,skin){
+  const compact=key==="shadowgem"&&!!skin;
   function pool(x,y,w,h,ink){
     c.save();c.translate(x,y);c.scale(w,h);
     const light=c.createRadialGradient(0,0,0,0,0,1);
@@ -123,11 +124,11 @@ function stage(c,key,accent,t,quiet){
   c.save();
   c.globalCompositeOperation="lighter";
   pool(495,682,296,85,accent+"3d");
-  pool(488,420,386,360,accent+(key==="king"?"44":"24"));
+  pool(488,420,compact?219:386,360,accent+(key==="king"?"44":"24"));
   // Backlight silhouettes in the same local space as the preview rig.
   const beat=quiet?0:t;
   for(const sign of [-1,1]){
-    const x=500+sign*116;
+    const x=500+sign*(compact?76:116);
     pool(x,410,111,200,accent+"32");
     if(key==="jarl"){
       const pulse=(.84*beat+(sign>0?.51:0))%1;
@@ -142,7 +143,7 @@ function stage(c,key,accent,t,quiet){
       c.lineWidth=4;c.strokeStyle="#00cbe977";c.stroke();
       c.lineWidth=1.3;c.strokeStyle="#95ffff";c.stroke();
     }
-    if(key==="rift"||key==="rogue"||key==="shadowgem"){
+    if(key==="rift"||key==="rogue"||(key==="shadowgem"&&!compact)){
       c.strokeStyle=accent;c.lineWidth=1.4;
       for(let j=0;j<3;j++){
         c.globalAlpha=.27+.18*Math.sin(beat*2+j);
@@ -152,7 +153,8 @@ function stage(c,key,accent,t,quiet){
     }
     c.globalAlpha=1;
   }
-  if(!quiet){
+  // The archer's legendary smoke already carries its own close-range sparks.
+  if(!quiet&&!compact){
     for(let i=0;i<(key==="ember"?29:16);i++){
       const u=(t*(.09+.032*(i%4))+.618*i)%1;
       const a=i*23.41+u*.88;
@@ -401,7 +403,7 @@ export function createShowcase(picker,lobby,calm,guide){
           if(data.error){console.warn(data.error);fallback();return}
           if(visible()){
             ctx.clearRect(0,0,canvas.width,canvas.height);
-            stage(ctx,f.look.key,accentFor(),data.t,data.quiet);
+            stage(ctx,f.look.key,accentFor(),data.t,data.quiet,f.skin);
             ctx.drawImage(data.frame,150,0,700,800);
             reveal();
           }
@@ -422,7 +424,7 @@ export function createShowcase(picker,lobby,calm,guide){
     fit();
     const key=f.look.key,{ground}=profiles[key],scale=previewScale();
     ctx.clearRect(0,0,canvas.width,canvas.height);
-    stage(ctx,key,accentFor(),t,quiet);
+    stage(ctx,key,accentFor(),t,quiet,f.skin);
     if(!model)return;
     ctx.save();
     ctx.translate(500,715-ground*scale);

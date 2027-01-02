@@ -2,7 +2,7 @@
 // selections keep their colour family. Art and materials are local.
 const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
 function variant(id,name,ink,silk,metal,accent,highlight){
-  const face="img/"+name.toLowerCase().replaceAll(" ","-")+"-face.webp";
+  const face="img/"+name.toLowerCase().replaceAll(" ","-")+"-face.webp?v=2";
   return {id,name,accent,face,rim:rgb(accent),silk:rgb(silk),metal:rgb(metal),
     palette:[ink,silk,accent,highlight]};
 }
