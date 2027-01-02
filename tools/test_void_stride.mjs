@@ -75,27 +75,39 @@ for(const fps of [30,60,144]){
   }
 }
 
-// Enigma has no separate cloth panels. The whole body follows the rig,
-// while only the blade is tagged and attached to its own rigid joint.
+// The imported lantern is one rigid part. Test the actual ferrule vertex
+// so the planted hand cannot drift away from a separately drawn prop.
 const v=Buffer.from(parts[0].vertices,"base64"),weapon=Buffer.from(parts[1].vertices,"base64");
-for(let i=0;i<v.length;i+=24)assert.equal(v[i+9],0,"blade tag on body");
+for(let i=0;i<v.length;i+=24)assert.equal(v[i+9],0,"staff tag on body");
+let bottom=[0,0,Infinity],top=-Infinity;
 for(let i=0;i<weapon.length;i+=24){
   assert.equal(weapon[i+9],64);
   assert.equal(weapon[i+14],Object.keys(anchors).length);
   assert.equal(weapon[i+18],255);
+  const z=weapon.readInt16LE(i+4)/16384;
+  if(z<bottom[2])bottom=[weapon.readInt16LE(i)/16384,weapon.readInt16LE(i+2)/16384,z];
+  top=Math.max(top,z);
 }
-const blade=16*Object.keys(anchors).length;
+assert.ok(top-bottom[2]>1.8&&top-bottom[2]<1.95,"staff close to captain height");
+const staff=16*Object.keys(anchors).length;
+for(let i=0;i<180;i++){
+  const {pose}=move({hero:{}},i/60,0);
+  const [x,y,z]=position(pose,staff,bottom);
+  assert.ok(Math.hypot(x+.555,y+.21,z+.947)<.009,"staff planted by the right boot");
+}
 for(const field of ["firedAt","vortexAt","undertowAt","shadeAt"]){
   const f={[field]:0,hero:{}};
   for(let i=0;i<108;i++){
     const t=i/60;
     if(field==="shadeAt")f.hero.shade=Math.max(0,1.5-t);
-    const {pose}=move(f,t,0);
+    const a=2*t,{pose,tip}=move(f,t,a);
     const hand=position(pose,index.RightHand,skeleton.grip);
-    const grip=position(pose,blade,skeleton.grip);
-    const tip=position(pose,blade,skeleton.focus);
+    const grip=position(pose,staff,skeleton.grip);
+    const [x,y,z]=position(pose,staff,skeleton.focus);
     assert.ok(Math.hypot(...hand.map((x,j)=>x-grip[j]))<1e-5,"loose grip");
-    assert.ok(tip[2]>-.95,"blade below ground");
+    assert.ok(position(pose,staff,bottom)[2]>-.955,"staff below ground");
+    assert.ok(Math.abs(tip.x-37.44*(Math.sin(a)*x-Math.cos(a)*y))<1e-4);
+    assert.ok(Math.abs(tip.y+37.44*(.484*(Math.cos(a)*x+Math.sin(a)*y)+.875*z)+9.6)<1e-4);
     assert.ok(Math.hypot(...position(pose,index.Hips,anchors.Hips).slice(0,2))<1e-5,"root drift");
   }
 }

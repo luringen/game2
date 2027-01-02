@@ -226,7 +226,7 @@ for(const [hero,profile] of Object.entries(profiles)){
       assert.ok(Number.isFinite(tip.x+tip.y));
       if(profile.shadow){
         assert.ok(dist(point(pose,index("RightHand"),grip),point(pose,joints*16,grip))<1e-5);
-        assert.ok(Number.isFinite(tip.blade.x+tip.blade.y));
+        assert.ok(Number.isFinite(tip.lantern.x+tip.lantern.y));
       }
       if(water){
         const weapon=joints*16;

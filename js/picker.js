@@ -44,7 +44,7 @@ const profiles={
   rogue:{ready:rogueReady,face:"rogue",accent:"#b45aff",rim:"#68eedf",scale:7.18,ground:26,angle:1.45},
   amora:{ready:amoraReady,face:"amora",accent:"#ff548c",rim:"#ffc187",scale:7.55,ground:29,angle:1.55},
   siren:{ready:sirenReady,face:"siren",accent:"#22dbea",rim:"#38eaff",scale:6.95,ground:26,angle:1.55},
-  king:{ready:loadKing,face:"shadowform",accent:"#39e7a9",rim:"#62d6ab",scale:7.48,ground:26,angle:1.54}
+  king:{ready:loadKing,face:"shadowform",accent:"#ec60e9",rim:"#d161fc",scale:7.48,ground:26,angle:1.54}
 };
 
 // Art direction for the close crops. X/Y are the image's focal position
@@ -52,7 +52,7 @@ const profiles={
 const artwork={
   jarl:["tempest",54,1,362],rift:["bloodfang",80,9,244],
   wick:["soulkeeper",53,5,275],ember:["inferna",51,1,326],
-  monk:["monk",50,0,295],king:["dreadbeard",64,0,351],rogue:["phantom",55,1,322],
+  monk:["monk",50,0,295],king:["dreadbeard",56,1,327],rogue:["phantom",55,1,322],
   siren:["siren",52,1,336],shadowgem:["shadowgem",47,0,325]
 };
 const illustration=key=>captainAsset(profiles[key].face,"entry/citadel/"+artwork[key][0]+".webp");
@@ -397,7 +397,7 @@ export function createShowcase(picker,lobby,calm,guide){
     const {face,ground}=profiles[f.look.key],scale=previewScale();
     try{
       if(!worker){
-        worker=new Worker(new URL("./crew-worker.js?v=unarmedenigma1",import.meta.url),{type:"module"});
+        worker=new Worker(new URL("./crew-worker.js?v=506eb1aaf4ce",import.meta.url),{type:"module"});
         const owner=worker;
         worker.onerror=()=>{if(worker===owner)fallback()};
         worker.onmessage=({data})=>{
@@ -477,9 +477,9 @@ export function createShowcase(picker,lobby,calm,guide){
     const current=f={look,level:1,x:0,y:0,walkX:0,walkY:0,stride:0,gait:0,runWeight:0,
       firedAt:-20,grappleCd:0,angle:profile.angle,
       previewRim:look.key==="shadowgem"?[.76,.76,.76]:profile.rim.match(/[a-f0-9]{2}/gi).map(v=>parseInt(v,16)/255)};
-    // Lower the lens on the three broad-shouldered fighters. The same
+    // Lower the lens on the broad-shouldered fighters. The same
     // projection is used for lightning sockets and boot contacts.
-    if(["jarl","rift","wick"].includes(look.key))current.previewPitch=[.982,.189];
+    if(["jarl","rift","wick","king"].includes(look.key))current.previewPitch=[.982,.189];
     if(look.key==="jarl"){
       current.previewForm=tempestForms[0];
       model=true;

@@ -11,7 +11,7 @@ const sub=(a,b)=>a.map((x,i)=>x-b[i]);
 
 // Meshy exports positions in character space. Keep the original rigs
 // separate and share only the sampler, upper body mask and floor correction.
-export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGlide,{water,shadow}){
+export function mageRig(anchors,{parents,offsets,clips,grip,focus,staffBase,fps},shadowGlide,{water,shadow}){
   const bind=Object.values(anchors),names=Object.keys(anchors),count=bind.length;
   const id=Object.fromEntries(names.map((k,i)=>[k,i]));
   const groundFeet=(water||shadow)&&bootContacts(id,bind,parents,offsets,{walk:.49,run:.397,width:shadow?.15:.135});
@@ -24,9 +24,9 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGli
   const local=frame(),cast=frame(),world={...frame(),pos:[]};
   const pose=new Float32Array(16*(count+Number(!!grip)));
   const layers=bodyLayers(id,parents);
-  // Enigma has no standalone idle. The opening guard is a quiet breath
-  // before the hands rise. Pin its feet without modifying the source take.
-  const idle=water?takes.Idle_11:takes.mage_soell_cast_1.slice(0,9)
+  // The Paladin settles back into a guard at the end of the cast.
+  // Keep the settling motion separate from the full spell take.
+  const idle=water?takes.Idle_11:takes.mage_soell_cast.slice(54,69)
     .map(({root,rot})=>({root:root.slice(),rot:rot.slice()}));
   plantIdle(idle,id,parents);
   const feet=[id.LeftFoot,id.RightFoot,id.LeftToeBase,id.RightToeBase];
@@ -96,28 +96,58 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGli
     matrix(pose,16*count,shaft,grip,hand);
     return sum(hand,rotate(shaft,sub(focus,grip)));
   }
-  // Orient the blade in character space. Rotate the hand around the same
-  // axis and take the final pivot from the palm after posing the fingers.
-  function holdBlade(gait,beat,breath,shot,fire,slam,wave,glide){
-    const palm=id.RightHand;
-    const sweep=ease((shot-.071)/.154);
-    const shaft=identity.slice();
-    const ready=-.47-.67*gait+.079*beat+.024*breath;
-    // Dip the head as the hand crosses the chest to clear the shoulder.
-    const pitch=ready+(-.78-ready)*fire-.66*slam-.23*wave-.49*glide;
-    const roll=(-.37+.34*gait+.05*beat)*(1-fire)+(.59-1.42*sweep)*fire+.15*wave;
-    turn(shaft,0,pitch,roll);
-    const wrist=world.rot[palm];
-    multiply(wrist,shaft,[.70710678,0,0,.70710678]);
+  // Bind the right palm to a long staff. Preserve shoulder motion from
+  // the clip, then articulate the elbow to carry the lantern clear of the
+  // coat. The shaft and the closed hand share a single rigid grip.
+  const shaft=identity.slice(),delta=[],base=[];
+  const wristBind=[-Math.SQRT1_2,0,0,Math.SQRT1_2];
+  const staffOffset=shadow?rotate(wristBind,sub(grip,bind[id.RightHand])):null;
+  if(shadow)staffOffset[2]-=staffBase;
+  function holdLantern(gait,beat,breath,fire,slam,wave,glide){
+    const arm=id.RightArm,elbow=id.RightForeArm,palm=id.RightHand;
+    const upper=world.rot[arm],lower=world.rot[elbow],wrist=world.rot[palm];
+    for(const q of [upper,lower,shaft]){
+      q[0]=q[1]=q[2]=0;q[3]=1;
+    }
+    const rest=(1-gait)*(1-Math.max(fire,wave,glide,slam));
+    const thrust=Math.max(.78*fire,wave,.52*slam);
+    turn(upper,0,-.16+.26*beat-.68*thrust-.12*glide,.24-.10*gait-.08*thrust);
+    world.pos[elbow]=sum(world.pos[arm],rotate(upper,offsets[elbow]));
+    turn(lower,0,0,-.02-.11*gait-.14*thrust);
+    // The forearm and the staff form a two-link chain. Roll the staff to
+    // the outside of the boot, then solve the two pitches in the YZ plane.
+    // Fade the plant during takeoff, including a stationary cast.
+    let lean=.025-.024*breath-.095*gait-.08*slam+.045*fire;
+    let tilt=.06+.43*gait-.12*beat+.84*fire+.43*wave-.27*slam+.21*glide;
+    let pitch=-.96+.12*beat-.32*gait-.12*fire-.15*wave-.44*slam-.32*glide+.025*breath;
+    if(rest>.001){
+      const pivot=world.pos[elbow];
+      rotate(lower,offsets[palm],delta);
+      const dx=pivot[0]+delta[0]+.555;
+      const length=Math.hypot(staffOffset[0],staffOffset[2]);
+      const planted=Math.asin(Math.max(-1,Math.min(1,dx/length)))+Math.atan2(staffOffset[0],-staffOffset[2]);
+      lean+=(planted-lean)*rest;
+      turn(shaft,0,0,lean);
+      rotate(shaft,staffOffset,base);
+      const dy=-.21-pivot[1],dz=-.947-pivot[2],d=Math.hypot(dy,dz);
+      const l=Math.hypot(delta[1],delta[2]),r=Math.hypot(base[1],base[2]);
+      const along=Math.max(-l,Math.min(l,(l*l+d*d-r*r)/(2*d)));
+      const height=Math.sqrt(Math.max(0,l*l-along*along)),angle=Math.atan2(dy,-dz);
+      pitch+=(angle-Math.atan2(height,along)-Math.atan2(delta[1],-delta[2])-pitch)*rest;
+      tilt+=(angle+Math.atan2(height,d-along)-Math.atan2(base[1],-base[2])-tilt)*rest;
+    }else turn(shaft,0,0,lean);
+    turn(shaft,0,tilt,0);
+    turn(lower,0,pitch,0);
+    multiply(wrist,shaft,wristBind);
     for(let i=palm+1;i<id.LeftUpLeg;i++){
       const q=local.rot[i];q[0]=q[1]=q[2]=0;q[3]=1;
     }
-    for(const digit of ["Index","Middle","Ring","Pinky"]){
-      const start=id["RightHand"+digit+"1"];
-      turn(local.rot[start],0,0,-.32);
-      turn(local.rot[start+1],0,0,-.95);
-      turn(local.rot[start+2],0,0,-1.06);
-    }
+    turn(local.rot[id.RightHandMiddle1],0,0,-.52);
+    turn(local.rot[id.RightHandMiddle2],0,0,-1.23);
+    turn(local.rot[id.RightHandMiddle3],0,0,-1.02);
+    turn(local.rot[id.RightHandThumb1],-.28,.14,.21);
+    turn(local.rot[id.RightHandThumb2],-.58,0,.29);
+    world.pos[palm]=sum(world.pos[elbow],rotate(lower,offsets[palm]));
     worldPose(local,parents,offsets,world,palm+1,id.LeftUpLeg);
     const hand=socket(palm,grip);
     matrix(pose,16*count,shaft,grip,hand);
@@ -148,7 +178,7 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGli
     }else{
       sample(local,idle,.5-.5*Math.cos(t*2.15),1,false);
       // The guard is authored side-on. Face the aim before blending travel.
-      turn(local.rot[0],1.04,0,0);
+      turn(local.rot[0],.84,0,0);
     }
     if(gait){
       sample(local,takes.Walking,phase,gait);
@@ -177,20 +207,20 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGli
       layer(takes.mage_soell_cast_7,18+Math.min(17,age*48)+Math.max(0,age-1)*32,beam);
       layer(takes.mage_soell_cast_2,20+surfAge*24,surf*.5);
     }else{
-      // Borrow only the upper body, keeping contact and travel continuous.
-      // The cross-body gesture drives the blade through the aim line at key 24.
-      layer(takes.mage_soell_cast_4,12+Math.min(27,shot*83),fire*.90,-1.23);
-      layer(takes.mage_soell_cast_6,22+10*Math.min(1,castAge/release)+Math.max(0,castAge-release)*40,slam,-1.54);
-      layer(takes.mage_soell_cast_3,20+Math.min(56,impactAge*61),wave,.13);
-      layer(takes.mage_soell_cast_2,55+Math.min(20,age*11),glide*.78,.53);
+      // The forward release and the two-handed channel use separate
+      // gestures. Only the upper layer changes, even during a sprint.
+      layer(takes.mage_soell_cast_3,19+Math.min(28,shot*90),fire*.88,.09);
+      layer(takes.mage_soell_cast_6,23+9*Math.min(1,castAge/release)+Math.max(0,castAge-release)*39,slam,-1.54);
+      layer(takes.Charged_Spell_Cast,46+Math.min(28,impactAge*39),wave*.86,.28);
+      layer(takes.mage_soell_cast,16+Math.min(21,age*14),glide*.74,.51);
     }
     const power=Math.max(fire,wave,beam,slam,glide,surf);
     if(shadow){
       const rest=(1-gait)*(1-power);
-      turn(local.rot[id.RightArm],-.20*rest-.22*gait*(1-power),0,.085*rest+.27*gait*(1-power));
       turn(local.rot[id.Spine],0,-.045*rest,0);
-      turn(local.rot[id.Neck],0,-.15-.085*rest+.06*gait,0);
-      turn(local.rot[id.Head],0,-.07*rest,0);
+      turn(local.rot[id.LeftArm],0,.21*rest,.12*rest);
+      turn(local.rot[id.Neck],-.17*rest,-.15-.085*rest+.06*gait,0);
+      turn(local.rot[id.Head],-.10*rest,-.07*rest,0);
     }
     else turn(local.rot[id.Neck],0,-.18+.08*gait+.07*power-.16*(1-gait)*(1-power),0);
     if(fall&&takes.Dead)sample(local,takes.Dead,fall,ease(fall*5),false);
@@ -209,7 +239,7 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGli
     if((water||shadow)&&floor>0)floor*=1-gait*running*ease((floor-.035)/.09);
     const lift=hover+Math.max(-.13,Math.min(.15,-floor))*(1-ease(fall*3))*(1-planted);
     for(const p of world.pos)p[2]+=lift;
-    const blade=shadow?holdBlade(gait,gait*Math.sin(phase*Math.PI*2),breath,shot,fire,slam,wave,glide):null;
+    const lantern=shadow&&!f.fallen&&!f.unarmed?holdLantern(gait,gait*Math.sin(phase*Math.PI*2),breath,fire,slam,wave,glide):null;
     const orb=water&&!f.fallen?holdStaff(gait,gait*Math.sin(phase*Math.PI*2),breath,fire,wave,slam,beam,surf):null;
     for(let i=0;i<count;i++)matrix(pose,16*i,world.rot[i],bind[i],world.pos[i]);
     // Project the orb with the same lens as the staff, including the low preview camera.
@@ -217,11 +247,11 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGli
     const project=([x,y,z])=>({x:37.44*(s*x-c*y),y:-37.44*(front*(c*x+s*y)+up*z)-9.6,
       depth:front*z-up*(c*x+s*y)});
     const right=shadow?socket(id.RightHand,grip):world.pos[id.RightHandMiddle1],left=world.pos[id.LeftHandMiddle1];
-    const hand=project(right),offhand=project(left);
-    const tip={...hand,hand,offhand,cast:shadow?power:Math.max(fire,wave,glide),
+    const hand=project(right),offhand=project(left),light=lantern&&project(lantern);
+    const tip={...(light||hand),hand,offhand,cast:shadow?power:Math.max(fire,wave,glide),
       shoulders:[id.RightArm,id.LeftArm].map(i=>project(sum(world.pos[i],[i===id.LeftArm?.12:-.12,0,.07])))};
     if(orb)tip.orb=project(orb);
-    if(blade){tip.blade=project(blade);tip.strike=fire}
+    if(light){tip.lantern=light;tip.strike=fire}
     if(water){
       tip.hands=[hand,hand].map(p=>({x:p.x/1.2,y:p.y/1.2}));
     }

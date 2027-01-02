@@ -84,11 +84,12 @@ export async function makeMatterOrb(gl){
   const center=gl.getUniformLocation(program,"center");
   const radius=gl.getUniformLocation(program,"radius");
   const clockCast=gl.getUniformLocation(program,"clockCast");
-  return ({hand,cast,strike},time,drop=0,age=1)=>{
+  return ({hand,lantern,cast,strike},time,drop=0,age=1)=>{
     gl.useProgram(program);
     gl.bindVertexArray(null);
     // Invert the combat projection of the exact M2 launch point.
-    gl.uniform3f(center,hand.x/37.44,-(hand.y+9.6)/37.44-.875*drop,hand.depth-.484*drop);
+    const source=lantern??hand;
+    gl.uniform3f(center,source.x/37.44,-(source.y+9.6)/37.44-.875*drop,source.depth-.484*drop);
     const charge=age<0?0:Math.min(1,age/.033)*Math.max(0,1-(age-.033)/.125);
     gl.uniform1f(radius,(.16+.008*sin(time*4.8)+.048*cast+.115*charge)*Math.min(1,1.1-drop,cast*3)*(strike==null?1:.54*strike));
     gl.uniform3f(clockCast,time,cast,charge);
