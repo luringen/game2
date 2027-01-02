@@ -1,6 +1,6 @@
 """Pack Meshy's Moonclaw Warden export with Combat_Stance for Bloodfang.
 
-python -B tools/pack_moonclaw.py "Moonclaw_Warden_animate (1).glb" "Moonclaw_Warden_animate (2).glb" "Moonclaw_Warden_animate (3).glb" "Moonclaw_Warden_animate (4).glb"
+python -B tools/pack_moonclaw.py "Moonclaw_Warden_animate (1).glb" "Moonclaw_Warden_animate (2).glb" "Moonclaw_Warden_animate (3).glb" "Moonclaw_Warden_animate (4).glb" "Moonclaw_Warden_animate (5).glb" "Moonclaw_Warden_animate (6).glb"
 """
 import json
 import math
@@ -32,7 +32,7 @@ def supports(rig):
     return result
 
 
-def pack(path, spin_path, right_path, left_path):
+def pack(path, spin_path, right_path, left_path, jump_path, slash_path):
     rig = Rig(path)
     keep = {"Combat_Stance", "Running", "RunFast", "Right_Hand_Sword_Slash", "Triple_Combo_Attack",
             "Basic_Jump", "idle_to_push_up"}
@@ -40,12 +40,18 @@ def pack(path, spin_path, right_path, left_path):
     skeleton = animations(rig)
     assert set(skeleton["clips"]) == keep and len(rig.names) == 30
     clips = {}
-    for file,name in [(spin_path,"Axe_Spin_Attack"),(right_path,"Right_Hand_Sword_Slash"),(left_path,"Left_Hook_from_Guard")]:
+    # The supplied jump also exists in the original collection. Keep one
+    # identical copy so timing changes to the melee cut cannot change E/R.
+    for file, name in [(spin_path, "Axe_Spin_Attack"), (right_path, "Right_Hand_Sword_Slash"),
+                       (left_path, "Left_Hook_from_Guard"), (jump_path, "Basic_Jump"),
+                       (slash_path, "Left_Slash")]:
         motion = Rig(file)
         take = animations(motion)
         assert motion.names == rig.names and take["parents"] == skeleton["parents"]
         assert all(abs(a-b)<1e-5 for x,y in zip(take["offsets"],skeleton["offsets"],strict=True)
                    for a,b in zip(x,y,strict=True))
+        if name == "Basic_Jump":
+            assert take["clips"][name] == skeleton["clips"][name]
         clips[name] = take["clips"][name]
     skeleton["clips"] = {"Axe_Spin_Attack": clips.pop("Axe_Spin_Attack"), **skeleton["clips"], **clips}
     skeleton["supports"] = supports(rig)

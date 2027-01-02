@@ -117,7 +117,6 @@ ${rogue?suncoilDye:""}
 ${legend?capeSurface:""}
 ${legend||moonclaw?inlayShader(moonclaw):""}
 void main(){
-  ${legend?"if(cloak.x>2.5){result=vec4(midnight(normalize(n)),1.);return;}":""}
   vec3 N=normalize(n);
   ${fortune?"if(storm.y==11.&&!gl_FrontFacing)N=-N;":""}
   // Preserve filigree through the 2x character resolve. Keep normals
@@ -405,7 +404,7 @@ void main(){
   }
   ${fortune?skirtSurface:""}
   ${moonclaw?"if(eclipsePower>=0.)lit=eclipseSurface(base,N,key,rim,rm);":""}
-  ${legend?"if(cloak.x>.5)lit=nightGlass(base,lit,key,glint,rim);":""}
+  ${legend?"if(cloak.x>2.5)lit=emeraldSilk(base,lit,rim);else if(cloak.x>.5)lit=nightGlass(base,lit,key,glint,rim);":""}
   lit=paintLight(lit,N,rm,key,rim);
   if(storm.y>=12.){
     float stone=smoothstep(.04,.31,base.g-max(base.r,base.b*.79));
@@ -497,7 +496,7 @@ function castShadow(c,canvas,size,lounge,lift,field,deck){
 }
 // A new UV layout needs a new cache key for the whole set, including
 // the menu portrait. test_captains checks the revision against the files.
-const revisions={amora:"e67e8b60312d",moonclaw:"4e98128cf2a9",shadowform:"58c6f49eb265",siren:"cefd1e62d58e"};
+const revisions={amora:"e67e8b60312d",moonclaw:"f845df8c78f6",shadowform:"58c6f49eb265",siren:"cefd1e62d58e"};
 export function captainAsset(hero,file){
   const url=new URL("../img/"+file,import.meta.url);
   if(file==="monk.json")url.searchParams.set("v","d02b45349ae4");
@@ -877,9 +876,9 @@ export async function makeCaptain(hero,game){
   // motion previews must wait for it before transferring their first frame.
   if(inlay)render.prepareSkin=skin=>{
     if(inlay.accepts(skin))return inlay.prepare();
-    if(cloak&&skin==="netherwing")return capeLoad??=loadPart("midnight-cape").then(preparePart)
+    if(cloak&&skin==="netherwing")return capeLoad??=loadPart("emerald-cloak").then(preparePart)
       .then(p=>{cape=p}).catch(error=>console.warn("Netherwing unavailable",error));
   };
-  render.mapBytes=mapBytes;
+  Object.defineProperty(render,"mapBytes",{get:()=>mapBytes});
   return render;
 }

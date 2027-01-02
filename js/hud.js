@@ -486,7 +486,7 @@ export function dockSkills(h){
     const cd=Math.max(0,h.player.hero.fangCd-elapsed);
     const monk=hero==="monk";
     Object.assign(list[0],{id:"flurry",icon:monk?primary.icon:"claw",name:monk?"Jade Flurry":"Fang Flurry",on:true,cd,max,fill:1-cd/max,
-      timer:"×3",damage:combat.fangCombo.damage,desc:monk?primary.desc:`Hold M1 or M2 for two quick slashes and a spinning strike every ${max}s. Shockwave fires automatically.`});
+      timer:"×3",damage:combat.fangCombo.damage,desc:monk?primary.desc:`Hold M1 or M2 for two quick slashes and a leaping strike every ${max}s. Shockwave fires automatically.`});
   }
   list[0].binding=mappedLabel(hero,"Mouse1","M1");
   secondary.binding=mappedLabel(hero,"Mouse2","M2");

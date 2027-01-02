@@ -392,7 +392,7 @@ export function createShowcase(picker,lobby,calm,guide){
     const {face,ground}=profiles[f.look.key],scale=previewScale();
     try{
       if(!worker){
-        worker=new Worker(new URL("./crew-worker.js?v=tide2",import.meta.url),{type:"module"});
+        worker=new Worker(new URL("./crew-worker.js?v=emerald1",import.meta.url),{type:"module"});
         const owner=worker;
         worker.onerror=()=>{if(worker===owner)fallback()};
         worker.onmessage=({data})=>{

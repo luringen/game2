@@ -54,9 +54,8 @@ for(const gait of [0,.5,1])for(let phase=0;phase<8;phase++){
     const {pose,tip}=move(f,contact,0);
     clearance(pose);
     if(swing===2){
-      const actual=pose.slice();
-      const q=move({...f,riftCast:{slot:"q",time:contact-.35,duration:.35}},contact,0);
-      assert.ok(actual.every((x,i)=>Math.abs(x-q.pose[i])<1e-5),"finisher matches Q at impact");
+      const apex=move(f,contact-.41*duration,0).leap;
+      assert.ok(apex>.08&&move(f,contact,0).leap<.02,"jump lands on the third beat");
       continue;
     }
     const forward=tip.claws[hand].x;
@@ -64,6 +63,22 @@ for(const gait of [0,.5,1])for(let phase=0;phase<8;phase++){
     assert.ok(pose[16*names.indexOf("Head")+5]>.9,"look toward the target");
     const across=dt=>move(f,contact+dt,Math.PI/2).tip.claws[hand].x*(hand?-1:1);
     assert.ok(across(-.09)>18&&Math.abs(across(0))<5&&across(.11)<-18,"one sweep across the aim axis");
+  }
+}
+// A held attack starts the next slash on the jump's contact tick.
+for(const gait of [0,1]){
+  const actor={gait,runWeight:1};
+  for(let i=0;i<144;i++){
+    const t=i/120;
+    actor.stride=t*11;
+    const before=move(actor,t,.7).pose.slice();
+    if(i%36===0){
+      beginReaverCast(actor,{slot:"a",claw:true,hammer:true,time:t,swing:(i/36)%3});
+      assert.deepEqual(move(actor,t,.7).pose,before,"preserve the outgoing pose");
+    }
+    const {pose,leap}=move(actor,t,.7);
+    assert.ok(pose.every(Number.isFinite)&&leap>=0);
+    clearance(pose);
   }
 }
 const sprint=closeLoop(decode(skeleton.clips.RunFast,names.length));
@@ -86,7 +101,7 @@ for(let i=0;i<14;i++){
 const spanOf=values=>Math.max(...values)-Math.min(...values);
 for(const {name,original,running} of wrists){
   const ratio=spanOf(running)/spanOf(original);
-  assert.ok(ratio>.55&&ratio<.72,name+" should keep a smaller, visible swing");
+  assert.ok(Math.abs(1-ratio)<.05,name+" should use the original RunFast swing");
 }
 for(let j=0;j<8;j++){
   const dir=j*tau/8,a=Math.atan2(Math.sin(dir)/.484,Math.cos(dir));

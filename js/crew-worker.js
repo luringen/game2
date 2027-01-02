@@ -1,4 +1,4 @@
-import {makeCaptain} from "./captains.js?v=tide2";
+import {makeCaptain} from "./captains.js?v=emerald1";
 
 // The worker and this bounded LRU live only while inspecting the roster.
 // Include a reserve per context for the supersampled target, buffers and FX.
@@ -14,6 +14,14 @@ function discard(entry){
   models.delete(entry.hero);
   bytes-=entry.bytes;
   entry.controller.abort();
+}
+
+function accountTextures(entry,render){
+  if(models.get(entry.hero)!==entry)return;
+  const total=32*1048576+render.mapBytes;
+  bytes+=total-entry.bytes;
+  entry.bytes=total;
+  while(bytes>limit&&models.size>1)discard(models.values().next().value);
 }
 
 function acquire(hero){
@@ -35,9 +43,7 @@ function acquire(hero){
   entry.loading=makeCaptain(hero,game).then(render=>{
     if(controller.signal.aborted)return;
     entry.ready=true;
-    entry.bytes=32*1048576+render.mapBytes;
-    bytes+=entry.bytes;
-    while(bytes>limit&&models.size>1)discard(models.values().next().value);
+    accountTextures(entry,render);
     return render;
   });
   return entry;
@@ -64,7 +70,11 @@ self.onmessage=async({data:{id,hero,f,t,scale,ground,quiet,density}})=>{
     const entry=acquire(hero);
     const render=await entry.loading;
     if(id!==selection)return;
-    if(changed&&actor.skin)await render.prepareSkin?.(actor.skin);
+    if(changed&&actor.skin){
+      await render.prepareSkin?.(actor.skin);
+      // A lazy cape adds its PBR textures after the base rig has loaded.
+      accountTextures(entry,render);
+    }
     if(id!==selection)return;
     entry.game.calm=quiet;
     if(canvas.width!==700*density){

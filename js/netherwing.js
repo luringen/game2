@@ -17,23 +17,20 @@ void drape(inout vec3 p,inout vec3 normalDir){
   normalDir.yz=billow*normalDir.yz;
   p.x+=free*(.032*sweep+.09*stepBeat*run);
   p.z+=free*(.023*sin(5.3*t-10.*p.x)+.05*run);
-  p=mix(p,vec3(.69*p.x,.18+.43*p.y,.24+.42*p.z),free*tuck);
+  // Bind the loose hem nearer the spine before the hips invert.
+  float fold=smoothstep(.02,.74,drop)*tuck;
+  p=mix(p,vec3(.64*p.x,.16+.26*p.y,.24+.28*p.z),fold);
 }
 `;
 
 export const capeSurface=`
 uniform vec4 cloak;
-vec3 midnight(vec3 normalDir){
-  float key=smoothstep(-.56,.90,dot(normalDir,normalize(vec3(-.43,.67,.68))));
-  float edge=pow(1.-abs(normalDir.z),3.);
-  float satin=pow(max(0.,dot(normalDir,normalize(vec3(-.43,.53,.73)))),8.);
-  float border=min(tex.x,tex.y+.005+smoothstep(.067,.20,rest.y)*.044);
-  float hem=(1.-smoothstep(.004,.023,abs(border-.036)))*(1.-smoothstep(.33,.51,rest.z));
-  float thread=1.-smoothstep(.001,.009,abs(tex.x-.075));
-  float ripple=.63+.29*sin(storm.x*2.7+rest.x*6.+rest.z*4.)+.39*cloak.w;
-  vec3 velvet=mix(vec3(.016,.017,.031),vec3(.084,.109,.137),key);
-  velvet+=vec3(.06,.13,.14)*satin+vec3(.024,.068,.07)*edge;
-  return velvet+vec3(.024,.93,.49)*(.51*hem+.34*thread)*ripple;
+// Follow the imported embroidery rather than painting bands across the folds.
+vec3 emeraldSilk(vec3 base,vec3 lit,float rim){
+  float jade=smoothstep(.04,.31,base.g-max(base.r,base.b*.77));
+  float wave=.77+.16*sin(storm.x*2.7+rest.x*6.+rest.z*4.)+.39*cloak.w;
+  vec3 silk=lit*vec3(.66,.88,1.)+vec3(0.,0.,.16)*lit.g;
+  return silk+vec3(.014,.57,.30)*wave*(jade*base.g+.08*rim*rim);
 }
 vec3 nightGlass(vec3 base,vec3 lit,float key,float glint,float rim){
   float value=dot(base,vec3(.29,.48,.23));

@@ -28,16 +28,18 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
   const local=frame(),low=frame(),world=frame(),pose=new Float32Array(count*16);
   const takes=Object.fromEntries(Object.entries(clips).map(([name,data])=>[name,decode(data,count)]));
   const idle=plantIdle(closeLoop(takes.Combat_Stance),id,parents),sprint=closeLoop(takes.RunFast);
-  // Keep the cadence and elbow bend of RunFast, but pull each arm joint
-  // toward its average running pose. Bake once, leaving Hellrush untouched.
-  const stride=sprint.map(({root,rot})=>({root,rot:rot.slice()}));
-  for(const side of ["Left","Right"])for(const joint of ["Shoulder","Arm","ForeArm","Hand"]){
-    const k=4*id[side+joint];
-    const mean=sprint[0].rot.slice(k,k+4);
-    // The last key repeats the first to close the loop.
-    for(let i=1;i<sprint.length-1;i++)blend(mean,sprint[i].rot.subarray(k,k+4),1/(i+1));
-    for(const key of stride)blend(key.rot.subarray(k,k+4),mean,.65);
-  }
+  // This take sweeps left with the right paw. Reflect its pose about
+  // the sagittal plane once to lead with the left, sharing the hit key.
+  const opposite=names.map(name=>id[name.replace(/^(Left|Right)/,s=>s==="Left"?"Right":"Left")]);
+  const leftSlash=takes.Left_Slash.map(({root,rot})=>{
+    const mirrored=new Float32Array(rot.length);
+    for(let i=0;i<count;i++){
+      const j=4*opposite[i],k=4*i;
+      mirrored[k]=rot[j];mirrored[k+1]=-rot[j+1];
+      mirrored[k+2]=-rot[j+2];mirrored[k+3]=rot[j+3];
+    }
+    return {root:[-root[0],root[1],root[2]],rot:mirrored};
+  });
   const contacts=[];
   const pads=new Map(Object.entries(supports).map(([name,points])=>{
     const i=id[name];
@@ -93,31 +95,28 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
     setWorld(id.Neck,neck);
     setWorld(id.Head,head);
   }
-  function apply(weight,arms=weight){
-    for(const i of layers.body)blend(local.rot[i],low.rot[i],weight);
-    for(const i of layers.arms)blend(local.rot[i],low.rot[i],arms);
+  function apply(weight){
+    for(let i=0;i<count;i++)blend(local.rot[i],low.rot[i],weight);
     for(let i=0;i<3;i++)local.root[i]+=weight*(low.root[i]-local.root[i]);
   }
-  function clawPose(layer,gait){
-    // Keep the planted feet and stride. Rebase the upper body on the
-    // live pelvis so the blade crosses the aim axis even while running.
-    const w=layer.weight,hips=local.rot[id.Hips];
-    blend(hips,low.rot[id.Hips],w*.52*(1-gait));
-    const pivot=identity();
-    blend(pivot,low.rot[id.Hips],.55);
-    turn(pivot,0,layer.swing===1?.26:.32,0);
-    low.rot[id.Hips]=pivot;
-    worldPose(low,parents,offsets,world,0,id.Head+1);
-    const [x,y,z,h]=hips;
-    multiply(pivot,[-x,-y,-z,h],pivot);
-    multiply(low.rot[id.Spine],pivot,low.rot[id.Spine]);
-    // Track the target through the hook instead of following the shoulder.
+  function clawPose(w,gait){
+    // Retain the running pelvis and project the authored shoulder twist
+    // onto it. Track the target independently through both slashes.
+    turn(low.rot[id.Hips],0,.50,0);
+    worldPose(low,parents,offsets,world,0,id.RightShoulder+1);
+    // Drive the chest forward over the lead foot. Counter-rotate both
+    // shoulders so the new slash keeps its authored contact angle.
+    const chest=world.rot[id.Spine2];
+    turn(chest,0,.40,0);
+    setWorld(id.Spine2,chest);
+    for(const i of [id.LeftShoulder,id.RightShoulder]){
+      setWorld(i,world.rot[i]);
+    }
     blend(world.rot[id.Neck],rest,.62);
     setWorld(id.Neck,world.rot[id.Neck]);
     blend(world.rot[id.Head],angles(0,-.26,0),.88);
     setWorld(id.Head,world.rot[id.Head]);
-    for(const i of layers.upper)blend(local.rot[i],low.rot[i],w);
-    for(const i of layers.legs)blend(local.rot[i],low.rot[i],w*.35*(1-gait));
+    layers.overlay(local,low,w,.32*w*(1-gait));
   }
   // The foot joint is the hock, not the sole. Place the toe pad first
   // and solve back to the knee using the original lengths on both sides.
@@ -291,14 +290,11 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
       // When the input reverses, the filtered velocity passes through
       // zero. Never normalize that tiny vector into a half-turn.
       const drive=step?Math.min(1,Math.hypot(x,y)):clamp(Math.hypot(x,y)*3);
-      run(stride,phase,span,f.turnLean||0,Math.cos(a-axis)*drive,Math.sin(a-axis)*drive,f,t,a,gait);
+      run(sprint,phase,span,f.turnLean||0,Math.cos(a-axis)*drive,Math.sin(a-axis)*drive,f,t,a,gait);
       if(f.stormStep)f.stormStep.plantAt=t;
-      // Let the legs finish the stride without swinging the running arms
-      // through the next attack's contact pose.
-      const claw=cast?.claw&&motion.layers.find(layer=>layer.claw);
-      apply(gait,claw?gait*(1-ease(claw.weight*2)):gait);
+      apply(gait);
     }
-    let jump=0;
+    let jump=0,finishing=0;
     for(const layer of motion.layers){
       if(layer.slot==="move"){
         // Hellrush can start from rest, with no keyboard stride at all.
@@ -311,15 +307,25 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
       if(layer.slot==="e"&&!short)continue;
       const landing=layer.slot==="r"||layer.slot==="e";
       const spin=layer.slot==="q";
-      const clip=landing?takes.Basic_Jump:spin?takes.Axe_Spin_Attack:
-        layer.claw&&layer.swing!==1?takes.Left_Hook_from_Guard:takes.Right_Hand_Sword_Slash;
-      // Q crosses the forward axis at frame 29. Claw keys are take-specific.
-      const key=landing||layer.claw?layer.frame:spin?layer.frame+Math.max(0,layer.frame-29)*.64:9+(layer.frame-24)*.86;
-      sample(low,clip,key/(clip.length-1),1,false);
       if(layer.claw){
-        clawPose(layer,gait);
+        const clip=layer.swing===0?leftSlash:takes[layer.name];
+        sample(low,clip,layer.frame/(clip.length-1),1,false);
+        // Sequential overlays must not mix a third (running) arm pose
+        // into the middle of a direct paw-to-paw crossfade.
+        const next=motion.layers[1];
+        const w=layer===motion.layers[0]&&next?.claw?
+          Math.min(1,layer.weight/(1-next.weight)):layer.weight;
+        if(layer.name==="Basic_Jump"){
+          finishing=layer.weight;
+          jump+=finishing*Math.max(0,low.root[2])*.48;
+          low.root[2]=Math.min(0,low.root[2]);
+          layers.overlay(local,low,w,finishing);
+        }else clawPose(w,gait);
         continue;
       }
+      const clip=landing?takes.Basic_Jump:spin?takes.Axe_Spin_Attack:takes.Right_Hand_Sword_Slash;
+      const key=landing?layer.frame:spin?layer.frame+Math.max(0,layer.frame-29)*.64:9+(layer.frame-24)*.86;
+      sample(low,clip,key/(clip.length-1),1,false);
       if(landing){
         const lift=layer.slot==="e"?Math.max(0,low.root[2]-.03)*clamp((1-u)*7):Math.max(0,low.root[2]-.03);
         jump+=layer.weight*lift;
@@ -327,7 +333,7 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
       if(landing){
         for(let i=0;i<count;i++)blend(local.rot[i],low.rot[i],layer.weight*.94);
       }else if(spin){
-        // The finisher turns through a full revolution. Carry the turn on
+        // Q turns through a full revolution. Carry the turn on
         // the hips, never through a planted spine or a half-weight yaw flip.
         const hip=local.rot[id.Hips],keyHip=low.rot[id.Hips],w=layer.weight;
         const yaw=2*Math.atan2(keyHip[2],keyHip[3]);
@@ -365,7 +371,7 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
     }
     // Preserve flight between footfalls and during the tucked leap.
     const gap=-.95-floor;
-    const lift=gap<0?gap*(1-Math.max(gait,weight)):gap;
+    const lift=gap<0?gap*(1-Math.max(gait*(1-finishing),weight)):gap;
     for(let i=0;i<count;i++){
       world.pos[i][2]+=lift;
       matrix(pose,16*i,world.rot[i],bind[i],world.pos[i]);

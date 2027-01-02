@@ -55,11 +55,12 @@ void main(){
     float streak=line*smoothstep(.06,.32,p.x)*(1.-smoothstep(reach-.09,reach,p.x));
     float splash=bell((r-reach+.065)*13.)*(.25+fog);
     if(field.w>1.5){
-      // The spin sweeps the same forward sector as the two claw hits.
-      float arc=atan(p.y,p.x+.0001)-clamp((t-.18)*22.,-1.3,1.3);
-      float edgeLight=bell((r-.72+.08*arc)*31.)*bell(arc*1.6);
+      // A low crescent expands forward from the landing paw.
+      float arc=atan(p.y,p.x+.0001);
+      float shock=r-reach+.045+.08*arc*arc;
+      float edgeLight=bell(shock*45.)*bell(arc*1.05);
       vec3 tint=eclipse?vec3(1.,.026,.08):vec3(1.,.24,.028);
-      vec3 trail=tint*(.31*splash+.52*bell((r-.72)*9.)*bell(arc*.86));
+      vec3 trail=tint*(.31*splash+.52*bell(shock*11.)*bell(arc*.86));
       result=vec4((trail+vec3(1.,.55,.31)*edgeLight)*sector,.35*splash*sector)*strength;
       return;
     }
