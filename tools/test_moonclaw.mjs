@@ -61,6 +61,22 @@ for(const gait of [0,.5,1])for(let phase=0;phase<8;phase++){
     const forward=tip.claws[hand].x;
     assert.ok(forward>42&&forward>tip.claws[1-hand].x+25,"leading claw at impact");
     assert.ok(pose[16*names.indexOf("Head")+5]>.9,"look toward the target");
+    // Measure the loaded elbow and shoulder relative to the moving hips.
+    // A wrist-only sweep can put the claw on target without a real punch.
+    const side=hand?"Right":"Left";
+    const armState=p=>{
+      const shoulder=point(p,side+"Arm"),wrist=point(p,side+"Hand");
+      const chest=16*names.indexOf("Spine2");
+      return {
+        extension:Math.hypot(...shoulder.map((v,i)=>v-wrist[i])),
+        depth:point(p,"Hips")[1]-shoulder[1],
+        yaw:Math.atan2(p[chest+1],p[chest])
+      };
+    };
+    const impact=armState(pose),load=armState(move(f,contact-.09,0).pose);
+    assert.ok(impact.extension>.58&&impact.extension-load.extension>.20,side+" elbow extends");
+    assert.ok(impact.depth-load.depth>.35,side+" shoulder drives forward");
+    assert.ok((hand?-1:1)*(load.yaw-impact.yaw)>.65,side+" chest rotates into punch");
     const across=dt=>move(f,contact+dt,Math.PI/2).tip.claws[hand].x*(hand?-1:1);
     assert.ok(across(-.09)>18&&Math.abs(across(0))<5&&across(.11)<-18,"one sweep across the aim axis");
   }

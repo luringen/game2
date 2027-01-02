@@ -99,25 +99,48 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
     for(let i=0;i<count;i++)blend(local.rot[i],low.rot[i],weight);
     for(let i=0;i<3;i++)local.root[i]+=weight*(low.root[i]-local.root[i]);
   }
-  function clawPose(w,gait){
-    // Retain the running pelvis and project the authored shoulder twist
-    // onto it. Track the target independently through both slashes.
-    turn(low.rot[id.Hips],0,.50,0);
-    worldPose(low,parents,offsets,world,0,id.RightShoulder+1);
-    // Drive the chest forward over the lead foot. Counter-rotate both
-    // shoulders so the new slash keeps its authored contact angle.
-    const chest=world.rot[id.Spine2];
-    turn(chest,0,.40,0);
-    setWorld(id.Spine2,chest);
-    for(const i of [id.LeftShoulder,id.RightShoulder]){
-      setWorld(i,world.rot[i]);
-    }
-    blend(world.rot[id.Neck],rest,.62);
-    setWorld(id.Neck,world.rot[id.Neck]);
-    blend(world.rot[id.Head],angles(0,-.26,0),.88);
-    setWorld(id.Head,world.rot[id.Head]);
-    layers.overlay(local,low,w,.32*w*(1-gait));
+  // Bake the two punches once. Retain the mirrored take's footwork and
+  // weight shift, but lead the strike with the rib cage, then the shoulder
+  // and finally the knuckles. The original contact key is frame 22.75.
+  const punchStart=19.65,punchEnd=25,steps=24;
+  function punchTrack(clip,side){
+    const arm=side>0?id.LeftArm:id.RightArm;
+    const guard=side>0?id.RightArm:id.LeftArm;
+    return Array.from({length:steps+1},(_,i)=>{
+      const key=punchStart+(punchEnd-punchStart)*i/steps;
+      sample(low,clip,key/(clip.length-1),1,false);
+      turn(low.rot[id.Hips],0,.50,0);
+      worldPose(low,parents,offsets,world,0,1);
+      const drive=ease((key-20.46)/2.55),reach=ease((key-21.1)/1.65);
+      const cross=ease((key-21.71)/2.67),recover=ease((key-24.27)/.73);
+      const twist=.46-1.02*drive-.15*cross+.20*recover;
+      const lean=.22+.31*drive-.14*recover;
+      setWorld(id.Spine,angles(side*twist*.56,lean,0));
+      setWorld(id.Spine2,angles(side*twist,lean,side*(.20*drive-.09)));
+      setWorld(id.Neck,angles(-side*.08,-.14,0));
+      setWorld(id.Head,angles(-side*.06,-.26,0));
+
+      // Chamber with a folded elbow, extend through the aim axis and
+      // let the second hand come up from below the first one's path.
+      const upperZ=side>0?-.42+.01*reach:-.84+.54*reach;
+      const foreZ=side>0?.26-.44*reach:-.32+.24*reach;
+      setWorld(arm-1,angles(side*(.40-1.54*drive-.14*cross+.25*recover),.23,side*(.22*drive-.12)));
+      setWorld(arm,swing(offsets[arm+1],[side*(.70-.65*reach-.58*cross+.39*recover),
+        .63-1.63*reach+1.14*recover,upperZ-.68*recover]));
+      setWorld(arm+1,swing(offsets[arm+2],[side*(.08-.24*reach-.72*cross+.15*recover),
+        -1+.43*cross,foreZ+.36*recover]));
+      setWorld(arm+2,angles(side*(.24-.31*reach-1.08*cross+.32*recover),
+        (side>0?-.63:-.86)+.15*reach+.16*recover,-side*(.09+.40*reach)));
+
+      // The free hand stays in guard and pulls back as a counterweight.
+      setWorld(guard-1,angles(side*(.40-1.14*drive),.24,side*.08));
+      setWorld(guard,swing(offsets[guard+1],[-side*(.52+.28*drive),-.32+1.09*drive,-.85+.22*drive]));
+      setWorld(guard+1,swing(offsets[guard+2],[side*(.19-.26*drive),-1,.28-.38*drive]));
+      setWorld(guard+2,angles(side*(.25-.44*drive),-.36+.21*drive,side*.13));
+      return {root:low.root.slice(),rot:new Float32Array(low.rot.flat())};
+    });
   }
+  const punches=[punchTrack(leftSlash,1),punchTrack(takes.Left_Slash,-1)];
   // The foot joint is the hock, not the sole. Place the toe pad first
   // and solve back to the knee using the original lengths on both sides.
   function plantLeg(hip,sign,width,y,lift,roll,hock,trail=0){
@@ -308,19 +331,22 @@ export function moonclawRig(anchors,{parents,offsets,clips,supports,fps},bodySca
       const landing=layer.slot==="r"||layer.slot==="e";
       const spin=layer.slot==="q";
       if(layer.claw){
-        const clip=layer.swing===0?leftSlash:takes[layer.name];
-        sample(low,clip,layer.frame/(clip.length-1),1,false);
         // Sequential overlays must not mix a third (running) arm pose
         // into the middle of a direct paw-to-paw crossfade.
         const next=motion.layers[1];
         const w=layer===motion.layers[0]&&next?.claw?
           Math.min(1,layer.weight/(1-next.weight)):layer.weight;
         if(layer.name==="Basic_Jump"){
+          const clip=takes[layer.name];
+          sample(low,clip,layer.frame/(clip.length-1),1,false);
           finishing=layer.weight;
           jump+=finishing*Math.max(0,low.root[2])*.48;
           low.root[2]=Math.min(0,low.root[2]);
           layers.overlay(local,low,w,finishing);
-        }else clawPose(w,gait);
+        }else{
+          sample(low,punches[layer.swing],(layer.frame-punchStart)/(punchEnd-punchStart),1,false);
+          layers.overlay(local,low,w,.32*w*(1-gait));
+        }
         continue;
       }
       const clip=landing?takes.Basic_Jump:spin?takes.Axe_Spin_Attack:takes.Right_Hand_Sword_Slash;
