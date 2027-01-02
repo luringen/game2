@@ -16,7 +16,6 @@ import {createSuncoil,suncoilDye} from "./suncoil.js";
 import {sovereign} from "./sovereign-colors.js";
 import {inlayShader,makeInlay} from "./inlay.js";
 import {makeSkinFX} from "./skin-fx.js";
-import {capePose,capeSurface,plume} from "./netherwing.js";
 import {ascended} from "./ascended.js";
 import {stormCurrent} from "./tempest-current.js?v=e0234e38d449";
 import {tempestForm} from "./tempest-forms.js";
@@ -33,7 +32,7 @@ import {contact} from "./model-art.js";
 import {legends} from "./legends.js";
 import {rangerRig} from "./relic-motion.js";
 import {rigFor,profiles} from "./captain-motion.js";
-const vertex=(largeRig,gloves,colossus,shadow,skin8,fortune,ranger)=>`#version 300 es
+const vertex=(largeRig,gloves,colossus,shadow,skin8,fortune)=>`#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec2 uv;
@@ -53,7 +52,6 @@ ${shadow?"layout(location=3) in float skirt; out float panel;":""}
 ${gloves?"uniform vec4 gloveBones;":""}
 out float handWeight;
 uniform vec2 storm;
-${ranger?capePose:""}
 
 void main(){
   mat4 skin=mat4(0.);
@@ -76,7 +74,6 @@ void main(){
     local.y+=.018*hem*sin(rest.x*21.+storm.x*3.4);
   }`}
   vec3 direction=normal;
-  ${ranger?"if(cloak.x>2.5)drape(local,direction);":""}
   vec3 p=(skin*vec4(local,1.)).xyz;
   p.z-=submerge;
   vec3 side=vec3(view.y,-view.x,0.), forward=vec3(-view.x,-view.y,0.);
@@ -120,7 +117,6 @@ ${moonclaw?eclipseMaterial:""}
 ${tempestMaterial}
 ${monk?lunarMaterial:""}
 ${rogue?suncoilDye:""}
-${legend?capeSurface:""}
 ${legend||moonclaw?inlayShader(moonclaw):""}
 void main(){
   vec3 N=normalize(n);
@@ -295,7 +291,6 @@ void main(){
   }
   ${fortune?skirtSurface:""}
   ${moonclaw?"if(eclipsePower>=0.)lit=eclipseSurface(base,N,key,rim,rm);":""}
-  ${legend?"if(cloak.x>2.5)lit=emeraldSilk(base,lit,rim);else if(cloak.x>.5)lit=nightGlass(base,lit,key,glint,rim);":""}
   ${monk?"if(lunar.x>.5)lit=lunarSurface(base,lit,N,rm,key,rim,glint);else":""}
   lit=paintLight(lit,N,rm,key,rim);
   if(storm.y>=12.${monk?"&&lunar.x<.5":""}){
@@ -428,7 +423,7 @@ export async function makeCaptain(hero,game){
   const skin8=!!data.parts[0].skin8;
   const large=skin8||profile.monk||profile.warlord||profile.rogue||profile.mage;
   const dark=profile.pistol||profile.shadow;
-  const body=linkAsync(gl,vertex(large,profile.casting||profile.monk,profile.colossus,profile.shadow,skin8,profile.fortune,profile.legend),
+  const body=linkAsync(gl,vertex(large,profile.casting||profile.monk,profile.colossus,profile.shadow,skin8,profile.fortune),
     fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow,profile.legend,profile.fortune,profile.moonclaw,profile.rogue,profile.water,profile.monk));
   // Compile only the selected rig's effects, concurrently with its main pass.
   const [resolve,program,current,mist,orb,fire,aura,enchant,moon]=await Promise.all([
@@ -504,9 +499,6 @@ export async function makeCaptain(hero,game){
 
   gl.useProgram(program);
   const move=profile.legend?rangerRig(data.anchors,data.skeleton):rigFor(data.anchors,profile,data.skeleton);
-  const cloak=profile.legend&&gl.getUniformLocation(program,"cloak");
-  const tuck=cloak&&gl.getUniformLocation(program,"tuck");
-  let cape,capeLoad;
   const keys=Object.keys(data.anchors);
   const boots=bindSoles(keys,data.anchors);
   if(profile.monk)gl.uniform4f(gl.getUniformLocation(program,"gloveBones"),
@@ -574,8 +566,6 @@ export async function makeCaptain(hero,game){
     const lunar=moon&&f.skin==="eclipse_monk";
     const look=dye&&legendary(f.skin);
     const solar=profile.rogue&&f.skin==="suncoil";
-    const nether=cloak&&f.skin==="netherwing";
-    if(nether&&!capeLoad)render.prepareSkin(f.skin);
     const zoom=f.previewRim?(solar?1.57:profile.warlord?1.34:1.625):profile.warlord?.94:1;
     const enchanted=inlay?.start(f,motion,t,a,game.calm);
     const idle=f.restingDummy&&!flash&&!leap&&!f.gait&&!enchanted;
@@ -627,20 +617,12 @@ export async function makeCaptain(hero,game){
       if(fire)fire.prepare(f,motion,a,t,game.calm);
       if(lunar)moon.prepare(f,motion,t,game.calm);
       pass.begin(zoom,enchanted||lunar);
-      const fold=nether?(f.gait||0)*(.63+.37*(f.runWeight||0)):0;
-      const flare=nether?Math.max(power,1-Math.abs(t-(f.legendAt??-5)-.12)/.41):0;
       for(const p of parts){
         if(p.weapon&&(f.unarmed||(profile.water||profile.shadow||profile.legend)&&f.fallen||profile.pistol&&!motion.armed))continue;
         if(p.skirt)p.skirt(f,motion,game.calm?0:t,a);
-        if(cloak)gl.uniform4f(cloak,nether?p.weapon?2:1:0,fold,f.stride||0,flare);
         if(moon)moon.bind(lunar,f.monkSpirit);
         if(enchanted)inlay.bind(p.weapon);
         paint(p,t,f);
-      }
-      if(nether&&cape){
-        gl.uniform4f(cloak,3,fold,game.calm||f.quietFX?0:f.stride||0,flare);
-        gl.uniform1f(tuck,motion.tuck);
-        paint(cape,t,f);
       }
       if(solar){
         suncoil??=createSuncoil(gl,data.anchors,program);
@@ -667,7 +649,7 @@ export async function makeCaptain(hero,game){
       const width=span/(f.sceneDpr||1);
       if(enchanted)inlay.draw(width);
       pass.finish(f.ambush&&!game.calm?f.blur:0,a,fire?.resolve,quality,width,field,
-        (lunar&&!f.monkSpirit)||(look&&!fire)?6:enchanted?profile.moonclaw?5:sovereign(f.skin)?6:4:nether?3:undefined,look?.dye);
+        (lunar&&!f.monkSpirit)||(look&&!fire)?6:enchanted?profile.moonclaw?5:6:undefined,look?.dye);
       if(idle){
         if(!cached||cached.image.width!==size){
           const image=document.createElement("canvas");
@@ -730,7 +712,6 @@ export async function makeCaptain(hero,game){
     const showAura=look&&!f.fallen&&!f.echo&&!depth&&!f.unarmed;
     const clock=game.calm?0:t;
     if(showAura)legendAura(c,look,clock,power,false,f);
-    if(nether)plume(c,f,t,a,power,game.calm);
     if(enchanted&&!leap&&!depth&&!f.airborne)inlay.floor(c);
     c.drawImage(model,-half,-8-half,2*half,2*half);
     if(black)shadowPool(c,f,t,depth,true);
@@ -750,9 +731,9 @@ export async function makeCaptain(hero,game){
       c.translate(tip.x,tip.y);c.rotate(Math.atan2(dy,dx));
       c.beginPath();c.moveTo(-Math.hypot(dx,dy),0);c.lineTo(11,0);
       const tint=sovereign(f.skin)?.palette;
-      c.strokeStyle=tint?tint[2]:enchanted?"#00e5c3":nether?"#00ce55":"#6723ce";c.lineWidth=3.1;c.stroke();
-      c.strokeStyle=tint?tint[3]:enchanted?"#72ffe5":nether?"#caffea":"#e1cfff";c.lineWidth=.9;c.stroke();
-      c.fillStyle=tint?tint[3]:enchanted?"#ffe777":nether?"#ceffda":"#efd9ff";c.beginPath();c.moveTo(14,0);c.lineTo(8,-2.7);c.lineTo(8,2.7);c.fill();
+      c.strokeStyle=tint?tint[2]:"#6723ce";c.lineWidth=3.1;c.stroke();
+      c.strokeStyle=tint?tint[3]:"#e1cfff";c.lineWidth=.9;c.stroke();
+      c.fillStyle=tint?tint[3]:"#efd9ff";c.beginPath();c.moveTo(14,0);c.lineTo(8,-2.7);c.lineTo(8,2.7);c.fill();
       c.restore();
     }
     if(eclipse&&f.previewRim)eclipseClaws(c,f,t,tip.claws,1);
@@ -782,8 +763,6 @@ export async function makeCaptain(hero,game){
   // motion previews must wait for it before transferring their first frame.
   if(inlay)render.prepareSkin=skin=>{
     if(inlay.accepts(skin))return inlay.prepare();
-    if(cloak&&skin==="netherwing")return capeLoad??=loadPart("emerald-cloak").then(preparePart)
-      .then(p=>{cape=p}).catch(error=>console.warn("Netherwing unavailable",error));
   };
   Object.defineProperty(render,"mapBytes",{get:()=>mapBytes});
   return render;

@@ -8,7 +8,6 @@ precision highp int;
 uniform vec4 clock; // signed impact age, charge, release progress, seed
 uniform vec4 bounds; // radius/extent, segment half length/radius, hostile, quality
 uniform int spell;
-uniform bool nether,emerald;
 uniform vec3 jewel;
 bool colored(){return jewel.r+jewel.g+jewel.b>0.;}
 const float tau=6.2831853;
@@ -94,15 +93,13 @@ void main(){
         +vec3(.57,.23,1.1)*wake*(.8+.65*shard));
     light+=mask*vec3(1.,.29,.98)*beat*pulse(r*3.5);
     if(colored())light=jewel*light.b+light.g*.45;
-    else if(emerald)light=vec3(light.g*.42,light.b,light.b*.77+light.g*.33);
-    else if(nether)light=vec3(light.g*.55,light.b,light.r*.82+light.g*.45);
   }
   if(water()&&colored()){
     float white=min(light.r,min(light.g,light.b));
     light=white+jewel*(max(light.g,light.b)-white);
   }
   float clocked=step(fract(angle/tau+.25),fill);
-  vec3 edgeColor=mix(colored()?jewel*1.9:water()?vec3(.11,1.56,1.34):emerald?vec3(.08,1.93,1.61):nether?vec3(.21,1.93,.77):vec3(1.31,.45,1.93),vec3(2.4,.36,.19),bounds.z);
+  vec3 edgeColor=mix(colored()?jewel*1.9:water()?vec3(.11,1.56,1.34):vec3(1.31,.45,1.93),vec3(2.4,.36,.19),bounds.z);
   light+=edgeColor*(edge*(.75+.48*clocked)+.18*pulse((r-1.)*14.))*(1.-smoothstep(0.,.44,u));
   outColor=vec4(max(vec3(0.),light)*.25,min(.94,absorb))*fade;
 }`;
@@ -155,8 +152,8 @@ out vec4 outColor;
 void main(){
   float rim=1.-smoothstep(.03,.24,abs(local.z));
   float glint=pulse((local.y+.34-.55*sin(clock.x*15.+brightness*11.))*12.);
-  vec3 surface=colored()?jewel*.134:water()?vec3(.026,.56,.67):emerald?vec3(.002,.134,.108):nether?vec3(.002,.134,.068):vec3(.055,.014,.134);
-  vec3 edge=colored()?jewel*2.35:water()?vec3(.78,1.77,1.63):emerald?vec3(.23,2.38,1.94):nether?vec3(.22,2.38,1.08):vec3(1.42,.25,2.38);
+  vec3 surface=colored()?jewel*.134:water()?vec3(.026,.56,.67):vec3(.055,.014,.134);
+  vec3 edge=colored()?jewel*2.35:water()?vec3(.78,1.77,1.63):vec3(1.42,.25,2.38);
   vec3 light=surface*(1.2+local.x)+edge*(rim*.96+glint*.63+.28*abs(local.y));
   outColor=vec4(.25*light,.91)*(1.-smoothstep(.48,1.,clock.z));
 }`;
@@ -165,12 +162,10 @@ export async function makeAbyssEmitter(gl){
   const [field,shards]=await Promise.all([linkAsync(gl,fieldVertex,fieldFragment),linkAsync(gl,shardVertex,shardFragment)]);
   function bind(program){
     const uniform=name=>gl.getUniformLocation(program,name);
-    const clock=uniform("clock"),bounds=uniform("bounds"),spell=uniform("spell"),nether=uniform("nether"),emerald=uniform("emerald"),jewel=uniform("jewel");
+    const clock=uniform("clock"),bounds=uniform("bounds"),spell=uniform("spell"),jewel=uniform("jewel");
     return (fx,detail,calm)=>{
       gl.useProgram(program);
       gl.uniform4f(clock,fx.age,fx.fill,fx.fade,fx.seed);
-      gl.uniform1i(nether,fx.nether?1:0);
-      gl.uniform1i(emerald,fx.emerald?1:0);
       if(fx.variant)gl.uniform3fv(jewel,fx.variant.rim);
       else gl.uniform3f(jewel,0,0,0);
       gl.uniform4f(bounds,fx.r/fx.extent,fx.span,fx.enemy?1:0,calm?-1:detail);

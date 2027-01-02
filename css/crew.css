@@ -83,16 +83,14 @@
 #fang-skins #fang-skin {--edge:#ffcf80;--tone:#7e1526}
 #fang-skins button[hidden] {display:none}
 #fang-skins #legendary-skin {--edge:#ffe19d;--tone:#583365;width:18em}
-[data-active="shadowgem"] #fang-skins #legendary-skin {--edge:#72ffe5;--tone:#02504e}
 #fang-skins #legendary-skin span {font-size:1.32em}
 #fang-skins:has(#legendary-skin:not([hidden])) {font-size:.91em}
 [data-active="rogue"] #fang-skins #fang-skin {--edge:#ffcd63;--tone:#8c4618}
-[data-active="shadowgem"] #fang-skins #fang-skin {--edge:#21ff95;--tone:#04543a}
-[data-skin="suncoil"] #show-model,[data-skin="netherwing"] #show-model {display:none}
+[data-skin="suncoil"] #show-model {display:none}
 #picker[data-active="shadowgem"] #fang-skins:not([hidden]) {
   left:50%;gap:.38em;font-size:min(.88em,.81vw);top:15.7%;
 }
-[data-active="shadowgem"] #fang-skins button {width:14.5em;height:4.7em}
+[data-active="shadowgem"] #fang-skins button {width:16em;height:4.7em}
 [data-active="shadowgem"] #fang-skins button span {font-size:1.26em}
 [data-active="shadowgem"] #fang-skins button img {width:4.15em}
 @media(max-aspect-ratio:1/1){

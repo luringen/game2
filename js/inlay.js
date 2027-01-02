@@ -5,7 +5,7 @@ import {sovereign} from "./sovereign-colors.js";
 // channels use rest coordinates so they cross seams and follow each joint.
 export const inlayShader=wolf=>`
 uniform sampler2D inlayMap;
-${wolf?"":"uniform vec3 spectrum;"}
+${wolf?"":"uniform vec3 spectrum,silkTint,trimTint;"}
 uniform vec3 enchant; // material id, charge envelope, run envelope
 vec3 enamel(vec3 base, vec3 N, vec2 rm, float key, float rim, float glint){
   vec3 mask=${wolf?"texture(inlayMap,tex,-.44).rgb":"vec3(0.)"};
@@ -50,51 +50,41 @@ vec3 enamel(vec3 base, vec3 N, vec2 rm, float key, float rim, float glint){
     energy+=eye*vec3(3.43,.178,.009)*pulse;
     energy+=vec3(.036,.012,.001)*trim*wave;
   `:`
-    bool bow=enchant.x>1.5;
-    // Corsair has a new atlas. Follow the teal dye, silver hems and
-    // brass of the actual albedo instead of the former hood's UV islands.
-    float arm=0.;
-    if(bow){
+    vec3 hue=actorLinear(spectrum);
+    if(enchant.x>1.5){
+      // Carved dark limbs. The original bow mask follows the bending
+      // weapon and the string, even when the grip turns edge-on.
       mask=texture(inlayMap,tex,-.44).rgb;
+      float rune=max(mask.g,mask.b);
+      float line=smoothstep(.24,.87,rune);
+      float flow=.5+.5*sin(abs(z)*18.-t*4.8+3.*y);
+      float spark=flow*flow*flow;
+      float core=smoothstep(.76,.97,rune);
+      dye=mix(vec3(.048,.038,.057),vec3(.31,.28,.32),tone);
+      dye+=trimTint*(.08*mask.r+.22*mask.b)+spectrum*.13*line;
+      dye+=reflection*vec3(.65,.66,.72);
+      rm=vec2(.36,.74);
+      energy=(hue*(line*(1.36+1.06*spark)+.039*rim)+
+        mix(hue,vec3(1.),.61)*core*(.48+.62*spark))*(.96+.12*sin(2.4*t)+1.15*charge+.16*run);
     }else{
-      float aqua=smoothstep(.04,.23,min(base.g,base.b)-base.r);
-      float braid=smoothstep(.14,.41,base.g)*smoothstep(.19,.62,base.b)*aqua;
-      float brass=smoothstep(.05,.21,base.g-base.b)*smoothstep(.03,.13,base.r-base.g)*smoothstep(.04,.38,rm.y);
-      float silver=smoothstep(.45,.84,tone)*(1.-smoothstep(.025,.11,abs(base.r-base.b)));
-      arm=smoothstep(.035,.107,base.r-base.b)*smoothstep(.23,.41,base.g)*(1.-smoothstep(.10,.45,rm.y));
-      mask=vec3(max(rm.y,brass),(.27*braid+.62*braid*braid+.25*silver)*(1.-arm),brass*(1.-arm));
-    }
-    float metal=max(mask.r,.6*rm.y);
-    float fabric=(1.-metal)*(1.-smoothstep(.25,.42,z));
-    float glimmer=clamp(.65*tone+.35*min(base.b,.29),0.,1.);
-    vec3 obsidian=vec3(9.,12.,13.)/255.,cloth=vec3(16.,19.,20.)/255.;
-    dye=mix(obsidian,cloth,fabric)*(.48+1.91*smoothstep(.015,.41,glimmer));
-    dye+=vec3(.061,.070,.084)*metal;
-    dye*=.73+.50*smoothstep(-.35,.8,key);
-    dye+=vec3(.66,.73,.77)*reflection*(.19+.44*metal+.13*(1.-fabric));
-    dye=mix(dye,base*vec3(1.,.96,.93)*(.73+.32*key),arm);
-    rm=mix(vec2(.45+.20*fabric,.48-.42*fabric),vec2(.32,.84),metal);
-    rm=mix(rm,vec2(.72,.02),arm);
-    float flow=bow?.5+.5*sin(17.*abs(z)-t*4.85+1.9*y):wave;
-    float glintLine=flow*flow*flow;
-    float jade=mask.g*(.84+.079*sin(2.16*t)+.18*glintLine+run*.12+charge*(bow?.92:.135));
-    float sun=mask.b*(1.+.093*sin(1.63*t+.82)+.12*flow+charge*(bow?.64:.10));
-    vec3 teal=mix(vec3(0.,229.,195.),vec3(114.,255.,229.),.37*glintLine+.21*charge)/255.;
-    vec3 gold=mix(vec3(255.,184.,0.),vec3(255.,231.,119.),.54*flow+.21*charge)/255.;
-    if(spectrum.r+spectrum.g+spectrum.b>0.){
-      // A single jewel from bow tips to hood. The outer bevel holds
-      // chroma even where the inner enamel catches an almost white glint.
-      float line=max(mask.g,mask.b);
-      float facing=smoothstep(.15,.83,line);
-      float glimmerBand=.5+.5*sin(18.*z+9.*y+5.*x-1.6*t+.6*wave);
-      float core=smoothstep(.48,.88,line)*(.45+.42*glimmerBand+.26*glintLine);
-      float intensity=(bow?3.7:3.1)*(.88+.12*sin(2.2*t)+.19*glintLine+charge*(bow?.77:.19)+.13*run);
-      vec3 hue=actorLinear(spectrum);
-      float spill=(.09*metal+.075*rim+.15*line)*(1.-arm);
-      dye=mix(dye,dye*vec3(.69,.66,.72)+spectrum*spill,.88);
-      energy=intensity*(hue*line*(.82+.64*facing)+mix(hue,vec3(1.),.71)*core*core*core);
-    }else{
-      energy=actorLinear(teal)*jade*1.15+actorLinear(gold)*sun*1.48;
+      // Follow the corsair's teal vest and sash on the original atlas.
+      // Keep her skin, dark braid, linen, tattoo and leather distinct.
+      float fabric=smoothstep(.028,.145,min(base.g,base.b)-base.r);
+      float metal=smoothstep(.06,.34,rm.y)*smoothstep(.024,.135,base.r-base.b);
+      float linen=smoothstep(.35,.76,tone)*(1.-smoothstep(.038,.145,abs(base.r-base.b)));
+      float roll=smoothstep(.03,.54,tone);
+      vec3 cloth=silkTint*(.27+1.05*roll)+.105*roll*roll;
+      float wraps=smoothstep(.18,.32,x)*(1.-smoothstep(-.05,.26,z));
+      vec3 leather=mix(base*vec3(.93,.88,.86),tone*mix(vec3(.78),silkTint,.32),wraps*.61);
+      dye=mix(leather,vec3(1.,.91,.79)*tone,linen);
+      dye=mix(dye,cloth,fabric);
+      dye=mix(dye,trimTint*(.26+.86*tone),metal);
+      dye*=.73+.43*smoothstep(-.44,.80,key);
+      dye+=reflection*(vec3(.14)+.49*metal*trimTint+.11*fabric*silkTint);
+      rm=mix(rm,vec2(.36,.78),metal);
+      float edge=pow(rim,2.)*fabric;
+      float arrows=smoothstep(.46,.61,z)*step(.10,y)*fabric;
+      energy=hue*(.18*edge+.41*arrows)*(.48+.42*wave+charge+.38*run);
     }
   `}
   // GGX and the rig's two local lights handle reflections. Add radiance in
@@ -109,11 +99,12 @@ vec3 enamel(vec3 base, vec3 N, vec2 rm, float key, float rim, float glint){
 // context and uses the same loader. Never put texture data on player state.
 export function makeInlay(gl,program,hero,asset,loadEffects){
   const wolf=hero==="moonclaw";
-  const skin=wolf?"celestial_bronze":"emerald_sovereign";
   const file=wolf?"celestial-inlay.webp":"emerald-bow.webp";
   const active=gl.getUniformLocation(program,"enchant");
   const spectrum=wolf?null:gl.getUniformLocation(program,"spectrum");
-  const accepts=id=>id===skin||(!wolf&&!!sovereign(id));
+  const silk=wolf?null:gl.getUniformLocation(program,"silkTint");
+  const trim=wolf?null:gl.getUniformLocation(program,"trimTint");
+  const accepts=id=>wolf?id==="celestial_bronze":!!sovereign(id);
   gl.uniform1i(gl.getUniformLocation(program,"inlayMap"),3);
   let ready,texture,effects;
   async function upload(name){
@@ -138,10 +129,13 @@ export function makeInlay(gl,program,hero,asset,loadEffects){
     start(f,motion,t,a,calm){
       if(!accepts(f.skin)){gl.uniform3f(active,0,0,0);return false}
       if(!texture){prepare();gl.uniform3f(active,0,0,0);return false}
-      const tint=wolf?null:sovereign(f.skin)?.rim;
-      if(tint)gl.uniform3fv(spectrum,tint);
-      else if(!wolf)gl.uniform3f(spectrum,0,0,0);
-      effects.update(f,motion,t,a,calm,tint);
+      const style=wolf?null:sovereign(f.skin);
+      if(style){
+        gl.uniform3fv(spectrum,style.rim);
+        gl.uniform3fv(silk,style.silk);
+        gl.uniform3fv(trim,style.metal);
+      }
+      effects.update(f,motion,t,a,calm,style?.rim);
       return true;
     },
     bind(weapon){

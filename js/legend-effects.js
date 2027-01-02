@@ -144,13 +144,6 @@ export function beginLegend(g,f,m){
   }
   const list=g.legendSpells??=[];
   if(list.length>=48)list.shift();
-  if(f?.isPlayer&&f.skin==="netherwing"&&!m.hop&&
-     (m.slot==="move"&&m.shape==="blink"||m.slot==="r"||m.slot==="q")){
-    // Two feather beats anchored to the cast, never a looping idle sound.
-    const heavy=m.slot==="r";
-    sfx.playEffect("slipstream",heavy?.58:.37,{rate:heavy?.77:1.16,fadeAt:heavy?.71:.36});
-    sfx.playEffect("veil-step",heavy?.36:.24,{delay:heavy?.17:.09,rate:heavy?.81:1.18,fadeAt:.39});
-  }
   if(m.look==="shadowgem"&&m.slot==="move"){
     if(m.shape!=="blink")return;
     const height=(x,y)=>g.model?.height(x,y)??0;

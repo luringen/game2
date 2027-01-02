@@ -654,15 +654,7 @@ export class Game {
         this.phaseName==="hub"&&(atArcade(f,this.grounded)||nearbyMap(f)));
       this.pendingControls=null;
     }
-    for(const f of this.fighters){
-      const previous=f.gait;
-      animateCrew(f,dt,this.time,this.combatZoom);
-      if(f.isPlayer&&f.skin==="netherwing"&&previous<.7&&f.gait>=.7&&
-          !f.dodgeT&&!f.down&&!f.respawn&&this.time>=(f.wingBeatAt??0)){
-        sfx.playEffect("slipstream",.2,{rate:.93,fadeAt:.26});
-        f.wingBeatAt=this.time+2.6;
-      }
-    }
+    for(const f of this.fighters)animateCrew(f,dt,this.time,this.combatZoom);
     this.updateBullets(dt);
     this.updateGrenades(dt);
     this.updateFx(dt);
@@ -1024,13 +1016,7 @@ export class Game {
         life: 0.35, max: 0.35, s: 10, color: "#ef6b4a", kind: "spark", rot: 0,
       });
     }
-    if(f.isPlayer){
-      if(f.skin==="netherwing"){
-        sfx.playEffect("veil-step",.53,{rate:1.28,fadeAt:.26});
-        sfx.playEffect("slipstream",.34,{delay:DODGE_TIME*.84,rate:1.18,fadeAt:.32});
-        f.wingBeatAt=this.time+2.6;
-      }else sfx.dodge(f.look?.key);
-    }
+    if(f.isPlayer)sfx.dodge(f.look?.key);
     for (let i = 0; i < 7; i++) {
       this.particles.push({
         x: f.x,

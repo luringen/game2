@@ -1,5 +1,5 @@
 import {collections} from "./legendary.js";
-import {sovereigns,archerPortrait} from "./sovereign-colors.js";
+import {sovereigns} from "./sovereign-colors.js";
 import {captainAsset} from "./captains.js";
 import {fighterFX} from "./fighter-fx.js";
 import {sfx} from "./audio.js";
@@ -17,11 +17,7 @@ import {eclipseFang} from "./eclipse-fang.js";
 export {eclipseFang};
 const skinsByHero={
   ...collections,
-  shadowgem:[
-    {id:"netherwing",name:"Netherwing",accent:"#20ff8a",rim:[.13,1,.48],face:archerPortrait("netherwing")},
-    {id:"emerald_sovereign",name:"Emerald Sovereign",accent:"#00e5c3",rim:[.06,.87,.75],face:archerPortrait("emerald")},
-    ...sovereigns
-  ],
+  shadowgem:sovereigns,
   rift:[eclipseFang,
     {id:"celestial_bronze",name:"Celestial Bronze",accent:"#ffbf5d",rim:[1,.69,.32],face:"img/celestial-face.webp"}
   ],
@@ -267,7 +263,6 @@ export function createShowcase(picker,lobby,calm,guide){
     dress(id);
     paintSkills(f,details,guide);
     sfx.fighterSelect();
-    if(id==="netherwing")sfx.playEffect("slipstream",.52,{rate:.82,fadeAt:.73});
     present();
   }
   original.onclick=()=>equip("");

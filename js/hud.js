@@ -11,7 +11,7 @@ import {stormRenderer} from "./graphics.js";
 import {portHud} from "./harbor.js";
 import {phaseHud} from "./harbor-match.js";
 import {paintTint} from "./skill-tints.js";
-import {sovereigns,sovereign,archerPortrait} from "./sovereign-colors.js";
+import {sovereigns,sovereign} from "./sovereign-colors.js";
 import {vertical,cooldownSweep} from "./hud-paint.js";
 import {captainHud,muster,plaque,cutCorners} from "./nautical-hud.js";
 import {xpFill} from "./campaign-feedback.js";
@@ -96,10 +96,6 @@ const jewelPortraits=new Map(sovereigns.map(item=>{
   const image=new Image();image.src=item.face;
   return [item.id,image];
 }));
-const emeraldPortrait=new Image();
-emeraldPortrait.src=archerPortrait("emerald");
-const netherPortrait=new Image();
-netherPortrait.src=archerPortrait("netherwing");
 export function portraitArt(r){
   const look=legendary(r.skin);
   if(look&&look.hero===r.look.key){
@@ -111,8 +107,6 @@ export function portraitArt(r){
   }
   const jewel=jewelPortraits.get(r.skin);
   if(r.look.key==="shadowgem"&&jewel?.naturalWidth)return jewel;
-  if(r.look.key==="shadowgem"&&r.skin==="emerald_sovereign"&&emeraldPortrait.naturalWidth)return emeraldPortrait;
-  if(r.look.key==="shadowgem"&&r.skin==="netherwing"&&netherPortrait.naturalWidth)return netherPortrait;
   if(r.look.key==="monk"&&monkFace.naturalWidth)return monkFace;
   if(r.look.key==="rogue"&&r.skin==="suncoil"&&suncoilPortrait.naturalWidth)return suncoilPortrait;
   if(r.look.key==="rogue"&&roguePortrait.naturalWidth)return roguePortrait;
@@ -311,13 +305,13 @@ async function prepareTints(){
     const bow=extraSheets.get("shadowgem");
     const inputs=await Promise.all([createImageBitmap(sheet),createImageBitmap(bow)]);
     const images=await new Promise((resolve,reject)=>{
-      worker=new Worker(new URL("./skill-tints.js?v=legend1",import.meta.url),{type:"module"});
+      worker=new Worker(new URL("./skill-tints.js?v=archer2",import.meta.url),{type:"module"});
       worker.onerror=worker.onmessageerror=reject;
       worker.onmessage=e=>resolve(e.data);
       worker.postMessage({sheet:inputs[0],bow:inputs[1],row:skillRows.indexOf("king"),
         tones:sovereigns.map(s=>s.rim)},inputs);
     });
-    ["king","netherwing",...sovereigns.map(s=>s.id)].forEach((key,i)=>{
+    ["king",...sovereigns.map(s=>s.id)].forEach((key,i)=>{
       if(tints.has(key))images[i].close();
       else tints.set(key,images[i]);
     });
@@ -374,9 +368,11 @@ export function paintedSkill(c,hero,i,x,y,size,skin){
     return true;
   }
   const row=image===sheet?skillRows.indexOf(hero):0;
+  // Both mouse bindings fire Astral Arrow. Share the skin's tinted tile.
+  if(i===-1&&hero==="shadowgem"&&sovereign(skin))i=3;
   if(row<0||i<0||i>=5||!image.naturalWidth||!image.complete)return false;
   if(hero==="shadowgem"||hero==="amora"){
-    const atlas=hero==="shadowgem"&&(skin==="netherwing"||sovereign(skin))?tinted(image,skin):image;
+    const atlas=hero==="shadowgem"&&sovereign(skin)?tinted(image,skin):image;
     const w=(atlas.naturalWidth||atlas.width)/3,h=(atlas.naturalHeight||atlas.height)/2;
     c.drawImage(atlas,i%3*w+3,Math.floor(i/3)*h+3,w-6,h-6,x,y,size,size);
     return true;

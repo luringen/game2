@@ -29,7 +29,7 @@ export function paintTint(canvas,image,row,hue,strip=false){
 
 if(typeof WorkerGlobalScope!=="undefined"&&self instanceof WorkerGlobalScope){
   self.onmessage=({data:{sheet,bow,row,tones}})=>{
-    const images=[[sheet,row],[bow,-1],...tones.map(tone=>[bow,-1,tone])].map(([image,y,hue])=>
+    const images=[[sheet,row],...tones.map(tone=>[bow,-1,tone])].map(([image,y,hue])=>
       paintTint(new OffscreenCanvas(1,1),image,y,hue).transferToImageBitmap());
     sheet.close();bow.close();
     self.postMessage(images,images);

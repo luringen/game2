@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {sovereigns,sovereign,bowLight} from "../js/sovereign-colors.js";
 globalThis.Image=globalThis.Audio=globalThis.DOMMatrix=class {};
 globalThis.Path2D=class {lineTo(){} closePath(){} addPath(){}};
 const {heroEvent,syncHero}=await import("../js/heroes.js");
@@ -108,14 +109,21 @@ assert(calls[0].rate>calls[1].rate);
 assert.equal(g.legendSpells.at(-1).tx,694);
 assert.equal(player.x,0,"sound must not teleport the archer");
 calls.length=0;
-player.skin=g.fighters[1].skin="netherwing";
-blink(2,0);
-assert.equal(calls.length,0);
-blink(1,0);blink(1,1);
-assert.deepEqual(calls.map(c=>c.name),["slipstream","veil-step","portal","portal"]);
-assert.ok(calls[1].delay>0);
+assert.equal(sovereigns.length,4);
+assert.equal(sovereign("netherwing"),undefined);
+assert.equal(sovereign("lime_sovereign"),undefined);
+for(const skin of sovereigns){
+  assert.equal(bowLight(skin.id),skin.accent);
+  const portrait=readFileSync(new URL("../"+skin.face,import.meta.url));
+  assert.equal(portrait.toString("ascii",8,12),"WEBP");
+  player.skin=g.fighters[1].skin=skin.id;
+  blink(2,0);
+  assert.equal(calls.length,0);
+  blink(1,0);blink(1,1);
+  assert.deepEqual(calls.map(c=>c.name),["portal","portal"]);
+  calls.length=0;
+}
 player.skin=g.fighters[1].skin="";
-calls.length=0;
 legend("e",.32);
 assert.deepEqual(calls.map(c=>c.delay),[0,.32]);
 
