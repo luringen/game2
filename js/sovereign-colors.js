@@ -1,5 +1,5 @@
 // All Shadowgem variants use the Corsair rig, bow mask and spell programs.
-export const archerPortrait=id=>"img/"+id+"-face.webp?v=9a05d9ac62a5";
+export const archerPortrait=id=>"img/"+id+"-face.webp?v=8dc5eceb8d5c";
 function variant(id,name,ink,shade,accent,highlight){
   const rgb=[1,3,5].map(i=>parseInt(accent.slice(i,i+2),16)/255);
   return {id,name,accent,rim:rgb,face:archerPortrait(id),palette:[ink,shade,accent,highlight]};
