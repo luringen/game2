@@ -414,8 +414,10 @@ for(const [hero,profile] of Object.entries(profiles)){
         const foot=point(pose,index("LeftFoot"),anchors.LeftFoot);
         if(i<=9*fps){
           assert.ok(dist(foot,anchors.LeftFoot)<1e-5);
-          assert.ok(hands[1].p[0]>.46&&hands[0].p[0]<-.46);
-          assert.ok(Math.abs(hands[1].p[2]-hands[0].p[2])<.08);
+          // Relaxed guard, right palm forward, left hand by the hip.
+          assert.ok(hands[1].p[0]>.30&&hands[0].p[0]<-.30);
+          assert.ok(hands[0].p[1]<hands[1].p[1]-.14);
+          assert.ok(hands[0].p[2]>hands[1].p[2]+.16);
         }else assert.ok(dist(foot,anchors.LeftFoot)>.04);
       }
       f.x=2;tick(10*fps+1);
@@ -426,7 +428,17 @@ for(const [hero,profile] of Object.entries(profiles)){
       f.archonRest=26;f.firedAt=11;f.fireAngle=0;tick(11*fps+1);
       assert.equal(f.archonRest,0);
     }
-    for(const archonRest of [10,27,43]){
+    // Include the old Idle_03 window at 41–45 s and the following cycle.
+    // A wide, arms-out stretch must never show up between attacks.
+    for(let i=0;i<=60*30;i++){
+      const t=i/30;
+      const {pose,hands}=move({archonRest:t},t,0);
+      for(const [j,side] of ["Right","Left"].entries()){
+        const shoulder=point(pose,index(side+"Arm"),anchors[side+"Arm"]);
+        assert.ok(shoulder[2]-hands[j].p[2]>.25,side+" hand raised during idle at "+t);
+      }
+    }
+    for(const archonRest of [10,27,42.28]){
       const a=move({archonRest},1,0).pose.slice();
       assert.ok(dist(a,move({},1,0).pose)>1);
     }

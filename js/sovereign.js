@@ -1,5 +1,5 @@
 import {bootContacts} from "./ground-contact.js";
-import {bodyLayers,closeLoop,decode,matrix,multiply,rotate,sample,turn} from "./skin.js";
+import {bodyLayers,closeLoop,decode,matrix,multiply,plantIdle,rotate,sample,turn} from "./skin.js";
 
 // Client-side release cues. The server still owns shot creation and damage.
 // "r" in a shot event is Thunderpiercer (M2). Wrath is a timed beam.
@@ -84,13 +84,14 @@ export function sovereignRig(anchors,{parents,clips}){
   takes.Walking=closeLoop(takes.Walking);
   takes.Running=closeLoop(takes.Running);
   const sprint=closeLoop(takes.RunFast);
-  const rests=[takes.Idle_02,takes.Idle,takes.Idle_03];
+  // Idle_03 is an arms-out stretch on this rig. Use the relaxed guard
+  // from frame one, including previews and stationary practice targets.
+  const guard=plantIdle(closeLoop(takes.Idle_02),ids,parents);
+  const rests=[guard,takes.Idle];
   const limbs=["Right","Left"].map((side,i)=>{
     const sign=i?1:-1;
     const limb={sign,shoulder:ids[side+"Shoulder"],arm:ids[side+"Arm"],
       fore:ids[side+"ForeArm"],hand:ids[side+"Hand"],palm:sub(anchors[side+"HandMiddle1"],anchors[side+"Hand"])};
-    // The new rig binds with straight arms. Set the relaxed stance in chest space.
-    limb.rest=armTrack([[0,0,[.61,.045,-.80],[.43,-.36,-.84],[.16,-.28,-.94]]],limb,offsets)[0].rot;
     limb.strike=armTrack(strike,limb,offsets);
     limb.pierce=armTrack(pierce,limb,offsets);
     return limb;
@@ -116,18 +117,14 @@ export function sovereignRig(anchors,{parents,clips}){
     const gait=Math.max(clamp(f.gait||0),dash)*(1-brace);
     const run=Math.max(clamp(f.runWeight||0),dash);
     const {rot,root}=base,step=f.stormStep;
-    // Let the chest breathe over planted feet between authored idles.
-    for(const q of rot){q[0]=q[1]=q[2]=0;q[3]=1}
-    root[0]=bind[0][0];root[1]=bind[0][1];root[2]=.95+bind[0][2];
-    const breath=Math.sin(clock*2.35),sway=Math.sin(clock*1.67);
-    turn(rot[ids.Spine],.014*sway,.019*breath,.026*sway);
-    turn(rot[ids.Spine2],0,.017*breath,-.013*sway);
-    turn(rot[ids.Neck],-.01*sway,-.028*breath,-.009*sway);
-    for(const {sign,shoulder,arm,rest:stance} of limbs){
-      for(let j=1;j<4;j++)blend(rot[shoulder+j],stance[j],1);
-      turn(rot[shoulder],-.024*sign*breath,0,-.029*sign*breath);
-      turn(rot[arm],0,.033*Math.sin(clock*2.35-.42),.023*sign*breath);
+    // Hold the feet and hips in place until the first full-body idle.
+    sample(base,guard,clock*30/(guard.length-1),1);
+    multiply(rot[ids.Spine],rot[ids.Hips],rot[ids.Spine]);
+    for(const i of layers.lower){
+      const q=rot[i];
+      q[0]=q[1]=q[2]=0;q[3]=1;
     }
+    root[0]=bind[0][0];root[1]=bind[0][1];root[2]=.95+bind[0][2];
     const rest=(f.restFade?.at??f.archonRest??0)-9;
     if(rest>=0){
       const clip=rests[Math.floor(rest/16)%rests.length];
