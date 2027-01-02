@@ -392,6 +392,7 @@ const revisions={tempest:"adb197e61e3b",amora:"e67e8b60312d",moonclaw:"f845df8c7
 export function captainAsset(hero,file){
   const url=new URL("../img/"+file,import.meta.url);
   if(file==="monk.json")url.searchParams.set("v","d02b45349ae4");
+  else if(file==="entry/citadel/dreadbeard.webp")url.searchParams.set("v","unarmedenigma1");
   else if(revisions[hero])url.searchParams.set("v",revisions[hero]);
   return url;
 }
@@ -410,6 +411,7 @@ export async function makeCaptain(hero,game){
   ]);
   signal?.throwIfAborted();
   if(gear)data.parts.push(gear);
+  if(profile.shadow)data.parts=data.parts.filter(part=>part.name!=="shadowform-weapon");
   if(profile.fortune)data.parts.push({name:"amora-skirt",maps:{color:"amora-skirt.webp"}});
   const canvas=game.previewWorker?new OffscreenCanvas(512,512):document.createElement("canvas");
   canvas.width=canvas.height=512;
