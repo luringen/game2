@@ -105,10 +105,10 @@ export function monkEvent(g,f,m,sfx){
     }
     if(m.slot==="r"&&f.spirits?.seq!==m.seq)f.spirits={at,seq:m.seq,end:Infinity};
     const volume=proximity(g,f);
-    if(m.slot==="q"||m.swing===combat.fangCombo.hits-1){
+    // The automatic wave shares the melee animation and its sound.
+    if(m.slot==="a"&&(m.swing!=null||m.overlay))return;
+    if(m.slot==="q"){
       if(volume>.01)sfx.jadeSweep(volume);
-    }else if(m.swing!=null){
-      if(volume>.01)sfx.jadeSwing(m.swing,volume);
     }else if(f.isPlayer){
       sfx.brush(m.slot==="s"?.64:.23,230,m.slot==="e"?3400:1380,.085);
       if(m.slot==="r"||m.slot==="s")sfx.pulse(m.slot==="s"?523:330,.49,.068);
@@ -129,9 +129,14 @@ export function monkEvent(g,f,m,sfx){
         cast.at=at-cast.duration;
         cast.a=m.a;
       }
+      if(m.swing!=null){
+        const volume=proximity(g,f);
+        if(volume>.01)sfx.jadeStrike(m.swing,m.contacts.length>0,volume);
+      }
       if(!m.contacts.length)return;
       for(const [x,y] of m.contacts)(g.jadeHits??=[]).push({...m,x,y,at});
     }else (g.jadeHits??=[]).push({...m,at});
+    if(m.slot==="a"&&(m.swing!=null||f.monkCast?.swing!=null))return;
     if(f.isPlayer){
       sfx.brush(.12,2100,140,.074);sfx.pulse(78,.145,.096);
     }

@@ -2633,7 +2633,8 @@ export class Game {
       if(killer?.isPlayer){
         this.hitUntil=this.time+.16;
         this.finisher=msg.hp<=0;
-        if(killer.hero)sfx.confirmHit(dealt);
+        // PvP prefixes the attack slot with the hero key. Monk handles M1 on monkHit.
+        if(killer.hero&&msg.source!=="monkmonk_a"&&msg.source!=="monkjadePalm")sfx.confirmHit(dealt);
         if(killer.hero&&this.finisher){
           const text=msg.combo>1?msg.combo+" × TAKEDOWN":killer.hp<=killer.maxHp*.1?"LAST BREATH":"TAKEDOWN";
           const at=this.port?.phase==="islands"?victim:killer;

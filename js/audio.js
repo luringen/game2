@@ -940,13 +940,14 @@ export class Sfx {
     o.start(t);o.stop(t+duration);
   }
 
-  jadeSwing(i,volume){
-    const left=!(i%2),pitch=(left?1.14:.92)*(i%4<2?1:.94);
-    // Alternate a high, cutting pass and a heavier cross. Contact is a
-    // separate sound, so punching air never produces a false hit cue.
-    this.brush(.089,3500*pitch,310*pitch,.17*volume);
-    this.brush(.057,480,4900*pitch,.072*volume,.013);
-    this.thump(290*pitch,102,.067,.053*volume);
+  jadeStrike(swing,landed,volume){
+    // One attack transient per contact frame. A miss only displaces air.
+    const kick=swing===2, pitch=swing===0?1.1:.93;
+    this.brush(kick?.165:.085,kick?2400:3400*pitch,kick?235:430,
+      (landed?.17:.075)*volume);
+    if(!landed)return;
+    if(kick)this.thump(205,51,.18,.22*volume);
+    else this.thump(310*pitch,91*pitch,.105,.15*volume);
   }
 
   jadeSweep(volume){

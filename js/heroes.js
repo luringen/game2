@@ -754,7 +754,8 @@ export function heroEvent(g,m){
     else if(m.slot!=="undertow"&&!(f?.look.key==="king"&&["r","darkfall","e"].includes(m.slot)))
       g.spark(m.x,m.y,f?.look.key==="jet"?"#bbff58":color,5);
     if(m.n&&f?.isPlayer){
-      sfx.confirmHit(m.n,m.heavy||m.crit);
+      // Monk's primary has its own monkHit cue, shared across all contacts.
+      if(m.slot!=="monk_a"&&m.slot!=="jadePalm")sfx.confirmHit(m.n,m.heavy||m.crit);
       if(!g.port||m.target==null)hitNumber(g,m);
       g.hitUntil=g.time+.13;g.finisher=!!m.lethal;
     }
