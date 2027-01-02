@@ -77,8 +77,8 @@ void main(){
   float plasma=exp(-a*a*12.);
   float vapor=exp(-w*w*3.)*(.76+.24*noise);
   float flicker=.84+.16*sin(seed*4.+time*7.+x*3.);
-  vec3 ion=vec3(.004,.87,.52)*vapor*.58+vec3(.04,1.41,.94)*plasma+vec3(.93,1.59,1.36)*hot;
-  vec3 mist=vec3(.006,.72,.44)*vapor;
+  vec3 ion=vec3(.34,.08,1.)*vapor*.58+vec3(.16,.92,1.61)*plasma+vec3(1.17,1.66,1.56)*hot;
+  vec3 mist=vec3(.34,.12,.87)*vapor;
   float k=envelope*flicker*(1.-smoothstep(.75,1.,w));
   float gain=style.z;
   pixel=vec4(mix(ion,mist,haze)*k*gain,min(.85,k*gain*mix(plasma*.43,vapor*.18,haze)));

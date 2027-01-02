@@ -83,11 +83,11 @@ export function sovereignRig(anchors,{parents,clips}){
   const base=buffer(),layer=buffer(),pose=new Float32Array(16*count);
   const takes=Object.fromEntries(Object.entries(clips).map(([k,v])=>[k,decode(v,count)]));
   takes.Walking=closeLoop(takes.Walking);
-  takes.Running=closeLoop(takes.Running);
-  const sprint=closeLoop(takes.RunFast);
-  // Idle starts with relaxed arms before the long look over the shoulder.
-  // Reserve the complete turn for uninterrupted rests. Keep the raised
-  // guard (Idle_02) and the arms-out stretch (Idle_03) out of the cycle.
+  const running=closeLoop(takes.run_fast_7),flight=closeLoop(takes.Running);
+  // Align the planted left foot with the same support window in both
+  // clips. Switching Stormflight on or off must not restart the cycle.
+  const runOffset=11/26-.37,flightOffset=7/19-.37;
+  // The retargeted relaxed idle keeps the hands low before the long turn.
   const guard=plantIdle(closeLoop(takes.Idle),ids,parents);
   const limbs=["Right","Left"].map((side,i)=>{
     const sign=i?1:-1;
@@ -118,10 +118,15 @@ export function sovereignRig(anchors,{parents,clips}){
     const gait=Math.max(clamp(f.gait||0),dash)*(1-brace);
     const run=Math.max(clamp(f.runWeight||0),dash);
     const {rot,root}=base,step=f.stormStep;
-    // Hold the feet and hips in place until the first full-body idle.
-    // Ease through the breathing and weight shift at the start of Idle.
-    const idleFrame=26.5*(1-Math.cos(clock*1.23));
+    // Only the centred weight shift while ready. The full look-around
+    // starts after nine uninterrupted seconds at rest.
+    const idleFrame=26-3.25*Math.cos(clock*1.25);
     sample(base,guard,idleFrame/(guard.length-1),1,false);
+    // The donor is already looking over his shoulder in these frames.
+    // Keep his gaze near the aim direction until the full rest takes over.
+    blend(rot[ids.Neck],neutral,.86);
+    blend(rot[ids.Head],neutral,.86);
+    turn(rot[ids.Neck],-.12,-.24,0);
     multiply(rot[ids.Spine],rot[ids.Hips],rot[ids.Spine]);
     for(const i of layers.lower){
       const q=rot[i];
@@ -139,17 +144,13 @@ export function sovereignRig(anchors,{parents,clips}){
       }
     }
     sample(base,takes.Walking,phase,gait);
-    sample(base,takes.Running,phase,gait*run);
-    // Left toe support is at key 3/14 in RunFast and 8/19 in Running.
-    // The new take is in place and has its own centred root.
+    sample(base,running,phase+runOffset,gait*run);
     const sprintWeight=rush*run*(1-dash);
-    const sprintPhase=3/14-8/19;
-    sample(base,sprint,phase+sprintPhase,gait*sprintWeight);
-    root[1]-=.02*gait*(1-sprintWeight);
+    sample(base,flight,phase+flightOffset,gait*sprintWeight);
     if(f.reverseStep){
       sample(layer,takes.Walking,1.08-phase,1);
-      sample(layer,takes.Running,.82-phase,run);
-      sample(layer,sprint,.82-phase+sprintPhase,sprintWeight);
+      sample(layer,running,.74-phase+runOffset,run);
+      sample(layer,flight,.74-phase+flightOffset,sprintWeight);
       for(let i=ids.LeftUpLeg;i<=ids.RightToe_End;i++)blend(rot[i],layer.rot[i],gait*f.reverseStep);
     }
     const yaw=(f.legYaw||0)*gait;
@@ -200,7 +201,9 @@ export function sovereignRig(anchors,{parents,clips}){
     const wind=windowed(heavy,.039,.045,.089);
     const lean=.045*(f.drive||0)+.16*thrust-.28*wind;
     const drive=(f.walkX||0)*c+(f.walkY||0)*s;
-    const pitch=(.125*drive-.065)*run*gait*(1-force)*(1-sprintWeight);
+    // Fast 7 already leans forward. Keep the extra pitch for acceleration
+    // and dashes without doubling the bend on a steady run.
+    const pitch=(.125*drive-.155)*run*gait*(1-force)*(1-sprintWeight);
     turn(rot[ids.Spine],torque*.46,lean*.57+.45*dash+pitch,bank);
     turn(rot[ids.Spine2],torque*.54,lean*.43-.075*dash,0);
     turn(rot[ids.Neck],-torque*.68,-lean*.56-.18*dash-.7*pitch,-bank*.5);

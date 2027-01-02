@@ -366,9 +366,31 @@ for(const [hero,profile] of Object.entries(profiles)){
     }
     assert.equal(parts[0].floatWeights,true);
     assert.deepEqual(Object.keys(skeleton.clips).sort(),[
-      "Charged_Ground_Slam","Charged_Spell_Cast","Dead","Idle","Idle_02","Idle_03","RunFast","Running","Walking","mage_soell_cast_3"
+      "Charged_Ground_Slam","Charged_Spell_Cast","Dead","Idle","Running","Walking","mage_soell_cast_3","run_fast_7"
     ]);
-    assert.equal(Buffer.from(skeleton.clips.RunFast,"base64").length,15*(12+8*joints));
+    // The normal stride follows run_fast_7, with no second displacement
+    // from the original three-metre GLB root track.
+    {
+      const run=closeLoop(decode(skeleton.clips.run_fast_7,joints));
+      assert.equal(run.length,27);
+      const bind=Object.values(anchors);
+      const offsets=bind.map((v,i)=>i?v.map((x,j)=>x-bind[skeleton.parents[i]][j]):v);
+      const frame=()=>({rot:bind.map(()=>[0,0,0,1]),pos:[],root:[0,0,0]});
+      const local=frame(),world=frame();
+      for(let i=0;i<26;i++){
+        assert.ok(Math.hypot(run[i].root[0],run[i].root[1])<.2);
+        sampleClip(local,run,i/26,1);
+        worldPose(local,skeleton.parents,offsets,world);
+        const stride=(i/26+.37-11/26)*2*Math.PI;
+        const {pose}=move({gait:1,runWeight:1,stride},0,0);
+        const hip=point(pose,0,anchors.Hips);
+        for(const name of ["LeftFoot","RightFoot"]){
+          const foot=point(pose,index(name),anchors[name]);
+          const offset=world.pos[index(name)/16].map((x,j)=>x-world.pos[0][j]);
+          assert.ok(dist(foot.map((x,j)=>x-hip[j]),offset)<1e-5);
+        }
+      }
+    }
     // Stormflight is an upper/lower body clip driven by the existing stride.
     // It may charge in place, but the feet must wait for actual travel.
     {

@@ -18,7 +18,7 @@ import {inlayShader,makeInlay} from "./inlay.js";
 import {makeSkinFX} from "./skin-fx.js";
 import {capePose,capeSurface,plume} from "./netherwing.js";
 import {ascended} from "./ascended.js";
-import {stormCurrent} from "./tempest-current.js?v=stormrig1";
+import {stormCurrent} from "./tempest-current.js?v=e0234e38d449";
 import {tempestForm} from "./tempest-forms.js";
 import {lunarMaterial,makeLunar} from "./eclipse-monk.js";
 import {tempestMaterial} from "./tempest-material.js";
@@ -388,7 +388,7 @@ function castShadow(c,canvas,size,lounge,lift,field,deck){
 }
 // A new UV layout needs a new cache key for the whole set, including
 // the menu portrait. test_captains checks the revision against the files.
-const revisions={tempest:"adb197e61e3b",amora:"e67e8b60312d",moonclaw:"f845df8c78f6",shadowform:"2650a357e143",shadowgem:"9a05d9ac62a5",siren:"cefd1e62d58e"};
+const revisions={tempest:"e0234e38d449",amora:"e67e8b60312d",moonclaw:"f845df8c78f6",shadowform:"2650a357e143",shadowgem:"9a05d9ac62a5",siren:"cefd1e62d58e"};
 export function captainAsset(hero,file){
   const url=new URL("../img/"+file,import.meta.url);
   if(file==="monk.json")url.searchParams.set("v","d02b45349ae4");

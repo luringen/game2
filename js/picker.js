@@ -36,7 +36,7 @@ const outfit=(key,id)=>skinsByHero[key]?.find(item=>item.id===id);
 const profiles={
   ...Object.fromEntries(Object.entries(legends).map(([key,l])=>[key,{...l,
     ready:legendModels[key].ready,face:key,scale:6.95,ground:26,angle:1.52} ])),
-  jarl:{ready:()=>tempestReady(),face:"tempest",accent:"#40eabb",rim:"#56defc",scale:6.67,ground:30,angle:1.08},
+  jarl:{ready:()=>tempestReady(),face:"tempest",accent:"#b781ff",rim:"#9487ff",scale:6.67,ground:30,angle:1.42},
   rift:{ready:()=>riftReady(),face:"moonclaw",accent:"#59caff",rim:"#5db9ff",scale:4.94,ground:32,angle:.70},
   wick:{ready:()=>wickReady(),face:"wick",portrait:"juggernaut",accent:"#00d9a2",rim:"#45ffad",scale:5.85,ground:30,angle:.99},
   ember:{ready:()=>emberReady(),face:"ember",accent:"#f07932",rim:"#f2b688",scale:7.94,ground:28,angle:1.4},
@@ -397,7 +397,7 @@ export function createShowcase(picker,lobby,calm,guide){
     const {face,ground}=profiles[f.look.key],scale=previewScale();
     try{
       if(!worker){
-        worker=new Worker(new URL("./crew-worker.js?v=2650a357e143",import.meta.url),{type:"module"});
+        worker=new Worker(new URL("./crew-worker.js?v=e0234e38d449",import.meta.url),{type:"module"});
         const owner=worker;
         worker.onerror=()=>{if(worker===owner)fallback()};
         worker.onmessage=({data})=>{
