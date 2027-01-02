@@ -31,13 +31,7 @@ for(const [hero,profile] of Object.entries(profiles)){
   }
   const joints=Object.keys(anchors).length;
   assert.equal(parts.length,hero==="tempest"||profile.colossus||profile.moonclaw||profile.monk||profile.rogue||profile.casting||profile.fortune||profile.rifle?1:2);
-  const surfaces=parts.slice();
-  if(profile.monk){
-    const sword=JSON.parse(readFileSync(captainAsset(hero,"tyrant-fang.json")));
-    assert.equal(sword.name,"tyrant-fang");
-    surfaces.push(sword);
-  }
-  for(const part of surfaces){
+  for(const part of parts){
     const vertices=Buffer.from(part.vertices,"base64"),indices=Buffer.from(part.indices,"base64");
     const stride=part.floatWeights?36:24;
     assert.equal(vertices.length%stride,0);
@@ -47,10 +41,7 @@ for(const [hero,profile] of Object.entries(profiles)){
         assert.ok(Math.abs(weights.reduce((a,b)=>a+b)-1)<1e-5);
       }else assert.equal(vertices[i+18]+vertices[i+19]+vertices[i+20]+vertices[i+21],255);
       for(let j=0;j<4;j++)assert.ok(vertices[i+14+j]<joints+parts.length-1);
-      if(part.name==="tyrant-fang"){
-        assert.equal(vertices[i+14],Object.keys(anchors).indexOf("Spine1"));
-        assert.equal(vertices[i+18],255);
-      }else if(part.name.endsWith("-weapon")){
+      if(part.name.endsWith("-weapon")){
         assert.equal(vertices[i+14],joints);
         assert.equal(vertices[i+18],255);
       }
@@ -785,8 +776,7 @@ for(const [hero,profile] of Object.entries(profiles)){
             const q=eclipse.tip.monk[index];
             assert.ok(Math.hypot(p.x-q.x,p.y-q.y,p.depth-q.depth)<1e-8);
           }
-          const {x,y,depth}=eclipse.tip.blade;
-          assert.ok(Number.isFinite(x+y+depth));
+          assert.equal(eclipse.tip.blade,undefined);
         }
       }
     }

@@ -401,7 +401,7 @@ export async function makeCaptain(hero,game){
   const asset=file=>captainAsset(hero,file);
   const signal=game.signal;
   const loadPart=async name=>(await fetch(asset(name+".json"),{signal})).json();
-  const accessory=profile.monk?"tyrant-fang":profile.dualBlades?"emberfang":null;
+  const accessory=profile.dualBlades?"emberfang":null;
   const [data,gear,crescent]=await Promise.all([
     loadPart(profile.asset??hero),accessory?loadPart(accessory):null,
     // The supplied axe is integral to the body. Only the projectile needs
@@ -497,7 +497,7 @@ export async function makeCaptain(hero,game){
     if(part.floatWeights)attr(5,4,gl.FLOAT,false,20);
     else attr(5,4,gl.UNSIGNED_BYTE,true,18);
     return {vao,textures,count:index.length/(part.index32?4:2),indexType:part.index32?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,
-      blade:part.name==="tyrant-fang",instances:part.instances,weapon:part.name.endsWith("-weapon")};
+      instances:part.instances,weapon:part.name.endsWith("-weapon")};
   }
   const parts=await Promise.all(data.parts.map(preparePart));
   bitmaps.clear();
@@ -638,7 +638,7 @@ export async function makeCaptain(hero,game){
         if(p.weapon&&(f.unarmed||(profile.water||profile.shadow)&&f.fallen||profile.pistol&&!motion.armed))continue;
         if(p.skirt)p.skirt(f,motion,game.calm?0:t,a);
         if(cloak)gl.uniform4f(cloak,nether?p.weapon?2:1:0,fold,f.stride||0,flare);
-        if(moon)moon.bind(lunar,p.blade,f.monkSpirit);
+        if(moon)moon.bind(lunar,f.monkSpirit);
         if(enchanted)inlay.bind(p.weapon);
         paint(p,t,f);
       }
