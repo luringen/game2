@@ -3,12 +3,11 @@ import {cabin} from "./cabin.js";
 import {matchDeck} from "./lobby-plan.js";
 
 // Keep light, surface animation and dust on the same transform as the
-// active chart tables. Z stores the uniform scale of the 272-unit model.
+// active chart table. Z stores the uniform scale of the 272-unit model.
 const tableData=([x,y,w,h])=>
   "vec3("+[x+w/2,y+h/2,w/272].map(v=>v.toFixed(3)).join(",")+")";
 export const chartAnchors=`
 #define loungeChart (duelDeck?${tableData(matchDeck.tables[0])}:${tableData(cabin.tables[0])})
-#define rangeChart (duelDeck?vec3(0.):${tableData(cabin.tables[1])})
 #define rearShift (duelDeck?${matchDeck.rearShift.toFixed(1)}:0.)
 `;
 const rug=([x,y,w,h])=>"vec4("+[x+w/2,y+h/2,w/2,h/2].map(n=>n.toFixed(1)).join(",")+")";
@@ -90,8 +89,8 @@ vec3 accents(Surface m,vec3 eye){
     }else light+=pool(m,eye,vec3(2300.,390.+rearShift,111.),335.,hue_teal*(gain_portal*14.*tidePulse(1.)));
     light+=pool(m,eye,vec3(1510.,599.,183.),383.,emerald()*1.12);
   }
-  vec3 chart=pos.x<2600.?loungeChart:rangeChart;
-  if(chart.z>0.)light+=pool(m,eye,vec3(chart.xy,0.)+vec3(0.,4.,103.)*chart.z,245.*chart.z,
+  vec3 chart=loungeChart;
+  if(pos.x<2600.)light+=pool(m,eye,vec3(chart.xy,0.)+vec3(0.,4.,103.)*chart.z,245.*chart.z,
               hue_teal*(gain_table*(refit?2.2:4.6)*tidePulse(5.)));
   if(pos.x>4410.){
     light+=pool(m,eye,vec3(4820.,765.,121.),399.,hue_teal*gain_kraken*(pos.z<15.?22.:4.)*tidePulse(3.));

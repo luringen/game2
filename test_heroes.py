@@ -165,13 +165,14 @@ class BelowDeck(TestCase):
         async def run():
             # The old doors and furniture positions must not leave ghost walls.
             for x,y in [(1490,600),(2150,600),(1820,639),(1158,858),(2610,790),(1665,1280),
-                        (3260,1280),(3260,735),(3560,735),(3550,1280),(3410,965)]:
+                        (3260,1280),(3260,735),(3308,735),(3410,735),(3512,735),
+                        (3560,735),(3550,1280),(3410,965)]:
                 self.assertFalse(sim.blocked(x,y,20),(x,y))
                 p["last_state"]=0
                 await server.on_state(room,p,dict(x=x,y=y))
                 self.assertEqual(server.position(p),(x,y))
             for x,y in [(1490,893),(2150,893),(1820,648),(1820,848),(2852,395),(2852,1163),
-                        (3410,735),(3930,302),(2610,612),(3740,1280),(2050,1280)]:
+                        (3930,302),(2610,612),(3740,1280),(2050,1280)]:
                 self.assertTrue(sim.blocked(x,y,20),(x,y))
                 self.assertFalse(sim.valid_gate(x,y))
                 p["last_state"]=0

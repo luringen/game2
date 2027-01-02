@@ -99,7 +99,7 @@ void main(){
 
 // A single batch of soft quads. Lantern filaments use the actual mesh
 // lights. Small motes use stable seeds and fade out before recycling.
-const count=258;
+const count=238;
 const particles=vertex+chartAnchors+`
 uniform vec4 lights[128];
 flat out int lamp;
@@ -137,10 +137,10 @@ void main(){
         power*=.83;
       }
       power*=gain_portal;
-    }else if(i<74||i>=238){
-      vec3 chart=i<74?loungeChart:rangeChart;
+    }else if(i<74){
+      vec3 chart=loungeChart;
       p=chart.xy+chart.z*((22.+40.*w)*spin*vec2(1.,.86)-vec2(0.,47.+age*64.));
-      power*=chart.z>0.?gain_table:0.;
+      power*=gain_table;
     }else if(i<98){
       p=vec2(1279.+(w-.5)*140.,289.+rearShift-age*164.)+spin*9.;
       hue=vec3(1.,.38,.064);
@@ -163,7 +163,7 @@ void main(){
       power=.94+.2*opening;
     }
     size=max(2.4*pixel,3.8+3.1*h);
-    if(i>=208&&i<238)size*=1.24;
+    if(i>=208)size*=1.24;
     flux=vec4(hue,gain_motes*power*fade*fade);
   }
   project(p+st*size);

@@ -8,7 +8,7 @@ const sockets=deckScreens.flatMap(({yaw,feet})=>feet.map(({x,y,turn})=>({
 })));
 const split=i=>((sockets[i].x+sockets[i+1].x)/2).toFixed(2);
 // Soft feet and fabric contact at deck height, independent of the oblique
-// height map. Select just one sofa and one table per room.
+// height map. Only the aft room has a chart table.
 export const upholstery=`
 float falloffBox(vec2 p,vec4 footprint,float radius,float spread){
   vec2 q=abs(p-footprint.xy)-footprint.zw+radius;
@@ -29,10 +29,14 @@ float furnitureShade(vec2 p){
   if(p.x<1300.||p.x>3700.)return 1.;
   bool aft=p.x<2600.;
   vec4 sofa=aft?(p.x<1820.?${seat(cabin.sofas[0])}:${seat(cabin.sofas[1])}):(p.y<800.?${seat(cabin.sofas[2])}:${seat(cabin.sofas[3])});
-  vec4 table=aft?${rect(cabin.tables[0])}:${rect(cabin.tables[1])};
-  float ambient=falloffBox(p,sofa,17.,22.)+falloffBox(p,table,25.,20.);
+  float ambient=falloffBox(p,sofa,17.,22.);
   vec2 offsetPos=p-vec2(16.,13.);
-  float shadow=falloffBox(offsetPos,sofa,15.,32.)+falloffBox(offsetPos,table,24.,27.);
+  float shadow=falloffBox(offsetPos,sofa,15.,32.);
+  if(aft){
+    vec4 table=${rect(cabin.tables[0])};
+    ambient+=falloffBox(p,table,25.,20.);
+    shadow+=falloffBox(offsetPos,table,24.,27.);
+  }
   float shade=(1.-.56*ambient)*(1.-.43*shadow);
   if(aft&&p.y<480.){
     shade*=1.-.65*falloffBox(p,vec4(2300.,325.,121.,46.),18.,18.);

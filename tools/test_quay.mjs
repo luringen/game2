@@ -73,6 +73,10 @@ for(const [kind,x,y,width,height] of [
       assert(blocks.some(b=>b.x===x&&b.y===top&&b.w===w&&b.y+b.h===y+h));
     }
     assert(!blocks.some(b=>1158>=b.x&&1158<=b.x+b.w&&858>=b.y&&858<=b.y+b.h));
+    // Keep both the centre and edges of the practice rug clear for a player.
+    for(let x=3308;x<=3512;x+=12){
+      assert(!blocks.some(b=>x>=b.x-20&&x<=b.x+b.w+20&&735>=b.y-20&&735<=b.y+b.h+20));
+    }
     const bases=blocks.filter(b=>b.base).map(b=>b.base);
     const blocked=(x,y)=>bases.some(b=>Math.hypot(x-b.x,y-b.y)<b.r+20);
     assert(blocked(4820,505)&&blocked(4910,502));
