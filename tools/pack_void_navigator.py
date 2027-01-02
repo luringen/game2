@@ -79,7 +79,7 @@ def lantern(source, module, joint):
 def pack(source, staff, module, out=captain.OUT):
     rig = captain.Rig(source)
     skeleton = captain.animations(rig)
-    required = {"Walking", "Running", "Dead", "Charged_Ground_Slam", "Charged_Spell_Cast",
+    required = {"Walking", "Run_03", "Dead", "Charged_Ground_Slam", "Charged_Spell_Cast",
                 "mage_soell_cast", "mage_soell_cast_3", "mage_soell_cast_6"}
     if not required.issubset(skeleton["clips"]) or len(rig.names) != 38:
         raise ValueError("Expected the Arcane Paladin and its casting clips")

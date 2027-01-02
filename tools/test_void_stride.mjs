@@ -2,11 +2,29 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {rigFor,profiles} from "../js/captain-motion.js";
 import {animateCrew} from "../js/lighting.js";
+import {closeLoop,decode,rotate,sample,worldPose} from "../js/skin.js";
 const {anchors,skeleton,parts}=JSON.parse(readFileSync(new URL("../img/shadowform.json",import.meta.url)));
 const move=rigFor(anchors,profiles.shadowform,skeleton);
 const index=Object.fromEntries(Object.keys(anchors).map((name,i)=>[name,16*i]));
 function position(pose,k,p){
  return p.map((_,j)=>pose[k+j]*p[0]+pose[k+4+j]*p[1]+pose[k+8+j]*p[2]+pose[k+12+j]);
+}
+
+// Without a ground solver, the run should reproduce the supplied Run_03
+// leg rotations at every key, shifted into the locomotion contact clock.
+const run=closeLoop(decode(skeleton.clips.Run_03,skeleton.parents.length));
+assert.equal(run.length,25);
+const frame=()=>({rot:skeleton.parents.map(()=>[0,0,0,1]),pos:[],root:[0,0,0]});
+const local=frame(),world=frame();
+for(let k=0;k<24;k++){
+  sample(local,run,k/24,1);
+  worldPose(local,skeleton.parents,skeleton.offsets,world);
+  const stride=2*Math.PI*(.397+(k-15.5)/24);
+  const {pose}=move({hero:{},gait:1,runWeight:1,stride},k/30,0);
+  for(const name of ["LeftLeg","RightLeg"]){
+    const j=index[name],forward=rotate(world.rot[j/16],[0,1,0]);
+    assert.ok(forward.every((v,i)=>Math.abs(pose[j+4+i]-v)<1e-5),"Run_03 shin at frame "+k);
+  }
 }
 
 // Compare the projected ball of each boot in consecutive support frames.
@@ -90,11 +108,17 @@ for(let i=0;i<weapon.length;i+=24){
 }
 assert.ok(top-bottom[2]>1.8&&top-bottom[2]<1.95,"staff close to captain height");
 const staff=16*Object.keys(anchors).length;
-for(let i=0;i<180;i++){
+const resting=move({hero:{}},0,0).pose.slice();
+const handAtRest=position(resting,index.LeftHand,anchors.LeftHand);
+let reach=0;
+for(let i=0;i<360;i++){
   const {pose}=move({hero:{}},i/60,0);
   const [x,y,z]=position(pose,staff,bottom);
   assert.ok(Math.hypot(x+.555,y+.21,z+.947)<.009,"staff planted by the right boot");
+  const hand=position(pose,index.LeftHand,anchors.LeftHand);
+  reach=Math.max(reach,Math.hypot(...hand.map((v,j)=>v-handAtRest[j])));
 }
+assert.ok(reach>.035&&reach<.15,"free hand moves gently in the resting guard");
 for(const field of ["firedAt","vortexAt","undertowAt","shadeAt"]){
   const f={[field]:0,hero:{}};
   for(let i=0;i<108;i++){
