@@ -97,6 +97,10 @@ void main(){
     else if(emerald)light=vec3(light.g*.42,light.b,light.b*.77+light.g*.33);
     else if(nether)light=vec3(light.g*.55,light.b,light.r*.82+light.g*.45);
   }
+  if(water()&&colored()){
+    float white=min(light.r,min(light.g,light.b));
+    light=white+jewel*(max(light.g,light.b)-white);
+  }
   float clocked=step(fract(angle/tau+.25),fill);
   vec3 edgeColor=mix(colored()?jewel*1.9:water()?vec3(.11,1.56,1.34):emerald?vec3(.08,1.93,1.61):nether?vec3(.21,1.93,.77):vec3(1.31,.45,1.93),vec3(2.4,.36,.19),bounds.z);
   light+=edgeColor*(edge*(.75+.48*clocked)+.18*pulse((r-1.)*14.))*(1.-smoothstep(0.,.44,u));

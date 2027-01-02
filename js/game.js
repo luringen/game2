@@ -1,3 +1,4 @@
+import {legendary} from "./legendary.js";
 import {bowLight} from "./sovereign-colors.js";
 import {isVoyage} from "./challenges.js";
 import {syncLoading,loadingFrame} from "./voyage-loading.js";
@@ -1039,7 +1040,7 @@ export class Game {
         life: 0.22,
         max: 0.22,
         s: 3 + Math.random() * 3,
-        color: i % 2 ? "#fffaf0" : f.skin==="suncoil"?"#ffb637":bowLight(f.skin)??f.look.accent,
+        color: i % 2 ? "#fffaf0" : f.skin==="suncoil"?"#ffb637":legendary(f.skin)?.accent??bowLight(f.skin)??f.look.accent,
         kind: "spark",
         rot: Math.random() * 6,
       });
@@ -3569,7 +3570,7 @@ export class Game {
     this.result = msg.result || null;
     if(this.result?.rows){
       for(const row of this.result.rows){
-        if(row.look==="rift"||row.look==="rogue"||row.look==="shadowgem")row.skin=this.fighters.find(f=>f.id===row.id)?.skin;
+        row.skin=this.fighters.find(f=>f.id===row.id)?.skin;
       }
     }
     this.waiting = msg.waiting || 0;

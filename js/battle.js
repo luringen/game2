@@ -1,3 +1,4 @@
+import {legendary} from "./legendary.js";
 import {bowLight} from "./sovereign-colors.js";
 import {potionArt} from "./potion.js";
 import {sparkle} from "./treasure.js";
@@ -149,8 +150,8 @@ function tidalWall(c,x,y,r,a,mask,count,t,left,friendly){
   }
   c.restore();
 }
-function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t,elapsed,calm){
-  if(slot==="cinderfall")return cinderSeal(c,x,y,r,Math.min(1,Math.max(0,1-left+elapsed)),t);
+function zone(c,[owner,slot,x,y,r,left,a,mask,count],me,t,elapsed,calm,p){
+  if(slot==="cinderfall")return cinderSeal(c,x,y,r,Math.min(1,Math.max(0,1-left+elapsed)),t,p);
   if(slot==="thunder"){
     const charge=Math.max(0,Math.min(1,1-left+elapsed));
     const color=owner===me?"#61ecff":"#ff795e";
@@ -241,7 +242,7 @@ function positionShot([id,owner,key,slot,x,y,a,r,speed],g){
       }
     }
   }
-  return {x,y,id,owner,key,slot,a,r,speed,special,color:source?.skin==="suncoil"?"#ffb637":bowLight(source?.skin)??color,source,muzzle};
+  return {x,y,id,owner,key,slot,a,r,speed,special,color:source?.skin==="suncoil"?"#ffb637":legendary(source?.skin)?.accent??bowLight(source?.skin)??color,source,muzzle};
 }
 
 export function prepareBattle(g,view){
@@ -254,7 +255,7 @@ export function prepareBattle(g,view){
     const age=g.time-m.start,delay=m.delay??0;
     if(age<0||age>delay+.24||m.actor?.respawn||g.port?.locked||!onDeck(view,m.x,m.y,260))continue;
     const power=age<delay?.13+.32*age/delay:.72*(1-(age-delay)/.24)**2;
-    g.matter.lights.push({x:m.x,y:m.y,color:m.look==="siren"?"#38edd9":bowLight(m.actor?.skin)??"#b464ff",
+    g.matter.lights.push({x:m.x,y:m.y,color:m.look==="siren"?legendary(m.actor?.skin)?.accent??"#38edd9":bowLight(m.actor?.skin)??"#b464ff",
       power,radius:m.slot==="r"?183:112,weapon:"element",vx:Math.cos(m.a),vy:Math.sin(m.a)});
   }
   prepareVeil(g,view,positionShot);
@@ -268,7 +269,7 @@ export function visibleShots(g){
     if(!s||s.slot==="e"&&s.key==="wick")continue;
     const bolt=s.key==="jarl"&&s.slot==="r";
     lights.push({x:s.x,y:s.y,vx:Math.cos(s.a),vy:Math.sin(s.a),
-      color:bolt?"#62caff":s.slot==="buck"?"#1ff795":s.color,
+      color:bolt?"#62caff":s.slot==="buck"?legendary(s.source?.skin)?.accent??"#1ff795":s.color,
       weapon:bolt?"element":s.slot==="r"?"sniper":s.slot});
   }
   return lights;
@@ -278,6 +279,7 @@ function shot(c,data,g,t){
   const s=positionShot(data,g);
   if(!s)return;
   const {x,y,id,owner,key,slot,a,r,speed,special,color,source,muzzle}=s;
+  const p=legendary(source?.skin)?.palette;
   if(g.port?.phase==="islands"&&g.detail&&!g.calm)shotGlow(c,s);
   if(abyssHero(key))return abyssBolt(c,s,t,g.calm,g.detail);
   if(elementArt[key])return elementArt[key].shot(c,s,t,g.calm);
@@ -302,7 +304,7 @@ function shot(c,data,g,t){
     const tail=Math.min(slot==="a"?48:74,Math.hypot(x-source.x,y-source.y)*.72);
     c.save();c.translate(x,y);c.rotate(a);
     c.globalCompositeOperation="lighter";c.lineWidth=1.25;
-    c.strokeStyle=key==="ember"?"#ff912a":key==="wick"?"#21f496":color;
+    c.strokeStyle=p?p[2]:key==="ember"?"#ff912a":key==="wick"?"#21f496":color;
     for(const d of [-1,1]){
       const wave=Math.sin(t*21+id+d*.86);
       c.globalAlpha=.48;
@@ -349,29 +351,29 @@ function shot(c,data,g,t){
     c.save();c.translate(x,y);c.rotate(a);
     const heavy=slot==="r";
     c.scale(heavy?2.5:1,heavy?2.5:1);
-    glow(c,0,0,30,"#ff4500cc");
+    glow(c,0,0,30,(p?p[2]+"cc":"#ff4500cc"));
     for(let i=0;i<3;i++){
       const radius=10-i*3,tail=37-i*10+4*Math.sin(32*t+id+i);
-      c.fillStyle=["#e83108","#ff920e","#fffab3"][i];
+      c.fillStyle=[(p?p[1]:"#e83108"),(p?p[2]:"#ff920e"),(p?p[3]:"#fffab3")][i];
       c.beginPath();c.arc(0,0,radius,-Math.PI/2,Math.PI/2);
       c.quadraticCurveTo(-14,radius,-tail,Math.sin(t*25+i)*4);
       c.quadraticCurveTo(-12,-radius,0,-radius);c.fill();
     }
     for(const dir of [-1,1]){
       const u=(t*4+.17*id+dir*.21+1)%1;
-      c.fillStyle="#ffbf48";c.fillRect(-u*41,dir*(7+u*5),4-3*u,2);
+      c.fillStyle=(p?p[2]:"#ffbf48");c.fillRect(-u*41,dir*(7+u*5),4-3*u,2);
     }
     c.restore();return;
   }
   if(slot==="buck"){
-    line(c,"#00e67caa",6,x-19*Math.cos(a),y-19*Math.sin(a),x,y);
-    line(c,"#a9ffd8",3,x-8*Math.cos(a),y-8*Math.sin(a),x,y);
+    line(c,(p?p[2]+"aa":"#00e67caa"),6,x-19*Math.cos(a),y-19*Math.sin(a),x,y);
+    line(c,(p?p[3]:"#a9ffd8"),3,x-8*Math.cos(a),y-8*Math.sin(a),x,y);
     return;
   }
   if(muzzle)line(c,color+"94",2,muzzle.x,muzzle.y,x,y);
   if(key==="wick"&&slot==="e"&&source){
     source.chainSeen=g.time;
-    return soulChain(c,source.glaive?.at===g.time?source.glaive:source,x,y,t);
+    return soulChain(c,source.glaive?.at===g.time?source.glaive:source,x,y,t,false,p);
   }
   if(key==="jarl"&&(slot==="a"||slot==="r")){
     const origin=source?.launches?.find(m=>m.id===id)?.origin||source;
@@ -385,13 +387,13 @@ function shot(c,data,g,t){
   if(key==="wick"){
     const heavy=slot==="r",size=heavy?1.32:.89;
     c.scale(size,size);
-    glow(c,0,0,24,"#02fa85aa");
-    line(c,"#00d572ac",8,-31,0,2,0);
-    line(c,"#42ffaf",2,-26,0,8,0);
+    glow(c,0,0,24,(p?p[2]+"aa":"#02fa85aa"));
+    line(c,(p?p[1]+"ac":"#00d572ac"),8,-31,0,2,0);
+    line(c,(p?p[2]:"#42ffaf"),2,-26,0,8,0);
     c.beginPath();c.moveTo(-15,-9);c.quadraticCurveTo(6,-7,11,0);
     c.quadraticCurveTo(6,7,-15,9);c.quadraticCurveTo(4,0,-15,-9);
-    c.fillStyle="#e6fff1";c.fill();
-    c.strokeStyle="#19ff8a";c.lineWidth=1.6;c.stroke();
+    c.fillStyle=(p?p[3]:"#e6fff1");c.fill();
+    c.strokeStyle=(p?p[2]:"#19ff8a");c.lineWidth=1.6;c.stroke();
     c.restore();return;
   }
   if(missile(c,slot,color,t,r)){c.restore();return}
@@ -468,7 +470,8 @@ export function weaponArt(c,g){
     }
     if(f.look.key!=="wick")continue;
     const tip=f.glaive?.at===g.time?f.glaive:null;
-    if(f.grapple)soulChain(c,tip||f,f.grapple.x,f.grapple.y,t);
+    const p=legendary(f.skin)?.palette;
+    if(f.grapple)soulChain(c,tip||f,f.grapple.x,f.grapple.y,t,false,p);
     if(!tip)continue;
     for(const launch of f.launches||[]){
       const age=g.time-launch.at;
@@ -480,17 +483,17 @@ export function weaponArt(c,g){
       c.save();c.translate(tip.x,tip.y);c.rotate(launch.a);c.scale(size,size);
       c.globalCompositeOperation="lighter";
       c.globalAlpha*=flash*(g.calm?.35:.85);
-      glow(c,0,0,47,"#00ef7ecc");
-      c.fillStyle="#bcffd7";c.beginPath();
+      glow(c,0,0,47,(p?p[2]+"cc":"#00ef7ecc"));
+      c.fillStyle=(p?p[3]:"#bcffd7");c.beginPath();
       c.moveTo(-10,0);c.lineTo(-2,-4);c.lineTo(1,-13);c.lineTo(4,-3);
       c.lineTo(24,0);c.lineTo(4,3);c.lineTo(1,13);c.lineTo(-2,4);c.fill();
       if(!g.calm){
         const radius=7+u*34;
-        c.strokeStyle="#1aff97";c.lineWidth=2;
+        c.strokeStyle=(p?p[2]:"#1aff97");c.lineWidth=2;
         c.beginPath();c.ellipse(6,0,radius*.35,radius,0,0,tau);c.stroke();
         for(let i=0;i<7;i++){
           const a=(i-3)*(q?.19:.115),d=(16+u*52)*(i%2?.59:1);
-          line(c,"#6effbb",1.7,d*Math.cos(a),d*Math.sin(a),(d+8)*Math.cos(a),(d+8)*Math.sin(a));
+          line(c,(p?p[3]:"#6effbb"),1.7,d*Math.cos(a),d*Math.sin(a),(d+8)*Math.cos(a),(d+8)*Math.sin(a));
         }
       }
       c.restore();
@@ -500,7 +503,7 @@ export function weaponArt(c,g){
     const f=g.fighters.find(q=>q.id===caster);
     if(!f)continue;
     f.chainSeen=g.time;
-    soulChain(c,f.glaive?.at===g.time?f.glaive:f,x,y,t,true);
+    soulChain(c,f.glaive?.at===g.time?f.glaive:f,x,y,t,true,legendary(f.skin)?.palette);
   }
   const scatter=g.elements&&drawEffects(c,g.elements.volleys,g);
   for(const s of g.battle?.shots||[])if(s[2]==="wick"&&!(scatter&&s[3]==="buck"))shot(c,s,g,t);
@@ -611,6 +614,7 @@ export function battleArt(c,g,view,plates=null){
   for(const f of g.fighters){
     if(f.look.key==="rift"&&!g.calm&&!f.respawn)ghostWake(c,f,g.time);
     const blaze=f.look.key==="ember";
+    const p=blaze&&legendary(f.skin)?.palette;
     if(f.look.key!=="ember"&&f.look.key!=="jet"&&!f.embers?.length)continue;
     const trail=f.embers??=[];
     while(trail.length&&g.time-trail[0].born>.67)trail.shift();
@@ -627,17 +631,17 @@ export function battleArt(c,g,view,plates=null){
         continue;
       }
       if(blaze){
-        glow(c,x,y,27*size,"#ff4800af");
+        glow(c,x,y,27*size,(p?p[2]+"af":"#ff4800af"));
         const sway=Math.sin(t*16+born*30)*6;
         for(let i=0;i<3;i++){
           const w=(13-i*4)*size,h=(30-7*i+sway)*size;
-          c.fillStyle=["#ef3209","#ff9205","#fff48a"][i];
+          c.fillStyle=[(p?p[1]:"#ef3209"),(p?p[2]:"#ff9205"),(p?p[3]:"#fff48a")][i];
           c.beginPath();c.moveTo(x-w,y);
           c.quadraticCurveTo(x-w*.7,y-h*.52,x+sway,y-h);
           c.bezierCurveTo(x+w*.4,y-h*.35,x+w*2,y+5,x,y+3);
           c.fill();
         }
-        c.fillStyle="#ffd859";c.fillRect(x+12*Math.sin(born*80),y-44*(1-size),2,3);
+        c.fillStyle=p?p[3]:"#ffd859";c.fillRect(x+12*Math.sin(born*80),y-44*(1-size),2,3);
         continue;
       }
       if(previous&&Math.hypot(previous.x-x,previous.y-y)<50){
@@ -750,7 +754,7 @@ export function battleArt(c,g,view,plates=null){
   const fields=drawEffects(c,g.elements.fields,g);
   for(const z of b.zones){
     if(z[1]==="twister"){
-      if(!fields&&onDeck(view,z[2],z[3],270))flameFunnel(c,z[2],z[3],z[4],twisterLifetime-z[5],g.calm);
+      if(!fields&&onDeck(view,z[2],z[3],270))flameFunnel(c,z[2],z[3],z[4],twisterLifetime-z[5],g.calm,legendary(g.fighters.find(f=>f.id===z[0])?.skin)?.palette);
       continue;
     }
     if(z[1]==="blackVortex"||z[1]==="darkfall")continue;
@@ -765,14 +769,15 @@ export function battleArt(c,g,view,plates=null){
       if(view&&(Math.abs(z[2]-view.camX)>view.halfW+z[4]+50||Math.abs(z[3]-view.camY)>view.halfH+z[6]+145))continue;
       const owner=g.fighters.find(f=>f.id===z[0]);
       const enemy=g.place!=="hub"&&z[0]!==g.netId&&!(owner?.team&&owner.team===g.player?.team);
-      soulPrison(c,z,enemy,Math.min(.1,Math.max(0,g.time-(g.battleAt??g.time))),t,g.calm);
+      soulPrison(c,z,enemy,Math.min(.1,Math.max(0,g.time-(g.battleAt??g.time))),t,g.calm,legendary(owner?.skin)?.palette);
       continue;
     }
     if(z[1]==="undertow"||z[1].startsWith("rift_"))continue;
-    if(z[1]!=="sigil"){zone(c,z,g.netId,t,Math.min(.1,Math.max(0,g.time-(g.battleAt??g.time))),g.calm);continue}
+    if(z[1]!=="sigil"){zone(c,z,g.netId,t,Math.min(.1,Math.max(0,g.time-(g.battleAt??g.time))),g.calm,
+      z[1]==="cinderfall"?legendary(g.fighters.find(f=>f.id===z[0])?.skin)?.palette:null);continue}
     const [id,,x,y,,left,key,a,delay]=z;
     const age=Math.max(0,g.time-(g.battleAt??g.time));
-    sigil(c,key,x,y,a,id===g.netId?kits[key].color:"#ff826c",Math.min(1,1-(left-age)/delay));
+    sigil(c,key,x,y,a,id===g.netId?legendary(g.player?.skin)?.accent??kits[key].color:"#ff826c",Math.min(1,1-(left-age)/delay));
   }
   drawShadows(c,g);
   if(!drawEffects(c,g.matter.waves,g))fallbackUndertow(c,g.matter.waves);
@@ -788,9 +793,9 @@ export function battleArt(c,g,view,plates=null){
       continue;
     }
     if(!fields&&m.kind==="thunder"&&onDeck(view,m.x,m.y,560))thunderHit(c,m,age,g.calm);
-    else if(!fields&&m.kind==="cinderfall"&&onDeck(view,m.x,m.y,250))cinderHit(c,m,age,g.calm);
+    else if(!fields&&m.kind==="cinderfall"&&onDeck(view,m.x,m.y,250))cinderHit(c,m,age,g.calm,legendary(g.fighters.find(f=>f.id===m.id)?.skin)?.palette);
     else if(m.kind==="riftHit")fissure(c,m,age,g.calm);
-    else if(m.kind==="chainBreak")brokenChain(c,m.x,m.y,age);
+    else if(m.kind==="chainBreak")brokenChain(c,m.x,m.y,age,legendary(g.fighters.find(f=>f.id===m.id)?.skin)?.palette);
   }
   // Run the long discharge under bodies and nameplates. Only the two
   // short hand-to-focus connections need the post-character pass.
@@ -800,7 +805,7 @@ export function battleArt(c,g,view,plates=null){
       const age=g.time-f.breath.start;
       if(age>=breathDuration)f.breath=null;
       else if(!view||(Math.abs(f.breath.x-view.camX)<view.halfW+360&&Math.abs(f.breath.y-view.camY)<view.halfH+360)){
-        dragonBreath(c,f.breath,age,g.calm);
+        dragonBreath(c,f.breath,age,g.calm,legendary(f.skin)?.palette);
       }
     }
     if(!f.hero?.wrath||f.respawn||!onDeck(view,f.x,f.y,f.hero.beamLength+90))continue;

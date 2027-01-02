@@ -1,3 +1,4 @@
+import {legendary} from "./legendary.js";
 import {bowLight} from "./sovereign-colors.js";
 import {legends} from "./legends.js";
 import {combat} from "./combat-rules.js";
@@ -33,7 +34,7 @@ function combatLight(c,g,t,q,visible){
     if(f.respawn>0)continue;
     const x=f.x,y=f.y;
     if(f.monster)pool(c,x,y,265,blood,.43+.09*Math.sin(t*5));
-    if(f.wall||f.dodgeT||f.active||f.grapple)pool(c,x,y,104,f.gold?fire:f.look?.key==="wick"?"#1ff795":ice,.28);
+    if(f.wall||f.dodgeT||f.active||f.grapple)pool(c,x,y,104,f.gold?fire:legendary(f.skin)?.accent??(f.look?.key==="wick"?"#1ff795":ice),.28);
     if(f.hitFlash)pool(c,x,y,95,blood,.35);
     if(f.recoil>0){
       const a=f.angle,kind=f.spell==="r"?"sniper":f.slots?.[f.slot]?.kind;
@@ -44,7 +45,7 @@ function combatLight(c,g,t,q,visible){
         if(muzzle)pool(c,muzzle.x,muzzle.y,82,"#939dc9",f.recoil*.036);
         continue;
       }
-      const light=bowLight(f.skin)??(king?"#30f2de":f.look?.key==="wick"?"#1ff795":f.look?.key==="jet"&&f.spell!=="e"?(kind==="arc"?"#51ffde":"#a6ff38"):tone[kind]||fire);
+      const light=legendary(f.skin)?.accent??bowLight(f.skin)??(king?"#30f2de":f.look?.key==="wick"?"#1ff795":f.look?.key==="jet"&&f.spell!=="e"?(kind==="arc"?"#51ffde":"#a6ff38"):tone[kind]||fire);
       pool(c,muzzle?.x??x+Math.cos(a)*53,muzzle?.y??y+Math.sin(a)*53,kind==="sniper"?165:102,light,g.calm?.1:f.recoil*.09);
     }
   }

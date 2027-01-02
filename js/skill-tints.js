@@ -1,11 +1,11 @@
-// The menu and in-game HUD share the same atlas. Only the king row and
-// Shadowgem sheets use CPU pixel operations. Do this before the first click.
-export function paintTint(canvas,image,kingRow,hue){
-  const king=kingRow>=0;
-  const w=canvas.width=hue?480:image.width;
-  const h=canvas.height=hue?320:king?image.height/6:image.height;
+// Only cache the selected atlas row for five-column heroes. Shadowgem
+// uses a separate 3x2 sheet; keep its preview sizing unchanged.
+export function paintTint(canvas,image,row,hue,strip=false){
+  const king=row>=0&&!hue;
+  const w=canvas.width=strip?800:hue?480:image.width;
+  const h=canvas.height=strip?160:hue?320:king?image.height/6:image.height;
   const pen=canvas.getContext("2d",{willReadFrequently:true});
-  if(king)pen.drawImage(image,0,kingRow*h,w,h,0,0,w,h);
+  if(row>=0)pen.drawImage(image,0,row*image.height/6,image.width,image.height/6,0,0,w,h);
   else pen.drawImage(image,0,0,w,h);
   const data=pen.getImageData(0,0,w,h),pixels=data.data;
   for(let i=0;i<pixels.length;i+=4){

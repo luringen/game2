@@ -1,3 +1,4 @@
+import {legendary} from "./legendary.js";
 import {beginLegend} from "./legend-effects.js";
 import {grip} from "./undertow.js";
 import {campaign} from "./campaign-rules.js";
@@ -450,7 +451,7 @@ export function heroEvent(g,m){
   }
   const dark=f?.look.key==="king"&&(m.kind==="void"||m.kind==="darkfall"||m.slot==="r");
   const beard=(m.look??f?.look.key)==="king";
-  const color=beard&&m.slot==="a"?"#187d78":beard&&m.slot==="r"&&!["darkfall","void"].includes(m.kind)?"#24efdb":dark?"#6e66ac":k?.color||"#ffb274";
+  const color=beard&&m.slot==="a"?"#187d78":beard&&m.slot==="r"&&!["darkfall","void"].includes(m.kind)?"#24efdb":dark?"#6e66ac":legendary(f?.skin)?.accent??k?.color??"#ffb274";
   if(m.kind==="trainingKill"){
     const look=crew[m.look];
     const victim={...g.trainingActors?.get(m.target),id:m.target,look,name:look.name,x:m.x,y:m.y,angle:m.a};

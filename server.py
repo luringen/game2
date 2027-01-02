@@ -1421,6 +1421,9 @@ def hub_spawn(room):
 
 
 HERO_SKINS = {
+    "wick": ("obsidian_inferno", "void_emperor", "frost_tyrant"),
+    "ember": ("inferna_void_emperor", "jade_dragon", "celestial_wrath"),
+    "siren": ("abyssal_tide", "pearl_empress", "jade_current"),
     "rift": ("eclipse_fang", "celestial_bronze"),
     "rogue": ("suncoil",),
     "shadowgem": ("netherwing", "emerald_sovereign", "crimson_sovereign", "lime_sovereign",

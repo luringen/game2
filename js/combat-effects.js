@@ -1,3 +1,4 @@
+import {legendary} from "./legendary.js";
 import {combat} from "./combat-rules.js";
 
 const clamp=n=>Math.min(1,Math.max(0,n));
@@ -44,23 +45,23 @@ export function spectralPistols(c,f,time,calm){
 // Flame follows the authoritative steering and clipped length, including
 // the charge guide. Use the same additive pass on low and high detail.
 export function infernoBeam(c,f,time,age,calm){
-  const length=f.hero.beamLength;
+  const length=f.hero.beamLength,p=legendary(f.skin)?.palette;
   if(!length)return;
   c.save();c.translate(f.x,f.y-42);c.rotate(f.hero.beamAim);
   const t=calm?0:time;
   c.globalCompositeOperation="lighter";
   if(age<0){
-    c.strokeStyle="#ff8731aa";c.lineWidth=2;c.setLineDash([12,9]);
+    c.strokeStyle=(p?p[2]+"aa":"#ff8731aa");c.lineWidth=2;c.setLineDash([12,9]);
     c.beginPath();c.moveTo(0,0);c.lineTo(length,0);c.stroke();
-    glow(c,22,0,18+50*clamp(1+age/.4),"#ff621baa");
+    glow(c,22,0,18+50*clamp(1+age/.4),(p?p[2]+"aa":"#ff621baa"));
     c.restore();return;
   }
   const fire=c.createLinearGradient(0,-47,0,47);
-  for(const [k,col] of [[0,"#ef190000"],[.28,"#f5360055"],[.46,"#ff8000cb"],[.5,"#ffd773"],[.54,"#ff8000cb"],[.72,"#f5360055"],[1,"#ef190000"]])fire.addColorStop(k,col);
+  for(const [k,col] of [[0,(p?p[1]+"00":"#ef190000")],[.28,(p?p[1]+"55":"#f5360055")],[.46,(p?p[2]+"cb":"#ff8000cb")],[.5,(p?p[3]:"#ffd773")],[.54,(p?p[2]+"cb":"#ff8000cb")],[.72,(p?p[1]+"55":"#f5360055")],[1,(p?p[1]+"00":"#ef190000")]])fire.addColorStop(k,col);
   c.fillStyle=fire;c.fillRect(0,-47,length,94);
   c.lineCap="round";
   for(let j=0;j<7;j++){
-    c.strokeStyle=j<2?"#fff1aa99":j<4?"#ff8b1288":"#ff280078";
+    c.strokeStyle=j<2?(p?p[3]+"99":"#fff1aa99"):j<4?(p?p[2]+"88":"#ff8b1288"):(p?p[1]+"78":"#ff280078");
     c.lineWidth=3+j;c.beginPath();c.moveTo(0,0);
     for(let d=0;d<length+16;d+=16){
       const x=Math.min(length,d),u=x*.026-t*24+j*2;
@@ -70,8 +71,8 @@ export function infernoBeam(c,f,time,age,calm){
   }
   for(let i=0;i<42;i++){
     const u=(i*.618+t*1.75)%1,x=u*length,y=Math.sin(i*21+u*5)*(14+38*u);
-    c.fillStyle=i%2?"#ff9335":"#ffdc76";c.fillRect(x,y,3+6*u,2);
+    c.fillStyle=i%2?(p?p[2]:"#ff9335"):(p?p[3]:"#ffdc76");c.fillRect(x,y,3+6*u,2);
   }
-  glow(c,16,0,50,"#ff641c");glow(c,length,0,62,"#ff5522");
+  glow(c,16,0,50,(p?p[2]:"#ff641c"));glow(c,length,0,62,(p?p[2]:"#ff5522"));
   c.restore();
 }

@@ -1,3 +1,4 @@
+import {legendary,noDye,magicShader} from "./legendary.js";
 import {linkAsync} from "./captain-pass.js";
 import {noiseTile} from "./ascended.js";
 
@@ -14,7 +15,7 @@ vec3 kindle(vec3 lit,vec3 base,vec3 N,float rim){
     float d2=dot(toFire,toFire);
     float diffuse=max(0.,dot(N,toFire)*inversesqrt(d2+.0001));
     float pool=(1.-smoothstep(.012,.205,d2))*(.15+.85*diffuse);
-    bounce+=pool*(.77+.34*grips[i].w)*vec3(.39,.115,.019)*(.38+base);
+    bounce+=pool*(.77+.34*grips[i].w)*enchantedLight(vec3(.39,.115,.019))*(.38+base);
   }
   float cover=smoothstep(.15,.83,handWeight)*(1.-smoothstep(.215,.284,rest.z));
   if(cover<=0.)return lit+bounce;
@@ -34,7 +35,13 @@ vec3 kindle(vec3 lit,vec3 base,vec3 N,float rim){
   magma+=vec3(.68,.27,.012)*seam*seam*slope;
   magma+=vec3(1.37,1.11,.31+.45*tips)*tips;
   vec3 scale=lit*mix(vec3(.71,.61,.62),vec3(.91,.83,.72),slope);
-  scale+=vec3(.16,.035,.005)*rim+heat*magma;
+  if(dye.w>0.){
+    float trim=smoothstep(.15,.55,base.g);
+    scale=mix(vec3(.046,.044,.078),dye.w==1.?vec3(.62,.54,.75):vec3(.96,.65,.25),trim*.77);
+    scale*=.65+.35*base.r;
+    magma+=vec3(1.,.32,.04)*(.16+.48*wave)*slope;
+  }
+  scale+=enchantedLight(vec3(.16,.035,.005)*rim+heat*magma);
   return mix(lit+bounce,scale,cover);
 }`;
 
@@ -127,6 +134,7 @@ void main(){
 
 const fragment=`#version 300 es
 precision highp float;
+${magicShader}
 uniform float time,gain;
 uniform sampler2D eddies;
 in vec2 uv;
@@ -141,13 +149,13 @@ void main(){
     float lines=exp(-19.*abs(abs(x)-.74))+.81*exp(-20.*lace);
     float knot=exp(-6.*(abs(abs(x)-.34)+folds));
     float heat=k*(.15*(1.-x*x)+lines+1.5*knot);
-    result=vec4(vec3(1.38,.35,.035)*heat,heat*.31);
+    result=vec4(enchantedLight(vec3(1.38,.35,.035))*heat,heat*.31);
     return;
   }
   if(style.x>1.5&&style.x<2.5){
     vec2 p=vec2(x,u*2.-1.);
     float spark=exp(-dot(p,p)*2.8)*k*1.44;
-    result=vec4(vec3(1.83,.73,.11)*spark,spark*.39);
+    result=vec4(enchantedLight(vec3(1.83,.73,.11))*spark,spark*.39);
     return;
   }
   vec2 p=vec2(1.51*x+seed*3.72,4.35*u-time*(4.8+.46*sin(seed)));
@@ -160,7 +168,7 @@ void main(){
     float silk=exp(-3.9*warp*warp)*(.56+.86*n.y);
     float core=exp(-14.*abs(warp-.15))+.38*exp(-21.*abs(warp+.31+.25*n.y));
     vec3 rgb=vec3(.93,.083,.002)*silk+vec3(1.57,.57,.035)*core*(1.+n.x);
-    result=vec4(rgb, .24*silk)*k*feather;
+    result=vec4(enchantedLight(rgb), .24*silk)*k*feather;
     return;
   }
   float d=abs(x+n.x*(.47+.38*u));
@@ -174,7 +182,7 @@ void main(){
   }
   vec3 fire=vec3(.34,.028,.001)+body*vec3(.95,.205,.005)+heart*vec3(1.54,1.10,.19);
   float energy=k*soft*(.47+.75*body);
-  result=vec4(fire*energy,energy*.39);
+  result=vec4(enchantedLight(fire)*energy,energy*.39);
 }`;
 
 // Extract the same transform as the vertex shader, including torso twists,
@@ -234,6 +242,7 @@ export async function fireGauntlets(gl,bodyReady,anchors){
   const names=Object.keys(anchors);
   const [grips,history,time,gain,wind,layer]=["grips[0]","history[0]","time","gain","wind","layer"].map(k=>gl.getUniformLocation(program,k));
   const contact=gl.getUniformLocation(body,"grips[0]");
+  const dye=gl.getUniformLocation(program,"dye");
   const vortex=gl.getUniformLocation(program,"ascend");
   gl.useProgram(body);
   gl.uniform4fv(gl.getUniformLocation(body,"gloveBones"),
@@ -266,6 +275,7 @@ export async function fireGauntlets(gl,bodyReady,anchors){
       ascend=Math.max(0,Math.min(1,(7-motion.inferno)*8,motion.inferno*4))*strength;
       gl.uniform4fv(contact,hands);
       gl.useProgram(program);
+      gl.uniform4fv(dye,legendary(f.skin)?.dye??noDye);
       gl.uniform1f(vortex,ascend);
       gl.uniform4fv(grips,hands);
       if(streak)gl.uniform4fv(history,track.path);

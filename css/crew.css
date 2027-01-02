@@ -98,6 +98,17 @@
     width:55em;justify-content:center;flex-wrap:wrap;font-size:.95em;top:15%
   }
 }
+#picker:is([data-active="wick"],[data-active="ember"],[data-active="siren"]) #fang-skins button[data-outfit] {
+  width:18em;
+}
+#picker:is([data-active="wick"],[data-active="ember"],[data-active="siren"]) #fang-skins button[data-outfit] span {
+  font-size:1.32em;
+}
+@media(max-aspect-ratio:1/1){
+  #picker:is([data-active="wick"],[data-active="ember"],[data-active="siren"]) #fang-skins:not([hidden]){
+    width:39em;justify-content:center;flex-wrap:wrap;font-size:.86em;top:15%;
+  }
+}
 #fang-skins button::before {
   content:"";position:absolute;inset:1px;z-index:-1;clip-path:var(--cut);
   background:linear-gradient(115deg,var(--tone),#0b1824 48%,#040c16);

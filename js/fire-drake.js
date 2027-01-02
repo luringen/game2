@@ -1,3 +1,4 @@
+import {noDye} from "./legendary.js";
 import {linkAsync} from "./captain-pass.js";
 
 // Local axes: muzzle forward, chin down, near cheek towards the camera.
@@ -127,7 +128,7 @@ void main(){
     c+=vec3(.82,.61,.32)*reflection;
     c*=.64+.36*smoothstep(.02,.36,normal.z);
   }
-  result=vec4(c*.25*alpha,alpha);
+  result=vec4(enchantedLight(c)*.25*alpha,alpha);
 }`);
   const data=drakeMesh();
   const vao=gl.createVertexArray();gl.bindVertexArray(vao);
@@ -136,9 +137,10 @@ void main(){
     gl.enableVertexAttribArray(j);gl.vertexAttribPointer(j,j===3?1:3,gl.FLOAT,false,40,j*12);
   }
   const loc=n=>gl.getUniformLocation(program,n);
-  const frame=loc("frame"),anim=loc("anim"),params=loc("params");
-  return ({age,sign},box,calm)=>{
+  const dye=loc("dye"),frame=loc("frame"),anim=loc("anim"),params=loc("params");
+  return ({age,sign,look},box,calm)=>{
     gl.useProgram(program);gl.bindVertexArray(vao);
+    gl.uniform4fv(dye,look?.dye??noDye);
     gl.uniform4f(frame,box.x,box.y,box.width,box.height);
     gl.uniform4f(anim,age,calm?0:age,0,0);gl.uniform4f(params,0,sign,0,0);
     gl.depthMask(true);

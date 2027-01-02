@@ -20,6 +20,7 @@ uniform float inkWidth;
 uniform int bloom;
 #ifdef EMBER
 uniform vec4 coals[2];
+uniform vec3 handTint;
 uniform float crop;
 #endif
 uniform vec2 shadowBlur;
@@ -67,11 +68,12 @@ void main(){
     for(int i=0;i<16;i++){
       float a=float(i)*2.399963;
       vec3 tap=texture(albedo,v+vec2(cos(a),sin(a))*crop*(.0028+.00083*float(i))).rgb;
-      hot+=min(2.,max(0.,tap.r-.83)*smoothstep(.11,.46,tap.g));
+      if(handTint.b>0.)hot+=min(2.,max(0.,max(tap.g,tap.b)-.83));
+      else hot+=min(2.,max(0.,tap.r-.83)*smoothstep(.11,.46,tap.g));
     }
     hot*=.032*nearHeat;
     float penumbra=.19*nearHeat*exp(-48.*dot(d,d))*(1.-pixel.a);
-    pixel.rgb+=vec3(.79,.194,.019)*(hot+penumbra);
+    pixel.rgb+=(handTint.b>0.?handTint*.68:vec3(.79,.194,.019))*(hot+penumbra);
     pixel.a=min(1.,pixel.a+.17*(hot+penumbra));
     vec3 excess=max(pixel.rgb-.78,0.);
     pixel.rgb=min(pixel.rgb,vec3(.78))+.22*(1.-exp(-4.54*excess));
@@ -214,6 +216,7 @@ export function portraitPass(gl,size,program,resolve,bloom=0,fire=false){
   const illuminate=bindActorLights(gl,resolve);
   const ink=gl.getUniformLocation(resolve,"inkWidth");
   const blur=gl.getUniformLocation(resolve,"shadowBlur");
+  const tint=fire&&gl.getUniformLocation(resolve,"handTint");
   const coals=fire&&gl.getUniformLocation(resolve,"coals[0]");
   const crop=fire&&gl.getUniformLocation(resolve,"crop");
   let magnification;
@@ -254,12 +257,13 @@ export function portraitPass(gl,size,program,resolve,bloom=0,fire=false){
       gl.viewport(edge,edge,span,span);gl.enable(gl.DEPTH_TEST);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     },
-    finish(speed=0,angle=0,centres,quality=0,span=320,field=null,glow=bloom){
+    finish(speed=0,angle=0,centres,quality=0,span=320,field=null,glow=bloom,dye){
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.disable(gl.DEPTH_TEST);
       gl.useProgram(resolve);gl.bindVertexArray(null);
       gl.uniform1i(enchantment,glow);
       if(fire){
+        gl.uniform3f(tint,dye?.[0]??0,dye?.[1]??0,dye?.[2]??0);
         gl.uniform4fv(coals,centres);
         gl.uniform1f(crop,magnification);
       }

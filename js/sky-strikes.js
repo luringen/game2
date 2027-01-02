@@ -100,7 +100,9 @@ export const strikeFragment=`
       shade+=.32*floorMask*(1.-lava)*fade;
       light=energy*(fire(lava*.66+.1*front+pool)*floorMask*.72+hot*(.46*border+.29*front));
     }
-    light+=edge*mark*(age<0.?.93:fade*.48);
+    vec3 contour=edge*mark*(age<0.?.93:fade*.48);
+    if(dye.w>0.&&params.z>.5)warning=contour*(age<0.?1.:fade);
+    else light+=contour;
     if(age>=0.){
       float heat=flip(burst,.5+pos*.4,sqrt(sat(age/.59)),4.);
       light+=tone*(heat*1.05+bell(d*3.)*1.04+wave*.43)*fade*floorMask;

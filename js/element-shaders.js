@@ -1,3 +1,4 @@
+import {magicShader,noDye} from "./legendary.js";
 import {linkAsync} from "./captain-pass.js";
 import {gridMesh,tile} from "./vfx-pass.js";
 import {strikeVertex,strikeFragment} from "./sky-strikes.js";
@@ -9,6 +10,7 @@ import {makeDrake} from "./fire-drake.js";
 const header=`#version 300 es
 precision highp float;
 precision highp int;
+${magicShader}
 uniform vec4 frame,anim,params;
 uniform int part,spell;
 const int THUNDER=0,CINDER=1,SHATTER=2,SPLASH=3,WRATH=4,PIERCE=5,SOUL=6,BREATH=7;
@@ -76,21 +78,22 @@ vec3 fire(float x){
 }
 void main(){
   float u=st.x,v=st.y*2.-1.,i=meta.x,t=anim.y,age=anim.x,r=params.x,seed=anim.z;
-  vec3 light=vec3(0.);
+  vec3 light=vec3(0.),warning=vec3(0.);
   float shade=0.;
 `;
 
 const spells=["thunder","cinderfall","boltHit","soulHit","wrath","piercer","scatter","breath","twister","inferno","geyser","breaker"];
 async function material(gl,vs,fs){
   const program=await linkAsync(gl,header+vertex+vs+"\nlocal=p;gl_Position=project(p);}",
-    header+fragment+fs+"\nresult=vec4(light*.25*mix(.63,1.,anim.w),shade);}");
+    header+fragment+fs+"\nresult=vec4((enchantedLight(light)+warning)*.25*mix(.63,1.,anim.w),shade);}");
   gl.useProgram(program);
   const loc=n=>gl.getUniformLocation(program,n);
   for(const [unit,name] of ["plasma","burst","flames"].entries())gl.uniform1i(loc(name),unit);
-  const uniforms=Object.fromEntries(["frame","anim","params","part","spell","souls","reach"].map(n=>[n,loc(n)]));
+  const uniforms=Object.fromEntries(["frame","anim","params","part","spell","souls","reach","dye"].map(n=>[n,loc(n)]));
   return {
     use(fx,box,calm){
       gl.useProgram(program);
+      gl.uniform4fv(uniforms.dye,fx.look?.dye??noDye);
       gl.uniform4f(uniforms.frame,box.x,box.y,box.width,box.height);
       gl.uniform4f(uniforms.anim,fx.age,calm?0:fx.age,fx.seed,calm?0:1);
       gl.uniform4f(uniforms.params,fx.r||fx.n||0,fx.sign||1,fx.enemy?1:0,fx.half||0);

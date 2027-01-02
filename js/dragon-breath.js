@@ -61,7 +61,7 @@ function shimmer(c,x,y,age){
 
 // Blend adjacent atlas frames on a reusable surface so a longer burn stays smooth.
 let flame;
-function flameFrame(u){
+function flameFrame(u,p){
   if(!flame){
     const patch=document.createElement("canvas");
     patch.width=352;patch.height=576;
@@ -75,60 +75,64 @@ function flameFrame(u){
     flame.globalAlpha=i?mix:1-mix;
     flame.drawImage(sheet,352*(n%4),576*Math.floor(n/4),352,576,0,0,352,576);
   }
+  if(p){
+    flame.globalCompositeOperation="source-atop";
+    flame.globalAlpha=.89;flame.fillStyle=p[2];flame.fillRect(0,0,352,576);
+  }
   return flame.canvas;
 }
 
 // The outside ring is fixed to the damage radius. A second ring burns
 // inward until the delayed eruption, using the same atlas as Dragon's Breath.
-export function cinderSeal(c,x,y,r,u,t){
+export function cinderSeal(c,x,y,r,u,t,p){
   c.save();c.translate(x,y);
   const a=t*.45;
-  c.fillStyle="#58150c57";c.strokeStyle="#ff7c37";c.lineWidth=2.5;
+  c.fillStyle=(p?p[0]+"57":"#58150c57");c.strokeStyle=(p?p[2]:"#ff7c37");c.lineWidth=2.5;
   c.beginPath();c.arc(0,0,r,0,tau);c.fill();c.stroke();
-  halo(c,0,0,r,"#ff6600"+(40+Math.floor(u*130)).toString(16));
-  c.strokeStyle="#ffd471";c.lineWidth=2;
+  halo(c,0,0,r,(p?p[2]:"#ff6600")+(40+Math.floor(u*130)).toString(16));
+  c.strokeStyle=(p?p[3]:"#ffd471");c.lineWidth=2;
   c.beginPath();c.arc(0,0,r*(1-u),0,tau);c.stroke();
   c.rotate(a);
   for(let i=0;i<12;i++){
     c.rotate(tau/12);const h=i%3?11:25;
     c.beginPath();c.moveTo(r-3,-5);c.lineTo(r-h,0);c.lineTo(r-3,5);
-    c.strokeStyle=i%3?"#ff8b38":"#ffefa6";c.stroke();
-    c.fillStyle="#ffd568";c.fillRect((.15+.6*((t+i*.38)%1))*r,4,2.5,2.5);
+    c.strokeStyle=i%3?(p?p[2]:"#ff8b38"):(p?p[3]:"#ffefa6");c.stroke();
+    c.fillStyle=(p?p[3]:"#ffd568");c.fillRect((.15+.6*((t+i*.38)%1))*r,4,2.5,2.5);
   }
   c.restore();
 }
-export function cinderHit(c,{x,y,r},age,calm){
+export function cinderHit(c,{x,y,r},age,calm,p){
   const u=Math.min(1,age/.59);
   c.save();c.translate(x,y);c.globalAlpha*=(1-u)*(calm?.65:1);
   c.globalCompositeOperation="lighter";
-  halo(c,0,0,r*1.35,"#ff5900de");
-  c.beginPath();c.arc(0,0,r*(1-(1-u)**5),0,tau);c.strokeStyle="#ffaf43";c.lineWidth=10*(1-u);c.stroke();
+  halo(c,0,0,r*1.35,(p?p[2]+"de":"#ff5900de"));
+  c.beginPath();c.arc(0,0,r*(1-(1-u)**5),0,tau);c.strokeStyle=(p?p[3]:"#ffaf43");c.lineWidth=10*(1-u);c.stroke();
   if(sheet.naturalWidth){
-    const frame=flameFrame(.18+.82*u);
+    const frame=flameFrame(.18+.82*u,p);
     c.save();c.rotate(-Math.PI*.5);
     c.drawImage(frame,-9,-r,158+72*u,2*r);
     c.scale(1,-1);c.drawImage(frame,-6,-r*.48,189+87*u,r*.96);c.restore();
   }
   for(let i=0;i<24;i++){
     const a=i*2.4,d=r*(.45+.55*Math.sin(i)**2)*Math.sqrt(u);
-    c.fillStyle=i%2?"#fff0af":"#ff640b";
+    c.fillStyle=i%2?(p?p[3]:"#fff0af"):(p?p[2]:"#ff640b");
     c.fillRect(d*Math.cos(a),d*Math.sin(a)-42*u,3,7*(1-u));
   }
   c.restore();
 }
 
 // Preserve the damage tell while WebGL loads or its context is unavailable.
-export function flameFunnel(c,x,y,r,age,calm){
+export function flameFunnel(c,x,y,r,age,calm,p){
   if(age<0||age>=twisterLifetime)return;
   c.save();
   c.translate(x,y);
   c.globalAlpha*=Math.min(1,age*9,(twisterLifetime-age)/1.2);
-  halo(c,0,0,r,"#ff781cac");
-  c.strokeStyle="#ff943b";c.lineWidth=2;
+  halo(c,0,0,r,(p?p[2]+"ac":"#ff781cac"));
+  c.strokeStyle=(p?p[2]:"#ff943b");c.lineWidth=2;
   c.beginPath();c.arc(0,0,r,0,tau);c.stroke();
   if(sheet.naturalWidth){
     const t=calm?0:age;
-    const sprite=flameFrame(.5+.32*Math.sin(t*7.7));
+    const sprite=flameFrame(.5+.32*Math.sin(t*7.7),p);
     c.globalCompositeOperation="lighter";
     for(let i=0;i<5;i++){
       const a=i*2.4+t*6;
@@ -141,7 +145,7 @@ export function flameFunnel(c,x,y,r,age,calm){
   c.restore();
 }
 
-export function dragonBreath(c,m,age,calm){
+export function dragonBreath(c,m,age,calm,p){
   const u=age/breathDuration;
   if(u<0||u>=1)return;
   const cos=Math.cos(m.a),sin=Math.sin(m.a);
@@ -159,14 +163,14 @@ export function dragonBreath(c,m,age,calm){
   c.globalAlpha*=calm?.7:1;
   c.save();c.globalAlpha*=energy;
   c.globalCompositeOperation="lighter";
-  halo(c,164,0,123,"#ff520064");halo(c,81,0,60,"#ffad0c87");
+  halo(c,164,0,123,(p?p[2]+"64":"#ff520064"));halo(c,81,0,60,(p?p[3]+"87":"#ffad0c87"));
   c.restore();
-  if(sheet.naturalWidth)c.drawImage(flameFrame(u),18,-297,m.r-16,594);
+  if(sheet.naturalWidth)c.drawImage(flameFrame(u,p),18,-297,m.r-16,594);
   c.globalCompositeOperation="lighter";
   c.globalAlpha*=energy;
   // White-hot throat feeding the wider curls, followed by tapering sparks.
   const hot=c.createLinearGradient(26,0,245,0);
-  hot.addColorStop(0,"#ffffab");hot.addColorStop(.51,"#ffb00b90");hot.addColorStop(1,"#ff540000");
+  hot.addColorStop(0,(p?p[3]:"#ffffab"));hot.addColorStop(.51,(p?p[2]+"90":"#ffb00b90"));hot.addColorStop(1,(p?p[1]+"00":"#ff540000"));
   c.fillStyle=hot;
   for(let i=-1;i<=1;i++){
     const w=i*37+9*Math.sin(54*age+5*i);
@@ -174,13 +178,13 @@ export function dragonBreath(c,m,age,calm){
     c.bezierCurveTo(95,4,125,w-21,231,w);
     c.bezierCurveTo(126,w+16,72,3,24,0);c.fill();
   }
-  halo(c,41,0,30,"#ffbe29");
+  halo(c,41,0,30,(p?p[2]:"#ffbe29"));
   if(!calm){
     for(let i=0;i<76;i++){
       const k=(i*.618034+age*2.15)%1,a=Math.sin(i*17.64)*m.half;
       const r=31+k*318,x=r*Math.cos(a),y=r*Math.sin(a)+8*Math.sin(i+age*32);
       if(k>age*8)continue;
-      c.strokeStyle=i%3?"#ff8634":"#fff6ad";c.lineWidth=.84+i%4*.49;
+      c.strokeStyle=i%3?(p?p[2]:"#ff8634"):(p?p[3]:"#fff6ad");c.lineWidth=.84+i%4*.49;
       c.beginPath();c.moveTo(x,y);c.lineTo(x+2+i%6,y+3*a);c.stroke();
     }
   }

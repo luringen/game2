@@ -1,3 +1,4 @@
+import {legendary} from "./legendary.js";
 import {detail,slots,shiftLocked} from "./build.js";
 import {combat,stormMage,unlockLevel} from "./combat-rules.js";
 import {inPractice} from "./map.js";
@@ -89,6 +90,7 @@ function icon(c,key,x,y,size,color){
 for(const image of portraitSources)image.addEventListener("load",()=>portraits.clear(),{once:true});
 const tempestPortrait=new Image();
 tempestPortrait.src="img/tempest-face.png";
+const specialFaces=new Map();
 const jewelPortraits=new Map(sovereigns.map(item=>{
   const image=new Image();image.src=item.face;
   return [item.id,image];
@@ -98,6 +100,14 @@ emeraldPortrait.src="img/emerald-face.webp";
 const netherPortrait=new Image();
 netherPortrait.src="img/netherwing-face.webp";
 export function portraitArt(r){
+  const look=legendary(r.skin);
+  if(look&&look.hero===r.look.key){
+    let face=specialFaces.get(r.skin);
+    if(!face){
+      face=new Image();face.src=look.face;specialFaces.set(r.skin,face);
+    }
+    if(face.naturalWidth)return face;
+  }
   const jewel=jewelPortraits.get(r.skin);
   if(r.look.key==="shadowgem"&&jewel?.naturalWidth)return jewel;
   if(r.look.key==="shadowgem"&&r.skin==="emerald_sovereign"&&emeraldPortrait.naturalWidth)return emeraldPortrait;
@@ -300,7 +310,7 @@ async function prepareTints(){
     const bow=extraSheets.get("shadowgem");
     const inputs=await Promise.all([createImageBitmap(sheet),createImageBitmap(bow)]);
     const images=await new Promise((resolve,reject)=>{
-      worker=new Worker(new URL("./skill-tints.js",import.meta.url),{type:"module"});
+      worker=new Worker(new URL("./skill-tints.js?v=legend1",import.meta.url),{type:"module"});
       worker.onerror=worker.onmessageerror=reject;
       worker.onmessage=e=>resolve(e.data);
       worker.postMessage({sheet:inputs[0],bow:inputs[1],row:skillRows.indexOf("king"),
@@ -316,7 +326,10 @@ async function prepareTints(){
 }
 export const skillSheetReady=Promise.allSettled([sheet,...extraSheets.values()].map(image=>image.decode())).then(prepareTints);
 function tinted(image,key,row=-1){
-  if(!tints.has(key))tints.set(key,paintTint(document.createElement("canvas"),image,row,sovereign(key)?.rim));
+  if(!tints.has(key)){
+    const dye=legendary(key);
+    tints.set(key,paintTint(document.createElement("canvas"),image,row,dye?.rim??sovereign(key)?.rim,!!dye));
+  }
   return tints.get(key);
 }
 // Reuse the painted kick, mirrored and jade-lit, with a circular sweep.
@@ -358,6 +371,12 @@ export function paintedSkill(c,hero,i,x,y,size,skin){
     c.drawImage(atlas,i%3*w+3,Math.floor(i/3)*h+3,w-6,h-6,x,y,size,size);
     return true;
   }
+  if(legendary(skin)?.hero===hero){
+    const atlas=tinted(image,skin,image===sheet?row:-1);
+    const tile=atlas.width/5;
+    c.drawImage(atlas,i*tile+2,2,tile-4,atlas.height-4,x,y,size,size);
+    return true;
+  }
   const w=image.naturalWidth/5,h=image.naturalHeight/(image===sheet?skillRows.length:1);
   // Inset the source by a couple of texels to avoid sampling adjacent spells.
   if(hero==="king"&&typeof document!=="undefined")c.drawImage(tinted(sheet,"king",row),i*w+2,2,w-4,h-4,x,y,size,size);
@@ -368,7 +387,7 @@ const medallions=new Map();
 export function skillArt(c,a,i,x,y,hero,col,skin){
   if(paintedSkill(c,hero,i,x-36,y-36,72,skin))return;
   if(hero==="rogue"&&!a.locked)col=i===1||i===4?"#51f8df":"#b58aff";
-  if(hero==="wick"&&!a.locked)col=kits.wick.color;
+  if(hero==="wick"&&!a.locked)col=legendary(skin)?.accent??kits.wick.color;
   if(hero==="rift"&&a.id==="dash"&&!a.locked)col=kits.rift.color;
   if((hero==="jarl"||a.id==="dash"&&hero!=="rift")&&stormIcon(c,i===-1?(a.on?"r":"auto"):i===3?"m1":stormSlots[i],x,y,74))return;
   const key=a.icon||a.id;

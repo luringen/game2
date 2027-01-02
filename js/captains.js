@@ -1,3 +1,6 @@
+import {legendary,noDye,magicShader} from "./legendary.js";
+import {wardenArmor,infernaCloth,tidalSilk} from "./legendary-materials.js";
+import {legendAura,staffOrbit} from "./legendary-aura.js";
 import {unpackBytes as bytes} from "./skin.js";
 import {charm} from "./heart-magic.js";
 import {bodySample,recordPose} from "./blood-pose.js";
@@ -85,7 +88,7 @@ void main(){
   world=q;n=cam*norm;tex=uv;
 }`;
 import {eclipseMaterial,eclipseVeil,eclipseClaws} from "./eclipse-fang.js";
-const fragment=(fire,titan,colossus,shadow,legend,fortune,moonclaw,rogue)=>`#version 300 es
+const fragment=(fire,titan,colossus,shadow,legend,fortune,moonclaw,rogue,water)=>`#version 300 es
 precision highp float;
 in vec3 n;
 in vec2 tex;
@@ -109,6 +112,7 @@ uniform vec2 light;
 uniform vec3 previewRim;
 ${captainLight}
 out vec4 result;
+${fire||colossus||water?magicShader:""}
 ${fire?lavaMaterial:""}
 ${titan?bloodfangMaterial:""}
 ${moonclaw?eclipseMaterial:""}
@@ -174,6 +178,7 @@ void main(){
     float crest=sea*(.18+.09*sin(storm.x*3.1+rest.z*9.)+.36*light.y);
     lit+=vec3(.035,.57,.99)*crest*(.48+rim);
     lit+=vec3(.04,.18,.25)*rim*rim;
+    ${water?tidalSilk:""}
   }
   if(storm.y==7.){
     float t=storm.x;
@@ -322,6 +327,7 @@ void main(){
     lit+=rim*vec3(.055,.105,.17)+azure*vec3(.045,.15,.23)*(.55+light.y);
     lit+=vec3(.32,.23,.09)*glint*smoothstep(.16,.43,base.r-base.b);
   }else if(storm.y==4.){
+    ${fire?infernaCloth:""}
     ${fire?"lit=kindle(lit,base,N,rim);":""}
   }else if(storm.y<-1.){
     float metal=smoothstep(.23,.52,base.r)*smoothstep(.05,.18,base.g-base.b);
@@ -379,6 +385,7 @@ void main(){
     float aura=eye*smoothstep(.02,.094,green);
     lit+=vec3(.035,.27,.20)*aura*pulse;
     lit=mix(lit,energy*pulse,max(magic,aura));
+    ${wardenArmor}
   }`:""}
   ${shadow?voidSurface:""}
   lit=mix(lit,vec3(1.,.86,.8),light.x*.7);
@@ -537,7 +544,7 @@ export async function makeCaptain(hero,game){
   const large=skin8||profile.monk||profile.warlord||profile.rogue||profile.mage;
   const dark=profile.pistol||profile.shadow;
   const body=linkAsync(gl,vertex(large,profile.casting,profile.colossus,profile.shadow,skin8,profile.fortune,profile.legend),
-    fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow,profile.legend,profile.fortune,profile.moonclaw,profile.rogue));
+    fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow,profile.legend,profile.fortune,profile.moonclaw,profile.rogue,profile.water));
   // Compile only the selected rig's effects, concurrently with its main pass.
   const [resolve,program,current,mist,orb,fire,aura,enchant]=await Promise.all([
     preparePortrait(gl,profile.casting),body,
@@ -637,6 +644,7 @@ export async function makeCaptain(hero,game){
   const eclipsePower=profile.moonclaw?gl.getUniformLocation(program,"eclipsePower"):null;
   const materials=gl.getUniformLocation(program,"materials");
   const pitch=gl.getUniformLocation(program,"pitch");
+  const dye=gl.getUniformLocation(program,"dye");
   const previewRim=gl.getUniformLocation(program,"previewRim");
   const illuminate=bindActorLights(gl,program);
   const detail=gl.getUniformLocation(program,"sceneDetail");
@@ -676,6 +684,7 @@ export async function makeCaptain(hero,game){
     let model=canvas;
     // Spend more of the existing framebuffer on the idle pose. Undo this
     // crop at composite time so that hand effects and feet stay registered.
+    const look=dye&&legendary(f.skin);
     const solar=profile.rogue&&f.skin==="suncoil";
     const nether=cloak&&f.skin==="netherwing";
     if(nether&&!capeLoad)render.prepareSkin(f.skin);
@@ -696,6 +705,7 @@ export async function makeCaptain(hero,game){
       // sizes between practice targets and players would reallocate per draw.
       const size=f.previewRim?1024:quality>=3?768:512;
       if(canvas.width!==size)canvas.width=canvas.height=size;
+      if(dye)gl.uniform4fv(dye,look?.dye??noDye);
       if(f.previewRim)gl.uniform3fv(previewRim,f.previewRim);
       else gl.uniform3f(previewRim,0,0,0);
       gl.uniform1i(detail,quality);
@@ -770,7 +780,7 @@ export async function makeCaptain(hero,game){
       const width=span/(f.sceneDpr||1);
       if(enchanted)inlay.draw(width);
       pass.finish(f.ambush&&!game.calm?f.blur:0,a,fire?.resolve,quality,width,field,
-        enchanted?profile.moonclaw?5:sovereign(f.skin)?6:4:nether?3:undefined);
+        look&&!fire?6:enchanted?profile.moonclaw?5:sovereign(f.skin)?6:4:nether?3:undefined,look?.dye);
       if(idle){
         if(!cached||cached.image.width!==size){
           const image=document.createElement("canvas");
@@ -830,12 +840,19 @@ export async function makeCaptain(hero,game){
       else if(!f.fallen)sparks(c,tip,game.calm?0:t,glide,lift,!!f.previewRim,profile.shadow);
     }
     const half=78/zoom;
+    const showAura=look&&!f.fallen&&!f.echo&&!depth&&!f.unarmed;
+    const clock=game.calm?0:t;
+    if(showAura)legendAura(c,look,clock,power,false,f);
     if(nether)plume(c,f,t,a,power,game.calm);
     if(enchanted&&!leap&&!depth&&!f.airborne)inlay.floor(c);
     c.drawImage(model,-half,-8-half,2*half,2*half);
     if(black)shadowPool(c,f,t,depth,true);
     if(profile.fortune&&!f.fallen)charm(c,tip,game.calm?0:t,power);
-    if(profile.water&&!f.unarmed&&!f.fallen)tidalFocus(c,tip,game.calm?0:t,power,game.calm);
+    if(showAura)legendAura(c,look,clock,power,true,f);
+    if(profile.water&&!f.unarmed&&!f.fallen){
+      if(look)staffOrbit(c,look,tip,clock,power);
+      else tidalFocus(c,tip,clock,power,game.calm);
+    }
     if(armed&&debugGrip&&motion.draw<=.1)showSwordSockets(c,pose,data.anchors,a);
     c.restore();
     if(hero==="shadowgem"&&motion.draw>.02&&!f.fallen&&!f.unarmed){

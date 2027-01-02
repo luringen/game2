@@ -1,3 +1,4 @@
+import {legendary} from "./legendary.js";
 import {sovereign} from "./sovereign-colors.js";
 import {drawEffects} from "./spell-vfx.js";
 
@@ -7,7 +8,7 @@ const sea=["#011d2d","#006968","#19ebda","#dffffa"];
 const night=["#10091e","#4b1385","#be48ff","#ffe2ff"];
 const venom=["#001911","#006843","#24ff83","#dbffe6"];
 const emerald=["#031311","#00635c","#00e5c3","#72ffe5"];
-const palette=(wet,skin)=>wet?sea:skin==="emerald_sovereign"?emerald:skin==="netherwing"?venom:sovereign(skin)?.palette??night;
+const palette=(wet,skin)=>wet?legendary(skin)?.palette??sea:skin==="emerald_sovereign"?emerald:skin==="netherwing"?venom:sovereign(skin)?.palette??night;
 export const abyssHero=key=>key==="siren"||key==="shadowgem";
 function stroke(c,color,w){
   c.strokeStyle=color;c.lineWidth=w;c.stroke();
@@ -40,7 +41,7 @@ export function abyssImpact(c,key,m,age,calm,detail=2,skin=m.actor?.skin??m.skin
   halo(c,0,0,54,p[2]+"bd");
   if(wet&&!m.miss){
     c.beginPath();c.ellipse(0,0,10+reach*44,6+reach*33,0,0,tau);
-    stroke(c,"#17eedb61",7*k);stroke(c,"#b2fffbdd",1.3);
+    stroke(c,(p===sea?"#17eedb61":p[2]+"61"),7*k);stroke(c,(p===sea?"#b2fffbdd":p[3]+"dd"),1.3);
   }
   if(!calm)for(let i=0;i<6+4*detail;i++){
     const a=2.4*i,r=(28+32*(.5+.5*Math.cos(i*13)))*reach;
@@ -48,8 +49,8 @@ export function abyssImpact(c,key,m,age,calm,detail=2,skin=m.actor?.skin??m.skin
     const x=(m.wall?-Math.abs(dx):dx+.34)*r,y=dy*r-(wet?8*Math.sin(u*Math.PI):0);
     if(wet){
       c.beginPath();c.moveTo(x*.34,y*.34);c.quadraticCurveTo(x*.84,y*.55-9*k,x,y);
-      stroke(c,i%2?"#29efce9e":"#acfff775",2.5*k);
-      c.fillStyle=sea[3];c.beginPath();c.ellipse(x,y,1.8*k,3.8*k,a,0,tau);c.fill();
+      stroke(c,i%2?(p===sea?"#29efce9e":p[2]+"9e"):(p===sea?"#acfff775":p[3]+"75"),2.5*k);
+      c.fillStyle=p[3];c.beginPath();c.ellipse(x,y,1.8*k,3.8*k,a,0,tau);c.fill();
     }else crystal(c,x,y,a+u*5,3+6*k*(.6+.4*Math.sin(i)),p);
   }
   c.restore();
@@ -82,7 +83,7 @@ export function abyssBolt(c,s,t,calm,detail=2){
       stroke(c,i===2?p[3]:p[2],1.7);
     }
     c.beginPath();c.moveTo(-r*1.65,0);c.quadraticCurveTo(0,-r,.84*r,0);c.quadraticCurveTo(.29*r,.69*r,-r*1.65,0);
-    c.fillStyle="#cafff9";c.fill();
+    c.fillStyle=(p===sea?"#cafff9":p[3]);c.fill();
   }else{
     crystal(c,-.29*r,0,Math.PI/2,r*1.49,p);
     if(heavy)for(let i=0;i<2;i++)crystal(c,-r*1.3,(i?1:-1)*r*.78,Math.PI/2,r*.72,p);
@@ -130,7 +131,7 @@ function movement(c,m,age,wet,g){
     stroke(c,trail,wet?21:13);stroke(c,p[2]+"ad",2);
     if(wet){
       c.beginPath();c.moveTo(-61,i*43);c.bezierCurveTo(-13,i*27,28,i*46,41,0);
-      stroke(c,"#046c73cc",17);stroke(c,"#14f1ddcf",9);stroke(c,sea[3],2.2);
+      stroke(c,(p===sea?"#046c73cc":p[1]+"cc"),17);stroke(c,(p===sea?"#14f1ddcf":p[2]+"cf"),9);stroke(c,p[3],2.2);
     }
   }
   c.restore();
@@ -151,17 +152,17 @@ function movement(c,m,age,wet,g){
   c.restore();
 }
 function accent(c,fx,calm){
-  const {age:u,r,abyss:id}=fx,wet=id%2===1,p=fx.variant?.palette??(fx.emerald?emerald:fx.nether?venom:night);
+  const {age:u,r,abyss:id}=fx,wet=id%2===1,p=fx.variant?.palette??(wet?sea:fx.emerald?emerald:fx.nether?venom:night);
   if(calm||u<0&&id!==4)return;
   c.save();c.translate(fx.x,fx.y);c.rotate(fx.a);c.globalAlpha*=1-fx.fade;
   if(id===1){
     const h=r*1.15*Math.sin(Math.PI*Math.sqrt(fx.fade));
     const flow=c.createLinearGradient(0,-h,0,5);
-    flow.addColorStop(0,"#edfffc00");flow.addColorStop(.21,"#9afff7c4");flow.addColorStop(1,"#03607922");
+    flow.addColorStop(0,(p===sea?"#edfffc00":p[3]+"00"));flow.addColorStop(.21,(p===sea?"#9afff7c4":p[3]+"c4"));flow.addColorStop(1,(p===sea?"#03607922":p[1]+"22"));
     for(let i=-2;i<=2;i++){
       const x=i*r*.107;
       c.beginPath();c.moveTo(x*1.5,8);c.bezierCurveTo(-x*2,-h*.43,x*1.5,-h,x*2,-h*.67);
-      stroke(c,flow,18);stroke(c,"#adfff7ad",1.9);
+      stroke(c,flow,18);stroke(c,(p===sea?"#adfff7ad":p[3]+"ad"),1.9);
     }
   }else if(id===4&&u<0){
     const dx=r*(1-fx.fill),x=Math.sin(fx.seed*11)*r*.38;
@@ -178,13 +179,13 @@ function accent(c,fx,calm){
     for(let i=-1;i<=1;i++){
       c.beginPath();c.moveTo(-l,i*r*.51);
       c.bezierCurveTo(-l*.3,i*r*.74,l*.6,i*r*.27,l,i*r*.54);
-      stroke(c,wet?"#15dacc97":fx.variant?p[2]+"88":fx.emerald?"#00e5c388":fx.nether?"#12ff7588":"#8010ff88",9);stroke(c,wet?sea[3]:p[2],1.75);
+      stroke(c,wet?(p===sea?"#15dacc97":p[2]+"97"):fx.variant?p[2]+"88":fx.emerald?"#00e5c388":fx.nether?"#12ff7588":"#8010ff88",9);stroke(c,wet?p[3]:p[2],1.75);
       if(!wet)crystal(c,l,i*r*.54,Math.PI*.5,19,p);
       else for(let j=0;j<4;j++){
         const x=l*(.76-.49*j),y=i*r*.6,h=15+11*Math.sin(j+u*6);
         c.beginPath();c.moveTo(x-h*.27,y+h*.63);c.quadraticCurveTo(x-h*.45,y-h*.29,x+h*.72,y-h);
         c.quadraticCurveTo(x+h*.18,y-.31*h,x+h*.22,y+.56*h);
-        c.fillStyle="#36d6c6bf";c.fill();stroke(c,"#cefff7db",1.3);
+        c.fillStyle=(p===sea?"#36d6c6bf":p[2]+"bf");c.fill();stroke(c,(p===sea?"#cefff7db":p[3]+"db"),1.3);
       }
     }
   }
@@ -240,7 +241,7 @@ export function abyssFields(c,g,view,visible){
       const fx=pool[batch.length]??={frame:{},extent:0};
       fx.abyss=wet?(line?5:wave?3:1):(line?6:m.slot==="r"?4:2);
       fx.nether=!wet&&f?.skin==="netherwing";
-      fx.variant=wet?null:sovereign(f?.skin);
+      fx.variant=wet?legendary(f?.skin):sovereign(f?.skin);
       fx.emerald=!wet&&f?.skin==="emerald_sovereign";
       fx.span=span;fx.r=r;fx.a=wave||line?m.a:0;
       const d=line?span*r:wave?Math.max(-m.reach,(i-1)*110):0;
@@ -257,8 +258,8 @@ export function abyssFields(c,g,view,visible){
     c.save();c.translate(fx.x,fx.y);c.rotate(fx.a);
     const l=fx.span*fx.r,r=fx.r;
     c.beginPath();c.roundRect(-l-r,-r,2*(l+r),2*r,r);
-    c.fillStyle=fx.abyss%2?"#009f9b46":fx.variant?fx.variant.palette[1]+"6a":fx.emerald?"#00635c6a":fx.nether?"#01572f6a":"#4907846a";c.fill();
-    stroke(c,fx.enemy?"#ff6a41":fx.abyss%2?sea[2]:fx.variant?fx.variant.accent:fx.emerald?emerald[2]:fx.nether?venom[2]:night[2],2.4);c.restore();
+    c.fillStyle=fx.variant?fx.variant.palette[1]+"6a":fx.abyss%2?"#009f9b46":fx.emerald?"#00635c6a":fx.nether?"#01572f6a":"#4907846a";c.fill();
+    stroke(c,fx.enemy?"#ff6a41":fx.variant?fx.variant.accent:fx.abyss%2?sea[2]:fx.emerald?emerald[2]:fx.nether?venom[2]:night[2],2.4);c.restore();
   }
   for(const fx of batch)accent(c,fx,g.calm);
 }

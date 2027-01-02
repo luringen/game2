@@ -203,8 +203,10 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGli
     const blade=shadow?holdBlade(gait,gait*Math.sin(phase*Math.PI*2),breath,shot,fire,slam,wave,glide):null;
     const orb=water&&!f.fallen?holdStaff(gait,gait*Math.sin(phase*Math.PI*2),breath,fire,wave,slam,beam,surf):null;
     for(let i=0;i<count;i++)matrix(pose,16*i,world.rot[i],bind[i],world.pos[i]);
-    const project=([x,y,z])=>({x:37.44*(s*x-c*y),y:-37.44*(.484*(c*x+s*y)+.875*z)-9.6,
-      depth:.484*z-.875*(c*x+s*y)});
+    // Project the orb with the same lens as the staff, including the low preview camera.
+    const up=f.previewPitch?.[0]??.875,front=f.previewPitch?.[1]??.484;
+    const project=([x,y,z])=>({x:37.44*(s*x-c*y),y:-37.44*(front*(c*x+s*y)+up*z)-9.6,
+      depth:front*z-up*(c*x+s*y)});
     const right=shadow?socket(id.RightHand,grip):world.pos[id.RightHandMiddle1],left=world.pos[id.LeftHandMiddle1];
     const hand=project(right),offhand=project(left);
     const tip={...hand,hand,offhand,cast:shadow?power:Math.max(fire,wave,glide),

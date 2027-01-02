@@ -1,3 +1,4 @@
+import {collections} from "./legendary.js";
 import {sovereigns} from "./sovereign-colors.js";
 import {captainAsset} from "./captains.js";
 import {fighterFX} from "./fighter-fx.js";
@@ -15,6 +16,7 @@ import {menuLoop,still} from "./portraits.js";
 import {eclipseFang} from "./eclipse-fang.js";
 export {eclipseFang};
 const skinsByHero={
+  ...collections,
   shadowgem:[
     {id:"netherwing",name:"Netherwing",accent:"#20ff8a",rim:[.13,1,.48],face:"img/netherwing-face.webp"},
     {id:"emerald_sovereign",name:"Emerald Sovereign",accent:"#00e5c3",rim:[.06,.87,.75],face:"img/emerald-face.webp"},
@@ -25,7 +27,8 @@ const skinsByHero={
   ],
   rogue:[{id:"suncoil",name:"Suncoil",accent:"#ffb637",rim:[1,.73,.32],face:suncoilFace}]
 };
-const storage={shadowgem:"sea-shadowgem-skin",rift:"sea-bloodfang-skin",rogue:"sea-phantom-skin"};
+const storage={wick:"sea-soulkeeper-skin",siren:"sea-siren-skin",ember:"sea-inferna-skin",
+  shadowgem:"sea-shadowgem-skin",rift:"sea-bloodfang-skin",rogue:"sea-phantom-skin"};
 const outfit=(key,id)=>skinsByHero[key]?.find(item=>item.id===id);
 
 // Same rigs, equipment, ability art and idle states as in the match. These
@@ -197,7 +200,7 @@ export function createShowcase(picker,lobby,calm,guide){
   // Keep the choice in memory as well, even with site storage disabled.
   const chosen={rift:eclipseFang.id,rogue:"",shadowgem:""};
   for(const [key,item] of Object.entries(storage)){
-    try{chosen[key]=localStorage.getItem(item)??chosen[key]}catch{}
+    try{chosen[key]=localStorage.getItem(item)??chosen[key]??""}catch{}
   }
   const buttons=[legendary];
   const count=Math.max(...Object.values(skinsByHero).map(list=>list.length));
@@ -237,6 +240,8 @@ export function createShowcase(picker,lobby,calm,guide){
         if(option.palette){
           button.style.setProperty("--edge",option.accent);
           button.style.setProperty("--tone",option.palette[1]);
+        }else{
+          button.style.removeProperty("--edge");button.style.removeProperty("--tone");
         }
         button.querySelector("span").lastChild.nodeValue=option.name;
         const image=button.querySelector("img");
@@ -244,8 +249,8 @@ export function createShowcase(picker,lobby,calm,guide){
         button.setAttribute("aria-pressed",String(skin===option));
         button.onclick=()=>equip(option.id);
       });
-      if(key==="rogue"||key==="shadowgem"){
-        f.previewPitch=skin?[.981,.19]:undefined;
+      if(key==="rogue"||key==="shadowgem"||collections[key]){
+        f.previewPitch=skin||key==="wick"?[.981,.19]:undefined;
         f.angle=skin?1.32:profile.angle;
       }
       original.setAttribute("aria-pressed",String(!skin));
@@ -392,7 +397,7 @@ export function createShowcase(picker,lobby,calm,guide){
     const {face,ground}=profiles[f.look.key],scale=previewScale();
     try{
       if(!worker){
-        worker=new Worker(new URL("./crew-worker.js?v=tyrant1",import.meta.url),{type:"module"});
+        worker=new Worker(new URL("./crew-worker.js?v=legend1",import.meta.url),{type:"module"});
         const owner=worker;
         worker.onerror=()=>{if(worker===owner)fallback()};
         worker.onmessage=({data})=>{
