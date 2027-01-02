@@ -1,4 +1,4 @@
-import {stunBadge,stunLeft} from "./stun-badge.js";
+import {loadStunBadge,stunBadge,stunLeft,stunSize} from "./stun-badge.js";
 import {baseTint,homePaint,vertical,hudTile} from "./hud-paint.js";
 import {rankCrest,loadRanks} from "./rank-crest.js";
 
@@ -12,6 +12,7 @@ let coins,ranksReady=false;
 export async function loadPlates(){
   if(coins)return;
   loadRanks().then(()=>{ranksReady=true}).catch(()=>{});
+  loadStunBadge().catch(()=>{}); // The countdown still works without the artwork.
   const image=new Image();
   image.src="img/hud/coins.svg";
   try{
@@ -59,8 +60,10 @@ function box(c,x,y,w,h,r,fill){
   c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=fill;c.fill();
 }
 const hpPaint=vertical(["#4cf3e5","#01d6d2","#00b6b3","#009690","#007e79"]);
-const rightExtent=p=>p.stun?114:p.training?75:1.1*Math.max(76,61+7*String(p.s.value).length);
-const belowBar=p=>p.stun?21:ranked(p)?16:13;
+// Keep the top of the icon below the gold counter as the tile grows.
+const badgeX=77,badgeTop=-14,badgeWidth=stunSize();
+const rightExtent=p=>p.stun?badgeX+badgeWidth+3:p.training?75:1.1*Math.max(76,61+7*String(p.s.value).length);
+const belowBar=p=>p.stun?badgeTop+badgeWidth+1:ranked(p)?16:13;
 const enemyPaint=vertical(["#ff9186","#ff4a42","#f22332","#c00e27","#840e24"]);
 const ranked=p=>!p.training&&Number.isFinite(p.f.rating);
 const leftExtent=p=>ranked(p)?111:81;
@@ -216,7 +219,7 @@ export class CaptainHUD{
       const p=plates[i];
       plate(c,p,t,this.calm,this.dpr);
       c.save();c.translate(p.x,p.y);c.scale(p.k,p.k);
-      if(p.stun)stunBadge(c,p.f,t,p.stun,77,3);
+      if(p.stun)stunBadge(c,p.f,t,p.stun,badgeX,badgeTop+badgeWidth/2);
       c.translate(-p.f.x,0);
       extras(c,p.f,t,-30);
       c.restore();
