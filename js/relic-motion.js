@@ -17,8 +17,8 @@ function rig(anchors,sk){
   world.scratch=bind.map(()=>[0,0,0]);
   const clip=name=>decode(sk.clips[name],n);
   const marker=(i,p)=>add(world.pos[i],rotate(world.rot[i],sub(p,bind[i])));
-  const project=([x,y,z],a)=>({x:37.44*(Math.sin(a)*x-Math.cos(a)*y),
-    y:-37.44*(.484*(Math.cos(a)*x+Math.sin(a)*y)+.875*z)-9.6});
+  const project=([x,y,z],a,pitch)=>({x:37.44*(Math.sin(a)*x-Math.cos(a)*y),
+    y:-37.44*((pitch?.[1]??.484)*(Math.cos(a)*x+Math.sin(a)*y)+(pitch?.[0]??.875)*z)-9.6});
   const skin=pose=>{
     for(let i=0;i<n;i++)matrix(pose,16*i,world.rot[i],bind[i],world.pos[i]);
   };
@@ -82,7 +82,7 @@ export function rangerRig(anchors,sk){
   const sprint=clip("Run_03"),run=tempestRun(closeLoop(sprint),id,sk.parents,sk.offsets);
   const {upper}=bodyLayers(id,sk.parents);
   const groundFeet=bootContacts(id,bind,sk.parents,sk.offsets,{walk:.49,run:.39,width:.15});
-  const roll=clip("Roll_Dodge"),dodge=clip("Roll_Dodge_3");
+  const roll=clip("Roll_Dodge"),dodge=clip("Roll_Dodge_3"),dead=clip("Dead");
   const feet=[id.LeftFoot,id.RightFoot,id.LeftToeBase,id.RightToeBase,id.LeftToe_End,id.RightToe_End];
   const gripOrigin=[0,0,0];
   return (f,t,a)=>{
@@ -91,7 +91,7 @@ export function rangerRig(anchors,sk){
     const rollState=f.rangerRoll;
     const u=rollState?(t-rollState.at)/rollState.duration:2;
     const tuck=ease(u/.17)*(1-ease((u-.83)/.17));
-    const action=tuck;
+    const fall=ease((f.fallPhase||0)*6),action=Math.max(tuck,fall);
     const fire=slot==="move"?shot:Math.min(age,shot);
     const cast=ease(fire/.12)*(1-ease((fire-.26)/.30)),release=ease((fire-.133)/.075);
     const draw=cast*(1-release)*(1-action),power=cast*(.74+.26*release)+.3*action;
@@ -129,6 +129,7 @@ export function rangerRig(anchors,sk){
       const offset=a-rollState.a-(fast?pi/4:.09);
       turn(local.rot[0],Math.atan2(Math.sin(offset),Math.cos(offset))*tuck,0,0);
     }
+    if(fall)sample(local,dead,f.fallPhase,fall,false);
     // Never double the distance by applying the FBX/GLB root translation.
     local.root[0]=local.root[1]=0;
     worldPose(local,sk.parents,sk.offsets,world);
@@ -137,8 +138,8 @@ export function rangerRig(anchors,sk){
     turn(world.rot[id.Head],0,(-.16+.025*breath)*(1-action),0);
     let floor=Infinity;
     for(const i of feet)floor=Math.min(floor,world.pos[i][2]-bind[i][2]);
-    if(tuck){
-      // During inversion the shoulders or hood touch first, not the boots.
+    if(tuck||fall){
+      // A roll or fall can ground the upper body before either boot.
       floor=Math.min(floor,world.pos[id.Head][2]+.71,world.pos[id.Spine2][2]+.72,
         world.pos[0][2]+.74,world.pos[id.LeftHand][2]+.86,world.pos[id.RightHand][2]+.86);
     }
@@ -151,17 +152,17 @@ export function rangerRig(anchors,sk){
     const support=planted*Math.max(0,correction-Math.max(0,floor-.083));
     for(const p of world.pos)p[2]-=correction-support;
     skin(pose);
-    const hand=world.pos[id.LeftHand],finger=world.pos[id.LeftHandMiddle4];
-    const grip=hand.map((v,i)=>v+.36*(finger[i]-v));
+    const hand=world.pos[id.LeftHand],finger=world.pos[id.LeftHandMiddle1];
+    const grip=hand.map((v,i)=>v+.74*(finger[i]-v));
     const weapon=yaw(pi/2);
     const tilt=(.68+.54*gait)*(1-cast);
-    turn(weapon,0,.02+.12*(1-cast),tilt+(pi*.5-tilt)*action+.07*gait*Math.sin(phase*2*pi));
+    turn(weapon,0,.02+.12*(1-cast),tilt+(pi*.5-tilt)*tuck+.07*gait*Math.sin(phase*2*pi));
     matrix(pose,n*16,weapon,gripOrigin,grip);
     const rest=add(grip,rotate(weapon,[.268,0,0]));
     const pull=world.pos[id.RightHand].map((v,i)=>draw*(v-rest[i]));
     matrix(pose,(n+1)*16,weapon,gripOrigin,add(grip,pull));
-    const tip=project(grip,a);
-    tip.nock=project(add(rest,pull),a);
+    const tip=project(grip,a,f.previewPitch);
+    tip.nock=project(add(rest,pull),a,f.previewPitch);
     return {pose,tip,power,draw,tuck,leap:0,raise:0};
   };
 }

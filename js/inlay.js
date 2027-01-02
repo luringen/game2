@@ -8,7 +8,7 @@ uniform sampler2D inlayMap;
 ${wolf?"":"uniform vec3 spectrum;"}
 uniform vec3 enchant; // material id, charge envelope, run envelope
 vec3 enamel(vec3 base, vec3 N, vec2 rm, float key, float rim, float glint){
-  vec3 mask=texture(inlayMap,tex,-.44).rgb;
+  vec3 mask=${wolf?"texture(inlayMap,tex,-.44).rgb":"vec3(0.)"};
   float t=storm.x,charge=enchant.y,run=enchant.z;
   float x=abs(rest.x),y=rest.y,z=rest.z;
   float tone=dot(base,vec3(.30,.54,.16));
@@ -51,8 +51,20 @@ vec3 enamel(vec3 base, vec3 N, vec2 rm, float key, float rim, float glint){
     energy+=vec3(.036,.012,.001)*trim*wave;
   `:`
     bool bow=enchant.x>1.5;
+    // Corsair has a new atlas. Follow the teal dye, silver hems and
+    // brass of the actual albedo instead of the former hood's UV islands.
+    float arm=0.;
+    if(bow){
+      mask=texture(inlayMap,tex,-.44).rgb;
+    }else{
+      float aqua=smoothstep(.04,.23,min(base.g,base.b)-base.r);
+      float braid=smoothstep(.14,.41,base.g)*smoothstep(.19,.62,base.b)*aqua;
+      float brass=smoothstep(.05,.21,base.g-base.b)*smoothstep(.03,.13,base.r-base.g)*smoothstep(.04,.38,rm.y);
+      float silver=smoothstep(.45,.84,tone)*(1.-smoothstep(.025,.11,abs(base.r-base.b)));
+      arm=smoothstep(.035,.107,base.r-base.b)*smoothstep(.23,.41,base.g)*(1.-smoothstep(.10,.45,rm.y));
+      mask=vec3(max(rm.y,brass),(.27*braid+.62*braid*braid+.25*silver)*(1.-arm),brass*(1.-arm));
+    }
     float metal=max(mask.r,.6*rm.y);
-    float arm=bow?0.:smoothstep(.035,.107,base.r-base.b)*smoothstep(.23,.41,base.g);
     float fabric=(1.-metal)*(1.-smoothstep(.25,.42,z));
     float glimmer=clamp(.65*tone+.35*min(base.b,.29),0.,1.);
     vec3 obsidian=vec3(9.,12.,13.)/255.,cloth=vec3(16.,19.,20.)/255.;
@@ -98,12 +110,12 @@ vec3 enamel(vec3 base, vec3 N, vec2 rm, float key, float rim, float glint){
 export function makeInlay(gl,program,hero,asset,loadEffects){
   const wolf=hero==="moonclaw";
   const skin=wolf?"celestial_bronze":"emerald_sovereign";
-  const files=wolf?["celestial-inlay.webp"]:["emerald-inlay.webp","emerald-bow.webp"];
+  const file=wolf?"celestial-inlay.webp":"emerald-bow.webp";
   const active=gl.getUniformLocation(program,"enchant");
   const spectrum=wolf?null:gl.getUniformLocation(program,"spectrum");
   const accepts=id=>id===skin||(!wolf&&!!sovereign(id));
   gl.uniform1i(gl.getUniformLocation(program,"inlayMap"),3);
-  let ready,textures,effects;
+  let ready,texture,effects;
   async function upload(name){
     const res=await fetch(asset(name));
     if(!res.ok)throw Error("Missing "+name);
@@ -118,14 +130,14 @@ export function makeInlay(gl,program,hero,asset,loadEffects){
     return tex;
   }
   function prepare(){
-    return ready??=Promise.all([Promise.all(files.map(upload)),loadEffects(wolf)])
-      .then(([maps,fx])=>{textures=maps;effects=fx})
+    return ready??=Promise.all([upload(file),loadEffects(wolf)])
+      .then(([map,fx])=>{texture=map;effects=fx})
       .catch(error=>console.warn("Legendary surface unavailable",error));
   }
   return {accepts,prepare,
     start(f,motion,t,a,calm){
       if(!accepts(f.skin)){gl.uniform3f(active,0,0,0);return false}
-      if(!textures){prepare();gl.uniform3f(active,0,0,0);return false}
+      if(!texture){prepare();gl.uniform3f(active,0,0,0);return false}
       const tint=wolf?null:sovereign(f.skin)?.rim;
       if(tint)gl.uniform3fv(spectrum,tint);
       else if(!wolf)gl.uniform3f(spectrum,0,0,0);
@@ -135,7 +147,7 @@ export function makeInlay(gl,program,hero,asset,loadEffects){
     bind(weapon){
       gl.uniform3f(active,wolf?3:weapon?2:1,effects.attack,effects.run);
       gl.activeTexture(gl.TEXTURE3);
-      gl.bindTexture(gl.TEXTURE_2D,textures[weapon?1:0]);
+      gl.bindTexture(gl.TEXTURE_2D,texture);
     },
     draw(span){effects.draw(span)},
     floor(c){effects.floor(c)}

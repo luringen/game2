@@ -1,5 +1,5 @@
 import {collections} from "./legendary.js";
-import {sovereigns} from "./sovereign-colors.js";
+import {sovereigns,archerPortrait} from "./sovereign-colors.js";
 import {captainAsset} from "./captains.js";
 import {fighterFX} from "./fighter-fx.js";
 import {sfx} from "./audio.js";
@@ -18,8 +18,8 @@ export {eclipseFang};
 const skinsByHero={
   ...collections,
   shadowgem:[
-    {id:"netherwing",name:"Netherwing",accent:"#20ff8a",rim:[.13,1,.48],face:"img/netherwing-face.webp"},
-    {id:"emerald_sovereign",name:"Emerald Sovereign",accent:"#00e5c3",rim:[.06,.87,.75],face:"img/emerald-face.webp"},
+    {id:"netherwing",name:"Netherwing",accent:"#20ff8a",rim:[.13,1,.48],face:archerPortrait("netherwing")},
+    {id:"emerald_sovereign",name:"Emerald Sovereign",accent:"#00e5c3",rim:[.06,.87,.75],face:archerPortrait("emerald")},
     ...sovereigns
   ],
   rift:[eclipseFang,
@@ -55,7 +55,7 @@ const artwork={
   monk:["monk",50,0,295],king:["dreadbeard",64,0,351],rogue:["phantom",55,1,322],
   siren:["siren",52,1,336],shadowgem:["shadowgem",47,0,325]
 };
-const illustration=key=>"img/entry/citadel/"+artwork[key][0]+".webp";
+const illustration=key=>captainAsset(profiles[key].face,"entry/citadel/"+artwork[key][0]+".webp");
 
 export function captainFace(key,skin){
   if(key==="monk"&&!skin)return "img/entry/citadel/monk-face.webp";
@@ -212,7 +212,7 @@ export function createShowcase(picker,lobby,calm,guide){
   }
   const accentFor=()=>outfit(f.look.key,f.skin)?.accent??profiles[f.look.key].accent;
   function setPortrait(button,key,skin){
-    if(!skin&&(key==="monk"||key==="jarl"))skin={face:captainFace(key),accent:profiles[key].accent};
+    if(!skin&&(key==="monk"||key==="jarl"||key==="shadowgem"||key==="king"))skin={face:captainFace(key),accent:profiles[key].accent};
     const [,x,y,size]=artwork[key];
     const face=button.querySelector(".portrait");
     face.style.backgroundImage='url("'+(skin?.face??illustration(key))+'")';
@@ -397,7 +397,7 @@ export function createShowcase(picker,lobby,calm,guide){
     const {face,ground}=profiles[f.look.key],scale=previewScale();
     try{
       if(!worker){
-        worker=new Worker(new URL("./crew-worker.js?v=unarmedmonk1",import.meta.url),{type:"module"});
+        worker=new Worker(new URL("./crew-worker.js?v=corsairenigma1",import.meta.url),{type:"module"});
         const owner=worker;
         worker.onerror=()=>{if(worker===owner)fallback()};
         worker.onmessage=({data})=>{

@@ -547,7 +547,7 @@ export function animateCrew(f,dt,time,zoom=.8){
   }
 }
 // Render the full one-shot independently of respawn and the shorter hit flash.
-const deathClips=new Set(["jarl","ember","rift","rogue","king","siren"]);
+const deathClips=new Set(["jarl","ember","rift","rogue","king","siren","shadowgem"]);
 const fallTime=1.24,fadeTime=.32;
 export function floorFX(c,g,drawCharacter){
   const t=g.time;

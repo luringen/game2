@@ -49,7 +49,7 @@ out vec2 tex;
 out vec3 world;
 out vec3 rest;
 uniform vec2 stormHands;
-${shadow?"uniform vec4 mantle; layout(location=3) in float skirt; out float panel;":""}
+${shadow?"layout(location=3) in float skirt; out float panel;":""}
 ${gloves?"uniform vec4 gloveBones;":""}
 out float handWeight;
 uniform vec2 storm;
@@ -388,7 +388,7 @@ function castShadow(c,canvas,size,lounge,lift,field,deck){
 }
 // A new UV layout needs a new cache key for the whole set, including
 // the menu portrait. test_captains checks the revision against the files.
-const revisions={tempest:"adb197e61e3b",amora:"e67e8b60312d",moonclaw:"f845df8c78f6",shadowform:"58c6f49eb265",siren:"cefd1e62d58e"};
+const revisions={tempest:"adb197e61e3b",amora:"e67e8b60312d",moonclaw:"f845df8c78f6",shadowform:"dbc8e910d5c1",shadowgem:"9a05d9ac62a5",siren:"cefd1e62d58e"};
 export function captainAsset(hero,file){
   const url=new URL("../img/"+file,import.meta.url);
   if(file==="monk.json")url.searchParams.set("v","d02b45349ae4");
@@ -520,7 +520,6 @@ export async function makeCaptain(hero,game){
     wolf=>makeSkinFX(gl,program,data.anchors,wolf)):null;
   const ink=gl.getUniformLocation(program,"inkCharge");
   const shadowform=gl.getUniformLocation(program,"shadowform");
-  const mantle=profile.shadow?gl.getUniformLocation(program,"mantle"):null;
   const surge=dark?gl.getUniformLocation(program,"surge"):null;
   const phased=gl.getUniformLocation(program,"phased");
   const submerge=gl.getUniformLocation(program,"submerge");
@@ -619,10 +618,6 @@ export async function makeCaptain(hero,game){
         motion.ink=inkGlow(f,t);
         gl.uniform1f(ink,motion.ink);
       }
-      if(mantle){
-        const x=f.trailX||0,y=f.trailY||0,c=Math.cos(a),s=Math.sin(a);
-        gl.uniform4f(mantle,s*x-c*y,c*x+s*y,f.gait||0,f.turnLean||0);
-      }
       if(dark){
         gl.uniform1f(shadowform,glide);
         gl.uniform1f(surge,tip.cast);
@@ -635,7 +630,7 @@ export async function makeCaptain(hero,game){
       const fold=nether?(f.gait||0)*(.63+.37*(f.runWeight||0)):0;
       const flare=nether?Math.max(power,1-Math.abs(t-(f.legendAt??-5)-.12)/.41):0;
       for(const p of parts){
-        if(p.weapon&&(f.unarmed||(profile.water||profile.shadow)&&f.fallen||profile.pistol&&!motion.armed))continue;
+        if(p.weapon&&(f.unarmed||(profile.water||profile.shadow||profile.legend)&&f.fallen||profile.pistol&&!motion.armed))continue;
         if(p.skirt)p.skirt(f,motion,game.calm?0:t,a);
         if(cloak)gl.uniform4f(cloak,nether?p.weapon?2:1:0,fold,f.stride||0,flare);
         if(moon)moon.bind(lunar,f.monkSpirit);

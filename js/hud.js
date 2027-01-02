@@ -11,7 +11,7 @@ import {stormRenderer} from "./graphics.js";
 import {portHud} from "./harbor.js";
 import {phaseHud} from "./harbor-match.js";
 import {paintTint} from "./skill-tints.js";
-import {sovereigns,sovereign} from "./sovereign-colors.js";
+import {sovereigns,sovereign,archerPortrait} from "./sovereign-colors.js";
 import {vertical,cooldownSweep} from "./hud-paint.js";
 import {captainHud,muster,plaque,cutCorners} from "./nautical-hud.js";
 import {xpFill} from "./campaign-feedback.js";
@@ -97,9 +97,9 @@ const jewelPortraits=new Map(sovereigns.map(item=>{
   return [item.id,image];
 }));
 const emeraldPortrait=new Image();
-emeraldPortrait.src="img/emerald-face.webp";
+emeraldPortrait.src=archerPortrait("emerald");
 const netherPortrait=new Image();
-netherPortrait.src="img/netherwing-face.webp";
+netherPortrait.src=archerPortrait("netherwing");
 export function portraitArt(r){
   const look=legendary(r.skin);
   if(look&&look.hero===r.look.key){

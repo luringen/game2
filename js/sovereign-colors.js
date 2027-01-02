@@ -1,8 +1,8 @@
-// Palette only. Every variant shares Shadowgem's two fitted UV masks, smoke
-// field, rig and spell programs. Keep the display colors separate from HDR.
+// All Shadowgem variants use the Corsair rig, bow mask and spell programs.
+export const archerPortrait=id=>"img/"+id+"-face.webp?v=9a05d9ac62a5";
 function variant(id,name,ink,shade,accent,highlight){
   const rgb=[1,3,5].map(i=>parseInt(accent.slice(i,i+2),16)/255);
-  return {id,name,accent,rim:rgb,face:"img/"+id+"-face.webp",palette:[ink,shade,accent,highlight]};
+  return {id,name,accent,rim:rgb,face:archerPortrait(id),palette:[ink,shade,accent,highlight]};
 }
 export const sovereigns=[
   variant("crimson_sovereign","Crimson Sovereign","#1d040a","#9b0a23","#ff1731","#ffdbcf"),

@@ -40,7 +40,8 @@ vec3 nightGlass(vec3 base,vec3 lit,float key,float glint,float rim){
   float wave=.5+.5*sin(phase+.44*sin(rest.y*17.+4.*t));
   float pulse=.82+.17*wave+.46*cloak.w;
   float bevel=pow(rim,2.)*.62+.4*glint;
-  float ink=smoothstep(.018,.19,base.b-base.g);
+  float teal=smoothstep(.045,.26,min(base.g,base.b)-base.r);
+  float ink=max(smoothstep(.018,.19,base.b-base.g),.79*teal);
   float gem=ink*smoothstep(.15,.55,base.b);
   float spark=dot(lit,vec3(.26,.54,.2));
   vec3 armor=vec3(.006,.012,.02)+vec3(.82,.93,.97)*spark*(.81-.44*ink);
@@ -50,7 +51,9 @@ vec3 nightGlass(vec3 base,vec3 lit,float key,float glint,float rim){
     emission+=smoothstep(.24,.62,value)*(.48+.58*wave)+bevel*.54;
     armor*=vec3(.43,.64,.65);
   }
-  return armor+jade*pulse*(emission+rim*.09)+frost*(.28*glint+.53*emission*emission);
+  vec3 glass=armor+jade*pulse*(emission+rim*.09)+frost*(.28*glint+.53*emission*emission);
+  float skin=smoothstep(.045,.15,base.r-base.b)*smoothstep(.24,.47,base.g);
+  return mix(glass,lit,cloak.x>1.5?0.:skin);
 }
 `;
 

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {createHash} from "node:crypto";
+import {captainAsset} from "../js/captains.js";
 import {animateCrew} from "../js/lighting.js";
 import {values} from "../js/build.js";
 import {legends} from "../js/legends.js";
@@ -68,7 +70,8 @@ function checkRun(key,move,anchors){
   assert.ok(Math.max(...phases)-Math.min(...phases)<1e-5,"Stride follows distance");
 }
 for(const key of Object.keys(legends)){
-  const {anchors,parts,skeleton}=JSON.parse(readFileSync(new URL("../img/"+key+".json",import.meta.url)));
+  const source=readFileSync(new URL("../img/"+key+".json",import.meta.url),"utf8").trim();
+  const {anchors,parts,skeleton}=JSON.parse(source);
   assert.ok(packFrame(key,anchors));
   const move=rangerRig(anchors,skeleton),kit=combat.kits[key];
   if(key==="runeshell"||key==="shadowgem")checkRun(key,move,anchors);
@@ -99,6 +102,20 @@ for(const key of Object.keys(legends)){
     assert(parts.every(part=>part.skin8&&!part.name.includes("weapon")));
   }
   if(key==="shadowgem"){
+    const images=[key+"-face.png",...parts.flatMap(p=>Object.values(p.maps))].sort();
+    const hash=createHash("sha256").update(source);
+    for(const file of images)hash.update(readFileSync(new URL("../img/"+file,import.meta.url)));
+    const revision=hash.digest("hex").slice(0,12);
+    for(const file of [key+".json",...images])assert.equal(captainAsset(key,file).searchParams.get("v"),revision);
+    const head=16*Object.keys(anchors).indexOf("Head");
+    const headZ=pose=>pose[head+14]+anchors.Head.reduce((sum,v,i)=>sum+pose[head+4*i+2]*v,0);
+    const standing=headZ(move({},0,0).pose);
+    for(let i=0;i<=60;i++){
+      const {pose,draw}=move({fallen:true,fallPhase:i/60},i/60,0);
+      assert.ok(pose.every(Number.isFinite));
+      assert.equal(draw,0);
+      if(i===60)assert.ok(headZ(pose)<standing-.8,"Corsair should fall to the ground");
+    }
     assert.ok(skeleton.clips.Run_03&&!skeleton.clips.Running);
     assert.deepEqual(mounts,new Set([0,1]));
     assert.equal(parts[1].name,"shadowgem-weapon");

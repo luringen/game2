@@ -75,21 +75,14 @@ for(const fps of [30,60,144]){
   }
 }
 
-// Both boots are independent of the cloak. Check the packed UV seams
-// and that the separate blade never inherits the cloth shader.
-const v=Buffer.from(parts[0].vertices,"base64"),idx=Buffer.from(parts[0].indices,"base64");
-const weapon=Buffer.from(parts[1].vertices,"base64");
-for(let i=0;i<weapon.length;i+=24)assert.equal(weapon[i+9],64);
-for(let i=0;i<v.length;i+=24){
-  const y=v.readInt16LE(i+2)/16384,z=v.readInt16LE(i+4)/16384;
-  if(z<-.90)assert.equal(v[i+9],0,"toe on coat");
-  if(z<-.4&&y>.20)assert.equal(v[i+9],255,"coat on leg");
-}
-for(let i=0;i<idx.length;i+=6){
-  const tri=[0,2,4].map(k=>24*idx.readUInt16LE(i+k));
-  if(tri.every(j=>v.readInt16LE(j+4)<-.18*16384)){
-    assert.ok(tri.every(j=>v[j+9]===v[tri[0]+9]),"cloth seam");
-  }
+// Enigma has no separate cloth panels. The whole body follows the rig,
+// while only the blade is tagged and attached to its own rigid joint.
+const v=Buffer.from(parts[0].vertices,"base64"),weapon=Buffer.from(parts[1].vertices,"base64");
+for(let i=0;i<v.length;i+=24)assert.equal(v[i+9],0,"blade tag on body");
+for(let i=0;i<weapon.length;i+=24){
+  assert.equal(weapon[i+9],64);
+  assert.equal(weapon[i+14],Object.keys(anchors).length);
+  assert.equal(weapon[i+18],255);
 }
 const blade=16*Object.keys(anchors).length;
 for(const field of ["firedAt","vortexAt","undertowAt","shadeAt"]){

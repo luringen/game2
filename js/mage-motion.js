@@ -18,19 +18,24 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGli
   const takes={};
   for(const [name,bytes] of Object.entries(clips)){
     const take=decode(bytes,count);
-    takes[name]=/^(Walk|Run|Idle|vila_pose)/.test(name)?closeLoop(take):take;
+    takes[name]=/^(Walk|Run|Idle)/.test(name)?closeLoop(take):take;
   }
   const frame=()=>({rot:bind.map(()=>identity.slice()),root:[0,0,0]});
   const local=frame(),cast=frame(),world={...frame(),pos:[]};
   const pose=new Float32Array(16*(count+Number(!!grip)));
   const layers=bodyLayers(id,parents);
-  plantIdle(water?takes.Idle_11:takes.vila_pose,id,parents);
+  // Enigma has no standalone idle. The opening guard is a quiet breath
+  // before the hands rise. Pin its feet without modifying the source take.
+  const idle=water?takes.Idle_11:takes.mage_soell_cast_1.slice(0,9)
+    .map(({root,rot})=>({root:root.slice(),rot:rot.slice()}));
+  plantIdle(idle,id,parents);
   const feet=[id.LeftFoot,id.RightFoot,id.LeftToeBase,id.RightToeBase];
   // Retain the authored spine rotation in world space while the pelvis
   // continues to walk independently underneath a spell.
-  function layer(clip,key,amount){
+  function layer(clip,key,amount,yaw=0){
     if(!(amount>0))return;
     sample(cast,clip,key/(clip.length-1),1,false);
+    if(yaw)turn(cast.rot[0],yaw,0,0);
     layers.overlay(local,cast,amount);
   }
   function socket(index,anchor){
@@ -44,10 +49,10 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGli
       const foot=sign>0?id.LeftFoot:id.RightFoot;
       if(shadow){
         floor=Math.min(floor,
-          socket(foot,[sign*.20,-.041,-.946])[2],
-          socket(foot,[sign*.20,-.185,-.95])[2],
-          socket(foot+1,[sign*.22,-.244,-.95])[2],
-          socket(foot+1,[sign*.224,-.316,-.947])[2]);
+          socket(foot,[sign*.21,.025,-.946])[2],
+          socket(foot,[sign*.22,-.102,-.95])[2],
+          socket(foot+1,[sign*.24,-.154,-.95])[2],
+          socket(foot+1,[sign*.248,-.231,-.947])[2]);
         continue;
       }
       floor=Math.min(floor,
@@ -100,7 +105,7 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGli
     const ready=-.47-.67*gait+.079*beat+.024*breath;
     // Dip the head as the hand crosses the chest to clear the shoulder.
     const pitch=ready+(-.78-ready)*fire-.66*slam-.23*wave-.49*glide;
-    const roll=(.28-.31*gait+.05*beat)*(1-fire)+(.59-1.42*sweep)*fire+.15*wave;
+    const roll=(-.37+.34*gait+.05*beat)*(1-fire)+(.59-1.42*sweep)*fire+.15*wave;
     turn(shaft,0,pitch,roll);
     const wrist=world.rot[palm];
     multiply(wrist,shaft,[.70710678,0,0,.70710678]);
@@ -140,7 +145,11 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGli
         turn(local.rot[id.Spine],-.30*surf,.23*surf,0);
         turn(local.rot[id.RightArm],-.38*surf,0,.54*surf);
       }
-    }else sample(local,takes.vila_pose,t*fps/(takes.vila_pose.length-1),1);
+    }else{
+      sample(local,idle,.5-.5*Math.cos(t*2.15),1,false);
+      // The guard is authored side-on. Face the aim before blending travel.
+      turn(local.rot[0],1.04,0,0);
+    }
     if(gait){
       sample(local,takes.Walking,phase,gait);
       sample(local,takes.Running,phase,running*gait);
@@ -169,19 +178,19 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,fps},shadowGli
       layer(takes.mage_soell_cast_2,20+surfAge*24,surf*.5);
     }else{
       // Borrow only the upper body, keeping contact and travel continuous.
-      // The first pass of the sword crosses the aim line around key 16.
-      layer(takes.Right_Hand_Sword_Slash,10+Math.min(10,shot*44),fire*.83);
-      layer(takes.mage_soell_cast_6,22+10*Math.min(1,castAge/release)+Math.max(0,castAge-release)*40,slam);
-      layer(takes.mage_soell_cast_5,62+impactAge*54,wave);
-      layer(takes.mage_soell_cast_5,130+age*35,glide);
+      // The cross-body gesture drives the blade through the aim line at key 24.
+      layer(takes.mage_soell_cast_4,12+Math.min(27,shot*83),fire*.90,-1.23);
+      layer(takes.mage_soell_cast_6,22+10*Math.min(1,castAge/release)+Math.max(0,castAge-release)*40,slam,-1.54);
+      layer(takes.mage_soell_cast_3,20+Math.min(56,impactAge*61),wave,.13);
+      layer(takes.mage_soell_cast_2,55+Math.min(20,age*11),glide*.78,.53);
     }
     const power=Math.max(fire,wave,beam,slam,glide,surf);
     if(shadow){
       const rest=(1-gait)*(1-power);
-      turn(local.rot[id.RightArm],-.22*gait*(1-power),0,.085*rest+.27*gait*(1-power));
-      turn(local.rot[id.Spine],0,-.115*rest,0);
-      turn(local.rot[id.Neck],0,-.28-.18*rest+.105*gait,0);
-      turn(local.rot[id.Head],0,-.145*rest,0);
+      turn(local.rot[id.RightArm],-.20*rest-.22*gait*(1-power),0,.085*rest+.27*gait*(1-power));
+      turn(local.rot[id.Spine],0,-.045*rest,0);
+      turn(local.rot[id.Neck],0,-.15-.085*rest+.06*gait,0);
+      turn(local.rot[id.Head],0,-.07*rest,0);
     }
     else turn(local.rot[id.Neck],0,-.18+.08*gait+.07*power-.16*(1-gait)*(1-power),0);
     if(fall&&takes.Dead)sample(local,takes.Dead,fall,ease(fall*5),false);
