@@ -37,6 +37,23 @@ class ModelZones(unittest.TestCase):
     def edit(self, action, zone=None):
         self.port.edit_zone(dict(version=self.port.zone_version, action=action, zone=zone))
 
+    def test_returning_guard_replans_immediately_after_map_change(self):
+        guard = self.room["battle"].units[0]
+        guard["x"] += 65
+        now = self.room["started"] + .05
+        server.update_match(self.room, .05, now)
+        self.assertEqual(guard["state"], "return")
+        for change in (lambda: self.edit("draw", self.wall),
+                       lambda: self.edit("undo"),
+                       lambda: self.port.change_model({"scale": 125})):
+            now += .05
+            deadline = guard["planAt"]
+            self.assertGreater(deadline, now)
+            change()
+            server.update_match(self.room, .05, now)
+            self.assertEqual(guard["destination"], guard["home"])
+            self.assertGreater(guard["planAt"], deadline)
+
     def test_wall_caps_and_existing_wall_cut(self):
         chart = self.port.chart
         center = chart.size/2

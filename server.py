@@ -7,6 +7,7 @@ Use python server.py --hosted for the dedicated dreadwake.cloud origin.
 
 import asyncio
 import gzip
+import logging
 import os
 import re
 import zlib
@@ -3743,8 +3744,17 @@ async def run_ticks(timer):
             if due>=ffa.next_event:
                 launch_searches(due)
             for room in list(rooms.values()):
-                if room["players"] or room.get("joining"):
+                if not (room["players"] or room.get("joining")) or due < room.get("retry_tick_at", 0):
+                    continue
+                try:
                     update_match(room, step, due)
+                except Exception:
+                    # A bad room must not stop snapshots for every other room.
+                    # Back off so a persistent fault cannot flood the log at 20 Hz.
+                    room["retry_tick_at"] = due + 1
+                    logging.getLogger(__name__).exception("Tick failed in %s", room.get("mode") or "hub")
+                else:
+                    room.pop("retry_tick_at", None)
             elapsed = time.monotonic()-start
             tick_stats["ms"] = round(elapsed*1000, 3)
             if elapsed > step:
@@ -4838,7 +4848,9 @@ async def main():
             if pending_saves:await asyncio.gather(*list(pending_saves))
             for task in done:task.result()
         else:
-            await server.serve_forever()
+            # start_server is already accepting connections. Surface a failed
+            # simulation instead of serving a frozen world indefinitely.
+            await world
 
 
 if __name__ == "__main__":

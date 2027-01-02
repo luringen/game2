@@ -45,6 +45,49 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(q.qsize(), 1)
         self.assertIn(b'"echo":14.5', q.get_nowait())
 
+    async def test_room_failure_does_not_stop_practice_snapshots(self):
+        now = 10.0
+        hub = server.fresh_room()
+        hub["players"]["p"] = server.new_player(hub, "p", "Captain", (1820, 1006), look="king")
+        broken = server.fresh_room()
+        broken["players"]["g"] = {}
+        rooms = {"model": broken, server.HUB_CODE: hub}
+        update = server.update_match
+        attempts = 0
+
+        def simulate(room, step, due):
+            nonlocal attempts
+            if room is broken:
+                attempts += 1
+                if attempts == 1:
+                    raise RuntimeError("guard navigation")
+                return
+            update(room, step, due)
+
+        class Timer:
+            async def wait(self, deadline):
+                nonlocal now
+                if now > 11.2:
+                    raise asyncio.CancelledError
+                now = deadline
+
+        with (patch.object(server, "rooms", rooms),
+              patch.object(server, "tick_stats", server.tick_stats.copy()),
+              patch.object(server.time, "monotonic", lambda: now),
+              patch.object(server, "update_match", simulate),
+              patch.object(server, "broadcast") as send,
+              self.assertLogs("server", "ERROR") as errors,
+              self.assertRaises(asyncio.CancelledError)):
+            await server.run_ticks(Timer())
+        self.assertIn("guard navigation", errors.output[0])
+        self.assertGreater(attempts, 1)
+        self.assertLess(attempts, send.call_count)
+        self.assertGreater(send.call_count, 20)
+        for call in send.call_args_list:
+            snapshot = call.args[1]
+            self.assertTrue(snapshot["players"][0]["hero"])
+            self.assertEqual(len(snapshot["battle"]["units"]), len(server.CABIN["practiceBots"]))
+
     async def test_tick_burst_is_bounded(self):
         now = 10.0
 

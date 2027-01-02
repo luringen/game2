@@ -549,7 +549,8 @@ class Harbor:
                 p.update(life=p.get("life",0)+1,dash_end=0,dive=None,pull=None)
                 battle.previous_targets.pop(p["id"],None)
         for u in battle.units:
-            u.update(path=[],destination=None)
+            # Guards cache a course until planAt, even while returning to camp.
+            u.update(course=[],planAt=0)
             if not self.walk(u["x"],u["y"]):
                 u["x"],u["y"]=u["home"]
                 battle.previous_targets.pop(u["id"],None)
@@ -577,7 +578,7 @@ class Harbor:
             dest=u["x"]*factor,u["y"]*factor
             if not self.walk(*dest):dest=base["home"]
             u.update(x=dest[0],y=dest[1],camp=base["camp"],guard=base["guard"],home=base["home"],
-                     path=[],destination=None)
+                     course=[],planAt=0)
         self.pack_timers=timers
         if factor!=1:
             for item in battle.coins:
