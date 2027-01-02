@@ -315,7 +315,12 @@ export function drawFangWaves(c,batch,g,t){
   for(const s of batch)s.time=t;
   const gpu=drawEffects(c,batch,g);
   for(const s of batch){
-    if(!gpu)shockBlade(c,s.x,s.y,s.a,s.r,t,g.calm,s.slot==="jadePalm");
+    if(!gpu){
+      c.save();
+      if(s.source?.skin==="eclipse_monk")c.filter="hue-rotate(119deg)";
+      shockBlade(c,s.x,s.y,s.a,s.r,t,g.calm,s.slot==="jadePalm");
+      c.restore();
+    }
     if(s.source?.skin==="eclipse_fang")eclipseBolt(c,s,t);
   }
 }

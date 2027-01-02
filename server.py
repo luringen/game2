@@ -1421,6 +1421,7 @@ def hub_spawn(room):
 
 
 HERO_SKINS = {
+    "monk": ("eclipse_monk",),
     "wick": ("obsidian_inferno", "void_emperor", "frost_tyrant"),
     "ember": ("inferna_void_emperor", "jade_dragon", "celestial_wrath"),
     "siren": ("abyssal_tide", "pearl_empress", "jade_current"),

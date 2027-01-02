@@ -1329,7 +1329,8 @@ class Deathmatch(TestCase):
                           ("shadowgem","azure_sovereign"),("shadowgem","violet_sovereign"),
                           ("wick","obsidian_inferno"),("wick","void_emperor"),("wick","frost_tyrant"),
                           ("ember","inferna_void_emperor"),("ember","jade_dragon"),("ember","celestial_wrath"),
-                          ("siren","abyssal_tide"),("siren","pearl_empress"),("siren","jade_current")):
+                          ("siren","abyssal_tide"),("siren","pearl_empress"),("siren","jade_current"),
+                          ("monk","eclipse_monk")):
             for key in server.LOOKS:
                 choice=server.selected_skin({"look":key,"skin":skin})
                 self.assertEqual(choice,skin if key==look else "")

@@ -356,6 +356,15 @@ function cycloneIcon(image){
 export function paintedSkill(c,hero,i,x,y,size,skin){
   const image=extraSheets.get(hero)??sheet;
   if(hero==="monk"&&i>=-1&&i<=4&&image.naturalWidth&&image.complete){
+    if(skin==="eclipse_monk"){
+      const kick=i===0,key=kick?"eclipse_kick":skin;
+      if(!tints.has(key))tints.set(key,paintTint(document.createElement("canvas"),
+        kick?cycloneIcon(image):image,-1,legendary(skin).rim));
+      const atlas=tints.get(key),cell=[0,1,2,4,3,5][i+1];
+      if(kick)c.drawImage(atlas,x,y,size,size);
+      else c.drawImage(atlas,cell%3*160+2,Math.floor(cell/3)*160+2,156,156,x,y,size,size);
+      return true;
+    }
     if(i===0){
       c.drawImage(cycloneIcon(image),0,0,384,384,x,y,size,size);
       return true;

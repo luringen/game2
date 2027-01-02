@@ -776,7 +776,18 @@ for(const [hero,profile] of Object.entries(profiles)){
         const f={monkCast:{at:0,slot,left:i%2===0},gait:.18,stride:i*.1};
         const {pose,tip}=move(f,i/60,i*.067);
         assert.ok(pose.every(Number.isFinite)&&tip.monk.length===6);
-        for(const p of tip.monk)assert.ok(Number.isFinite(p.x+p.y));
+        for(const p of tip.monk)assert.ok(Number.isFinite(p.x+p.y+p.depth));
+        if(i%11===0){
+          const original=pose.slice();
+          const eclipse=move({...f,skin:"eclipse_monk"},i/60,i*.067);
+          assert.deepEqual(eclipse.pose,original);
+          for(const [index,p] of tip.monk.entries()){
+            const q=eclipse.tip.monk[index];
+            assert.ok(Math.hypot(p.x-q.x,p.y-q.y,p.depth-q.depth)<1e-8);
+          }
+          const {x,y,depth}=eclipse.tip.blade;
+          assert.ok(Number.isFinite(x+y+depth));
+        }
       }
     }
     const {combat:{monk:rules,fangCombo}}=await import("../js/combat-rules.js");

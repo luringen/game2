@@ -61,12 +61,14 @@
 #picker[data-active=rift] #hero-art {height:41%;bottom:23.85%}
 #picker[data-active=ember] #hero-art {height:39.6%;bottom:24.35%}
 #monk-moves {
-  position:absolute;top:17.4%;left:50%;translate:-50% -50%;width:min(27em,42vw);
+  position:absolute;top:20.8%;left:50%;translate:-50% -50%;width:min(23em,38vw);
   border:1px solid #65d8be9c;border-bottom:2px solid #39ebb9;
   background:#061824f2;color:#fff4d8;font:600 1.25em var(--heading);
   padding:.48em .92em;letter-spacing:.035em;text-transform:uppercase;cursor:pointer;
   box-shadow:0 .4em 1em #020d1966;
 }
+#picker[data-active=monk] #fang-skins {top:13.6%}
+#picker[data-skin=eclipse_monk] #monk-moves {border-color:#925bff99;border-bottom-color:#b793ff;background:#161028ef}
 #monk-moves:focus-visible {outline:2px solid #92ffdf;outline-offset:3px}
 #fang-skins:not([hidden]) {
   position:absolute;top:17.4%;left:50%;translate:-50% -50%;

@@ -27,7 +27,7 @@ const skinsByHero={
   ],
   rogue:[{id:"suncoil",name:"Suncoil",accent:"#ffb637",rim:[1,.73,.32],face:suncoilFace}]
 };
-const storage={wick:"sea-soulkeeper-skin",siren:"sea-siren-skin",ember:"sea-inferna-skin",
+const storage={monk:"sea-monk-skin",wick:"sea-soulkeeper-skin",siren:"sea-siren-skin",ember:"sea-inferna-skin",
   shadowgem:"sea-shadowgem-skin",rift:"sea-bloodfang-skin",rogue:"sea-phantom-skin"};
 const outfit=(key,id)=>skinsByHero[key]?.find(item=>item.id===id);
 
@@ -58,7 +58,7 @@ const artwork={
 const illustration=key=>"img/entry/citadel/"+artwork[key][0]+".webp";
 
 export function captainFace(key,skin){
-  if(key==="monk")return "img/entry/citadel/monk-face.webp";
+  if(key==="monk"&&!skin)return "img/entry/citadel/monk-face.webp";
   const option=outfit(key,skin);
   if(option)return option.face;
   const p=profiles[key]??profiles.jarl;
@@ -212,7 +212,7 @@ export function createShowcase(picker,lobby,calm,guide){
   }
   const accentFor=()=>outfit(f.look.key,f.skin)?.accent??profiles[f.look.key].accent;
   function setPortrait(button,key,skin){
-    if(key==="monk"||key==="jarl")skin={face:captainFace(key),accent:profiles[key].accent};
+    if(!skin&&(key==="monk"||key==="jarl"))skin={face:captainFace(key),accent:profiles[key].accent};
     const [,x,y,size]=artwork[key];
     const face=button.querySelector(".portrait");
     face.style.backgroundImage='url("'+(skin?.face??illustration(key))+'")';
@@ -397,7 +397,7 @@ export function createShowcase(picker,lobby,calm,guide){
     const {face,ground}=profiles[f.look.key],scale=previewScale();
     try{
       if(!worker){
-        worker=new Worker(new URL("./crew-worker.js?v=stormrig1",import.meta.url),{type:"module"});
+        worker=new Worker(new URL("./crew-worker.js?v=eclipsemonk1",import.meta.url),{type:"module"});
         const owner=worker;
         worker.onerror=()=>{if(worker===owner)fallback()};
         worker.onmessage=({data})=>{

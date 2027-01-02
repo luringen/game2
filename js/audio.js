@@ -940,6 +940,44 @@ export class Sfx {
     o.start(t);o.stop(t+duration);
   }
 
+  eclipseCast(slot,volume){
+    if(!this.ctx)return;
+    if(slot==="s"){
+      // A struck bowl. Close, slightly detuned modes beat over the low tail.
+      const c=this.ctx,t=c.currentTime;
+      this.thump(131,61,.64,.14*volume);
+      this.brush(.82,1700,220,.072*volume);
+      for(const [hz,life,gain] of [[292,3,.066],[294.3,2.7,.045],[764,1.9,.038],[1365,1.14,.026],[2183,.55,.013]]){
+        const o=c.createOscillator();
+        o.frequency.value=hz;
+        o.connect(envGain(c,t,life,gain*volume)).connect(this.master);
+        o.start(t);o.stop(t+life);
+      }
+    }else if(slot==="r"){
+      this.brush(.74,315,2840,.15*volume);
+      this.brush(.54,2400,156,.21*volume,.1);
+      this.thump(164,38,.68,.29*volume);
+      this.thump(76,44,1.05,.14*volume);
+    }else if(slot==="e"||slot==="move"||slot==="flip"){
+      this.brush(.32,320,4600,.18*volume);
+      this.brush(.26,3200,610,.11*volume,.115);
+    }else if(slot==="q")this.jadeSweep(volume);
+    else this.brush(.17,530,2480,.08*volume);
+  }
+
+  eclipseImpact(slot,volume,swing){
+    if(slot==="a"){
+      if(swing!=null)this.jadeStrike(swing,true,volume);
+      this.thump(swing===1?138:164,52,.16,.135*volume);
+      this.brush(.076,2600,720,.064*volume);
+      return;
+    }
+    const force=(slot==="e"?1:.76)*volume;
+    this.brush(.26,4200,185,.24*force);
+    this.thump(243,44,.32,.27*force);
+    this.thump(95,40,.51,.13*force);
+  }
+
   jadeStrike(swing,landed,volume){
     // One attack transient per contact frame. A miss only displaces air.
     const kick=swing===2, pitch=swing===0?1.1:.93;

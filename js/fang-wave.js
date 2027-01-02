@@ -45,7 +45,7 @@ const fragment=`#version 300 es
 precision highp float;
 uniform sampler2D ink;
 uniform float phase;
-uniform bool jade;
+uniform int jade;
 in vec3 surface;
 in vec2 st;
 flat in int kind;
@@ -59,7 +59,7 @@ void main(){
     float thread=abs(v+.26*sin(15.*u-phase)+.25*(smoke-.5));
     float glow=(.06+smoke*smoke*.72+1.6*(1.-smoothstep(.01,.13,thread)))*
       (1.-smoothstep(.24,1.,edge))*(1.-u)*(1.-u);
-    result=vec4((jade?vec3(.012,.86,.33):vec3(.86,.012,.054))*glow,glow*.23);
+    result=vec4((jade==2?vec3(.47,.13,.98):jade==1?vec3(.012,.86,.33):vec3(.86,.012,.054))*glow,glow*.23);
     return;
   }
   vec3 n=normalize(cross(dFdx(surface),dFdy(surface)));
@@ -75,7 +75,8 @@ void main(){
   color+=vec3(1.7,.06,.09)*bevel+vec3(2.5,.23,.17)*spine;
   color+=vec3(2.9,1.1,.89)*(razor+gleam*(.12+bevel*.53)+smoothstep(.68,1.,u));
   if(kind==0)color+=vec3(3.,.55,.37)*(1.-edge);
-  if(jade)color=vec3(color.g,color.r,mix(color.b,color.r,.41));
+  if(jade==2)color=vec3(mix(color.g,color.r,.52),mix(color.g,color.r,.23),color.r);
+  else if(jade==1)color=vec3(color.g,color.r,mix(color.b,color.r,.41));
   result=vec4(color*.25,.94)*coverage;
 }`;
 
@@ -89,7 +90,7 @@ export async function makeFangEmitter(gl){
   return (fx,detail,calm)=>{
     gl.useProgram(program);
     gl.uniform1f(phase,calm?0:fx.time*14);
-    gl.uniform1i(jade,fx.slot==="jadePalm"?1:0);
+    gl.uniform1i(jade,fx.slot==="jadePalm"?fx.source?.skin==="eclipse_monk"?2:1:0);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE,gl.ONE);
     surface(calm||detail===0?7:11);

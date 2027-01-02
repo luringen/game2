@@ -183,6 +183,9 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
   // All spirit models use the same local rig. For simultaneous casts, share
   // the exact sampled matrices. World transforms and lighting stay per actor.
   const echoes={};
+  // Bind-space point just below the pommel, mounted as in pack_tyrant_fang.
+  const k=id.Spine1*16,bx=.026+Math.sin(.75)*.51,by=anchors.Spine1[1]+.267,bz=anchors.Spine1[2]-.088+Math.cos(.75)*.51;
+  const blade=i=>pose[k+i]*bx+pose[k+i+4]*by+pose[k+i+8]*bz+pose[k+i+12];
   const sockets=["LeftHandMiddle1","RightHandMiddle1","RightFoot","LeftFoot","Spine2","Head"].map(k=>names.indexOf(k));
   return (f,t,a)=>{
     const ageKey=f.monkSpirit?t-f.monkCast.at:-1;
@@ -277,11 +280,14 @@ export function monkRig(anchors,{parents,offsets,clips,times}){
       return echo;
     }
     const c=Math.cos(a),s=Math.sin(a),[up,depth]=f.previewPitch||[.875,.484];
+    const project=(x,y,z)=>({x:37.44*(s*x-c*y),y:-37.44*(depth*(c*x+s*y)+up*z)-9.6,depth:depth*z-up*(c*x+s*y)});
     const hands=sockets.map(i=>{
       const [x,y,z]=world.pos[i];
-      return {x:37.44*(s*x-c*y),y:-37.44*(depth*(c*x+s*y)+up*z)-9.6};
+      return project(x,y,z);
     });
+    const tip={...hands[1],monk:hands};
+    if(f.skin==="eclipse_monk")tip.blade=project(blade(0),blade(1),blade(2));
     const floating=power>0&&(cast?.slot==="s"||cast?.slot==="e"||cast?.slot==="move"||cast?.slot==="flip");
-    return {pose,power,leap:0,raise:0,contacts:floating?[]:undefined,tip:{...hands[1],monk:hands}};
+    return {pose,power,leap:0,raise:0,contacts:floating?[]:undefined,tip};
   };
 }

@@ -9,6 +9,9 @@ monkFace.src="img/entry/citadel/monk-face.webp";
 const {sin,cos,PI}=Math,tau=2*PI;
 const rules=combat.monk;
 const mint=[.07,.97,.54],jade=[.02,.64,.42],ice=[.19,.67,1],warm=[1,.56,.14],pale=[.77,1,.86],red=[1,.082,.14],blue=[.03,.86,1];
+const original={mint,jade,ice,warm,pale};
+const moonlight={mint:[.59,.29,1],jade:[.32,.08,.82],ice:[.46,.34,1],warm:[.79,.52,1],pale:[.895,.847,1]};
+const spiritsOfNight=[moonlight.ice,moonlight.mint,moonlight.pale];
 const clip=x=>Math.max(0,Math.min(x,1));
 let load,render,layer,gl,batch;
 const projection=new Float32Array(16),center=[0,0,0],side=[0,0,0],up=[0,0,0];
@@ -84,7 +87,7 @@ function proximity(g,f){
 
 export function monkEvent(g,f,m,sfx){
   if(!f)return;
-  const at=g.time;
+  const at=g.time,lunar=f.skin==="eclipse_monk";
   if(m.kind==="monkStop"){
     if(f.monkCast?.seq===m.seq)f.monkCast=null;
     if(f.spirits?.seq===m.seq)f.spirits=null;
@@ -107,7 +110,9 @@ export function monkEvent(g,f,m,sfx){
     const volume=proximity(g,f);
     // The automatic wave shares the melee animation and its sound.
     if(m.slot==="a"&&(m.swing!=null||m.overlay))return;
-    if(m.slot==="q"){
+    if(lunar){
+      if(volume>.01)sfx.eclipseCast(m.slot,volume);
+    }else if(m.slot==="q"){
       if(volume>.01)sfx.jadeSweep(volume);
     }else if(f.isPlayer){
       sfx.brush(m.slot==="s"?.64:.23,230,m.slot==="e"?3400:1380,.085);
@@ -116,9 +121,12 @@ export function monkEvent(g,f,m,sfx){
   }else if(m.kind==="monkHit"){
     if(m.slot==="q"){
       // A single pulse at the authoritative centre, even on a whiff.
-      (g.jadeHits??=[]).push({...m,at});
+      (g.jadeHits??=[]).push({...m,at,lunar});
       const volume=proximity(g,f);
-      if(volume>.01&&m.contacts?.length)sfx.impact(1.12*volume);
+      if(volume>.01&&m.contacts?.length){
+        if(lunar)sfx.eclipseImpact("q",volume);
+        else sfx.impact(1.12*volume);
+      }
       return;
     }
     if(m.contacts){
@@ -131,13 +139,19 @@ export function monkEvent(g,f,m,sfx){
       }
       if(m.swing!=null){
         const volume=proximity(g,f);
-        if(volume>.01)sfx.jadeStrike(m.swing,m.contacts.length>0,volume);
+        if(volume>.01){
+          if(lunar&&m.contacts.length)sfx.eclipseImpact("a",volume,m.swing);
+          else sfx.jadeStrike(m.swing,m.contacts.length>0,volume);
+        }
       }
       if(!m.contacts.length)return;
-      for(const [x,y] of m.contacts)(g.jadeHits??=[]).push({...m,x,y,at});
-    }else (g.jadeHits??=[]).push({...m,at});
+      for(const [x,y] of m.contacts)(g.jadeHits??=[]).push({...m,x,y,at,lunar});
+    }else (g.jadeHits??=[]).push({...m,at,lunar});
     if(m.slot==="a"&&(m.swing!=null||f.monkCast?.swing!=null))return;
-    if(f.isPlayer){
+    if(lunar){
+      const volume=proximity(g,f);
+      if(volume>.01)sfx.eclipseImpact(m.slot,volume);
+    }else if(f.isPlayer){
       sfx.brush(.12,2100,140,.074);sfx.pulse(78,.145,.096);
     }
   }
@@ -165,7 +179,7 @@ function ribbon(c,f,t,p,index,color,width,strength,scale){
     if(Math.hypot(a.x-b.x,a.y-b.y)>42)continue;
     c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);
     c.globalAlpha=strength*u*.52;c.lineWidth=width*u;c.strokeStyle=color;c.stroke();
-    c.globalAlpha=strength*u;c.lineWidth=width*u*.27;c.strokeStyle="#ddfff9";c.stroke();
+    c.globalAlpha=strength*u;c.lineWidth=width*u*.27;c.strokeStyle=f.skin==="eclipse_monk"?"#e4d8ff":"#ddfff9";c.stroke();
   }
   c.restore();
 }
@@ -179,15 +193,15 @@ export function drawMonk(c,f,t,flash,scale=1){
   }
   const tip=render(c,f,t,null,flash);
   if(!tip?.monk||f.fallen||f.trialDepth)return tip;
-  const [l,r,,,chest]=tip.monk;
+  const [l,r,,,chest]=tip.monk,lunar=f.skin==="eclipse_monk";
   const cast=f.monkCast,age=t-(cast?.at??-10),slot=cast?.slot;
   c.save();c.globalCompositeOperation="lighter";
   if(f.spirits){
     const u=t-f.spirits.at;
     for(const dir of [-1,1]){
       const arm=dir===-1?l:r;
-      glow(c,arm.x,arm.y,5,"#21e4a4");
-      glow(c,chest.x+dir*7,chest.y,5+2*cos(u*18),"#39e9a1");
+      if(!lunar)glow(c,arm.x,arm.y,5,"#21e4a4");
+      glow(c,chest.x+dir*7,chest.y,lunar?3.5+cos(u*7):5+2*cos(u*18),lunar?"#8440fa":"#39e9a1");
     }
   }
   if(slot==="flip"&&age>=0&&age<cast.duration){
@@ -197,21 +211,37 @@ export function drawMonk(c,f,t,flash,scale=1){
     tip.headroom=48*sin(PI*u)**2;
     const strength=sin(PI*u);
     for(let i=2;i<=3;i++){
-      const p=tip.monk[i],color=i===2?"#68ffca":"#21dca1";
+      const p=tip.monk[i],color=lunar?"#ab78ff":i===2?"#68ffca":"#21dca1";
       ribbon(c,f,t,p,i,color,4,strength*.85,scale);
       c.globalAlpha=strength*.78;
       glow(c,p.x,p.y,5,color);
     }
   }else if(slot==="s"&&age<rules.meditation){
-    glow(c,(l.x+r.x)/2,(l.y+r.y)/2,8+2*cos(age*tau*2),"#23eba7");
+    if(lunar){
+      // Front arcs exchange height as the meditation pulses.
+      c.save();c.translate(chest.x,chest.y+7);
+      c.globalAlpha*=clip(age*5)*clip((rules.meditation-age)*4);
+      for(let i=0;i<2;i++){
+        c.beginPath();
+        for(let j=0;j<=32;j++){
+          const a=j*PI/32,phase=a+age*3.8+PI*i;
+          const radius=23+2*cos(phase);
+          c.lineTo(radius*cos(a),6*sin(a)+12*sin(phase));
+        }
+        c.strokeStyle="#712cfd8c";c.lineWidth=2.3;c.stroke();
+        c.strokeStyle="#e4d8ffe3";c.lineWidth=.48;c.stroke();
+      }
+      c.restore();
+    }
+    glow(c,(l.x+r.x)/2,(l.y+r.y)/2,8+2*cos(age*tau*2),lunar?"#925bff":"#23eba7");
     const pulse=age*2%1;
     for(let i=0;i<5;i++){
       const a=i*tau/5+age*3;
-      glow(c,chest.x+cos(a)*(1-pulse)*14,chest.y+19*(1-pulse),2+pulse,"#56ffd4");
+      glow(c,chest.x+cos(a)*(1-pulse)*14,chest.y+19*(1-pulse),2+pulse,lunar?"#ac78ff":"#56ffd4");
     }
     for(let i=0;i<6;i++){
       const a=i*tau/6+age*1.7;
-      glow(c,chest.x+cos(a)*24,chest.y+10+sin(a)*10,3.8,i<age*2?"#66ffbf":"#ffba47");
+      glow(c,chest.x+cos(a)*24,chest.y+10+sin(a)*10,3.8,lunar?i<age*2?"#dfcaff":"#8234ff":i<age*2?"#66ffbf":"#ffba47");
     }
   }else if(age<(cast?.duration??.32)+(slot==="e"||slot==="move"||cast?.swing!=null?.10:0)&&["q","a","move","e"].includes(slot)){
     const spin=slot==="q"||cast.swing===combat.fangCombo.hits-1;
@@ -220,7 +250,7 @@ export function drawMonk(c,f,t,flash,scale=1){
     const p=tip.monk[socket];
     const contact=slot==="q"?rules.sweepHit:cast.duration??.064;
     const burst=1-clip(Math.abs(age-contact)/.12);
-    const tint=slot==="e"?"#5fcaff":slot==="move"?"#ffcf6a":"#27ff96";
+    const tint=lunar?"#925bff":slot==="e"?"#5fcaff":slot==="move"?"#ffcf6a":"#27ff96";
     const strength=clip((age+.012)*19)*clip((contact+.13-age)*9);
     ribbon(c,f,t,p,socket,tint,spin?9:kick?7:4.7,strength,scale);
     c.globalAlpha=strength;
@@ -228,7 +258,7 @@ export function drawMonk(c,f,t,flash,scale=1){
     if(spin&&burst>.01){
       c.globalAlpha=burst*.73;
       c.beginPath();c.arc(p.x,p.y,4+10*(1-burst),0,tau);
-      c.strokeStyle="#caff9d";c.lineWidth=1.6*burst;c.stroke();
+      c.strokeStyle=lunar?"#e4d8ff":"#caff9d";c.lineWidth=1.6*burst;c.stroke();
     }
   }
   c.restore();
@@ -246,7 +276,7 @@ function sprite(n,x,y,w,h,color,alpha,angle=0){
 }
 function marker(c,x,y,r,u,enemy,color){
   c.save();c.translate(x,y);
-  c.fillStyle=enemy?"#db314929":"#1cdeac24";
+  c.fillStyle=enemy?"#db314929":color==="#bc92ff"?"#925bff23":"#1cdeac24";
   c.beginPath();c.arc(0,0,r,0,tau);c.fill();
   c.strokeStyle=enemy?"#ff5770":color;c.lineWidth=2;c.stroke();
   c.strokeStyle="#edffff";c.lineWidth=2.7;
@@ -271,8 +301,21 @@ function spirits(c,g,f,m){
     m.tx=m.tx==null||!flight?m.x:m.tx+(m.x-m.tx)*blend;
     m.ty=m.ty==null||!flight?m.y:m.ty+(m.y-m.ty)*blend;
   }
+  const lunar=f.skin==="eclipse_monk";
+  if(lunar){
+    const u=clip(age/.61);
+    if(u<1){
+      const r=42+134*u*(2-u);
+      sprite(5,f.x,f.y,r,r,moonlight.pale,1.58*(1-u));
+      sprite(8,f.x,f.y,.88*r,.88*r,moonlight.mint,1.4*(1-u),age*4.6);
+    }
+    if(attack&&elapsed>=rules.flight&&elapsed<rules.flight+.36){
+      const h=(elapsed-rules.flight)/.36;
+      sprite(5,m.tx,m.ty,34+63*h,34+63*h,moonlight.pale,1.13*(1-h));
+    }
+  }
   for(let i=0;i<rules.spiritCount;i++){
-    const color=i===0?red:i===1?blue:mint;
+    const color=lunar?spiritsOfNight[i]:i===0?red:i===1?blue:mint;
     const phase=i*tau/rules.spiritCount,orbit=age*1.72+phase;
     const ox=f.x+cos(orbit)*104*open,oy=f.y+(28+sin(orbit)*91)*open;
     const ghost=(m.copies??=[])[i]??={look:f.look,hero:{},monkSpirit:i===2?4:i+1,echo:true,
@@ -282,6 +325,7 @@ function spirits(c,g,f,m){
     const ty=attack?m.ty+sin(flank)*(41-6*strike):oy;
     const x=ghost.x=ghost.sx+(tx-ghost.sx)*u,y=ghost.y=ghost.sy+(ty-ghost.sy)*u;
     const a=attack?Math.atan2((m.ty-y)/.484,m.tx-x):Math.atan2(cos(orbit)*91/.484,-sin(orbit)*104);
+    ghost.skin=f.skin;
     ghost.monkCast.slot=attack?"spirit":"orbit";
     ghost.monkCast.a=ghost.angle=a;
     ghost.monkCast.at=attack?m.jump:m.at;
@@ -299,6 +343,7 @@ function spirits(c,g,f,m){
   }
 }
 function impact(m,t,detail){
+  const {mint,jade,ice,warm,pale}=m.lunar?moonlight:original;
   const u=(t-m.at)/.4,k=1-u,slam=m.slot==="move",kick=m.slot==="e";
   const x=m.x,y=m.y-(slam||kick?0:35);
   if(m.slot==="q"){
@@ -346,10 +391,16 @@ export function monkGround(c,g,view){
     if(view&&(Math.abs(x-view.camX)>view.halfW+400||Math.abs(y-view.camY)>view.halfH+400)
         &&!(f.spirits?.target!=null&&Math.abs(f.spirits.x-view.camX)<view.halfW+220&&Math.abs(f.spirits.y-view.camY)<view.halfH+220))continue;
     if(!load)monkReady();
+    const lunar=f.skin==="eclipse_monk";
+    const {mint,jade,ice,warm,pale}=lunar?moonlight:original;
     if(f.jadeWave){
       const u=(g.time-f.jadeWave.at)/.38;
       if(u>=1)f.jadeWave=null;
-      else if(u>=0)releaseWave(c,x,y,f.jadeWave.a,u,g.calm,true);
+      else if(u>=0&&lunar){
+        const a=f.jadeWave.a,r=30+64*u;
+        sprite(1,x+cos(a)*r,y+sin(a)*r-36,53+39*u,55+43*u,mint,(1-u)*1.6,a);
+        active=true;
+      }else if(u>=0)releaseWave(c,x,y,f.jadeWave.a,u,g.calm,true);
     }
     const enemy=g.place!=="hub"&&!f.isPlayer&&!(f.team&&f.team===g.player?.team);
     const m=f.monkCast;
@@ -367,7 +418,7 @@ export function monkGround(c,g,view){
       const pulse=age*2%1,ring=28+44*pulse;
       sprite(5,x,y,ring,ring,mint,.75*k*(1-pulse));
     }else if(m.slot==="e"&&Number.isFinite(m.tx)){
-      marker(c,m.tx,m.ty,rules.kickRadius,clip(age/rules.kickTime),enemy,"#7bdfff");
+      marker(c,m.tx,m.ty,rules.kickRadius,clip(age/rules.kickTime),enemy,lunar?"#bc92ff":"#7bdfff");
       const r=rules.kickRadius*(.32+.68*clip(age/rules.kickTime));
       sprite(1,x,y-38,r,r,ice,.87,age*12);
       if(!g.calm)for(let i=0;i<10;i++){
@@ -380,7 +431,7 @@ export function monkGround(c,g,view){
       if(alpha){
         const a=m.a+(u-1)*tau,r=reach*(.46+.54*u);
         c.save();c.globalAlpha*=alpha;
-        marker(c,x,y,reach,u,enemy,"#49f5ac");
+        marker(c,x,y,reach,u,enemy,lunar?"#bc92ff":"#49f5ac");
         c.restore();
         sprite(8,x,y-9,r,r,mint,alpha,a);
         sprite(2,x,y,reach*.88,reach*.88,jade,.32*alpha,-u*1.5);
@@ -416,7 +467,7 @@ export function monkGround(c,g,view){
     let n=0;
     for(const m of g.jadeHits)if(g.time-m.at<.4){
       g.jadeHits[n++]=m;
-      if(m.slot==="a"&&m.swing==null)fangImpact(c,m.x,m.y,m.a,g.time-m.at,g.calm,true);
+      if(!m.lunar&&m.slot==="a"&&m.swing==null)fangImpact(c,m.x,m.y,m.a,g.time-m.at,g.calm,true);
       else {impact(m,g.time,g.detail>0&&!g.calm);active=true}
     }
     g.jadeHits.length=n;

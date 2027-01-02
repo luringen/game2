@@ -20,6 +20,7 @@ import {capePose,capeSurface,plume} from "./netherwing.js";
 import {ascended} from "./ascended.js";
 import {stormCurrent} from "./tempest-current.js?v=stormrig1";
 import {tempestForm} from "./tempest-forms.js";
+import {lunarMaterial,makeLunar} from "./eclipse-monk.js";
 import {tempestMaterial} from "./tempest-material.js";
 import {hammerCharge} from "./reaver.js";
 import {bloodfangMaterial} from "./bloodfang-material.js";
@@ -32,7 +33,7 @@ import {contact} from "./model-art.js";
 import {legends} from "./legends.js";
 import {rangerRig} from "./relic-motion.js";
 import {rigFor,profiles} from "./captain-motion.js";
-const vertex=(largeRig,fire,colossus,shadow,skin8,fortune,ranger)=>`#version 300 es
+const vertex=(largeRig,gloves,colossus,shadow,skin8,fortune,ranger)=>`#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec2 uv;
@@ -49,7 +50,7 @@ out vec3 world;
 out vec3 rest;
 uniform vec2 stormHands;
 ${shadow?"uniform vec4 mantle; layout(location=3) in float skirt; out float panel;":""}
-${fire?"uniform vec4 gloveBones;":""}
+${gloves?"uniform vec4 gloveBones;":""}
 out float handWeight;
 uniform vec2 storm;
 ${ranger?capePose:""}
@@ -64,7 +65,7 @@ void main(){
   if(storm.y==-2.){
     handWeight=dot(weight,vec4(equal(bone,vec4(stormHands.x)))+vec4(equal(bone,vec4(stormHands.y))));
   }
-  ${fire?`// Bind the mask to the same weighted joints as the mesh.
+  ${gloves?`// Bind the mask to the same weighted joints as the mesh.
   vec4 left=step(gloveBones.x,bone)*step(bone,vec4(gloveBones.y));
   vec4 right=step(gloveBones.z,bone)*step(bone,vec4(gloveBones.w));
   handWeight=dot(weight,left+right);`:""}
@@ -88,7 +89,7 @@ void main(){
   world=q;n=cam*norm;tex=uv;
 }`;
 import {eclipseMaterial,eclipseVeil,eclipseClaws} from "./eclipse-fang.js";
-const fragment=(fire,titan,colossus,shadow,legend,fortune,moonclaw,rogue,water)=>`#version 300 es
+const fragment=(fire,titan,colossus,shadow,legend,fortune,moonclaw,rogue,water,monk)=>`#version 300 es
 precision highp float;
 in vec3 n;
 in vec2 tex;
@@ -117,6 +118,7 @@ ${fire?lavaMaterial:""}
 ${titan?bloodfangMaterial:""}
 ${moonclaw?eclipseMaterial:""}
 ${tempestMaterial}
+${monk?lunarMaterial:""}
 ${rogue?suncoilDye:""}
 ${legend?capeSurface:""}
 ${legend||moonclaw?inlayShader(moonclaw):""}
@@ -294,8 +296,9 @@ void main(){
   ${fortune?skirtSurface:""}
   ${moonclaw?"if(eclipsePower>=0.)lit=eclipseSurface(base,N,key,rim,rm);":""}
   ${legend?"if(cloak.x>2.5)lit=emeraldSilk(base,lit,rim);else if(cloak.x>.5)lit=nightGlass(base,lit,key,glint,rim);":""}
+  ${monk?"if(lunar.x>.5)lit=lunarSurface(base,lit,N,rm,key,rim,glint);else":""}
   lit=paintLight(lit,N,rm,key,rim);
-  if(storm.y>=12.){
+  if(storm.y>=12.${monk?"&&lunar.x<.5":""}){
     float stone=smoothstep(.04,.31,base.g-max(base.r,base.b*.79));
     lit+=stone*vec3(.024,.31,.16)*(.82+.16*sin(storm.x*3.2)+.32*surge);
     if(storm.y>12.){
@@ -425,10 +428,10 @@ export async function makeCaptain(hero,game){
   const skin8=!!data.parts[0].skin8;
   const large=skin8||profile.monk||profile.warlord||profile.rogue||profile.mage;
   const dark=profile.pistol||profile.shadow;
-  const body=linkAsync(gl,vertex(large,profile.casting,profile.colossus,profile.shadow,skin8,profile.fortune,profile.legend),
-    fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow,profile.legend,profile.fortune,profile.moonclaw,profile.rogue,profile.water));
+  const body=linkAsync(gl,vertex(large,profile.casting||profile.monk,profile.colossus,profile.shadow,skin8,profile.fortune,profile.legend),
+    fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow,profile.legend,profile.fortune,profile.moonclaw,profile.rogue,profile.water,profile.monk));
   // Compile only the selected rig's effects, concurrently with its main pass.
-  const [resolve,program,current,mist,orb,fire,aura,enchant]=await Promise.all([
+  const [resolve,program,current,mist,orb,fire,aura,enchant,moon]=await Promise.all([
     preparePortrait(gl,profile.casting),body,
     hero==="tempest"?stormCurrent(gl,body,data.anchors):null,
     dark?shadowFlames(gl,profile.shadow):null,
@@ -436,6 +439,7 @@ export async function makeCaptain(hero,game){
     profile.casting?fireGauntlets(gl,body,data.anchors):null,
     profile.rogue?ascended(gl,data.anchors):null,
     profile.warlord?hammerCharge(gl,data.anchors):null,
+    profile.monk?makeLunar(gl,body):null,
     ...bitmaps.values()
   ]);
   signal?.throwIfAborted();
@@ -493,7 +497,7 @@ export async function makeCaptain(hero,game){
     if(part.floatWeights)attr(5,4,gl.FLOAT,false,20);
     else attr(5,4,gl.UNSIGNED_BYTE,true,18);
     return {vao,textures,count:index.length/(part.index32?4:2),indexType:part.index32?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,
-      instances:part.instances,weapon:part.name.endsWith("-weapon")};
+      blade:part.name==="tyrant-fang",instances:part.instances,weapon:part.name.endsWith("-weapon")};
   }
   const parts=await Promise.all(data.parts.map(preparePart));
   bitmaps.clear();
@@ -505,6 +509,8 @@ export async function makeCaptain(hero,game){
   let cape,capeLoad;
   const keys=Object.keys(data.anchors);
   const boots=bindSoles(keys,data.anchors);
+  if(profile.monk)gl.uniform4f(gl.getUniformLocation(program,"gloveBones"),
+    keys.indexOf("LeftHand"),keys.indexOf("LeftHandThumb3"),keys.indexOf("RightHand"),keys.indexOf("RightHandThumb3"));
   if(dark||profile.colossus){
     gl.uniform2f(gl.getUniformLocation(program,"stormHands"),keys.indexOf("LeftHand"),keys.indexOf("RightHand"));
   }
@@ -566,6 +572,7 @@ export async function makeCaptain(hero,game){
     let model=canvas;
     // Spend more of the existing framebuffer on the idle pose. Undo this
     // crop at composite time so that hand effects and feet stay registered.
+    const lunar=moon&&f.skin==="eclipse_monk";
     const look=dye&&legendary(f.skin);
     const solar=profile.rogue&&f.skin==="suncoil";
     const nether=cloak&&f.skin==="netherwing";
@@ -623,13 +630,15 @@ export async function makeCaptain(hero,game){
       if(dark)gl.uniform1i(phased,black?1:0);
       gl.uniform1f(submerge,drop);
       if(fire)fire.prepare(f,motion,a,t,game.calm);
-      pass.begin(zoom,enchanted);
+      if(lunar)moon.prepare(f,motion,t,game.calm);
+      pass.begin(zoom,enchanted||lunar);
       const fold=nether?(f.gait||0)*(.63+.37*(f.runWeight||0)):0;
       const flare=nether?Math.max(power,1-Math.abs(t-(f.legendAt??-5)-.12)/.41):0;
       for(const p of parts){
         if(p.weapon&&(f.unarmed||(profile.water||profile.shadow)&&f.fallen||profile.pistol&&!motion.armed))continue;
         if(p.skirt)p.skirt(f,motion,game.calm?0:t,a);
         if(cloak)gl.uniform4f(cloak,nether?p.weapon?2:1:0,fold,f.stride||0,flare);
+        if(moon)moon.bind(lunar,p.blade,f.monkSpirit);
         if(enchanted)inlay.bind(p.weapon);
         paint(p,t,f);
       }
@@ -649,6 +658,7 @@ export async function makeCaptain(hero,game){
       // Hand and weapon glows use separate passes above the ground plane.
       if(!f.trialDepth){
         if(mist&&!black&&!f.fallen&&!depth)mist(tip,game.calm?0:t,glide);
+        if(lunar&&!f.monkSpirit&&!f.fallen)moon.draw(t,game.calm);
         if(fire&&!f.fallen)fire.draw();
         if(current&&!f.fallen)current(f,motion,a,game.calm);
         if(enchant&&!f.unarmed)enchant(f,motion,a,t,game.calm);
@@ -662,7 +672,7 @@ export async function makeCaptain(hero,game){
       const width=span/(f.sceneDpr||1);
       if(enchanted)inlay.draw(width);
       pass.finish(f.ambush&&!game.calm?f.blur:0,a,fire?.resolve,quality,width,field,
-        look&&!fire?6:enchanted?profile.moonclaw?5:sovereign(f.skin)?6:4:nether?3:undefined,look?.dye);
+        (lunar&&!f.monkSpirit)||(look&&!fire)?6:enchanted?profile.moonclaw?5:sovereign(f.skin)?6:4:nether?3:undefined,look?.dye);
       if(idle){
         if(!cached||cached.image.width!==size){
           const image=document.createElement("canvas");

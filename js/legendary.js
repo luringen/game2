@@ -5,6 +5,7 @@ function outfit(id,name,ink,shade,accent,highlight){
   return {id,name,accent,rim,face:"img/"+id+"-face.webp",palette:[ink,shade,accent,highlight]};
 }
 export const collections={
+  monk:[outfit("eclipse_monk","Eclipse Monk","#17151F","#39234F","#925BFF","#E4D8FF")],
   wick:[
     outfit("obsidian_inferno","Obsidian Inferno","#280912","#922219","#ff3810","#ffce68"),
     outfit("void_emperor","Void Emperor","#190a2b","#60158c","#c23aff","#f4afff"),
