@@ -34,6 +34,16 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,staffBase,fps}
   const idle=water?takes.Idle_11:takes.mage_soell_cast_3.slice(-6)
     .map(({root,rot})=>({root:root.slice(),rot:rot.slice()}));
   plantIdle(idle,id,parents);
+  // The cast ends side-on with the right boot behind the left. Square the
+  // copied guard once, centring both boots and unfolding the trailing knee.
+  if(shadow)for(const {rot} of idle){
+    const joint=i=>rot.subarray(4*i,4*i+4);
+    turn(joint(id.Hips),.864,0,0);
+    turn(joint(id.LeftUpLeg),0,0,.038);
+    turn(joint(id.RightUpLeg),0,.05,.038);
+    turn(joint(id.RightLeg),0,-.10,0);
+    turn(joint(id.RightFoot),.24,.05,.018);
+  }
   const feet=[id.LeftFoot,id.RightFoot,id.LeftToeBase,id.RightToeBase];
   // Retain the authored spine rotation in world space while the pelvis
   // continues to walk independently underneath a spell.
@@ -182,8 +192,6 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,staffBase,fps}
       }
     }else{
       sample(local,idle,.5-.5*Math.cos(idlePhase*2*Math.PI),1,false);
-      // The guard is authored side-on. Face the aim before blending travel.
-      turn(local.rot[0],.44,0,0);
     }
     if(gait){
       sample(local,takes.Walking,phase,gait);
@@ -225,12 +233,12 @@ export function mageRig(anchors,{parents,offsets,clips,grip,focus,staffBase,fps}
       // Let the shoulders turn over the planted guard. The free elbow
       // follows the breath while the staff hand is solved below.
       const sway=Math.sin(idlePhase*2*Math.PI);
-      turn(local.rot[id.Spine],(.24+.039*sway)*rest,(-.03-.04*breath)*rest,.041*rest);
-      turn(local.rot[id.RightShoulder],0,0,-.28*rest);
-      turn(local.rot[id.LeftArm],-.18*rest,(.12+.05*sway)*rest,.10*rest);
-      turn(local.rot[id.LeftForeArm],-.22*rest,(-.30+.055*breath)*rest,.11*rest);
-      turn(local.rot[id.Neck],(-.14+.047*breath)*rest,-.15-.085*rest+.06*gait*(1+running*(1-power)),0);
-      turn(local.rot[id.Head],-.06*rest,-.09*rest,0);
+      turn(local.rot[id.Spine],(.174+.016*sway)*rest,(-.03-.04*breath)*rest,-.023*rest);
+      turn(local.rot[id.RightShoulder],0,0,-.224*rest);
+      turn(local.rot[id.LeftArm],-.25*rest,(.10+.046*sway)*rest,.24*rest);
+      turn(local.rot[id.LeftForeArm],-.25*rest,(-.30+.055*breath)*rest,.21*rest);
+      turn(local.rot[id.Neck],(-.36+.027*breath)*rest,-.15-.085*rest+.06*gait*(1+running*(1-power)),0);
+      turn(local.rot[id.Head],-.19*rest,-.09*rest,-.028*rest);
     }
     else turn(local.rot[id.Neck],0,-.18+.08*gait+.07*power-.16*(1-gait)*(1-power),0);
     if(fall&&takes.Dead)sample(local,takes.Dead,fall,ease(fall*5),false);

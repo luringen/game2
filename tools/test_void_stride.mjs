@@ -109,12 +109,21 @@ for(let i=0;i<weapon.length;i+=24){
 assert.ok(top-bottom[2]>1.8&&top-bottom[2]<1.95,"staff close to captain height");
 const staff=16*Object.keys(anchors).length;
 const resting=move({hero:{}},0,0).pose.slice();
+const leftBoot=position(resting,index.LeftToeBase,anchors.LeftToeBase);
+const rightBoot=position(resting,index.RightToeBase,anchors.RightToeBase);
+assert.ok(Math.abs(leftBoot[0]+rightBoot[0])<.01&&Math.abs(leftBoot[1]-rightBoot[1])<.01,
+  "resting boots centred and aligned across the aim axis");
 const handAtRest=position(resting,index.LeftHand,anchors.LeftHand);
 let reach=0;
 for(let i=0;i<360;i++){
   const {pose}=move({hero:{}},i/60,0);
   const [x,y,z]=position(pose,staff,bottom);
   assert.ok(Math.hypot(x+.555,y+.21,z+.947)<.009,"staff planted by the right boot");
+  const head=position(pose,index.Head,anchors.Head);
+  const left=position(pose,index.LeftArm,anchors.LeftArm);
+  const right=position(pose,index.RightArm,anchors.RightArm);
+  assert.ok(Math.abs(head[0])<.015&&Math.abs(left[1]-right[1])<.03&&Math.abs(left[2]-right[2])<.025,
+    "head stays centred and shoulders square during breathing");
   const hand=position(pose,index.LeftHand,anchors.LeftHand);
   reach=Math.max(reach,Math.hypot(...hand.map((v,j)=>v-handAtRest[j])));
 }
