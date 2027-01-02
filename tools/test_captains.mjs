@@ -31,7 +31,13 @@ for(const [hero,profile] of Object.entries(profiles)){
   }
   const joints=Object.keys(anchors).length;
   assert.equal(parts.length,hero==="tempest"||profile.colossus||profile.moonclaw||profile.monk||profile.rogue||profile.casting||profile.fortune||profile.rifle?1:2);
-  for(const part of parts){
+  const surfaces=parts.slice();
+  if(profile.monk){
+    const sword=JSON.parse(readFileSync(captainAsset(hero,"bloodthorn.json")));
+    assert.equal(sword.name,"bloodthorn");
+    surfaces.push(sword);
+  }
+  for(const part of surfaces){
     const vertices=Buffer.from(part.vertices,"base64"),indices=Buffer.from(part.indices,"base64");
     const stride=part.floatWeights?36:24;
     assert.equal(vertices.length%stride,0);
@@ -41,7 +47,10 @@ for(const [hero,profile] of Object.entries(profiles)){
         assert.ok(Math.abs(weights.reduce((a,b)=>a+b)-1)<1e-5);
       }else assert.equal(vertices[i+18]+vertices[i+19]+vertices[i+20]+vertices[i+21],255);
       for(let j=0;j<4;j++)assert.ok(vertices[i+14+j]<joints+parts.length-1);
-      if(part.name.endsWith("-weapon")){
+      if(part.name==="bloodthorn"){
+        assert.equal(vertices[i+14],Object.keys(anchors).indexOf("Spine1"));
+        assert.equal(vertices[i+18],255);
+      }else if(part.name.endsWith("-weapon")){
         assert.equal(vertices[i+14],joints);
         assert.equal(vertices[i+18],255);
       }
