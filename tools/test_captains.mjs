@@ -414,10 +414,9 @@ for(const [hero,profile] of Object.entries(profiles)){
         const foot=point(pose,index("LeftFoot"),anchors.LeftFoot);
         if(i<=9*fps){
           assert.ok(dist(foot,anchors.LeftFoot)<1e-5);
-          // Relaxed guard, right palm forward, left hand by the hip.
-          assert.ok(hands[1].p[0]>.30&&hands[0].p[0]<-.30);
-          assert.ok(hands[0].p[1]<hands[1].p[1]-.14);
-          assert.ok(hands[0].p[2]>hands[1].p[2]+.16);
+          // Both palms hang by the hips throughout the relaxed Idle take.
+          assert.ok(hands[1].p[0]>.23&&hands[0].p[0]<-.23);
+          assert.ok(hands.every(h=>h.p[2]<anchors.Hips[2]));
         }else assert.ok(dist(foot,anchors.LeftFoot)>.04);
       }
       f.x=2;tick(10*fps+1);
@@ -438,6 +437,8 @@ for(const [hero,profile] of Object.entries(profiles)){
         assert.ok(shoulder[2]-hands[j].p[2]>.25,side+" hand raised during idle at "+t);
       }
     }
+    const restHand=t=>move({},t,0).hands[1].p;
+    assert.ok(dist(restHand(0),restHand(1.6))>.1,"Idle must move the arms");
     for(const archonRest of [10,27,42.28]){
       const a=move({archonRest},1,0).pose.slice();
       assert.ok(dist(a,move({},1,0).pose)>1);

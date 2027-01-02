@@ -13,6 +13,7 @@ const add=(a,b)=>a.map((x,i)=>x+b[i]);
 const unit=v=>{const h=Math.hypot(...v)||1;return v.map(x=>x/h)};
 const windowed=(age,rise,hold,end)=>ease(age/rise)*(1-ease((age-hold)/(end-hold)));
 const identity=()=>[0,0,0,1];
+const neutral=identity();
 
 function swing(from,to){
   const [x,y,z]=unit(from),[a,b,c]=unit(to);
@@ -84,10 +85,10 @@ export function sovereignRig(anchors,{parents,clips}){
   takes.Walking=closeLoop(takes.Walking);
   takes.Running=closeLoop(takes.Running);
   const sprint=closeLoop(takes.RunFast);
-  // Idle_03 is an arms-out stretch on this rig. Use the relaxed guard
-  // from frame one, including previews and stationary practice targets.
-  const guard=plantIdle(closeLoop(takes.Idle_02),ids,parents);
-  const rests=[guard,takes.Idle];
+  // Idle starts with relaxed arms before the long look over the shoulder.
+  // Reserve the complete turn for uninterrupted rests. Keep the raised
+  // guard (Idle_02) and the arms-out stretch (Idle_03) out of the cycle.
+  const guard=plantIdle(closeLoop(takes.Idle),ids,parents);
   const limbs=["Right","Left"].map((side,i)=>{
     const sign=i?1:-1;
     const limb={sign,shoulder:ids[side+"Shoulder"],arm:ids[side+"Arm"],
@@ -118,7 +119,9 @@ export function sovereignRig(anchors,{parents,clips}){
     const run=Math.max(clamp(f.runWeight||0),dash);
     const {rot,root}=base,step=f.stormStep;
     // Hold the feet and hips in place until the first full-body idle.
-    sample(base,guard,clock*30/(guard.length-1),1);
+    // Ease through the breathing and weight shift at the start of Idle.
+    const idleFrame=26.5*(1-Math.cos(clock*1.23));
+    sample(base,guard,idleFrame/(guard.length-1),1,false);
     multiply(rot[ids.Spine],rot[ids.Hips],rot[ids.Spine]);
     for(const i of layers.lower){
       const q=rot[i];
@@ -127,7 +130,7 @@ export function sovereignRig(anchors,{parents,clips}){
     root[0]=bind[0][0];root[1]=bind[0][1];root[2]=.95+bind[0][2];
     const rest=(f.restFade?.at??f.archonRest??0)-9;
     if(rest>=0){
-      const clip=rests[Math.floor(rest/16)%rests.length];
+      const clip=guard;
       const elapsed=rest%16,duration=(clip.length-1)/30;
       const weight=(f.restFade?.weight??1)*windowed(elapsed,.4,duration-.4,duration);
       if(weight>0){
@@ -166,7 +169,7 @@ export function sovereignRig(anchors,{parents,clips}){
     for(const shot of launches)if(shot.slot==="r"&&shot.at<=t)heavy=t-shot.at;
     const thrust=windowed(heavy,.039,.18,.4)*(1-brace);
     const force=Math.max(gather,slam*.6,sweep,brace,thrust);
-    let torque=0;
+    let torque=0,shotWeight=thrust;
     const energy=limbs.map((limb,i)=>{
       let strength=0;
       // Include the previous punch's recoil until the new key takes over.
@@ -178,9 +181,13 @@ export function sovereignRig(anchors,{parents,clips}){
         strength=Math.max(strength,w);
         torque+=limb.sign*w*(.15-.39*windowed(age-.019,.044,.08,.137));
       }
+      shotWeight=Math.max(shotWeight,strength);
       if(thrust)layerArm(rot,limb,limb.pierce,heavy,thrust);
       return Math.max(force,strength,windowed(e-.9,.10,.14,.32),rush*(.51+.19*gait));
     });
+    // Keep an idle shoulder turn out of the aiming frame on release.
+    const aim=shotWeight*(1-gait)*(1-Math.max(sweep,slam,brace));
+    if(aim>0)for(const i of [ids.Spine,ids.Spine1,ids.Spine2])blend(rot[i],neutral,aim);
     const coil=limbs.map((_,i)=>{
       let strength=Math.max(windowed(beam,.34,.4,.47)*brace,windowed(e,.83,.97,1.02),
         windowed(q,.065,.09,.13),windowed(heavy,.071,.09,.135));
