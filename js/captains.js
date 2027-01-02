@@ -85,7 +85,7 @@ void main(){
   world=q;n=cam*norm;tex=uv;
 }`;
 import {eclipseMaterial,eclipseVeil,eclipseClaws} from "./eclipse-fang.js";
-const fragment=(fire,titan,colossus,shadow,legend,fortune,moonclaw,rogue,monk)=>`#version 300 es
+const fragment=(fire,titan,colossus,shadow,legend,fortune,moonclaw,rogue)=>`#version 300 es
 precision highp float;
 in vec3 n;
 in vec2 tex;
@@ -96,7 +96,6 @@ ${shadow?"in float panel;":""}
 uniform vec2 storm;
 uniform vec3 veil;
 uniform bool materials,phased;
-${monk?"uniform bool bloodthorn;":""}
 uniform float surge;
 uniform int tempestForm;
 uniform bool stormField;
@@ -125,13 +124,6 @@ void main(){
   bool portrait=sceneDetail>=2;
   vec4 texel=texture(skinMap,tex,stormField?.17:portrait?-.52:-.38);
   vec3 base=texel.rgb;
-  ${monk?`if(bloodthorn){
-    // Isolate the crimson runes and jewels from the engraved steel.
-    float ruby=smoothstep(.03,.24,base.r-max(base.b,base.g));
-    float grey=dot(base,vec3(.25,.55,.20));
-    vec3 metal=vec3(.80,1.17,1.12)*max(0.,grey*1.33-.04);
-    base=mix(metal,base*vec3(1.29,.94,.87),ruby);
-  }`:""}
   ${legend?"if(texel.a<.32)discard;":""}
   vec2 rm=materials?texture(metalMap,tex).gb:vec2(.78,.0);
   float plate=0.,shirt=0.;
@@ -415,10 +407,6 @@ void main(){
   ${legend?"if(cloak.x>2.5)lit=emeraldSilk(base,lit,rim);else if(cloak.x>.5)lit=nightGlass(base,lit,key,glint,rim);":""}
   lit=paintLight(lit,N,rm,key,rim);
   if(storm.y>=12.){
-    ${monk?`if(bloodthorn){
-      float fire=smoothstep(.11,.76,base.r-max(base.g,base.b));
-      lit+=vec3(.46,.077,.042)*fire*(.76+.18*light.y+.06*sin(2.6*storm.x+6.*rest.z));
-    }`:""}
     float stone=smoothstep(.04,.31,base.g-max(base.r,base.b*.79));
     lit+=stone*vec3(.024,.31,.16)*(.82+.16*sin(storm.x*3.2)+.32*surge);
     if(storm.y>12.){
@@ -521,7 +509,7 @@ export async function makeCaptain(hero,game){
   const asset=file=>captainAsset(hero,file);
   const signal=game.signal;
   const loadPart=async name=>(await fetch(asset(name+".json"),{signal})).json();
-  const accessory=profile.monk?"bloodthorn":profile.dualBlades?"emberfang":null;
+  const accessory=profile.monk?"tyrant-fang":profile.dualBlades?"emberfang":null;
   const [data,gear,crescent]=await Promise.all([
     loadPart(profile.asset??hero),accessory?loadPart(accessory):null,
     // The supplied axe is integral to the body. Only the projectile needs
@@ -549,7 +537,7 @@ export async function makeCaptain(hero,game){
   const large=skin8||profile.monk||profile.warlord||profile.rogue||profile.mage;
   const dark=profile.pistol||profile.shadow;
   const body=linkAsync(gl,vertex(large,profile.casting,profile.colossus,profile.shadow,skin8,profile.fortune,profile.legend),
-    fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow,profile.legend,profile.fortune,profile.moonclaw,profile.rogue,profile.monk));
+    fragment(profile.casting,profile.warlord,profile.colossus,profile.shadow,profile.legend,profile.fortune,profile.moonclaw,profile.rogue));
   // Compile only the selected rig's effects, concurrently with its main pass.
   const [resolve,program,current,mist,orb,fire,aura,enchant]=await Promise.all([
     preparePortrait(gl,profile.casting),body,
@@ -616,7 +604,7 @@ export async function makeCaptain(hero,game){
     if(part.floatWeights)attr(5,4,gl.FLOAT,false,20);
     else attr(5,4,gl.UNSIGNED_BYTE,true,18);
     return {vao,textures,count:index.length/(part.index32?4:2),indexType:part.index32?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,
-      instances:part.instances,weapon:part.name.endsWith("-weapon"),bloodthorn:part.name==="bloodthorn"};
+      instances:part.instances,weapon:part.name.endsWith("-weapon")};
   }
   const parts=await Promise.all(data.parts.map(preparePart));
   bitmaps.clear();
@@ -654,9 +642,7 @@ export async function makeCaptain(hero,game){
   const detail=gl.getUniformLocation(program,"sceneDetail");
   gl.uniform1i(gl.getUniformLocation(program,"normalMap"),1);
   gl.uniform1i(gl.getUniformLocation(program,"metalMap"),2);
-  const bloodthorn=profile.monk&&gl.getUniformLocation(program,"bloodthorn");
   function paint(p,t,f){
-    if(bloodthorn)gl.uniform1i(bloodthorn,p.bloodthorn);
     gl.uniform2f(storm,game.calm?0:t,profile.monk?12+(f.monkSpirit||(f.spirits?3:0)):p.skirt?11:profile.moonclaw?10:profile.water?8:profile.shadow?-2:profile.rogue?7:profile.rifle?5:profile.casting?4:ghost?(p.weapon?(profile.pistol?-3:-1):profile.pistol?-2:0):1);
     gl.uniform1i(materials,p.textures.length>=3);
     gl.bindVertexArray(p.vao);

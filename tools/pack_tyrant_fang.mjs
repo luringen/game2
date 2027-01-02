@@ -1,4 +1,4 @@
-// node tools/pack_bloodthorn.mjs Bloodthorn_Greatsword.glb (meshoptimizer 1.3, sharp)
+// node tools/pack_tyrant_fang.mjs Emerald_Tyrants_Fang.glb (meshoptimizer 1.3, sharp)
 import {readFileSync,writeFileSync} from "node:fs";
 import {createRequire} from "node:module";
 const require=createRequire(import.meta.url);
@@ -10,12 +10,12 @@ const glb=readFileSync(process.argv[2]),end=20+glb.readUInt32LE(12);
 const doc=JSON.parse(glb.toString("utf8",20,end)),part=doc.meshes[0].primitives[0];
 function view(i){
   const v=doc.bufferViews[i],start=end+8+(v.byteOffset||0);
-  if(v.byteStride||v.buffer)throw Error("Unexpected Bloodthorn layout");
+  if(v.byteStride||v.buffer)throw Error("Unexpected Tyrant's Fang layout");
   return glb.subarray(start,start+v.byteLength);
 }
 function read(i,width,Type=Float32Array){
   const a=doc.accessors[i],data=view(a.bufferView);
-  if(a.componentType!==(Type===Float32Array?5126:5125))throw Error("Unexpected Bloodthorn component");
+  if(a.componentType!==(Type===Float32Array?5126:5125))throw Error("Unexpected Tyrant's Fang component");
   return new Type(data.buffer,data.byteOffset+(a.byteOffset||0),a.count*width);
 }
 const pos=read(part.attributes.POSITION,3),norm=read(part.attributes.NORMAL,3);
@@ -26,16 +26,16 @@ for(let i=0;i<pos.length/3;i++){
   attrs.set(uv.subarray(2*i,2*i+2),5*i+3);
 }
 const [lod,error]=MeshoptSimplifier.simplifyWithAttributes(tri,pos,3,attrs,5,
-  [.018,.018,.018,.12,.12],null,11500*3,.012,["Prune","Permissive"]);
+  [.018,.018,.018,.12,.12],null,15000*3,.025,["Prune","Permissive"]);
 const {anchors}=JSON.parse(readFileSync("img/monk.json"));
 const joint=Object.keys(anchors).indexOf("Spine1");
 if(joint<0||lod.length>65535)throw Error("Check Monk rig or triangle budget");
 
 // A single rigid transform keeps the blade straight through twists and rolls.
-// Convert Y-up to captain axes, then cant across the shoulder blades.
-const angle=.75,s=Math.sin(angle),c=Math.cos(angle),scale=1.12;
-function rotate(x,y,z){return [c*x+s*y,-z,c*y-s*x]}
-const mount=[-.034,anchors.Spine1[1]+.229,anchors.Spine1[2]-.115];
+// The grip points along -X in the GLB. Place it above the left shoulder.
+const angle=.75,s=Math.sin(angle),c=Math.cos(angle),scale=1.02;
+function rotate(x,y,z){return [c*y-s*x,-z,-c*x-s*y]}
+const mount=[.026,anchors.Spine1[1]+.267,anchors.Spine1[2]-.088];
 const remap=new Map(),vertices=Buffer.alloc(lod.length*24),indices=Buffer.alloc(lod.length*2);
 lod.forEach((v,i)=>{
   if(!remap.has(v)){
@@ -55,7 +55,7 @@ lod.forEach((v,i)=>{
   indices.writeUInt16LE(remap.get(v),i*2);
 });
 
-const name="bloodthorn",maps={};
+const name="tyrant-fang",maps={};
 const mat=doc.materials[part.material],pbr=mat.pbrMetallicRoughness;
 for(const [key,texture] of Object.entries({color:pbr.baseColorTexture,normal:mat.normalTexture,metal:pbr.metallicRoughnessTexture})){
   const src=doc.images[doc.textures[texture.index].source];
