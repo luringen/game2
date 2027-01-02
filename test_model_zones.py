@@ -7,6 +7,7 @@ import time
 import unittest
 from unittest.mock import patch
 
+import harbor
 import model_zones
 import server
 
@@ -82,10 +83,80 @@ class ModelZones(unittest.TestCase):
         restored.edit_zone(dict(version=0, action="undo"))
         self.assertTrue(restored.walk(*restored.chart.center))
 
+    def test_diagonal_wall_and_opening(self):
+        wall = ["block", 5250, 4750, 4750, 5250, 80]
+        gap = ["open", 4870, 4870, 5130, 5130, 160]
+        self.edit("draw", wall)
+        c = self.port.chart.size / 2
+        start, end = (c-90, c-90), (c+90, c+90)
+        self.assertFalse(self.port.walk(c, c))
+        self.assertTrue(self.port.walk(*start))
+        self.assertNotEqual(self.port.nav.slide(start, end), end)
+        self.edit("draw", gap)
+        self.assertEqual(self.port.nav.slide(start, end), end)
+        for offset in (-110, 110):
+            self.assertFalse(self.port.walk(c+offset, c-offset))
+        self.edit("undo")
+        self.assertFalse(self.port.walk(c, c))
+        self.edit("redo")
+        self.edit("save")
+        self.assertEqual(model_zones.load(), [wall, gap])
+        for ffa in (True, False):
+            chart = harbor.model_chart({"scale": 125}, model_zones.load(), ffa=ffa)
+            mid = chart.size / 2
+            self.assertTrue(chart.nav.walk(mid, mid))
+            self.assertFalse(chart.nav.walk(mid+120, mid-120))
+
+    def test_diagonal_cut_on_sloped_rectangle(self):
+        solids = [["cliff", 0, 0, 200, 0, 200, 200, 0, 200]]
+        floors = [[0, 100, 300, 200]]
+        model_zones.apply(solids, floors, 10000, [["open", 50, 50, 150, 150, 30]], None)
+        area = 0
+        for (_, *xy), heights in zip(solids, floors):
+            points = list(zip(xy[::2], xy[1::2]))
+            self.assertEqual(len(heights), len(points))
+            for i, ((x, y), z) in enumerate(zip(points, heights)):
+                self.assertAlmostEqual(z, x/2+y)
+                u, v = points[i-1]
+                area += (u*y-v*x)/2
+        self.assertAlmostEqual(area, 200**2-30*2**.5*100)
+
+    def test_edit_past_128_then_reopen_in_editor_and_ffa(self):
+        # Alternate a wall and a gap. Each operation is still undoable.
+        model_zones.save([self.wall, self.gap] * 64)
+        self.port = self.start()["portgame"]
+        c = self.port.chart.size / 2
+        self.assertTrue(self.port.walk(c, c))
+        self.edit("draw", ["block", 4900, 4900, 5100, 5100, 80])
+        self.assertFalse(self.port.walk(c, c))
+        self.edit("undo")
+        self.assertTrue(self.port.walk(c, c))
+        self.edit("redo")
+        self.edit("save")
+        self.assertEqual(len(model_zones.load()), 129)
+        self.assertFalse(self.start()["portgame"].walk(c, c))
+        self.assertFalse(harbor.model_chart({}, model_zones.load(), ffa=True).nav.walk(c, c))
+        self.edit("draw", self.gap)
+        self.assertTrue(self.port.walk(c, c))
+
+    def test_excess_geometry_leaves_editor_usable(self):
+        self.edit("draw", self.wall)
+        version = self.port.zone_version
+        with patch.object(model_zones, "MAX_POLYGONS", len(self.port.nav.data["solids"])):
+            with self.assertRaisesRegex(ValueError, "wall pieces"):
+                self.edit("draw", self.wall)
+            self.assertEqual(self.port.zone_version, version)
+            self.edit("save")
+            self.assertEqual(model_zones.load(), [self.wall])
+            self.edit("undo")
+            self.assertEqual(self.port.zones, [])
+
     def test_bad_edits_leave_the_field_untouched(self):
         nav = self.port.nav
         for zone in (None, ["open", 0, False, 900, 999], ["block", -4, 50, 900, 999],
-                     ["block", 0, 0, 10000, 10000], ["open", 3, 5, 5, 8]):
+                     ["block", 0, 0, 10000, 10000], ["open", 3, 5, 5, 8],
+                     ["open", 90, 90, 90, 90, 40], ["block", 5, 5, 110, 110, 60],
+                     ["block", 20, 20, 40, 40, 2], ["open", 40, 40, 20, 20, 8.5]):
             with self.assertRaises(ValueError):
                 self.edit("draw", zone)
         with self.assertRaises(ValueError):

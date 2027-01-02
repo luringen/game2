@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {CampaignField,inside} from "../js/harbor-collision.js";
 import {elevation,unproject} from "../js/model-map.js";
-import {editorEntry,localEditorLink} from "../js/model-zones.js";
+import {editorEntry,localEditorLink,zoneBounds,zoneCorners} from "../js/model-zones.js";
 import {terrainMesh,coverOutline} from "../js/model-mesh.js";
 import {reachSync} from "../js/maelstrom.js";
 import {readFileSync} from "node:fs";
@@ -22,6 +22,17 @@ assert.equal(coverOutline(slab,171),null);
 const side=coverOutline(slab,145);
 assert(!inside(5,90,side));
 assert(inside(90,90,side));
+
+{
+  const a={x:180,y:80},b={x:100,y:140};
+  assert.deepEqual(zoneBounds(a,b,0,5000),[200,160,360,280]);
+  const bounds=zoneBounds(a,b,20,5000);
+  assert.deepEqual(bounds,[360,160,200,280,40]);
+  assert.deepEqual(zoneCorners(bounds,5000),[[186,88],[106,148],[94,132],[174,72]]);
+  assert.deepEqual(zoneCorners(zoneBounds(a,a,20,5000),5000),[]);
+  assert.deepEqual(zoneCorners(zoneBounds(a,{x:180,y:160},20,5000),5000),
+    [[190,80],[190,160],[170,160],[170,80]]);
+}
 
 for(const host of ["127.0.0.1","localhost"]){
   const shared=new URL("http://"+host+":8736/");

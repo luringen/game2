@@ -28,7 +28,9 @@ Låt datorn vara vaken och ansluten till internet. Undvik stora uppladdningar un
 
 **Spela lokalt** öppnar den delade världen på port 8736. Välj **F6 → Open local editor** i Model Map eller öppna [redigeringskartan](http://127.0.0.1:8734/#model-editor) direkt. Den öppnas som gäst i den separata utvecklingsservern. Om port 8734 inte svarar startar du `python -B server.py --local` i projektmappen.
 
-Under **Walkability** väljer du **Block** eller **Open** och drar en rektangel. Högerklicka för att testa. **Save** skriver till `model_zones.json`. Både **Dreadwake 4 FFA Hero Challenge** och **Model Map** läser de sparade zonerna när en ny match startar. Pågående matcher behåller sina kollisioner.
+Under **Walkability** väljer du **Block** för att spärra en yta eller **Open** för att göra en passage. Med **Rectangle** drar du mellan två motstående hörn. Med **Diagonal** ställer du in bredden med **Width** och drar längs mitten av muren eller passagen. Hela sträckan räknas som en zon. Högerklicka för att testa.
+
+**Save** skriver till `model_zones.json`. Både **Dreadwake 4 FFA Hero Challenge** och **Model Map** läser de sparade zonerna när en ny match startar. Pågående matcher behåller sina kollisioner.
 
 ## Konton och ranking
 

@@ -33,6 +33,10 @@
 #terrain-tools .zone-tools a {display:block;padding:7px;border:1px solid #52eed5;border-radius:2px;text-align:center;text-decoration:none;color:#8effed;background:#123d3e}
 #terrain-tools .zone-tools a:is(:hover,:focus-visible) {color:white;background:#185354}
 #terrain-tools .zone-tools div:has(button) {display:flex;gap:4px}
+#terrain-tools .zone-tools [data-shape] {margin-top:5px}
+#terrain-tools .zone-tools label[hidden] {display:none}
+#terrain-tools .zone-tools label {margin-top:7px}
+#terrain-tools .zone-tools input[type="range"] {flex:1;min-width:0;accent-color:#52eed5}
 #terrain-tools .zone-tools button {margin:0;cursor:pointer}
 #terrain-tools .zone-tools button:disabled {opacity:.45;cursor:default}
 #terrain-tools .zone-tools button[aria-pressed=true] {border-color:#52eed5;color:#8effed;background:#123d3e}
