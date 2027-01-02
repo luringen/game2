@@ -212,7 +212,7 @@ export function createShowcase(picker,lobby,calm,guide){
   }
   const accentFor=()=>outfit(f.look.key,f.skin)?.accent??profiles[f.look.key].accent;
   function setPortrait(button,key,skin){
-    if(key==="monk")skin={face:captainFace(key),accent:profiles[key].accent};
+    if(key==="monk"||key==="jarl")skin={face:captainFace(key),accent:profiles[key].accent};
     const [,x,y,size]=artwork[key];
     const face=button.querySelector(".portrait");
     face.style.backgroundImage='url("'+(skin?.face??illustration(key))+'")';
@@ -397,7 +397,7 @@ export function createShowcase(picker,lobby,calm,guide){
     const {face,ground}=profiles[f.look.key],scale=previewScale();
     try{
       if(!worker){
-        worker=new Worker(new URL("./crew-worker.js?v=legend1",import.meta.url),{type:"module"});
+        worker=new Worker(new URL("./crew-worker.js?v=stormrig1",import.meta.url),{type:"module"});
         const owner=worker;
         worker.onerror=()=>{if(worker===owner)fallback()};
         worker.onmessage=({data})=>{
@@ -480,7 +480,10 @@ export function createShowcase(picker,lobby,calm,guide){
     // Lower the lens on the three broad-shouldered fighters. The same
     // projection is used for lightning sockets and boot contacts.
     if(["jarl","rift","wick"].includes(look.key))current.previewPitch=[.982,.189];
-    if(look.key==="jarl")current.previewForm=tempestForms[0];
+    if(look.key==="jarl"){
+      current.previewForm=tempestForms[0];
+      model=true;
+    }
     picker.querySelector("h1").textContent=look.name;
     const [role,type]=roles[look.key].split(" · "),slash=document.createElement("b");
     slash.textContent=" / ";

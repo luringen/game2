@@ -9,8 +9,10 @@ const {anchors,skeleton}=JSON.parse(readFileSync(new URL("../img/tempest.json",i
 const rig=sovereignRig(anchors,skeleton);
 const unplanted=sovereignRig(anchors,skeleton);
 function toe(pose,sign){
-  const k=16*Object.keys(anchors).indexOf(sign>0?"LeftToeBase":"RightToeBase");
-  return [0,1,2].map(j=>pose[k+j]*sign*.32-pose[k+j+4]*.206-pose[k+j+8]*.94+pose[k+j+12]);
+  const side=sign>0?"Left":"Right";
+  const k=16*Object.keys(anchors).indexOf(side+"ToeBase");
+  const [x,y,z]=anchors[side+"Toe_End"];
+  return [0,1,2].map(j=>pose[k+j]*x+pose[k+j+4]*y+pose[k+j+8]*z+pose[k+j+12]);
 }
 
 function route(fps,direction,speed,aim){

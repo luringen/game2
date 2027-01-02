@@ -95,7 +95,8 @@ export async function stormCurrent(gl,bodyReady,anchors){
   const data=new Float32Array(stride*capacity);
   const keys=Object.keys(anchors);
   const limbs=["Right","Left"].map((side,i)=>({
-    sign:i?1:-1,hand:keys.indexOf(side+"Hand"),elbow:keys.indexOf(side+"ForeArm"),foot:keys.indexOf(side+"Foot"),
+    sign:i?1:-1,fingers:["Index","Middle","Ring"].map(d=>keys.indexOf(side+"Hand"+d+"2")),
+    elbow:keys.indexOf(side+"ForeArm"),foot:keys.indexOf(side+"Foot"),
     knee:keys.indexOf(side+"Leg"),toe:keys.indexOf(side+"ToeBase")
   }));
   const chest=keys.indexOf("Spine2"),waist=keys.indexOf("Hips");
@@ -165,7 +166,7 @@ export async function stormCurrent(gl,bodyReady,anchors){
       strip(from,to,bend,.135,.16*pulse,70+i,.084);
     }
     for(let i=0;i<2;i++){
-      const {sign,hand,elbow,knee,toe,foot}=limbs[i];
+      const {sign,fingers,elbow,knee,toe,foot}=limbs[i];
       const palm=project(m.hands[i].p),guard=shoulders[i],fore=joint(elbow),ankle=joint(toe,0,-.05,-.03);
       const power=m.energy[i];
       const seed=i*17.67,beat=.7+.3*Math.sin(t*4.73+seed);
@@ -229,7 +230,7 @@ export async function stormCurrent(gl,bodyReady,anchors){
       bolt(guard,fore,[sign*.08,.03,.085],.043,beat*.91+.2*boost,18+seed,-.06*sign);
       for(let j=0;j<3;j++){
         const k=seed+j*2.09+4.4*t;
-        const finger=joint(hand,sign*(-.014+.052*(j-1)),-.04,-.187);
+        const finger=joint(fingers[j]);
         const edge=add(palm,Math.cos(k)*.154,Math.sin(k)*.156,.098);
         bolt(finger,edge,[.045*Math.sin(k),.058*Math.cos(k),.053],.043,1.+.55*power,k*.17);
         const next=add(palm,Math.cos(k+2.09)*.15,Math.sin(k+2.09)*.15,.095);

@@ -15,13 +15,16 @@ function halo(c,x,y,size,color,alpha){
   c.globalAlpha=opacity*alpha;c.drawImage(tile,x-size,y-size,size*2,size*2);
   c.globalAlpha=opacity;
 }
-const glint=new Path2D("M0 -3 Q.14 -.19 2 0 Q.14 .18 0 3 Q-.14 .18 -2 0 Q-.14 -.19 0 -3");
-const ice=new Path2D("M0 -2.6 L1.12 0 0 2.5 -1.12 0 Z");
-const moon=new Path2D("M-1 -2.4 Q3.4 0 -1 2.4 Q1.1 0 -1 -2.4");
-const crest=new Path2D("M-12 2 Q-12 -2 -6 -3 Q-8 -1 -5 -1 Q-2 -2 -3 -5 Q-1 -4 0 -7 Q1 -4 3 -5 Q2 -2 5 -1 Q8 -1 6 -3 Q12 -2 12 2 Q10 -2 7 0 Q4 2 2 0 L0 3 L-2 0 Q-4 2 -7 0 Q-10 -2 -12 2Z");
-const head=new Path2D("M-11 0 Q-8 -3 -3 -2 L-9 -5 Q-6 -4 -3 -4 L-6 -8 Q-1 -4 2 -4 Q4 -4 5 -1 L9 0 L8 2 L7 1.6 L6 3 L5 1.3 L2 1 Q4 3 7 3.4 L6 4 Q3 4 0 2 Q-3 5 -7 4 L-3 2 Q-8 3 -10 6 Q-9 2 -6 1Z");
-const mane=new Path2D("M4 -2 Q0 -3 -2 -1 Q0 -4 -5 -6 M0 -2 Q-7 -4 -11 -1 M5 0 Q-1 -1 -4 2 M2 1 Q-2 0 -6 4 M7 .5 Q13 1 11 5 Q10 8 7 6 M5 .3 Q1 0 -1 3 Q-4 6 -7 5");
-const eye=new Path2D("M1 -2.1 L4 -.85 Q2.2 .04 1 -2.1");
+let glint,ice,moon,crest,head,mane,eye;
+function preparePaths(){
+  glint=new Path2D("M0 -3 Q.14 -.19 2 0 Q.14 .18 0 3 Q-.14 .18 -2 0 Q-.14 -.19 0 -3");
+  ice=new Path2D("M0 -2.6 L1.12 0 0 2.5 -1.12 0 Z");
+  moon=new Path2D("M-1 -2.4 Q3.4 0 -1 2.4 Q1.1 0 -1 -2.4");
+  crest=new Path2D("M-12 2 Q-12 -2 -6 -3 Q-8 -1 -5 -1 Q-2 -2 -3 -5 Q-1 -4 0 -7 Q1 -4 3 -5 Q2 -2 5 -1 Q8 -1 6 -3 Q12 -2 12 2 Q10 -2 7 0 Q4 2 2 0 L0 3 L-2 0 Q-4 2 -7 0 Q-10 -2 -12 2Z");
+  head=new Path2D("M-11 0 Q-8 -3 -3 -2 L-9 -5 Q-6 -4 -3 -4 L-6 -8 Q-1 -4 2 -4 Q4 -4 5 -1 L9 0 L8 2 L7 1.6 L6 3 L5 1.3 L2 1 Q4 3 7 3.4 L6 4 Q3 4 0 2 Q-3 5 -7 4 L-3 2 Q-8 3 -10 6 Q-9 2 -6 1Z");
+  mane=new Path2D("M4 -2 Q0 -3 -2 -1 Q0 -4 -5 -6 M0 -2 Q-7 -4 -11 -1 M5 0 Q-1 -1 -4 2 M2 1 Q-2 0 -6 4 M7 .5 Q13 1 11 5 Q10 8 7 6 M5 .3 Q1 0 -1 3 Q-4 6 -7 5");
+  eye=new Path2D("M1 -2.1 L4 -.85 Q2.2 .04 1 -2.1");
+}
 function jewel(c,x,y,size,a,path,p){
   c.save();c.translate(x,y);c.rotate(a);c.scale(size,size);
   c.fillStyle=p[2]+"bd";c.strokeStyle=p[3];c.lineWidth=.2;c.fill(path);c.stroke(path);
@@ -135,6 +138,7 @@ export function staffOrbit(c,look,tip,t,power){
   if(power>.01)halo(c,tip.hand.x/1.2,tip.hand.y/1.2,10,p[2],power*.87);
 }
 export function legendAura(c,look,t,power,front,f){
+  if(!glint)preparePaths();
   const p=look.palette,id=look.id,wet=look.hero==="siren",heavy=look.hero==="wick";
   const detail=f.previewRim||f.sceneDetail>=2;
   if(front&&!wet)return;

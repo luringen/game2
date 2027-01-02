@@ -5,6 +5,7 @@ import {inPractice} from "./map.js";
 import {monkFace} from "./monk.js";
 import {legendModels,amoraPortrait,sirenPortrait,kingPortrait,roguePortrait,suncoilPortrait,corsairPortrait,emberPortrait,wickPortrait,bloodfangFace} from "./rift.js";
 import {stormIcon,stormSlots} from "./storm-assets.js";
+import {captainAsset} from "./captains.js";
 import {tempestForm,formCooldown} from "./tempest-forms.js";
 import {stormRenderer} from "./graphics.js";
 import {portHud} from "./harbor.js";
@@ -89,7 +90,7 @@ function icon(c,key,x,y,size,color){
 }
 for(const image of portraitSources)image.addEventListener("load",()=>portraits.clear(),{once:true});
 const tempestPortrait=new Image();
-tempestPortrait.src="img/tempest-face.png";
+tempestPortrait.src=captainAsset("tempest","tempest-face.png");
 const specialFaces=new Map();
 const jewelPortraits=new Map(sovereigns.map(item=>{
   const image=new Image();image.src=item.face;

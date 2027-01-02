@@ -47,8 +47,8 @@ const strike=[
 const pierce=[
   [0,0,[.55,-.25,-.87],[-.38,-.8,.33],[-.3,-1,.07]],
   [.041,-.08,[.58,-.54,-.74],[-.75,-.7,.31],[-.53,-.79,.43]],
-  [releaseTime.r,.24,[.15,-1,-.28],[-.5,-1,.19],[-.29,-1,.04]],
-  [.13,.19,[.29,-1,-.13],[-.61,-1,.25],[-.32,-1,.07]],
+  [releaseTime.r,.24,[.27,-1,-.28],[-.33,-1,.19],[-.21,-1,.04]],
+  [.13,.19,[.36,-1,-.13],[-.42,-1,.25],[-.28,-1,.07]],
   [.22,.06,[.67,-.59,-.41],[-.59,-.89,.38],[-.35,-.9,.18]],
   [.40,0,[.58,-.32,-.81],[-.37,-.76,.46],[-.27,-.82,.32]]
 ];
@@ -88,7 +88,9 @@ export function sovereignRig(anchors,{parents,clips}){
   const limbs=["Right","Left"].map((side,i)=>{
     const sign=i?1:-1;
     const limb={sign,shoulder:ids[side+"Shoulder"],arm:ids[side+"Arm"],
-      fore:ids[side+"ForeArm"],hand:ids[side+"Hand"],palm:[-.014*sign,-.023,-.145]};
+      fore:ids[side+"ForeArm"],hand:ids[side+"Hand"],palm:sub(anchors[side+"HandMiddle1"],anchors[side+"Hand"])};
+    // The new rig binds with straight arms. Set the relaxed stance in chest space.
+    limb.rest=armTrack([[0,0,[.61,.045,-.80],[.43,-.36,-.84],[.16,-.28,-.94]]],limb,offsets)[0].rot;
     limb.strike=armTrack(strike,limb,offsets);
     limb.pierce=armTrack(pierce,limb,offsets);
     return limb;
@@ -114,15 +116,15 @@ export function sovereignRig(anchors,{parents,clips}){
     const gait=Math.max(clamp(f.gait||0),dash)*(1-brace);
     const run=Math.max(clamp(f.runWeight||0),dash);
     const {rot,root}=base,step=f.stormStep;
-    // The supplied bind pose is the square, relaxed stance. Let the chest
-    // breathe over planted feet without starting a Meshy idle on every stop.
+    // Let the chest breathe over planted feet between authored idles.
     for(const q of rot){q[0]=q[1]=q[2]=0;q[3]=1}
     root[0]=bind[0][0];root[1]=bind[0][1];root[2]=.95+bind[0][2];
     const breath=Math.sin(clock*2.35),sway=Math.sin(clock*1.67);
     turn(rot[ids.Spine],.014*sway,.019*breath,.026*sway);
     turn(rot[ids.Spine2],0,.017*breath,-.013*sway);
     turn(rot[ids.Neck],-.01*sway,-.028*breath,-.009*sway);
-    for(const {sign,shoulder,arm} of limbs){
+    for(const {sign,shoulder,arm,rest:stance} of limbs){
+      for(let j=1;j<4;j++)blend(rot[shoulder+j],stance[j],1);
       turn(rot[shoulder],-.024*sign*breath,0,-.029*sign*breath);
       turn(rot[arm],0,.033*Math.sin(clock*2.35-.42),.023*sign*breath);
     }
@@ -148,7 +150,7 @@ export function sovereignRig(anchors,{parents,clips}){
       sample(layer,takes.Walking,1.08-phase,1);
       sample(layer,takes.Running,.82-phase,run);
       sample(layer,sprint,.82-phase+sprintPhase,sprintWeight);
-      for(let i=ids.LeftUpLeg;i<=ids.Bone_017;i++)blend(rot[i],layer.rot[i],gait*f.reverseStep);
+      for(let i=ids.LeftUpLeg;i<=ids.RightToe_End;i++)blend(rot[i],layer.rot[i],gait*f.reverseStep);
     }
     const yaw=(f.legYaw||0)*gait;
     if(!step){turn(rot[0],yaw,0,0);turn(rot[ids.Spine],-yaw,0,0)}
@@ -220,22 +222,14 @@ export function sovereignRig(anchors,{parents,clips}){
       turn(rot[ids.Spine2],0,load*.42,0);
       turn(rot[ids.Neck],0,-load*.68,0);
     }
-    // Let the unkeyed tabards move away from the rising knees.
-    turn(rot[ids.Bone_007],gait*.06*Math.sin(phase*tau),-.43*gait*run,0);
-    turn(rot[ids.Bone_009],0,.49*gait*run,0);
     if(f.fallen)cast(takes.Dead,(takes.Dead.length-1)*clamp(f.fallPhase||0),ease((f.fallPhase||0)*6),0);
 
     const positions=[[root[0],root[1],root[2]-.95]];
-    // The exported slam puts the long gauntlet below the sole plane.
-    // Open the reach just at contact, keeping the arm chain intact.
-    const contact=windowed(e-.935,.065,.19,.32)*(1-gait)*(1-brace);
     for(let i=0;i<count;i++){
       const p=parents[i];
       if(p>=0){
         positions[i]=add(positions[p],rotate(rot[p],offsets[i]));
         multiply(rot[i],rot[p],rot[i]);
-        if(contact&&i===ids.RightArm)turn(rot[i],0,-(.47+.065*ease((e-1)/.05))*contact,0);
-        if(contact&&i===ids.RightHand)turn(rot[i],0,-.4*contact,0);
       }
     }
     groundFeet(f,t,a,phase,f.fallen||f.airborne||f.grapple?0:gait*(1-dash),run,{pos:positions,rot});
@@ -249,8 +243,9 @@ export function sovereignRig(anchors,{parents,clips}){
     let floor=-.95;
     for(const {sign} of limbs){
       const foot=sign<0?ids.RightFoot:ids.LeftFoot,toe=foot+1;
-      floor=Math.min(floor,height(foot,sign*.25,.174,-.947),height(foot,sign*.38,-.045,-.948),
-        height(toe,sign*.32,-.206,-.94),height(toe,sign*.42,-.104,-.947));
+      const [x,y]=bind[foot],[tx,ty]=bind[toe];
+      floor=Math.min(floor,height(foot,x,y+.078,-.946),height(foot,x+sign*.058,y,-.945),
+        height(toe,tx-sign*.047,ty,-.948),height(toe,...bind[toe+1]));
     }
     const lift=-.95-floor+.18*ease(((f.fallPhase||0)-.51)/.2);
     if(lift>0)for(let i=0;i<count;i++){
@@ -263,10 +258,9 @@ export function sovereignRig(anchors,{parents,clips}){
         depth:.484*w-.875*(u*c+v*s)};
     }
     const hands=limbs.map(l=>project(add(positions[l.hand],rotate(rot[l.hand],l.palm))));
-    // Approximate the weighted centre of each guard, including the clavicle
-    // and the unkeyed upper-arm helper. Their transforms split during a cast.
+    // The shoulder guards follow both the clavicle and upper arm.
     const shoulders=limbs.map(({sign,arm,shoulder})=>{
-      const centre=[.37*sign,.036,.591];
+      const centre=add(bind[arm],[sign*.087,0,.066]);
       const at=i=>add(positions[i],rotate(rot[i],sub(centre,bind[i])));
       const a=at(arm),b=at(shoulder);
       return project(a.map((x,j)=>mix(x,b[j],.35)));

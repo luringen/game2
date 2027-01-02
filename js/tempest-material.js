@@ -1,46 +1,64 @@
-// Tempest's original 2048px UV atlas. Only the enamel plates carry painted
-// lightning. Some islands share a bounding box with hair or the arm tattoos,
-// so also gate by bind position and leave the raised metal trim untouched.
+// White-Haired Storm Warrior. Keep the albedo's skin, eyes and hair. The
+// desaturated fittings, sash and fur share pigments, but occupy different
+// regions of the T-pose and have different metal/roughness responses.
 export const tempestMaterial=`
-bool atlasPatch(vec2 p,vec4 rect){
-  return all(greaterThanEqual(p,rect.xy))&&all(lessThanEqual(p,rect.zw));
-}
-float stormPlate(vec3 pigment,float metal){
-  vec2 p=tex*2048.;
-  if(rest.z<.495||abs(rest.x)<.175)return 0.;
-  bool right=atlasPatch(p,vec4(837,626,1008,798))||
-             atlasPatch(p,vec4(934,980,1111,1226));
-  bool left=atlasPatch(p,vec4(0,911,190,1116))||
-            atlasPatch(p,vec4(101,800,284,994))||
-            atlasPatch(p,vec4(1812,280,1935,372))||
-            atlasPatch(p,vec4(1893,1744,1986,1855));
-  if(!(rest.x<0.?right:left))return 0.;
-  float silver=smoothstep(.13,.5,metal)*smoothstep(-.1,.1,pigment.r-pigment.b);
-  return 1.-silver;
-}
-
-// Follow the low opening of the existing coat up to the neck. The pendant
-// and its setting have their own pigment/metal channels in the same mesh.
-float stormShirt(vec3 pigment,float metal){
-  float neck=.626+.48*abs(rest.x);
-  float front=(1.-smoothstep(.119,.141,abs(rest.x)))*smoothstep(.05,.085,-rest.y);
-  front*=smoothstep(.226,.266,rest.z)*(1.-smoothstep(neck-.007,neck,rest.z));
-  float exposed=smoothstep(-.045,.032,pigment.r-pigment.b)*smoothstep(.09,.24,pigment.r);
-  return front*exposed*(1.-smoothstep(.13,.39,metal));
-}
-
-vec3 stormWeave(float value){
-  // Use continuous bind coordinates where the UV seam bisects the chest.
-  float x=abs(rest.x),z=rest.z;
-  float collar=z-.599-.48*x;
-  float gusset=x-.049-(z-.32)*.235;
-  float seam=min(abs(collar),abs(gusset));
-  float welt=1.-smoothstep(.001,.006,seam);
-  float crease=z-.372-.44*x+.009*sin(25.*rest.x);
-  float fold=exp(-abs(crease)*78.)-.70*exp(-abs(crease+.014)*60.);
-  fold+=.67*sin(99.*z+3.1*sin(17.*rest.x))*(1.-smoothstep(.31,.43,z));
-  float hem=1.-smoothstep(.005,.017,seam);
-  float shade=.42+.61*smoothstep(.19,.73,value)+.14*fold-.21*hem;
-  return vec3(.063,.075,.071)*shade+vec3(.34,.237,.099)*welt;
+vec3 stormSurface(vec3 base,vec3 N,inout vec2 rm,float key,float glint,float rim){
+  float x=abs(rest.x),z=rest.z,t=storm.x;
+  float value=dot(base,vec3(.26,.55,.19));
+  float ink=smoothstep(.04,.20,min(base.g,base.b)-base.r);
+  float warm=smoothstep(.015,.083,base.r-base.b);
+  float head=smoothstep(.56,.635,z)*(1.-smoothstep(.128,.188,x));
+  float hair=max(head,smoothstep(.686,.746,z))*(1.-warm);
+  float flesh=max(warm,head)*(1.-hair);
+  float armor=(1.-flesh)*(1.-hair);
+  float trim=smoothstep(.185,.47,value)*armor;
+  float steel=smoothstep(.032,.15,rm.y)*armor;
+  float waist=smoothstep(-.46,-.31,z)*(1.-smoothstep(.02,.105,z));
+  float guard=smoothstep(.13,.21,x)*(1.-smoothstep(.34,.45,x))*smoothstep(.4,.51,z);
+  float emerald=max(guard,waist*(1.-smoothstep(-.155,-.065,z)))*(1.-steel);
+  vec3 shade=vec3(.057,.069,.075)*(.42+4.05*min(value,.255));
+  vec3 cloth=vec3(.024,.204,.163)*(.24+1.65*value);
+  vec3 brass=vec3(1.,.759,.431)*(.047+1.09*value+.14*glint+.08*rim);
+  brass+=vec3(.234,.27,.25)*smoothstep(.65,.94,value);
+  vec3 mat=mix(shade,mix(brass,cloth,emerald),trim);
+  mat=mix(mat,base*vec3(1.055,1.02,.985),flesh);
+  mat=mix(mat,vec3(1.,.992,.98)*max(.035,1.38*value-.163),hair);
+  steel=max(steel,trim*(1.-emerald));
+  rm=mix(rm,vec2(.79-.25*steel,.64*steel),armor);
+  float diffuse=.57+.55*smoothstep(-.76,.86,key);
+  float fresnel=rim*(.34+.5*smoothstep(-.5,.56,key));
+  vec3 edge=mix(vec3(.16,.14,.12),vec3(.11,.165,.135),armor);
+  vec3 lit=mat*mix(diffuse,.65+.44*diffuse,hair)+edge*fresnel*(.66+.48*steel+.5*light.y);
+  if(stormField){
+    // Use the same view-space sun as the Tidebound instance pass.
+    vec3 L=normalize(vec3(-.48,.78,.62)),V=vec3(0.,0.,1.);
+    vec3 H=normalize(L+V);
+    float nl=dot(N,L),nv=max(.06,N.z),nh=max(0.,dot(N,H));
+    float rough=clamp(.65*rm.x+.36+.14*(1.-steel),.51,.91);
+    float a2=rough*rough*rough*rough,k=.125*(rough+1.)*(rough+1.);
+    float den=nh*nh*(a2-1.)+1.;
+    float disc=a2/(3.14159*den*den);
+    float vis=.25/(mix(nv,1.,k)*mix(max(0.,nl),1.,k));
+    vec3 F0=mix(vec3(.032),vec3(.24,.185,.084),steel);
+    vec3 F=F0+(1.-F0)*pow(1.-dot(V,H),5.);
+    float ao=.81+.12*smoothstep(-.86,.24,z)+.07*smoothstep(-.54,.07,N.y);
+    vec3 fill=vec3(.56,.64,.76)+vec3(.13,.092,.057)*max(0.,-N.y);
+    lit=mat*ao*(fill+vec3(.81,.72,.59)*smoothstep(-.44,.88,nl));
+    lit+=min(vec3(.23),F*disc*vis*max(0.,nl))*(1.-hair*.75);
+    lit+=fresnel*edge*(.52+.3*steel+.18*light.y);
+  }
+  // Energise the new warrior's own marks and eyes using the original pulses.
+  float curl=sin(19.*rest.y+t*2.7+sin(25.*z-4.1*t));
+  float flow=.5+.5*cos(30.*x-19.*z-5.3*t+curl);
+  float pulse=.91+.09*sin(4.5*t-7.*z)+.5*light.y;
+  vec3 charge=tempestForm==2?vec3(.014,.83,.72):tempestForm==3?vec3(.18,.88,.46):vec3(.012,.91,.62);
+  vec3 gleam=charge*(.48+.38*flow+.28*base.g)+vec3(.11,.21,.17)*base.g*base.g;
+  lit=mix(lit,gleam*pulse,ink);
+  lit+=charge*rim*(.10+.21*flow)*smoothstep(.26,.45,x)*(1.-waist);
+  if(stormRush>0.){
+    float spark=pow(.5+.5*cos(z*12.-t*18.+1.8*curl),4.);
+    lit+=stormRush*(rim*(.19+.44*spark)+ink*.18)*charge;
+  }
+  return lit;
 }
 `;

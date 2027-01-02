@@ -18,7 +18,7 @@ for(const [hero,profile] of Object.entries(profiles)){
   const model=(profile.asset??hero)+".json";
   const source=readFileSync(new URL("../img/"+model,import.meta.url),"utf8").trim();
   const {anchors,parts,skeleton}=JSON.parse(source);
-  if(hero==="siren"||hero==="shadowform"||hero==="moonclaw"||hero==="amora"){
+  if(hero==="tempest"||hero==="siren"||hero==="shadowform"||hero==="moonclaw"||hero==="amora"){
     // Detect a reused revision when the rig, UVs or artwork have changed.
     const images=[hero+"-face.png",...parts.flatMap(p=>Object.values(p.maps))].sort();
     if(profile.fortune)images.push("amora-skirt.webp");
@@ -368,7 +368,11 @@ for(const [hero,profile] of Object.entries(profiles)){
     }
   }
   if(hero==="tempest"){
-    assert.equal(joints,34);
+    assert.equal(joints,56);
+    for(const side of ["Left","Right"]){
+      for(const digit of ["Index","Middle","Ring"])assert.ok(anchors[side+"Hand"+digit+"2"]);
+      assert.ok(anchors[side+"HandMiddle1"]&&anchors[side+"Toe_End"]);
+    }
     assert.equal(parts[0].floatWeights,true);
     assert.deepEqual(Object.keys(skeleton.clips).sort(),[
       "Charged_Ground_Slam","Charged_Spell_Cast","Dead","Idle","Idle_02","Idle_03","RunFast","Running","Walking","mage_soell_cast_3"
@@ -808,8 +812,7 @@ for(const [hero,profile] of Object.entries(profiles)){
       const {pose,tip,socket}=move(f,t,f.visualAim);
       assert.ok(pose.every(Number.isFinite)&&Number.isFinite(tip.x+tip.y));
       if(!walking){
-        const wrist=anchors.RightHand.map((v,k)=>v+[.014,-.023,-.145][k]);
-        assert.ok(dist(socket,point(pose,index("RightHand"),wrist))<1e-5);
+        assert.ok(dist(socket,point(pose,index("RightHandMiddle1"),anchors.RightHandMiddle1))<1e-5);
         const original=pose.slice();
         const next=move({...f,stride:f.stride+Math.PI},t,f.visualAim).pose;
         if(f.gait>.9)assert.ok(dist(original,next)>.25,"Tempest must cycle his legs");
@@ -837,9 +840,8 @@ for(const [hero,profile] of Object.entries(profiles)){
       for(const gunSlot of ["a","r"])for(const active of [0,1]){
         const {pose,hands,socket}=move({firedAt:0,gunSlot,castHand:active},.09,1);
         assert.equal(hands[active].p,socket);
-        const name=active?"LeftHand":"RightHand";
-        const palm=anchors[name].map((v,k)=>v+[active?-.014:.014,-.023,-.145][k]);
-        assert.ok(dist(socket,point(pose,index(name),palm))<1e-5);
+        const name=active?"LeftHandMiddle1":"RightHandMiddle1";
+        assert.ok(dist(socket,point(pose,index(name),anchors[name]))<1e-5);
         assert.ok(socket[1]<-.35,"cast must reach forward");
       }
       for(const event of [{beamAt:0,hero:{wrath:2.8}},{fallAt:0},{galeAt:0}]){
