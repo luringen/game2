@@ -1,5 +1,5 @@
 import {bootContacts} from "./ground-contact.js";
-import {bodyLayers,closeLoop,decode,matrix,multiply,plantIdle,rotate,sample,turn} from "./skin.js";
+import {bodyLayers,closeLoop,decode,matrix,multiply,rotate,sample,turn} from "./skin.js";
 
 // Client-side release cues. The server still owns shot creation and damage.
 // "r" in a shot event is Thunderpiercer (M2). Wrath is a timed beam.
@@ -13,7 +13,6 @@ const add=(a,b)=>a.map((x,i)=>x+b[i]);
 const unit=v=>{const h=Math.hypot(...v)||1;return v.map(x=>x/h)};
 const windowed=(age,rise,hold,end)=>ease(age/rise)*(1-ease((age-hold)/(end-hold)));
 const identity=()=>[0,0,0,1];
-const neutral=identity();
 
 function swing(from,to){
   const [x,y,z]=unit(from),[a,b,c]=unit(to);
@@ -48,8 +47,8 @@ const strike=[
 const pierce=[
   [0,0,[.55,-.25,-.87],[-.38,-.8,.33],[-.3,-1,.07]],
   [.041,-.08,[.58,-.54,-.74],[-.75,-.7,.31],[-.53,-.79,.43]],
-  [releaseTime.r,.24,[.27,-1,-.28],[-.33,-1,.19],[-.21,-1,.04]],
-  [.13,.19,[.36,-1,-.13],[-.42,-1,.25],[-.28,-1,.07]],
+  [releaseTime.r,.24,[.15,-1,-.28],[-.5,-1,.19],[-.29,-1,.04]],
+  [.13,.19,[.29,-1,-.13],[-.61,-1,.25],[-.32,-1,.07]],
   [.22,.06,[.67,-.59,-.41],[-.59,-.89,.38],[-.35,-.9,.18]],
   [.40,0,[.58,-.32,-.81],[-.37,-.76,.46],[-.27,-.82,.32]]
 ];
@@ -83,16 +82,13 @@ export function sovereignRig(anchors,{parents,clips}){
   const base=buffer(),layer=buffer(),pose=new Float32Array(16*count);
   const takes=Object.fromEntries(Object.entries(clips).map(([k,v])=>[k,decode(v,count)]));
   takes.Walking=closeLoop(takes.Walking);
-  const running=closeLoop(takes.run_fast_7),flight=closeLoop(takes.Running);
-  // Align the planted left foot with the same support window in both
-  // clips. Switching Stormflight on or off must not restart the cycle.
-  const runOffset=11/26-.37,flightOffset=7/19-.37;
-  // The retargeted relaxed idle keeps the hands low before the long turn.
-  const guard=plantIdle(closeLoop(takes.Idle),ids,parents);
+  takes.Running=closeLoop(takes.Running);
+  const sprint=closeLoop(takes.RunFast);
+  const rests=[takes.Idle_02,takes.Idle,takes.Idle_03];
   const limbs=["Right","Left"].map((side,i)=>{
     const sign=i?1:-1;
     const limb={sign,shoulder:ids[side+"Shoulder"],arm:ids[side+"Arm"],
-      fore:ids[side+"ForeArm"],hand:ids[side+"Hand"],palm:sub(anchors[side+"HandMiddle1"],anchors[side+"Hand"])};
+      fore:ids[side+"ForeArm"],hand:ids[side+"Hand"],palm:[-.014*sign,-.023,-.145]};
     limb.strike=armTrack(strike,limb,offsets);
     limb.pierce=armTrack(pierce,limb,offsets);
     return limb;
@@ -118,24 +114,21 @@ export function sovereignRig(anchors,{parents,clips}){
     const gait=Math.max(clamp(f.gait||0),dash)*(1-brace);
     const run=Math.max(clamp(f.runWeight||0),dash);
     const {rot,root}=base,step=f.stormStep;
-    // Only the centred weight shift while ready. The full look-around
-    // starts after nine uninterrupted seconds at rest.
-    const idleFrame=26-3.25*Math.cos(clock*1.25);
-    sample(base,guard,idleFrame/(guard.length-1),1,false);
-    // The donor is already looking over his shoulder in these frames.
-    // Keep his gaze near the aim direction until the full rest takes over.
-    blend(rot[ids.Neck],neutral,.86);
-    blend(rot[ids.Head],neutral,.86);
-    turn(rot[ids.Neck],-.12,-.24,0);
-    multiply(rot[ids.Spine],rot[ids.Hips],rot[ids.Spine]);
-    for(const i of layers.lower){
-      const q=rot[i];
-      q[0]=q[1]=q[2]=0;q[3]=1;
-    }
+    // The supplied bind pose is the square, relaxed stance. Let the chest
+    // breathe over planted feet without starting a Meshy idle on every stop.
+    for(const q of rot){q[0]=q[1]=q[2]=0;q[3]=1}
     root[0]=bind[0][0];root[1]=bind[0][1];root[2]=.95+bind[0][2];
+    const breath=Math.sin(clock*2.35),sway=Math.sin(clock*1.67);
+    turn(rot[ids.Spine],.014*sway,.019*breath,.026*sway);
+    turn(rot[ids.Spine2],0,.017*breath,-.013*sway);
+    turn(rot[ids.Neck],-.01*sway,-.028*breath,-.009*sway);
+    for(const {sign,shoulder,arm} of limbs){
+      turn(rot[shoulder],-.024*sign*breath,0,-.029*sign*breath);
+      turn(rot[arm],0,.033*Math.sin(clock*2.35-.42),.023*sign*breath);
+    }
     const rest=(f.restFade?.at??f.archonRest??0)-9;
     if(rest>=0){
-      const clip=guard;
+      const clip=rests[Math.floor(rest/16)%rests.length];
       const elapsed=rest%16,duration=(clip.length-1)/30;
       const weight=(f.restFade?.weight??1)*windowed(elapsed,.4,duration-.4,duration);
       if(weight>0){
@@ -144,14 +137,18 @@ export function sovereignRig(anchors,{parents,clips}){
       }
     }
     sample(base,takes.Walking,phase,gait);
-    sample(base,running,phase+runOffset,gait*run);
+    sample(base,takes.Running,phase,gait*run);
+    // Left toe support is at key 3/14 in RunFast and 8/19 in Running.
+    // The new take is in place and has its own centred root.
     const sprintWeight=rush*run*(1-dash);
-    sample(base,flight,phase+flightOffset,gait*sprintWeight);
+    const sprintPhase=3/14-8/19;
+    sample(base,sprint,phase+sprintPhase,gait*sprintWeight);
+    root[1]-=.02*gait*(1-sprintWeight);
     if(f.reverseStep){
       sample(layer,takes.Walking,1.08-phase,1);
-      sample(layer,running,.74-phase+runOffset,run);
-      sample(layer,flight,.74-phase+flightOffset,sprintWeight);
-      for(let i=ids.LeftUpLeg;i<=ids.RightToe_End;i++)blend(rot[i],layer.rot[i],gait*f.reverseStep);
+      sample(layer,takes.Running,.82-phase,run);
+      sample(layer,sprint,.82-phase+sprintPhase,sprintWeight);
+      for(let i=ids.LeftUpLeg;i<=ids.Bone_017;i++)blend(rot[i],layer.rot[i],gait*f.reverseStep);
     }
     const yaw=(f.legYaw||0)*gait;
     if(!step){turn(rot[0],yaw,0,0);turn(rot[ids.Spine],-yaw,0,0)}
@@ -170,7 +167,7 @@ export function sovereignRig(anchors,{parents,clips}){
     for(const shot of launches)if(shot.slot==="r"&&shot.at<=t)heavy=t-shot.at;
     const thrust=windowed(heavy,.039,.18,.4)*(1-brace);
     const force=Math.max(gather,slam*.6,sweep,brace,thrust);
-    let torque=0,shotWeight=thrust;
+    let torque=0;
     const energy=limbs.map((limb,i)=>{
       let strength=0;
       // Include the previous punch's recoil until the new key takes over.
@@ -182,13 +179,9 @@ export function sovereignRig(anchors,{parents,clips}){
         strength=Math.max(strength,w);
         torque+=limb.sign*w*(.15-.39*windowed(age-.019,.044,.08,.137));
       }
-      shotWeight=Math.max(shotWeight,strength);
       if(thrust)layerArm(rot,limb,limb.pierce,heavy,thrust);
       return Math.max(force,strength,windowed(e-.9,.10,.14,.32),rush*(.51+.19*gait));
     });
-    // Keep an idle shoulder turn out of the aiming frame on release.
-    const aim=shotWeight*(1-gait)*(1-Math.max(sweep,slam,brace));
-    if(aim>0)for(const i of [ids.Spine,ids.Spine1,ids.Spine2])blend(rot[i],neutral,aim);
     const coil=limbs.map((_,i)=>{
       let strength=Math.max(windowed(beam,.34,.4,.47)*brace,windowed(e,.83,.97,1.02),
         windowed(q,.065,.09,.13),windowed(heavy,.071,.09,.135));
@@ -201,9 +194,7 @@ export function sovereignRig(anchors,{parents,clips}){
     const wind=windowed(heavy,.039,.045,.089);
     const lean=.045*(f.drive||0)+.16*thrust-.28*wind;
     const drive=(f.walkX||0)*c+(f.walkY||0)*s;
-    // Fast 7 already leans forward. Keep the extra pitch for acceleration
-    // and dashes without doubling the bend on a steady run.
-    const pitch=(.125*drive-.155)*run*gait*(1-force)*(1-sprintWeight);
+    const pitch=(.125*drive-.065)*run*gait*(1-force)*(1-sprintWeight);
     turn(rot[ids.Spine],torque*.46,lean*.57+.45*dash+pitch,bank);
     turn(rot[ids.Spine2],torque*.54,lean*.43-.075*dash,0);
     turn(rot[ids.Neck],-torque*.68,-lean*.56-.18*dash-.7*pitch,-bank*.5);
@@ -229,14 +220,22 @@ export function sovereignRig(anchors,{parents,clips}){
       turn(rot[ids.Spine2],0,load*.42,0);
       turn(rot[ids.Neck],0,-load*.68,0);
     }
+    // Let the unkeyed tabards move away from the rising knees.
+    turn(rot[ids.Bone_007],gait*.06*Math.sin(phase*tau),-.43*gait*run,0);
+    turn(rot[ids.Bone_009],0,.49*gait*run,0);
     if(f.fallen)cast(takes.Dead,(takes.Dead.length-1)*clamp(f.fallPhase||0),ease((f.fallPhase||0)*6),0);
 
     const positions=[[root[0],root[1],root[2]-.95]];
+    // The exported slam puts the long gauntlet below the sole plane.
+    // Open the reach just at contact, keeping the arm chain intact.
+    const contact=windowed(e-.935,.065,.19,.32)*(1-gait)*(1-brace);
     for(let i=0;i<count;i++){
       const p=parents[i];
       if(p>=0){
         positions[i]=add(positions[p],rotate(rot[p],offsets[i]));
         multiply(rot[i],rot[p],rot[i]);
+        if(contact&&i===ids.RightArm)turn(rot[i],0,-(.47+.065*ease((e-1)/.05))*contact,0);
+        if(contact&&i===ids.RightHand)turn(rot[i],0,-.4*contact,0);
       }
     }
     groundFeet(f,t,a,phase,f.fallen||f.airborne||f.grapple?0:gait*(1-dash),run,{pos:positions,rot});
@@ -250,9 +249,8 @@ export function sovereignRig(anchors,{parents,clips}){
     let floor=-.95;
     for(const {sign} of limbs){
       const foot=sign<0?ids.RightFoot:ids.LeftFoot,toe=foot+1;
-      const [x,y]=bind[foot],[tx,ty]=bind[toe];
-      floor=Math.min(floor,height(foot,x,y+.078,-.946),height(foot,x+sign*.058,y,-.945),
-        height(toe,tx-sign*.047,ty,-.948),height(toe,...bind[toe+1]));
+      floor=Math.min(floor,height(foot,sign*.25,.174,-.947),height(foot,sign*.38,-.045,-.948),
+        height(toe,sign*.32,-.206,-.94),height(toe,sign*.42,-.104,-.947));
     }
     const lift=-.95-floor+.18*ease(((f.fallPhase||0)-.51)/.2);
     if(lift>0)for(let i=0;i<count;i++){
@@ -265,9 +263,10 @@ export function sovereignRig(anchors,{parents,clips}){
         depth:.484*w-.875*(u*c+v*s)};
     }
     const hands=limbs.map(l=>project(add(positions[l.hand],rotate(rot[l.hand],l.palm))));
-    // The shoulder guards follow both the clavicle and upper arm.
+    // Approximate the weighted centre of each guard, including the clavicle
+    // and the unkeyed upper-arm helper. Their transforms split during a cast.
     const shoulders=limbs.map(({sign,arm,shoulder})=>{
-      const centre=add(bind[arm],[sign*.087,0,.066]);
+      const centre=[.37*sign,.036,.591];
       const at=i=>add(positions[i],rotate(rot[i],sub(centre,bind[i])));
       const a=at(arm),b=at(shoulder);
       return project(a.map((x,j)=>mix(x,b[j],.35)));

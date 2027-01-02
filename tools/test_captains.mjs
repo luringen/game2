@@ -359,30 +359,26 @@ for(const [hero,profile] of Object.entries(profiles)){
     }
   }
   if(hero==="tempest"){
-    assert.equal(joints,56);
-    for(const side of ["Left","Right"]){
-      for(const digit of ["Index","Middle","Ring"])assert.ok(anchors[side+"Hand"+digit+"2"]);
-      assert.ok(anchors[side+"HandMiddle1"]&&anchors[side+"Toe_End"]);
-    }
+    assert.equal(joints,34);
     assert.equal(parts[0].floatWeights,true);
     assert.deepEqual(Object.keys(skeleton.clips).sort(),[
-      "Charged_Ground_Slam","Charged_Spell_Cast","Dead","Idle","Running","Walking","mage_soell_cast_3","run_fast_7"
+      "Charged_Ground_Slam","Charged_Spell_Cast","Dead","Idle","Idle_02","Idle_03","RunFast","Running","Walking","mage_soell_cast_3"
     ]);
-    // The normal stride follows run_fast_7, with no second displacement
-    // from the original three-metre GLB root track.
+    assert.equal(Buffer.from(skeleton.clips.RunFast,"base64").length,15*(12+8*joints));
+    // Running is authored in place. Check the original leg rotations through a full stride.
     {
-      const run=closeLoop(decode(skeleton.clips.run_fast_7,joints));
-      assert.equal(run.length,27);
+      const run=closeLoop(decode(skeleton.clips.Running,joints));
+      assert.equal(run.length,20);
       const bind=Object.values(anchors);
       const offsets=bind.map((v,i)=>i?v.map((x,j)=>x-bind[skeleton.parents[i]][j]):v);
       const frame=()=>({rot:bind.map(()=>[0,0,0,1]),pos:[],root:[0,0,0]});
       const local=frame(),world=frame();
-      for(let i=0;i<26;i++){
+      for(let i=0;i<run.length-1;i++){
+        const phase=i/(run.length-1);
         assert.ok(Math.hypot(run[i].root[0],run[i].root[1])<.2);
-        sampleClip(local,run,i/26,1);
+        sampleClip(local,run,phase,1);
         worldPose(local,skeleton.parents,offsets,world);
-        const stride=(i/26+.37-11/26)*2*Math.PI;
-        const {pose}=move({gait:1,runWeight:1,stride},0,0);
+        const {pose}=move({gait:1,runWeight:1,stride:phase*2*Math.PI},0,0);
         const hip=point(pose,0,anchors.Hips);
         for(const name of ["LeftFoot","RightFoot"]){
           const foot=point(pose,index(name),anchors[name]);
@@ -427,9 +423,8 @@ for(const [hero,profile] of Object.entries(profiles)){
         const foot=point(pose,index("LeftFoot"),anchors.LeftFoot);
         if(i<=9*fps){
           assert.ok(dist(foot,anchors.LeftFoot)<1e-5);
-          // Both palms hang by the hips throughout the relaxed Idle take.
-          assert.ok(hands[1].p[0]>.23&&hands[0].p[0]<-.23);
-          assert.ok(hands.every(h=>h.p[2]<anchors.Hips[2]));
+          assert.ok(hands[1].p[0]>.46&&hands[0].p[0]<-.46);
+          assert.ok(Math.abs(hands[1].p[2]-hands[0].p[2])<.08);
         }else assert.ok(dist(foot,anchors.LeftFoot)>.04);
       }
       f.x=2;tick(10*fps+1);
@@ -440,19 +435,17 @@ for(const [hero,profile] of Object.entries(profiles)){
       f.archonRest=26;f.firedAt=11;f.fireAngle=0;tick(11*fps+1);
       assert.equal(f.archonRest,0);
     }
-    // Include the old Idle_03 window at 41–45 s and the following cycle.
-    // A wide, arms-out stretch must never show up between attacks.
+    // Each of the three native idle clips must finish in a relaxed stance.
     for(let i=0;i<=60*30;i++){
       const t=i/30;
       const {pose,hands}=move({archonRest:t},t,0);
-      for(const [j,side] of ["Right","Left"].entries()){
+      assert.ok(pose.every(Number.isFinite));
+      if(t<9||(t-9)%16>5)for(const [j,side] of ["Right","Left"].entries()){
         const shoulder=point(pose,index(side+"Arm"),anchors[side+"Arm"]);
-        assert.ok(shoulder[2]-hands[j].p[2]>.25,side+" hand raised during idle at "+t);
+        assert.ok(shoulder[2]-hands[j].p[2]>.25,side+" hand raised during guard at "+t);
       }
     }
-    const restHand=t=>move({},t,0).hands[1].p;
-    assert.ok(dist(restHand(0),restHand(1.6))>.1,"Idle must move the arms");
-    for(const archonRest of [10,27,42.28]){
+    for(const archonRest of [10,27,43]){
       const a=move({archonRest},1,0).pose.slice();
       assert.ok(dist(a,move({},1,0).pose)>1);
     }
@@ -848,7 +841,8 @@ for(const [hero,profile] of Object.entries(profiles)){
       const {pose,tip,socket}=move(f,t,f.visualAim);
       assert.ok(pose.every(Number.isFinite)&&Number.isFinite(tip.x+tip.y));
       if(!walking){
-        assert.ok(dist(socket,point(pose,index("RightHandMiddle1"),anchors.RightHandMiddle1))<1e-5);
+        const wrist=anchors.RightHand.map((v,k)=>v+[.014,-.023,-.145][k]);
+        assert.ok(dist(socket,point(pose,index("RightHand"),wrist))<1e-5);
         const original=pose.slice();
         const next=move({...f,stride:f.stride+Math.PI},t,f.visualAim).pose;
         if(f.gait>.9)assert.ok(dist(original,next)>.25,"Tempest must cycle his legs");
@@ -876,8 +870,9 @@ for(const [hero,profile] of Object.entries(profiles)){
       for(const gunSlot of ["a","r"])for(const active of [0,1]){
         const {pose,hands,socket}=move({firedAt:0,gunSlot,castHand:active},.09,1);
         assert.equal(hands[active].p,socket);
-        const name=active?"LeftHandMiddle1":"RightHandMiddle1";
-        assert.ok(dist(socket,point(pose,index(name),anchors[name]))<1e-5);
+        const name=active?"LeftHand":"RightHand";
+        const palm=anchors[name].map((v,k)=>v+[active?-.014:.014,-.023,-.145][k]);
+        assert.ok(dist(socket,point(pose,index(name),palm))<1e-5);
         assert.ok(socket[1]<-.35,"cast must reach forward");
       }
       for(const event of [{beamAt:0,hero:{wrath:2.8}},{fallAt:0},{galeAt:0}]){

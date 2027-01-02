@@ -93,7 +93,7 @@ void main(){
         if(bloom==6)chroma=max(max(tap.r,tap.g),tap.b)-min(min(tap.r,tap.g),tap.b);
         hot+=radiance*smoothstep(.18,.48,chroma);
       }else if(bloom==3)hot+=max(0.,tap.g-tap.r-.28)*vec3(.042,1.48,.61);
-      else if(bloom==2)hot+=max(0.,tap.g-tap.r-.44)*vec3(.016,1.,.6);
+      else if(bloom==2)hot+=max(0.,tap.r-max(tap.b,.58)-.18)*vec3(1.,.38,.021);
       else hot+=max(0.,tap.b-tap.r-.47)*vec3(.025,.29,1.);
     }
     pixel.rgb+=hot*(bloom==6?.085:bloom>=4?.039:fidelity>=2?.044:.062);
