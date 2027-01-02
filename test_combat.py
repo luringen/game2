@@ -98,6 +98,26 @@ class Combat(unittest.TestCase):
                         self.assertTrue(combat.train(p,slot,rank,-1))
                 self.assertEqual(p["ranks"],dict(combat.RULES["start"],a=int(key=="monk")))
 
+    def test_match_cooldowns_across_spell_ranks(self):
+        expected = {
+            "jarl": {"q":7, "e":6, "r":30},
+            "rift": {"q":7, "e":6},
+            "ember": {"q":6, "e":6, "r":30},
+            "king": {"q":6, "e":8},
+            "rogue": {"q":7, "r":7},
+            "monk": {"q":7, "e":6},
+        }
+        for key,slots in expected.items():
+            for slot,delay in slots.items():
+                with self.subTest(key=key,slot=slot):
+                    self.assertEqual(heroes.arcana.skill(key,slot)[2],delay)
+                    wire="thunder" if key=="jarl" and slot=="e" else slot
+                    for rank in range(1,len(combat.GATES[slot])+1):
+                        p=dict(look=key,ranks={slot:rank})
+                        self.assertEqual(heroes.spec(p,wire)[1],delay)
+        self.assertEqual(heroes.spec(dict(look="jarl"),"move")[1],15)
+        self.assertEqual(heroes.dash_cd(15,"jarl"),4)
+
     def test_reject_invalid_spends_and_restore_build(self):
         self.play()
         p=self.a
@@ -704,7 +724,7 @@ class Combat(unittest.TestCase):
         x,y=harbor.CENTER
         sim.units=[]
         self.c["alive"]=self.d["alive"]=False
-        for key,q,ultimate in (("siren",31,72),("shadowgem",31,72)):
+        for key,q,ultimate in (("siren",31,108),("shadowgem",31,72)):
             for slot,damage in (("q",q),("e",5),("r",ultimate)):
                 with self.subTest(key=key,slot=slot):
                     for body,look,dx in ((p,key,-140),(v,"jarl",0)):

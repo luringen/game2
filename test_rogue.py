@@ -163,7 +163,7 @@ class Shadowstep(TestCase):
         self.assertEqual(v["hp"],heroes.cap(v)-5-25)
         self.assertEqual(self.target["hp"],heroes.cap(self.target))
         self.assertAlmostEqual(self.p["x"],v["x"]-43)
-        self.assertAlmostEqual(heroes.public(self.p,self.now)["cds"][3],7.45)
+        self.assertAlmostEqual(heroes.public(self.p,self.now)["cds"][3],6.45)
         self.assertEqual(sum(m.get("kind")=="veilHit" for m in self.messages),1)
 
     def test_ambush_miss_and_dodge(self):

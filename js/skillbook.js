@@ -1,30 +1,30 @@
 // Q, E, R and optional movement. Each entry is [name, description, cooldown, icon].
 export const arsenal = {
   "rogue":[
-    ["Shadow Repulsion","Push a foe up to 260 away. Wall hits stun for up to 1.5s including knockback. Backflip 185 away.",8,"repulse"],
+    ["Shadow Repulsion","Push a foe up to 260 away. Wall hits stun for up to 1.5s including knockback. Backflip 185 away.",7,"repulse"],
     ["Shadow Clone","Create a clone for 20s. It echoes 50% of your shot. Recast once to blink to it. The clone stays.",14,"double"],
-    ["Phantom Ambush","Dive at a hero or monster with your clones. Deal 25 damage. Cleave up to 2 more monsters.",8,"ambush"],
+    ["Phantom Ambush","Dive at a hero or monster with your clones. Deal 25 damage. Cleave up to 2 more monsters.",7,"ambush"],
     ["Shadow Flash","Blink to the cursor up to 550 units away. Stops at cover.",15,"flash"]
   ],
   "king":[
     ["Undertow","A stepped wave of shadow hands. Each target is hit once. Cover breaks the wave.",6,"shade"],
-    ["Black Vortex","Slow by 37% for 1s. Pull and stun for 1.5s total.",10,"singularity"],
+    ["Black Vortex","Slow by 37% for 1s. Pull and stun for 1.5s total.",8,"singularity"],
     ["Shadowform","Three spectral pistols fire twice, pause, then fire together again. Each bullet pierces enemies and cover.",34,"darkfall"],
     ["Shadowstep","Become invulnerable for up to 2s. After 0.5s press Shift again to teleport up to 720 away.",15,"vortex"]],
   "corsair":[null,null,["Midnight Salvo","Stand still for up to 6s. Aim and click M1 for each of 3 shots, dealing 70% of max HP per hit. Cover blocks shots.",50,"scope"]],
-  "ember":[["Cinderfall","Strike the marked area after 1s.",5.5,"eruption"],["Dragon's Breath","Disorient enemies for 1.5s in a 100° cone and mark each for +5 on your next meteor.",9,"breath"],["Inferno Beam","Charge for 0.4s, then steer a jet of fire for 2.4s.",30,"twister"],["Blaze Run","Run 100% faster for 2 seconds, leaving a fiery trail.",15,"jet"]],
+  "ember":[["Cinderfall","Strike the marked area after 1s.",6,"eruption"],["Dragon's Breath","Disorient enemies for 1.5s in a 100° cone and mark each for +5 on your next meteor.",6,"breath"],["Inferno Beam","Charge for 0.4s, then steer a jet of fire for 2.4s.",30,"twister"],["Blaze Run","Run 100% faster for 2 seconds, leaving a fiery trail.",15,"jet"]],
   "hex":[
     ["Singularity","Q again to collapse the orb and pull enemies in.",7,"vortex"],
     ["Rift Needle","Pierce a line. Each successive target takes 50% more damage.",5,"pierce"],
     ["Gravity Rift","Hold R and drag. After 0.6s the rift pulls to its midpoint, then erupts.",25,"vortex"]],
   "monk":[
-    ["Jade Cyclone","Sweep a full circle while moving. Hit each enemy in the ring once.",14,"kick"],
-    ["Thunderkick","Leap up to 675 into a spinning kick. Stun enemies within 156 of the landing for 1.5s.",11,"kick"],
+    ["Jade Cyclone","Sweep a full circle while moving. Hit each enemy in the ring once.",7,"kick"],
+    ["Thunderkick","Leap up to 675 into a spinning kick. Stun enemies within 156 of the landing for 1.5s.",6,"kick"],
     ["Spirit Trinity","Summon three orbiting spirits instantly. Hit an enemy to send them into battle for 10s. They leap to another nearby enemy if their target dies.",45,"trinity"],
     ["Sweeping Kick","Slide forward 630 units or until blocked. Sweep enemies in front for 8 damage and stun for 0.7s.",9,"kick"]],
   "rift":[
-    ["Upheaval","Immune to stuns until impact. Cleave and launch nearby enemies.",7.5,"vortex"],
-    ["Groundbreaker","Immune to stuns in flight. Stun enemies within 130 on landing.",8,"anchor"],
+    ["Upheaval","Immune to stuns until impact. Cleave and launch nearby enemies.",7,"vortex"],
+    ["Groundbreaker","Immune to stuns in flight. Stun enemies within 130 on landing.",6,"anchor"],
     ["Shipbreaker","Immune to stuns during the 0.65s wind-up. Slow by 25% for 1.5s.",24,"hull"],
     ["Hellrush","Rush 630. Deal 10 damage and launch enemies for 0.36s. Hits on heroes or monsters reset Shift once per 5s. Kills always reset it.",15,"jet"]],
   "shadowgem":[
@@ -35,7 +35,7 @@ export const arsenal = {
   "amora":[
     ["Rose Spiral","Send a whirlwind of petals forward, lifting and stunning foes for 1.5s.",7,"vortex"],
     ["Heartfall","Call down a heartstone after 1s. You can move during the cast.",6,"eruption"],
-    ["Soulmates","Steer a beam of rose light. Charge for 0.4s, then strike every 0.2s for 2.4s.",34,"wrath"],
+    ["Soulmates","Steer a beam of rose light. Charge for 0.4s, then strike every 0.2s for 2.4s.",30,"wrath"],
     ["Heart Rush","Sprint 100% faster for 2 seconds in a trail of petals.",15,"jet"]],
   "siren":[
     ["Geyser","Burst from below with a column of seawater.",5.5,"eruption"],
@@ -45,7 +45,7 @@ export const arsenal = {
   "jarl":[
     ["Storm Spiral","Strike, lift and stun enemies in a line.",7,"vortex"],
     ["Thunderfall","Call lightning after 1s. You can move during the cast.",6,"arc"],
-    ["Thunder God's Wrath","Channel a steerable beam. Charge for 0.4s, then strike every 0.2s for 2.4s.",34,"wrath"],
+    ["Thunder God's Wrath","Channel a steerable beam. Charge for 0.4s, then strike every 0.2s for 2.4s.",30,"wrath"],
     ["Stormflight","Sprint 100% faster for 2 seconds.",15,"jet"]],
   "rook":[
     ["Blood Harpoon","Chain the first victim to a nearby enemy for 4s.",8,"hook"],

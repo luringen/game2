@@ -32,7 +32,7 @@ class Monk(TestCase):
         self.sim.cast(self.p,slot,0,d)
 
     def test_base_cooldowns(self):
-        for key,slots in dict(king=dict(q=6,e=10,r=34),siren=dict(e=7),ember=dict(r=30),rogue=dict(r=8)).items():
+        for key,slots in dict(king=dict(q=6,e=8,r=34),siren=dict(e=7),ember=dict(r=30),rogue=dict(r=7)).items():
             for slot,delay in slots.items():
                 with self.subTest(key=key,slot=slot):
                     self.p.update(look=key)
@@ -158,7 +158,7 @@ class Monk(TestCase):
         self.assertFalse(monk.active(self.p,self.now))
         self.advance(9)
         self.cast("q",0)
-        self.assertAlmostEqual(self.p["cd"]["q"]-self.now,14)
+        self.assertAlmostEqual(self.p["cd"]["q"]-self.now,7)
         self.assertEqual(monk.active(self.p,self.now),"q")
         self.advance(6)
         self.assertFalse(heroes.stationary(self.p,self.now))

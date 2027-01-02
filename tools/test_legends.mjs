@@ -11,7 +11,7 @@ import {movement} from "../js/movement.js";
 import {arsenal} from "../js/skillbook.js";
 import {packFrame} from "../js/satchel.js";
 
-assert.match(values("siren","r",1).text,/24 damage × 3/);
+for(const rank of [1,2,3])assert.match(values("siren","r",rank).text,/36 damage × 3/);
 for(const key of ["samurai","kalestra","aelthira","runeshell","lyra","magma","drake"]){
   assert.ok(!legends[key]&&!combat.variants[key]&&!combat.kits[key]&&!arsenal[key]);
 }
