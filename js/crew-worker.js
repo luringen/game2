@@ -1,4 +1,4 @@
-import {makeCaptain} from "./captains.js?v=506eb1aaf4ce";
+import {makeCaptain} from "./captains.js?v=2650a357e143";
 
 // The worker and this bounded LRU live only while inspecting the roster.
 // Include a reserve per context for the supersampled target, buffers and FX.

@@ -44,7 +44,7 @@ const profiles={
   rogue:{ready:rogueReady,face:"rogue",accent:"#b45aff",rim:"#68eedf",scale:7.18,ground:26,angle:1.45},
   amora:{ready:amoraReady,face:"amora",accent:"#ff548c",rim:"#ffc187",scale:7.55,ground:29,angle:1.55},
   siren:{ready:sirenReady,face:"siren",accent:"#22dbea",rim:"#38eaff",scale:6.95,ground:26,angle:1.55},
-  king:{ready:loadKing,face:"shadowform",accent:"#ec60e9",rim:"#d161fc",scale:7.48,ground:26,angle:1.54}
+  king:{ready:loadKing,face:"shadowform",accent:"#16edb5",rim:"#5ee8c4",scale:7.48,ground:26,angle:1.54}
 };
 
 // Art direction for the close crops. X/Y are the image's focal position
@@ -397,7 +397,7 @@ export function createShowcase(picker,lobby,calm,guide){
     const {face,ground}=profiles[f.look.key],scale=previewScale();
     try{
       if(!worker){
-        worker=new Worker(new URL("./crew-worker.js?v=506eb1aaf4ce",import.meta.url),{type:"module"});
+        worker=new Worker(new URL("./crew-worker.js?v=2650a357e143",import.meta.url),{type:"module"});
         const owner=worker;
         worker.onerror=()=>{if(worker===owner)fallback()};
         worker.onmessage=({data})=>{
